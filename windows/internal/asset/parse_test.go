@@ -86,9 +86,9 @@ func TestParseCompleto(t *testing.T) {
 			{Posizione: "DIMM1", Produttore: "Samsung", Modello: "M378A1K43EB2-CWE", Seriale: "12AB34CD", GB: 8},
 			{Posizione: "DIMM2", Produttore: "Samsung", Modello: "M378A1K43EB2-CWE", Seriale: "56EF78AB", GB: 8},
 		},
+		// La chiavetta USB (la penna con Polaris) non c'è.
 		Dischi: []Componente{
 			{Modello: "Samsung SSD 980 500GB", Seriale: "0025_38B5_11A0_1234.", GB: 500, Tipo: "SCSI"},
-			{Modello: "SanDisk Cruzer Blade USB Device", Seriale: "4C530001230512115423", GB: 31, Tipo: "USB"},
 		},
 		Monitor: []Componente{
 			{Produttore: "DEL", Modello: "DELL P2419H", Seriale: "CY49193", Anno: 2019},

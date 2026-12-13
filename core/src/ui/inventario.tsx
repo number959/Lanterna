@@ -1,7 +1,7 @@
 import { CircleCheck, ClipboardList, FileSpreadsheet, FolderPlus, Info, OctagonX, Save } from 'lucide-react';
 import { m } from 'motion/react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import type { FormEvent, ReactNode, Ref } from 'react';
 import { HexLoader } from './anim';
 import { creaExcel, creaInventario, impostaNomi, inventarioStato, salvaPC } from './api';
 import type { PcInventario, StatoInventario } from './api';
@@ -33,6 +33,8 @@ export interface Istantanea {
   bozze: Record<string, Nomi>;
   /** Salvataggio dei nomi non riuscito, per PC, con il campo a cui si riferisce. */
   errori: Record<string, { campo: Campo; testo: string }>;
+  /** Ci sono nomi scritti non ancora salvati (in pausa, in coda o in viaggio): non si chiude Polaris. */
+  inSospeso: boolean;
 }
 
 function senza<T>(r: Record<string, T>, id: string): Record<string, T> {
@@ -45,12 +47,8 @@ export type Inventario = ReturnType<typeof inventario>;
 
 /** Lo stato dell'inventario e i nomi scritti dal tecnico, condivisi da barra e pagina. */
 export function inventario() {
-  let snap: Istantanea = { stato: null, errore: '', bozze: {}, errori: {} };
+  let snap: Istantanea = { stato: null, errore: '', bozze: {}, errori: {}, inSospeso: false };
   const ascolti = new Set<() => void>();
-  const metti = (p: Partial<Istantanea>) => {
-    snap = { ...snap, ...p };
-    ascolti.forEach((f) => f());
-  };
 
   // Vale solo la risposta all'ultima richiesta partita: una lettura partita
   // prima di un salvataggio dei nomi non li riporta indietro.
@@ -64,6 +62,11 @@ export function inventario() {
   const timer = new Map<string, ReturnType<typeof setTimeout>>();
   const ultimoCampo = new Map<string, Campo>();
   const attese: (() => void)[] = [];
+
+  const metti = (p: Partial<Istantanea>) => {
+    snap = { ...snap, ...p, inSospeso: daInviare.size > 0 || coda.length > 0 || inVolo !== '' };
+    ascolti.forEach((f) => f());
+  };
 
   async function ricarica() {
     // Una lettura durante il salvataggio dei nomi può arrivare all'agente
@@ -110,8 +113,8 @@ export function inventario() {
     const pc = snap.stato?.pc.find((p) => p.id === id);
     const base = snap.bozze[id] ?? (pc && { nome: pc.nome, stanza: pc.stanza, utente: pc.utente, note: pc.note });
     if (!base) return;
-    metti({ bozze: { ...snap.bozze, [id]: { ...base, [campo]: valore } }, errori: senza(snap.errori, id) });
     daInviare.add(id);
+    metti({ bozze: { ...snap.bozze, [id]: { ...base, [campo]: valore } }, errori: senza(snap.errori, id) });
     ultimoCampo.set(id, campo);
     clearTimeout(timer.get(id));
     timer.set(id, setTimeout(() => invia(id), PAUSA));
@@ -123,7 +126,8 @@ export function inventario() {
 
   function esci(id: string) {
     if (fuoco === id) fuoco = '';
-    if (daInviare.has(id)) invia(id);
+    // Anche un salvataggio non riuscito si riprova, all'uscita dal campo.
+    if (daInviare.has(id) || snap.errori[id]) invia(id);
     else lascia(id);
   }
 
@@ -147,6 +151,7 @@ export function inventario() {
     if (inVolo) return;
     const id = coda.shift();
     if (id === undefined) {
+      metti({}); // coda vuota: inSospeso si aggiorna
       attese.splice(0).forEach((r) => r());
       return;
     }
@@ -158,12 +163,15 @@ export function inventario() {
       return pompa();
     }
     inVolo = id;
+    metti({});
     const n = ++ultima;
     let ok = false;
     try {
       const stato = await impostaNomi({ id, ...nomi });
       ok = n === ultima;
-      if (ok) metti({ stato, errore: '' });
+      // Salvati: l'errore di un tentativo di prima non vale più.
+      const errori = senza(snap.errori, id);
+      metti(ok ? { stato, errore: '', errori } : { errori });
     } catch (e) {
       metti({ errori: { ...snap.errori, [id]: { campo: ultimoCampo.get(id) ?? 'nome', testo: readError(e) } } });
     } finally {
@@ -173,10 +181,13 @@ export function inventario() {
     return pompa();
   }
 
-  /** Crea l'Excel dopo aver salvato i nomi appena scritti. */
+  /** Crea l'Excel dopo aver salvato i nomi appena scritti; se un nome non si salva, l'Excel non si crea. */
   async function excel() {
-    for (const id of [...timer.keys()]) invia(id);
+    // Si riprovano anche i nomi rimasti con un errore.
+    for (const id of new Set([...timer.keys(), ...Object.keys(snap.errori)])) invia(id);
     if (inVolo || coda.length) await new Promise<void>((r) => attese.push(r));
+    const errore = Object.values(snap.errori)[0];
+    if (errore) throw new Error(`Alcuni nomi non sono salvati: ${errore.testo}`);
     return (await creaExcel()).file;
   }
 
@@ -308,7 +319,8 @@ export function InventarioBarra({ inv }: { inv: Inventario }) {
   }, [attivo]);
   if (!stato || !attivo) return null;
   const c = stato.corrente;
-  const s = CORRENTE[c?.stato] ?? CORRENTE.assente;
+  // Finché i nomi appena scritti non sono salvati, non si dice «puoi chiudere».
+  const s = CORRENTE[c?.stato === 'salvato' && snap.inSospeso ? 'in corso' : c?.stato] ?? CORRENTE.assente;
   const pc = stato.pc.find((p) => p.corrente);
   const salva = async () => {
     setAvvio(true);
@@ -366,14 +378,16 @@ export function InventarioBarra({ inv }: { inv: Inventario }) {
   );
 }
 
-function Intro({ titolo, children }: { titolo: ReactNode; children: ReactNode }) {
+function Intro({ titolo, titoloRef, children }: { titolo: ReactNode; titoloRef?: Ref<HTMLHeadingElement>; children: ReactNode }) {
   return (
     <m.section variants={rise} className="card infra-intro">
       <span className="infra-mark" aria-hidden>
         <ClipboardList size={26} />
       </span>
       <div style={{ minWidth: 0 }}>
-        <h2>{titolo}</h2>
+        <h2 ref={titoloRef} tabIndex={titoloRef ? -1 : undefined}>
+          {titolo}
+        </h2>
         {children}
       </div>
     </m.section>
@@ -472,6 +486,12 @@ function Crea({ inv, stato, errore }: { inv: Inventario; stato: StatoInventario;
 
 function Elenco({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; stato: StatoInventario }) {
   const [excel, setExcel] = useState<{ corso?: boolean; file?: string; errore?: string }>({});
+  const titolo = useRef<HTMLHeadingElement>(null);
+  // Dopo «Crea inventario» il modulo sparisce e il fuoco finirebbe sulla
+  // pagina: passa al titolo, che il lettore di schermo legge.
+  useEffect(() => {
+    if (!document.activeElement || document.activeElement === document.body) titolo.current?.focus();
+  }, []);
   const creaFile = async () => {
     setExcel({ corso: true });
     try {
@@ -482,7 +502,7 @@ function Elenco({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; stato
   };
   return (
     <>
-      <Intro titolo={stato.struttura}>
+      <Intro titolo={stato.struttura} titoloRef={titolo}>
         <p className="muted">
           Inventario{stato.creato ? ` creato il ${quando(stato.creato)}` : ''} nella cartella <span className="mono invt-percorso">{stato.cartella}</span>
         </p>

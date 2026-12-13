@@ -307,14 +307,38 @@ func TestFileRovinati(t *testing.T) {
 	if err := ImpostaNomi(dir, idProva, Nomi{Nome: "X"}); err == nil || !strings.Contains(err.Error(), "nomi.json") {
 		t.Fatalf("nomi rovinati: %v", err)
 	}
-	if _, _, err := SalvaPC(dir, &asset.Asset{NomeComputer: "PC-NUOVO"}, nil, "t"); err == nil {
-		t.Fatal("salvataggio con nomi.json rovinato")
+	// Il PC si salva lo stesso, con il nome iniziale; l'errore lo dà lo stato.
+	if id, _, err := SalvaPC(dir, &asset.Asset{NomeComputer: "PC-NUOVO"}, nil, "t"); err != nil || id != "PC-NUOVO" {
+		t.Fatalf("salvataggio con nomi.json rovinato: %q %v", id, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "PC", "PC-NUOVO.json")); err != nil {
+		t.Fatalf("file del PC: %v", err)
 	}
 	if b, _ := os.ReadFile(nomi); string(b) != "{rovinato" {
 		t.Fatalf("nomi.json riscritto: %s", b)
 	}
-	if st := Leggi(dir); !strings.Contains(st.Errore, "nomi.json") || len(st.PC) != 1 || st.PC[0].Nome != "Banco accettazione" {
+	nome := func(st Stato, id string) string {
+		for _, r := range st.PC {
+			if r.ID == id {
+				return r.Nome
+			}
+		}
+		return ""
+	}
+	st := Leggi(dir)
+	if !strings.Contains(st.Errore, "nomi.json") || len(st.PC) != 2 || nome(st, idProva) != "Banco accettazione" || nome(st, "PC-NUOVO") != "PC-NUOVO" {
 		t.Fatalf("stato con nomi rovinati: %+v", st)
+	}
+
+	// nomi.json salvato da un editor con il BOM si legge.
+	if err := os.WriteFile(nomi, []byte("\xef\xbb\xbf"+`{"schema":1,"pc":{"`+idProva+`":{"nome":"Reception 1"}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if st := Leggi(dir); st.Errore != "" || nome(st, idProva) != "Reception 1" {
+		t.Fatalf("nomi.json con il BOM: %+v", st)
+	}
+	if err := ImpostaNomi(dir, idProva, Nomi{Nome: "Reception 2"}); err != nil || nome(Leggi(dir), idProva) != "Reception 2" {
+		t.Fatalf("nomi dopo il BOM: %v", err)
 	}
 }
 

@@ -10,9 +10,13 @@ package asset
 // Ogni parte ha il suo try/catch: un errore lascia vuota solo quella parte e
 // finisce in "errori" (parte → motivo). Nessun metodo su valori che possono
 // mancare: l'errore fermerebbe l'istruzione e se ne perderebbero i dati.
+// Ogni lettura CIM ha un tempo massimo di 15 secondi, dato a tutte con
+// $PSDefaultParameterValues: una classe bloccata (per esempio Win32_Printer
+// che aspetta un server di stampa spento) finisce in "errori" e il resto si
+// salva. L'attivazione, in un runspace a parte, ha il suo limite.
 // I testi dei monitor (WmiMonitorID) escono come codici numerici: li
 // decodifica Parse.
-const AssetScript = `$ErrorActionPreference='Stop';$r=[ordered]@{};$e=[ordered]@{};` +
+const AssetScript = `$ErrorActionPreference='Stop';$PSDefaultParameterValues['Get-CimInstance:OperationTimeoutSec']=15;$r=[ordered]@{};$e=[ordered]@{};` +
 	// Utente della sessione: Parse lo usa se Windows non dice chi è collegato
 	// (per esempio in Desktop remoto).
 	`$r.nome="$env:COMPUTERNAME";$r.sessione="$env:USERDOMAIN\$env:USERNAME";` +
@@ -22,7 +26,7 @@ const AssetScript = `$ErrorActionPreference='Stop';$r=[ordered]@{};$e=[ordered]@
 	`try{$m=Get-CimInstance Win32_BaseBoard|Select-Object -First 1;$r.scheda=@{produttore="$($m.Manufacturer)";modello="$($m.Product)";seriale="$($m.SerialNumber)"}}catch{$e.schedaMadre="$_"};` +
 	`try{$r.cpu="$((Get-CimInstance Win32_Processor|Select-Object -First 1).Name)"}catch{$e.processore="$_"};` +
 	`try{$r.ram=@(Get-CimInstance Win32_PhysicalMemory|ForEach-Object{@{slot="$($_.DeviceLocator)";produttore="$($_.Manufacturer)";modello="$($_.PartNumber)";seriale="$($_.SerialNumber)";byte=[long]$_.Capacity}})}catch{$e.ram="$_"};` +
-	// Anche i dischi USB, con la loro interfaccia.
+	// Tutti i dischi, con l'interfaccia: quelli USB li toglie Parse.
 	`try{$r.dischi=@(Get-CimInstance Win32_DiskDrive|ForEach-Object{@{modello="$($_.Model)";seriale="$($_.SerialNumber)";tipo="$($_.InterfaceType)";byte=[long]$_.Size}})}catch{$e.dischi="$_"};` +
 	`try{$r.monitor=@(Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorID|ForEach-Object{@{produttore=[int[]]$_.ManufacturerName;nome=[int[]]$_.UserFriendlyName;codice=[int[]]$_.ProductCodeID;seriale=[int[]]$_.SerialNumberID;anno=[int]$_.YearOfManufacture}})}catch{$e.monitor="$_"};` +
 	`try{$o=Get-CimInstance Win32_OperatingSystem;$r.so=@{nome="$($o.Caption)";descrizione="$($o.Description)";build="$($o.BuildNumber)"}}catch{$e.sistema="$_"};` +

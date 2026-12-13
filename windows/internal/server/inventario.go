@@ -15,7 +15,8 @@ import (
 // Polaris.exe, cioè sulla penna (vedi il pacchetto inventario).
 //
 //	GET  /api/inventario        stato: inventario aperto, salvataggio di questo PC, PC salvati
-//	POST /api/inventario        crea l'inventario ({"struttura": "Clinica Rossi"}); 409 se è già aperto
+//	POST /api/inventario        crea l'inventario ({"struttura": "Clinica Rossi"}); 409 se è già aperto.
+//	                            Se un'analisi è già finita, salva subito questo PC, in sottofondo
 //	POST /api/inventario/salva  salva di nuovo questo PC, in sottofondo (202)
 //	PUT  /api/inventario/nomi   nome postazione, stanza, utente e note di un PC
 //	                            ({"id", "nome", "stanza", "utente", "note"}): 400 se non
@@ -48,6 +49,9 @@ func (s *Server) salvaInventario() {
 	j := &s.invTec
 	j.mu.Lock()
 	defer j.mu.Unlock()
+	// «In corso» prima di rispondere: subito dopo, la barra non deve dire
+	// ancora «Salvato» per il salvataggio di prima.
+	j.corrente.Stato, j.corrente.Errore = inventario.StatoInCorso, ""
 	if j.running {
 		j.ancora = true
 		return
@@ -57,56 +61,54 @@ func (s *Server) salvaInventario() {
 	go func(finish chan struct{}) {
 		defer close(finish)
 		for {
-			s.salvaPC()
+			id, salvato, err := s.salvaPC()
 			j.mu.Lock()
-			if !j.ancora {
-				j.running = false
+			if j.ancora {
+				// Chiesto di nuovo nel frattempo: si rifà, e resta «in corso».
+				j.ancora = false
 				j.mu.Unlock()
-				return
+				continue
 			}
-			j.ancora = false
+			switch {
+			case errors.Is(err, inventario.ErrNonAttivo):
+				j.corrente = inventario.Corrente{Stato: inventario.StatoAssente}
+			case err != nil:
+				j.corrente.Stato, j.corrente.Errore = inventario.StatoErrore, err.Error()
+			default:
+				j.corrente = inventario.Corrente{Stato: inventario.StatoSalvato, ID: id, Salvato: salvato}
+			}
+			j.running = false
 			j.mu.Unlock()
+			return
 		}
 	}(j.finish)
 }
 
 // salvaPC legge i dati del PC e li salva con l'ultima analisi, se
-// l'inventario è aperto. Non tiene mai s.mu mentre legge.
-func (s *Server) salvaPC() {
+// l'inventario è aperto (altrimenti inventario.ErrNonAttivo). Non tiene mai
+// s.mu mentre legge.
+func (s *Server) salvaPC() (id, salvato string, err error) {
 	if !inventario.Attivo(s.InventarioDir) {
-		return
+		return "", "", inventario.ErrNonAttivo
 	}
-	j := &s.invTec
-	j.mu.Lock()
-	j.corrente.Stato, j.corrente.Errore = inventario.StatoInCorso, ""
-	j.mu.Unlock()
-	id, salvato, err := func() (id, salvato string, err error) {
-		defer func() {
-			if r := recover(); r != nil {
-				err = errors.New("errore interno durante il salvataggio nell'inventario")
-			}
-		}()
-		ctx, cancel := context.WithTimeout(context.Background(), assetTimeout)
-		defer cancel()
-		a, err := s.Asset(ctx)
-		if errors.Is(err, context.DeadlineExceeded) {
-			return "", "", errors.New("lettura dei dati del PC interrotta: tempo massimo superato")
+	defer func() {
+		if r := recover(); r != nil {
+			err = errors.New("errore interno durante il salvataggio nell'inventario")
 		}
-		if err != nil {
-			return "", "", fmt.Errorf("dati del PC non letti: %w", err)
-		}
-		s.mu.Lock()
-		sc := s.last
-		s.mu.Unlock()
-		return inventario.SalvaPC(s.InventarioDir, a, sc, s.Version)
 	}()
-	j.mu.Lock()
-	defer j.mu.Unlock()
-	if err != nil {
-		j.corrente.Stato, j.corrente.Errore = inventario.StatoErrore, err.Error()
-		return
+	ctx, cancel := context.WithTimeout(context.Background(), assetTimeout)
+	defer cancel()
+	a, err := s.Asset(ctx)
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "", "", errors.New("lettura dei dati del PC interrotta: tempo massimo superato")
 	}
-	j.corrente = inventario.Corrente{Stato: inventario.StatoSalvato, ID: id, Salvato: salvato}
+	if err != nil {
+		return "", "", fmt.Errorf("dati del PC non letti: %w", err)
+	}
+	s.mu.Lock()
+	sc := s.last
+	s.mu.Unlock()
+	return inventario.SalvaPC(s.InventarioDir, a, sc, s.Version)
 }
 
 // WaitInventario attende la fine del salvataggio in corso (per i test).
@@ -178,6 +180,15 @@ func (s *Server) inventarioRoutes(mux *http.ServeMux) {
 		if err := inventario.Crea(s.InventarioDir, body.Struttura); err != nil {
 			errore(w, err)
 			return
+		}
+		// L'analisi di questo PC di solito è già finita (Polaris la fa da solo
+		// all'avvio): il PC si salva subito, senza aspettarne un'altra. Se
+		// un'analisi è in corso, lo salva la sua fine.
+		s.mu.Lock()
+		finita := s.last != nil && !s.running
+		s.mu.Unlock()
+		if finita {
+			s.salvaInventario()
 		}
 		writeJSON(w, http.StatusOK, s.statoInventario())
 	})

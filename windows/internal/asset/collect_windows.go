@@ -13,8 +13,8 @@ import (
 )
 
 // tempoMassimo è il limite di AssetScript intero. Lo script esce solo alla
-// fine: se si ferma prima, non resta niente. L'attivazione, la parte più
-// lenta, ha già un suo limite di 20 secondi.
+// fine: se si ferma prima, non resta niente. Per questo ogni lettura CIM ha il
+// suo limite di 15 secondi e l'attivazione, la parte più lenta, di 20.
 const tempoMassimo = 90 * time.Second
 
 // Collect legge i dati del PC con AssetScript.

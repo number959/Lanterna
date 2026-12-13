@@ -12,6 +12,7 @@
 package inventario
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -206,10 +207,10 @@ func SalvaPC(dir string, a *asset.Asset, scan json.RawMessage, versione string) 
 	if !Attivo(dir) {
 		return "", "", ErrNonAttivo
 	}
-	n, err := leggiNomi(dir)
-	if err != nil {
-		return "", "", err
-	}
+	// nomi.json che non si legge non ferma il salvataggio del PC: il PC resta
+	// con il nome iniziale, nomi.json non si riscrive (si perderebbero i nomi
+	// dati dal tecnico) e l'errore lo dà lo stato (Leggi).
+	n, errNomi := leggiNomi(dir)
 	salvato := adesso()
 	if err := os.MkdirAll(filepath.Join(dir, cartellaPC), 0o755); err != nil {
 		return "", "", nonScrivibile(err)
@@ -218,7 +219,7 @@ func SalvaPC(dir string, a *asset.Asset, scan json.RawMessage, versione string) 
 	if err := scriviJSON(filepath.Join(dir, cartellaPC, id+".json"), f); err != nil {
 		return "", "", err
 	}
-	if _, ok := n.PC[id]; !ok {
+	if _, ok := n.PC[id]; !ok && errNomi == nil {
 		n.PC[id] = Nomi{Nome: nomeIniziale(&c, id)}
 		if err := scriviJSON(filepath.Join(dir, fileNomi), n); err != nil {
 			return "", "", err
@@ -414,7 +415,8 @@ func leggiNomi(dir string) (tuttiNomi, error) {
 	n := tuttiNomi{Schema: Schema}
 	b, err := os.ReadFile(filepath.Join(dir, fileNomi))
 	if err == nil {
-		err = json.Unmarshal(b, &n)
+		// Un editor di testo può aggiungere il BOM, che json non accetta.
+		err = json.Unmarshal(bytes.TrimPrefix(b, []byte("\xef\xbb\xbf")), &n)
 	}
 	if n.PC == nil {
 		n.PC = map[string]Nomi{}
@@ -469,10 +471,10 @@ func scriviTemp(dir string, b []byte) (string, error) {
 // rinomina riprova per mezzo secondo: su Windows l'antivirus tiene aperto per
 // un attimo il file appena scritto, e la rinomina fallisce.
 func rinomina(da, a string) error {
-	err := os.Rename(da, a)
+	err := sposta(da, a)
 	for i := 0; err != nil && i < 5; i++ {
 		time.Sleep(100 * time.Millisecond)
-		err = os.Rename(da, a)
+		err = sposta(da, a)
 	}
 	return err
 }

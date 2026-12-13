@@ -810,6 +810,11 @@ function Shell() {
               >
                 <ScanOrbit progress={busy ? progress : null} connecting={!busy} />
               </m.div>
+            ) : view === 'inventario' ? (
+              // L'inventario non usa l'analisi: si apre anche se non ce n'è una (per esempio non riuscita).
+              <m.div key="inventario" variants={page} initial="hidden" animate="show" exit="exit">
+                <InventarioView inv={inv} agente={!!agent} />
+              </m.div>
             ) : props ? (
               <m.div key={`${view}|${source}|${props.scan.agent.startedAt}`} variants={page} initial="hidden" animate="show" exit="exit">
                 {view === 'overview' && <Overview {...props} />}
@@ -822,7 +827,6 @@ function Shell() {
                 {view === 'plan' && <PlanView {...props} />}
                 {view === 'monitor' && <MonitorView {...props} />}
                 {view === 'guide' && <GuideView {...props} />}
-                {view === 'inventario' && <InventarioView inv={inv} agente={!!agent} />}
               </m.div>
             ) : null}
           </AnimatePresence>

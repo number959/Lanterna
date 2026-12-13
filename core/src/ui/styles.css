@@ -2078,6 +2078,8 @@ tr.proc-ctx td { color: var(--text-3); }
   box-shadow: 0 -14px 32px -26px rgb(2 20 50 / 0.55);
 }
 .main:has(> .invt-bar) { padding-bottom: calc(var(--invt-bar-h, 0px) + 40px); }
+/* Con Tab la pagina scorre: il fuoco non resta nascosto sotto la barra. */
+html:has(.invt-bar) { scroll-padding-bottom: calc(var(--invt-bar-h, 0px) + 16px); }
 body:has(.invt-bar) .toasts { bottom: calc(var(--invt-bar-h, 0px) + 16px); }
 .invt-frase { flex: 1 1 340px; min-width: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--text-2); }
 .invt-frase b { color: var(--text); font-weight: 650; }

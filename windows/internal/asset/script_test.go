@@ -34,6 +34,10 @@ func TestAssetScriptLetture(t *testing.T) {
 			t.Errorf("manca %s nello script", w)
 		}
 	}
+	// Ogni lettura CIM ha il suo tempo massimo, dato prima della prima lettura.
+	if i := strings.Index(AssetScript, "$PSDefaultParameterValues['Get-CimInstance:OperationTimeoutSec']=15;"); i < 0 || i > strings.Index(AssetScript, "Get-CimInstance ") {
+		t.Error("manca il tempo massimo delle letture CIM, o arriva dopo la prima lettura")
+	}
 	// L'attivazione, lenta, va per ultima.
 	if strings.Index(AssetScript, "SoftwareLicensingProduct") < strings.LastIndex(AssetScript, "Get-ItemProperty") {
 		t.Error("l'attivazione non è l'ultima lettura")

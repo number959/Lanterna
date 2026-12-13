@@ -186,7 +186,9 @@ func Parse(out []byte) (*Asset, error) {
 	for _, d := range g.Dischi {
 		// GB da 10⁹ byte, come per i dischi nel resto di Polaris.
 		c := Componente{Modello: d.Modello.seriale(), Seriale: d.Seriale.seriale(), GB: gb(d.Byte, 1e9), Tipo: d.Tipo.pulito()}
-		if c != (Componente{}) {
+		// I dischi USB non contano, come in scripts/inventario-veloce: tra
+		// loro c'è la penna da cui gira Polaris, uguale su ogni PC.
+		if c != (Componente{}) && !strings.EqualFold(c.Tipo, "USB") {
 			a.Dischi = append(a.Dischi, c)
 		}
 	}

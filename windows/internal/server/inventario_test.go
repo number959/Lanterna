@@ -151,7 +151,7 @@ func TestInventarioAPI(t *testing.T) {
 		t.Fatalf("seconda creazione: %d %s", r.Code, r.Body)
 	}
 	if n.Load() != 0 {
-		t.Fatal("la creazione non deve leggere i dati del PC")
+		t.Fatal("senza un'analisi finita, la creazione non deve leggere i dati del PC")
 	}
 
 	// Salvataggio a mano, senza analisi.
@@ -399,6 +399,81 @@ func TestInventarioInCorso(t *testing.T) {
 	}
 	if c := statoInv(t, h).Corrente; c.Stato != inventario.StatoSalvato || c.ID != idFinto {
 		t.Fatalf("corrente: %+v", c)
+	}
+}
+
+// Subito dopo la risposta 202 lo stato è già «in corso», anche dopo un
+// salvataggio riuscito: la barra non deve dire «Salvato» per quello di prima.
+func TestInventarioInCorsoSubito(t *testing.T) {
+	s, _ := invServer(t)
+	h := s.Handler()
+	creaInv(t, h)
+	doBody(t, h, "POST", "/api/inventario/salva", "", "")
+	s.WaitInventario()
+	if c := statoInv(t, h).Corrente; c.Stato != inventario.StatoSalvato {
+		t.Fatalf("primo salvataggio: %+v", c)
+	}
+	sblocca := make(chan struct{})
+	s.Asset = func(ctx context.Context) (*asset.Asset, error) {
+		select {
+		case <-sblocca:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		return pcFinto(), nil
+	}
+	// Il secondo arriva mentre il primo legge ancora i dati del PC.
+	for range 2 {
+		if r := doBody(t, h, "POST", "/api/inventario/salva", "", ""); r.Code != http.StatusAccepted {
+			t.Fatalf("salva: %d", r.Code)
+		}
+		if c := statoInv(t, h).Corrente; c.Stato != inventario.StatoInCorso || c.ID != idFinto {
+			t.Fatalf("subito dopo la risposta: %+v", c)
+		}
+	}
+	close(sblocca)
+	s.WaitInventario()
+	if c := statoInv(t, h).Corrente; c.Stato != inventario.StatoSalvato || c.ID != idFinto {
+		t.Fatalf("alla fine: %+v", c)
+	}
+}
+
+// Se l'analisi è già finita quando si crea l'inventario (sul primo PC Polaris
+// la fa da solo all'avvio), il PC si salva subito, con quell'analisi.
+func TestInventarioCreatoDopoAnalisi(t *testing.T) {
+	s, n := invServer(t)
+	h := s.Handler()
+	if !s.Start() {
+		t.Fatal("analisi non partita")
+	}
+	s.Wait()
+	s.WaitInventario()
+	if n.Load() != 0 {
+		t.Fatalf("dati del PC letti senza inventario: %d", n.Load())
+	}
+	sblocca := make(chan struct{})
+	s.Asset = func(ctx context.Context) (*asset.Asset, error) {
+		n.Add(1)
+		select {
+		case <-sblocca:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		return pcFinto(), nil
+	}
+	r := doBody(t, h, "POST", "/api/inventario", "application/json", `{"struttura":"Clinica Rossi"}`)
+	var st inventario.Stato
+	if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &st) != nil || !st.Attivo || st.Corrente.Stato != inventario.StatoInCorso {
+		t.Fatalf("creazione dopo l'analisi: %d %s", r.Code, r.Body)
+	}
+	close(sblocca)
+	s.WaitInventario()
+	if c := statoInv(t, h).Corrente; c.Stato != inventario.StatoSalvato || c.ID != idFinto || n.Load() != 1 {
+		t.Fatalf("corrente: %+v, letture dei dati del PC: %d", c, n.Load())
+	}
+	b, err := os.ReadFile(filepath.Join(s.InventarioDir, "PC", idFinto+".json"))
+	if err != nil || !strings.Contains(string(b), `"scan":{`) {
+		t.Fatalf("file del PC senza l'analisi: %v %s", err, b)
 	}
 }
 

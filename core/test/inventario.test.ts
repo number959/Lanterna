@@ -261,6 +261,66 @@ describe('nomi che si salvano da soli', () => {
     expect(inv.leggi().stato!.pc[1].stanza).toBe('');
   });
 
+  it("salvataggio non riuscito: si riprova all'uscita dal campo, e riuscito l'errore sparisce", async () => {
+    const a = agenteFinto(stato());
+    const inv = inventario();
+    await inv.ricarica();
+    a.rifiuta('non riesco a scrivere nella cartella Inventario');
+    inv.entra('pc2');
+    inv.scrivi('pc2', 'note', 'Stampa le ricette');
+    inv.esci('pc2');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(inv.leggi().errori.pc2?.testo).toBe('non riesco a scrivere nella cartella Inventario');
+    a.rifiuta('');
+    // Si rientra e si esce dal campo senza scrivere: il salvataggio riparte.
+    inv.entra('pc2');
+    inv.esci('pc2');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(a.put()).toHaveLength(2);
+    expect(a.put()[1]).toMatchObject({ id: 'pc2', note: 'Stampa le ricette' });
+    expect(inv.leggi().errori.pc2).toBeUndefined();
+    expect(inv.leggi().bozze.pc2).toBeUndefined();
+    expect(inv.leggi().stato!.pc[1].note).toBe('Stampa le ricette');
+  });
+
+  it('nomi da salvare: inSospeso dalla scrittura fino alla risposta, e la barra non dice «puoi chiudere»', async () => {
+    const a = agenteFinto(stato());
+    const inv = inventario();
+    await inv.ricarica();
+    expect(inv.leggi().inSospeso).toBe(false);
+    a.trattieni(true);
+    inv.entra('pc1');
+    inv.scrivi('pc1', 'stanza', 'Ingresso');
+    expect(inv.leggi().inSospeso).toBe(true);
+    const html = renderToStaticMarkup(createElement(InventarioBarra, { inv }));
+    expect(html).toContain('Salvataggio in corso: non chiudere Polaris');
+    expect(html).not.toContain('puoi chiudere');
+    await vi.advanceTimersByTimeAsync(PAUSA);
+    expect(a.put()).toHaveLength(1);
+    expect(inv.leggi().inSospeso).toBe(true);
+    a.chiamate.at(-1)!.consegna();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(inv.leggi().inSospeso).toBe(false);
+    expect(renderToStaticMarkup(createElement(InventarioBarra, { inv }))).toContain('Salvato: puoi chiudere Polaris');
+  });
+
+  it('Crea Excel riprova i nomi non salvati e, se restano errori, non crea il file', async () => {
+    const a = agenteFinto(stato());
+    const inv = inventario();
+    await inv.ricarica();
+    a.rifiuta('nomi.json non si legge');
+    inv.scrivi('pc2', 'stanza', 'Sala 2');
+    inv.esci('pc2');
+    await vi.advanceTimersByTimeAsync(0);
+    await expect(inv.excel()).rejects.toThrow('Alcuni nomi non sono salvati: nomi.json non si legge');
+    expect(a.put()).toHaveLength(2);
+    expect(a.chiamate.some((c) => c.url === 'api/inventario/excel')).toBe(false);
+    a.rifiuta('');
+    expect(await inv.excel()).toBe('E:\\Polaris\\Inventario\\Inventario.xlsx');
+    expect(a.chiamate.slice(-2).map((c) => `${c.metodo} ${c.url}`)).toEqual(['PUT api/inventario/nomi', 'POST api/inventario/excel']);
+    expect(inv.leggi().errori.pc2).toBeUndefined();
+  });
+
   it("Crea Excel aspetta i nomi appena scritti", async () => {
     const a = agenteFinto(stato());
     const inv = inventario();
