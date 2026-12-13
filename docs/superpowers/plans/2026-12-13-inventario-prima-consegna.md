@@ -7,29 +7,33 @@ inventario di Giovanni del 14/12/2026.
 
 - Repository pubblico: https://github.com/number959/Lanterna, branch `ccr-9707df92-anhlv0` (il predefinito).
 - `CLAUDE.md` nella radice: comandi, regole del codice, release e penna USB.
-- Progetto completo: `docs/superpowers/specs/2026-12-12-inventario-design.md` (versione 3), approvato da
-  Giovanni il 13/12/2026 con le modifiche sotto. Mockup: `docs/superpowers/specs/2026-12-12-inventario-interfaccia.html`.
+- Progetto completo: `docs/superpowers/specs/2026-12-12-inventario-design.md` (versione 3). Questa consegna ne
+  fa solo una parte: quella descritta qui sotto. Mockup: `docs/superpowers/specs/2026-12-12-inventario-interfaccia.html`.
 - Script già provato su Windows che legge gli stessi dati: `scripts/inventario-veloce/inventario-veloce.ps1`
   (workflow `.github/workflows/inventario-veloce.yml`, riuscito il 13/12/2026 su Windows Server 2025).
 
-## Obiettivo della prima consegna
+## Cosa ha chiesto Giovanni
 
-Polaris portatile, avviato dalla penna su un PC, salva da solo sulla penna i dati del PC per l'inventario:
-nome utente, numeri di serie, modello, programmi, stampanti, condivisioni e rete. In basso si scrivono o si
-cambiano nome della postazione, stanza, utente e note. La pagina «Inventario tecnico» elenca tutti i PC salvati
-e crea l'Excel.
+Nell'app portatile, la raccolta dell'inventario: Polaris avviato dalla penna su un PC salva da solo sulla penna
+i dati del PC, con **nome utente** e **numeri di serie**. Il nome della raccolta di quel PC (nome della
+postazione) si può scrivere e cambiare. Giovanni ha chiesto di **non fare niente che non abbia chiesto**: solo
+quello che segue.
 
-## Modifiche al progetto
+## Cosa si fa
 
-- **Nome utente in automatico** (cambia la decisione 9 del §16): si legge l'utente collegato
-  (`Win32_ComputerSystem.UserName`, altrimenti l'utente che ha avviato Polaris) e i profili del PC. Il campo
-  Utente parte da quel valore e si può correggere.
-- **Le righe dell'Excel le calcola il server in Go**, dai dati della sezione `asset`, che bastano da soli. Il
-  motore TypeScript le calcolerà quando arriveranno le colonne interpretate (stato, Windows 11, salute dei
-  dischi). Il file del PC conserva anche la scansione completa, per allora.
-- Restano per dopo: diagramma e foglio Rete, Riepilogo con gli avvisi, unione con i dispositivi in rete,
-  controllo della rete diversa, chiusura e riapertura, foto, unione normale e amministratore, file `.cmd` per i
-  PC vecchi.
+- Lettura dei dati del PC (sezione `asset`): utente, profili, numeri di serie di PC, scheda madre, RAM, dischi e
+  monitor, modello, sistema, rete, programmi, stampanti, unità di rete, cartelle condivise.
+- Cartella `Inventario\` accanto a Polaris.exe: creazione con il nome della struttura, salvataggio automatico di
+  ogni PC a fine analisi, salvataggio a mano («Salva di nuovo»).
+- Barra in basso: nome postazione, stanza, utente e note di questo PC, modificabili.
+- Pagina «Inventario tecnico»: crea l'inventario, elenca i PC salvati con i loro nomi modificabili, crea l'Excel.
+- Prove: test automatici e prova su Windows nella CI.
+
+## Cosa non si fa (non chiesto)
+
+Comando `polaris-cli inventario`, «Togli» e «Non inventariare questo PC», «Apri cartella», versione nuova, note di
+rilascio, README, guide e altri documenti, diagramma, unione con i dispositivi in rete, chiusura e riapertura,
+foto, avvisi. Se servono, li chiede Giovanni.
 
 ## Regole che non cambiano
 
@@ -38,13 +42,15 @@ e crea l'Excel.
 - `AssetScript` è separato da `pcinfo.PSScript`, che resta senza seriali (test
   `windows/internal/pcinfo/win11_test.go:244-249`). PowerShell sempre tramite `winps`.
 - Sola lettura sul PC. Si scrive solo dentro `Inventario\` accanto all'exe.
-- Nessuna dipendenza nuova: `go.mod` e `package.json` uguali. Testi in italiano. `windows/LEGGIMI.txt` solo ASCII.
+- Nessuna dipendenza nuova: `go.mod` e `package.json` uguali. Testi in italiano.
+- Le righe dell'Excel le calcola il server in Go, dai dati della sezione `asset`, che bastano da soli (il
+  progetto completo le dava al motore TypeScript: verrà dopo, con le colonne interpretate).
 
 ## Contratti
 
 ### Dati del PC: pacchetto `windows/internal/asset`
 
-Tipi e funzioni già scritti in `asset.go` (da non cambiare senza aggiornare i due lati):
+Tipi e funzioni già scritti in `asset.go` (da non cambiare senza aggiornare tutti e due i lati):
 
 - `type Asset` con nomi JSON italiani (`utente`, `profili`, `nomeComputer`, `seriale`, `uuid`, `schedaMadre`,
   `ram`, `dischi`, `monitor`, `programmi`, `stampanti`, `unitaRete`, `condivisioni`, `rete`, `errori`...).
@@ -54,15 +60,13 @@ Tipi e funzioni già scritti in `asset.go` (da non cambiare senza aggiornare i d
 
 ### Cartella dell'inventario
 
-`Inventario\` accanto a `Polaris.exe` (lo stesso per `polaris-cli.exe`, che sta nella stessa cartella).
-L'inventario è attivo se esiste `Inventario\inventario.json`.
+`Inventario\` accanto a `Polaris.exe`. L'inventario è attivo se esiste `Inventario\inventario.json`.
 
 ```
 Inventario\inventario.json   {"schema":1,"struttura":"Clinica Rossi","creato":"2026-12-14T08:00:00+01:00"}
 Inventario\nomi.json         {"schema":1,"pc":{"<id>":{"nome":"Reception 1","stanza":"Ingresso","utente":"","note":""}}}
-Inventario\PC\<id>.json      {"schema":1,"id":"<id>","chiave":"uuid:…","salvato":"…","polaris":"0.14.0",
+Inventario\PC\<id>.json      {"schema":1,"id":"<id>","chiave":"uuid:…","salvato":"…","polaris":"<versione>",
                               "asset":{…},"scan":{…}}
-Inventario\Vecchi\           PC tolti con «Togli» (il file si sposta qui, non si cancella)
 Inventario\Inventario.xlsx   Excel; quello di prima diventa «Inventario (precedente).xlsx»
 ```
 
@@ -83,9 +87,7 @@ Inventario\Inventario.xlsx   Excel; quello di prima diventa «Inventario (preced
 | `POST /api/inventario` | `{"struttura":"Clinica Rossi"}` | `Stato`; 409 se è già aperto |
 | `POST /api/inventario/salva` | | 202; salva questo PC in sottofondo |
 | `PUT /api/inventario/nomi` | `{"id","nome","stanza","utente","note"}` | `Stato`; 400 con messaggio se non valido |
-| `POST /api/inventario/togli` | `{"id"}` | `Stato` |
-| `POST /api/inventario/excel` | | `{"file":"Inventario.xlsx","cartella":"…"}` |
-| `POST /api/inventario/apri` | | 204; apre la cartella con Esplora file |
+| `POST /api/inventario/excel` | | `{"file":"…\\Inventario\\Inventario.xlsx"}` (percorso completo) |
 
 ```
 Stato = {
@@ -101,26 +103,19 @@ Errori: `{"error": "messaggio in italiano"}` con il codice HTTP, come le altre A
 
 ### Comportamento del server
 
-- A fine scansione (`windows/internal/server/server.go:355`, dopo `s.last = …`), se l'inventario è attivo, parte
-  in sottofondo il salvataggio di questo PC: `asset.Collect`, poi il file del PC con `asset` e la scansione.
-  Mai sotto `s.mu`, mai prima che la scansione sia finita. `corrente.stato` = `in corso` finché non finisce.
+- A fine analisi (`windows/internal/server/server.go:355`, dopo `s.last = …`), se l'inventario è attivo, parte in
+  sottofondo il salvataggio di questo PC: `asset.Collect`, poi il file del PC con `asset` e la scansione. Mai
+  sotto `s.mu`, mai prima che la scansione sia finita. `corrente.stato` = `in corso` finché non finisce.
 - `POST /api/inventario/salva` fa lo stesso a mano (con l'ultima scansione, se c'è).
 - Il nome del file e il percorso li decide il server; ogni `id` ricevuto si cerca tra i file esistenti.
 - `polaris-cli report` non salva mai nell'inventario.
-
-### Riga di comando
-
-`polaris-cli inventario [--struttura "Clinica Rossi"] [--nome "Reception 1"] [--stanza X] [--utente X] [--note X] [--excel]`
-
-- Se l'inventario non c'è: con `--struttura` lo crea, senza dà un errore che spiega come crearlo.
-- Fa la scansione, legge l'`asset`, salva il PC, applica i nomi dati, stampa dove ha salvato.
-- `--excel` crea anche l'Excel e ne stampa il percorso. Serve per i server senza WebView2.
 
 ### Excel
 
 Scritto in Go con `archive/zip` ed `encoding/xml` (pacchetto `windows/internal/xlsx`): celle di testo inline,
 mai formule; prima riga bloccata; filtro automatico; larghezze ragionevoli; testi tagliati a 32.767 caratteri;
-nomi dei fogli di 31 caratteri al massimo; caratteri non ammessi in XML tolti. Fogli:
+nomi dei fogli di 31 caratteri al massimo; caratteri non ammessi in XML tolti. Se Excel tiene aperto il file,
+errore chiaro: chiudi Excel e riprova. Fogli:
 
 - **Postazioni**: Nome postazione, Stanza, Utente, Profili sul PC, Note, Nome computer, Dominio o gruppo di
   lavoro, Descrizione PC, Produttore, Modello, SKU, Numero di serie, UUID, Scheda madre, Seriale scheda madre,
@@ -142,14 +137,13 @@ nomi dei fogli di 31 caratteri al massimo; caratteri non ammessi in XML tolti. F
 - **Barra in basso**, visibile su tutte le pagine quando l'inventario è attivo: «Salvato nell'inventario
   «Clinica Rossi» come [Nome postazione]», campi Stanza, Utente (segnaposto: l'utente rilevato), Note, salvati
   da soli dopo una breve pausa o all'uscita dal campo. Stato con icona e testo: «Salvataggio in corso: non
-  chiudere Polaris», «Salvato: puoi chiudere Polaris», errore con «Riprova». Pulsanti «Salva di nuovo» e «Non
-  inventariare questo PC» (con conferma; usa `togli`).
+  chiudere Polaris», «Salvato: puoi chiudere Polaris», errore con il messaggio. Pulsante «Salva di nuovo».
 - **Pagina «Inventario tecnico»**: senza inventario, campo «Nome della struttura» e «Crea inventario», con una
   riga che spiega che la cartella `Inventario` nasce accanto a Polaris (sulla penna). Con l'inventario: titolo
   con struttura e cartella, tabella dei PC (Nome postazione, Stanza, Utente, Nome computer, Modello, Numero di
-  serie, Salvato il) con modifica dei nomi e «Togli»; pulsanti «Crea Excel» e «Apri cartella».
+  serie, Salvato il) con i nomi modificabili; pulsante «Crea Excel», che poi mostra il percorso del file.
 - Aggiornamento: `GET /api/inventario` ogni 2 secondi mentre `corrente.stato` è `in corso`, e per 30 secondi
-  dopo la fine di una scansione.
+  dopo la fine di un'analisi.
 - Nella demo, senza agente: la pagina spiega che l'inventario funziona solo con Polaris avviato su un PC; la
   barra non c'è.
 - Nessun dato dell'inventario nel `localStorage`. Contrasto WCAG 2.1 AA nei due temi, fuoco visibile, etichette
@@ -157,35 +151,16 @@ nomi dei fogli di 31 caratteri al massimo; caratteri non ammessi in XML tolti. F
 
 ## Compiti
 
-1. **asset** (`windows/internal/asset`): `AssetScript` (PowerShell 5.1, uscita JSON grezza dei dati come lo
-   script `inventario-veloce.ps1`, più attivazione con limite di tempo e programmi di accesso remoto), lettura in
-   `Asset` con `Testo`/`Seriale` in Go, `Collect` su Windows con `winps.Command`. Test su Linux della lettura
-   dell'uscita (fixture JSON, anche con campi mancanti, valori singoli al posto delle liste, segnaposto) e della
-   lunghezza dello script; test solo Windows che esegue `Collect` davvero e controlla nome computer, modello,
-   UUID, almeno un disco e almeno un programma.
-2. **server** (`windows/internal/inventario`, `windows/internal/xlsx`, `windows/internal/server`,
-   `windows/cmd/lanterna`): cartella, nomi, salvataggio atomico, Excel, API, salvataggio a fine scansione,
-   comando `inventario`, collegamento in `main.go`. Test: scrittore xlsx riaperto con `archive/zip`; `id` e
-   percorsi (niente `..`, niente separatori); validazione dei testi; scrittura atomica; API con un `asset.Collect`
-   finto; il salvataggio non tocca `s.last`.
-3. **interfaccia** (`core/src/ui`): `api.ts`, barra, pagina, voce di menu. Prova in Chromium con le API finte.
-4. **integrazione**: unione dei tre, CI su Windows (`polaris-cli inventario --struttura … --excel`, controllo dei
-   file e che `polaris-cli report --json` non contenga `asset`, il seriale o l'UUID; prove delle API con
-   `serve`), testi (`README.md`, `windows/LEGGIMI.txt` in ASCII, guide che dicono che Polaris non legge i
-   seriali: «nel rapporto»), versione 0.14.0 (file elencati in `CLAUDE.md`, note `docs/release/0.14.0.md` con
-   anche processi, avvio automatico e Windows 11, sezione in `docs/VERIFICHE.md`, `docs/PIANO.md:18`).
-
-## Comandi
-
-```
-cd core && npm ci && npm run typecheck && npm test && npm run build
-cd ../windows && go vet ./... && go test -race ./...
-GOOS=windows GOARCH=amd64 go vet ./...   # e arm64, 386
-cd .. && scripts/notices.sh && VERSION=0.14.0 scripts/build-windows.sh
-```
+1. **asset** (`windows/internal/asset`): `AssetScript`, lettura dell'uscita in Go, `Collect` su Windows, test.
+2. **server** (`windows/internal/inventario`, `windows/internal/xlsx`, `windows/internal/server`, collegamento in
+   `windows/cmd/lanterna/main.go`): cartella, nomi, salvataggio atomico, Excel, API, salvataggio a fine analisi,
+   test.
+3. **interfaccia** (`core/src/ui`): `api.ts`, barra, pagina, voce di menu, prova in Chromium con API finte.
+4. **integrazione**: unione dei tre, prova nella CI su Windows con `polaris-cli serve` e le API, controllo che
+   `polaris-cli report --json` non contenga `asset`, il seriale o l'UUID, tutte le prove di `CLAUDE.md`.
 
 ## Sulla penna
 
 Non mettere questa versione in `PortableApps\STARNETPolaris`: il launcher propone di riportarla all'ultima
 pubblicata e, se accetti, cancella la cartella `Inventario`. Usa una cartella a parte, per esempio
-`Polaris-inventario\`. Poi, sul branch della penna, `conserva` del catalogo dovrà comprendere `Inventario`.
+`Polaris-inventario\`.
