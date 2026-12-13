@@ -1,6 +1,6 @@
 # Inventario tecnico con Polaris: progetto
 
-*12 dicembre 2026 · stato: da approvare · versione 2, corretta dopo il controllo dei revisori (§18) · i riferimenti al codice valgono per il commit `20af601`*
+*12 dicembre 2026, aggiornato il 13 · stato: da approvare · versione 3, con l'interfaccia (§7.8); la versione 2 era corretta dopo il controllo dei revisori (§18) · i riferimenti al codice valgono per il commit `20af601`*
 
 ## 1. Perché
 
@@ -129,12 +129,14 @@ Quando nessun inventario è attivo, la pagina elenca anche gli inventari chiusi 
    2. la descrizione del computer (`Win32_OperatingSystem.Description`), se rispetta le regole dei nomi (§8.2);
    3. il nome host.
 5. L'avviso ha due pulsanti:
-   - **«Annulla»** cancella il file appena scritto e sospende il salvataggio finché Polaris resta aperto;
-   - **«Non inventariare questo PC»** (per il portatile del tecnico) cancella il file e segna il PC come escluso in `nomi.json`. Quel PC non si salva più in questo inventario.
+   - **«Annulla»** cancella il file appena scritto e sospende il salvataggio finché Polaris resta aperto. La barra offre allora **«Salva questo PC»**, per tornare indietro;
+   - **«Non inventariare questo PC»** (per il portatile del tecnico) cancella il file e segna il PC come escluso in `nomi.json`. Quel PC non si salva più in questo inventario. Ogni volta che Polaris si apre su un PC escluso, la barra lo dice e offre **«Inventaria di nuovo questo PC»**.
 6. **Rete diversa.** L'inventario ricorda le reti dei PC già salvati: MAC del gateway e dominio. Se un PC ha un gateway mai visto, Polaris salva senza chiedere solo se il PC sta in un dominio già visto. Altrimenti non salva e chiede: «Questo PC sembra di un'altra rete. Salvarlo nell'inventario Clinica San Marco?», con tre pulsanti:
    - **«Salva qui»**: salva, e da quel momento il gateway conta come già visto;
    - **«Non salvare»**;
    - **«Chiudi l'inventario e aprine uno nuovo»**: chiude quello attivo, chiede il nome della nuova struttura e ci salva questo PC.
+
+   La domanda mostra i dati delle due reti: router, dominio o gruppo di lavoro, ultimo PC salvato. Finché non si sceglie, il PC non è salvato.
 
    Serve contro la pennetta rimasta attiva da un cliente all'altro. Nel giro normale non aggiunge clic. Il primo PC dell'inventario e i PC senza gateway si salvano senza chiedere.
 7. Si chiude Polaris. Se si riapre sullo stesso PC, il file si aggiorna (stessa chiave e stesso nome host) e non si duplica.
@@ -149,7 +151,7 @@ Conviene lanciarla da un PC del cliente o dal server. Se parte dal portatile del
 
 ### 7.5 Vista d'insieme
 
-La pagina ha una scheda **«Tutto l'inventario»**. Si apre da qualunque PC, di solito dal portatile a fine giro, e contiene:
+La pagina **«Inventario tecnico»** è la vista d'insieme, senza schede. Si apre da qualunque PC, di solito dal portatile a fine giro, e contiene:
 
 - **la tabella** di PC e dispositivi uniti (§9). Nome postazione, Stanza, Utente e Note si modificano lì e si salvano in `nomi.json`;
 - **gli avvisi**:
@@ -197,6 +199,64 @@ Ci sono due ripieghi:
 - `reg query` delle chiavi Uninstall.
 
 Nell'Excel quel PC compare dalla scansione di rete, con il nome dato nella vista d'insieme. Leggere quei file per riempire la riga è per dopo.
+
+### 7.8 Interfaccia
+
+Il mockup è in `docs/superpowers/specs/2026-12-12-inventario-interfaccia.html`. Si apre in un browser, anche senza rete, e mostra tutti gli stati della pagina e della barra. Usa i colori, i caratteri e i componenti di Polaris, alla misura della finestra: 1320×880 (`windows/internal/gui/gui_windows.go:93`).
+
+**La barra in fondo.**
+
+- Dopo l'analisi compare su ogni pagina una barra fissa in fondo al contenuto. Non copre il menu laterale e resta finché Polaris è aperto. La freccia a destra la riduce a una riga.
+- La barra si legge come una frase: «Salvato nell'inventario Clinica San Marco come Accettazione 1». Il nome è il campo.
+- Durante il salvataggio il campo ha già il fuoco e il nome proposto è selezionato: si scrive e basta. Il nome si salva con Invio o uscendo dal campo. Sotto ci sono Stanza, Utente e Note, facoltativi.
+- Lo stato è scritto a parole: «Non chiudere Polaris» mentre salva, «Puoi chiudere Polaris» alla fine. Il colore lo conferma: rosso per gli errori, ambra per la rete diversa.
+- «Annulla» e «Non inventariare questo PC» stanno nella barra e lì si disfano (§7.3).
+- Nella pagina Inventario tecnico la barra parte ridotta e la riga di questo PC è evidenziata (`tr.mine`).
+
+**La pagina Inventario tecnico.**
+
+- In alto c'è il nome della struttura con una frase di conti, per esempio: «26 PC e 2 server salvati. In rete anche 43 dispositivi, di cui 9 stampanti. Restano 5 avvisi e 30 righe senza nome». «5 avvisi» e «30 righe senza nome» sono link che filtrano la tabella.
+- Accanto ci sono Crea Excel, Apri Excel e Apri cartella. Se l'Excel è più vecchio degli ultimi nomi, una riga lo dice.
+- Una sola tabella: Dispositivo, IP, Nome postazione, Stanza, Utente, Note. Sopra ci sono il filtro di testo e i chip con i conti.
+- L'intestazione della tabella resta ferma. Oggi in Polaris non succede: `th` è sticky dentro `.table-wrap`, che scorre in orizzontale (`core/src/ui/styles.css:481`, `:484`), quindi scorrendo la pagina esce dallo schermo. Qui va risolto.
+- Gli avvisi del §7.5 sono fasce dentro la tabella, con sotto le righe interessate, già modificabili. Quando il problema è risolto la fascia diventa verde («Risolto: …») e i conti scendono.
+- Nomi da tastiera: Invio passa alla riga sotto, Maiusc+Invio a quella sopra, Esc rimette il valore di prima. Una riga di aiuto sopra la tabella lo spiega. All'apertura il fuoco va sulla prima cella senza nome.
+- Il cestino («Elimina questo salvataggio») e «Chiudi l'inventario» chiedono conferma sul pulsante stesso per 4 secondi, come «Azzera» in Infrastruttura (`core/src/ui/infra.tsx:846`, `:882`).
+
+**Il diagramma.**
+
+- Nella pagina c'è un'anteprima: router, switch e le colonne Server, Postazioni e Stampanti con i primi nomi. «Ingrandisci» apre il diagramma intero.
+- Il diagramma intero è una vista piatta, lo stesso disegno del foglio Diagramma dell'Excel: una colonna per gruppo (Rete e server, Postazioni, Stampanti, Telefoni, Altro). I nomi vanno a capo invece di essere tagliati.
+- Si sceglie un dispositivo e una striscia in alto mostra Nome postazione, Stanza, Utente e Note. Il disegno cambia mentre si scrive.
+
+**Errori.**
+
+- Pennetta piena, protetta o staccata: la barra diventa rossa e dice «Non salvato». Una riga spiega la causa e cosa fare. «Riprova» ha il fuoco e il nome scritto resta.
+- Rete diversa (§7.3): la barra diventa ambra e mostra i dati delle due reti.
+- Excel aperto in Excel: avviso rosso sotto «Crea Excel». Il file di prima non cambia.
+
+**Componenti e stile.**
+
+- Di Polaris, senza modifiche: scheda, intestazione con esagono e regole (`infra-intro`), avvisi, campi, chip, pulsanti, tabella, `tr.mine`, avanzamento, HexLoader, toast, `kbd`, conferma `consent`, console della mappa.
+- Nuovi: la barra, il campo nome dentro la frase, le fasce d'avviso, le celle modificabili, il diagramma piatto con la sua striscia di campi.
+- Caratteri: Saira per i titoli e per il nome nella barra, Inter per il resto, JetBrains Mono solo per i dati della macchina (IP, MAC, nomi automatici, UUID).
+- Movimento: solo l'esagono della barra, che a salvataggio finito chiude il tratto e mostra la spunta. Con la riduzione del movimento non si muove niente.
+- Una deroga: il segnaposto dei campi è pieno. All'80%, come in Polaris (`core/src/ui/styles.css:868`), nel tema chiaro arriva a 3,7:1.
+
+**Controlli fatti sul mockup**, in Chromium e nei due temi:
+
+- giro con Tab in 12 stati, con il fuoco sempre visibile;
+- contrasto dei testi di almeno 4,5:1; il più debole è 4,70:1, nel tema chiaro;
+- nessuno scorrimento orizzontale a 960 e a 1320 px;
+- nessuna animazione con la riduzione del movimento.
+
+**Punti aperti**, da decidere costruendo:
+
+- le intestazioni delle tabelle sono in maiuscolo, come in tutto Polaris;
+- il pulsante principale disabilitato si riconosce poco, come in tutto Polaris;
+- scorrendo la tabella, l'anteprima del diagramma esce dalla vista;
+- con molti dispositivi il diagramma intero è molto alto, e a 960 px le ultime colonne vanno sotto;
+- durante un errore della pennetta non si vede quante modifiche aspettano di essere salvate.
 
 ## 8. Dati raccolti per ogni PC
 
@@ -310,7 +370,7 @@ I permessi sono stati controllati sulla documentazione Microsoft (§18).
 
 **Dove si vede.**
 
-- **In Polaris:** un'anteprima nella vista d'insieme che si aggiorna mentre si scrivono i nomi. Può riusare la mappa esistente (`core/src/ui/netmap.tsx`, isometrica) oppure essere una vista piatta: decide il costruttore.
+- **In Polaris:** una vista piatta, lo stesso disegno del foglio Diagramma, con un'anteprima nella vista d'insieme. Si aggiorna mentre si scrivono i nomi (§7.8). La mappa isometrica esistente (`core/src/ui/netmap.tsx`) resta nella pagina Rete locale.
 - **Nell'Excel:** lo stesso disegno nel foglio Diagramma, con forme che portano nome e IP, connettori dritti e colori per tipo.
 
 **Limite della prima versione.** I dispositivi della rete locale sono appesi alla barra della rete (`topology.ts:646-649`). Le porte vere degli switch (LLDP, CDP, SNMP) vengono dopo.
@@ -392,7 +452,7 @@ In più servono:
   - la scrittura atomica;
   - il controllo dei percorsi, compresi chiudi e riapri.
 - **Test del motore:** unione, compresi i casi della stessa chiave con nomi diversi e dello stesso nome con chiavi diverse; unione normale e da amministratore; righe dei fogli; avvisi; diagramma con i nomi. Il bundle passa `engine.test.ts:328-336`.
-- **Interfaccia:** in Chromium, che è lo stesso motore di WebView2, con dati di prova.
+- **Interfaccia:** in Chromium, che è lo stesso motore di WebView2, con dati di prova. Si ripetono i controlli fatti sul mockup (§7.8): Tab e fuoco visibile, contrasto, 960 px, riduzione del movimento.
 - **Windows reale:**
   - la CI gira su `windows-latest` (`ci.yml:60`), oggi Windows Server 2025 (`docs/VERIFICHE.md:153`, `:374`). Lì salva un PC con `polaris-cli inventario`, crea l'Excel e controlla che `scan.json` non abbia la sezione `asset`;
   - prova a mano su un PC Windows 10 o 11 con un utente **non amministratore**, per i dati da provare: seriali dei dischi e `WmiMonitorID`;
@@ -421,13 +481,19 @@ In più servono:
 18. Il nome dato dal tecnico conta anche per il tipo del dispositivo nel diagramma.
 19. Dell'attivazione si salva solo lo stato; la riga di Windows si riconosce dal nome.
 20. Ruoli del server da `Win32_ServerFeature`; se non risponde, il dato resta vuoto.
+21. L'avviso di salvataggio è una barra in fondo a ogni pagina, scritta come una frase in cui il nome è il campo, con lo stato a parole (§7.8).
+22. La vista d'insieme è la pagina stessa, senza schede: gli avvisi sono fasce dentro la tabella, i conti filtrano, i nomi si scrivono da tastiera.
+23. Il diagramma in Polaris è una vista piatta, uguale al foglio Diagramma; nella pagina c'è un'anteprima ridotta.
+24. Dalla barra si torna indietro: «Salva questo PC» dopo «Annulla», «Inventaria di nuovo questo PC» dopo l'esclusione.
+25. Il segnaposto dei campi della pagina è pieno, per il contrasto nel tema chiaro. Nel resto di Polaris resta com'è.
+26. Nel menu una linea separa «Inventario tecnico» dalle aree di analisi. Si può togliere senza danno.
 
 ## 17. Cosa resta al costruttore
 
 - Il formato preciso dei file JSON e degli endpoint, compreso il salvataggio normale e da amministratore (un file o due).
-- I componenti React e la disposizione della pagina, nello stile esistente.
+- I componenti React, seguendo §7.8 e il mockup.
+- I punti aperti dell'interfaccia (§7.8).
 - Dove nasce l'XML del disegno: nel motore o in Go.
-- L'anteprima del diagramma: mappa esistente o vista piatta.
 - Come dare l'insieme a `buildNetworkMap`: `Scan` composto o ingresso nuovo.
 - L'ordine dei lavori e la suddivisione in passi.
 
