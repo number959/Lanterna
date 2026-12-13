@@ -1,0 +1,66 @@
+name: Inventario veloce
+
+# Prova lo script della penna scripts/inventario-veloce su un Windows vero.
+on:
+  push:
+    paths:
+      - 'scripts/inventario-veloce/**'
+      - '.github/workflows/inventario-veloce.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Script inventario-veloce su Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Due salvataggi con Windows PowerShell 5.1
+        run: |
+          $ps1 = 'scripts\inventario-veloce\inventario-veloce.ps1'
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ps1 -Postazione 'Prova CI' -Stanza 'Sala server' -Note 'prima'
+          if ($LASTEXITCODE -ne 0) { throw "uscita $LASTEXITCODE" }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ps1 -Postazione 'Reception 1' -Stanza 'Ingresso' -Note 'seconda'
+          if ($LASTEXITCODE -ne 0) { throw "uscita $LASTEXITCODE" }
+
+      - name: Controllo di inventario.csv e programmi.csv
+        run: |
+          $csv = 'scripts\inventario-veloce\inventario.csv'
+          $prog = 'scripts\inventario-veloce\programmi.csv'
+          $byte = [IO.File]::ReadAllBytes($csv)
+          if ($byte[0] -ne 0xEF -or $byte[1] -ne 0xBB -or $byte[2] -ne 0xBF) { throw 'manca il BOM UTF-8 che serve a Excel' }
+          if ([IO.File]::ReadAllText($csv).IndexOf([char]0xFEFF) -ge 0) { throw 'BOM ripetuto dentro il file' }
+          $righe = @(Import-Csv $csv -Delimiter ';')
+          $righe | Format-List | Out-String -Width 250 | Write-Host
+          if ($righe.Count -ne 2) { throw "righe: $($righe.Count), attese 2" }
+          $colonne = @($righe[0].PSObject.Properties.Name)
+          if ($colonne.Count -ne 34) { throw "colonne: $($colonne.Count), attese 34" }
+          $piene = 'Data', 'Postazione', 'Stanza', 'Utente', 'Nome computer', 'Dominio o gruppo', 'Produttore',
+            'Modello', 'UUID', 'BIOS', 'Processore', 'RAM GB', 'Dischi', 'Sistema operativo', 'IP', 'MAC',
+            'DHCP o statico', 'Gateway', 'Cavo o Wi-Fi'
+          foreach ($c in $piene) { if (-not $righe[0].$c) { throw "colonna vuota: $c" } }
+          if ($righe[0].Postazione -ne 'Prova CI' -or $righe[1].Postazione -ne 'Reception 1') { throw 'postazioni sbagliate' }
+          if ($righe[0].'Nome computer' -ne $env:COMPUTERNAME) { throw 'nome computer sbagliato' }
+          if ([int]$righe[0].'RAM GB' -lt 1) { throw 'RAM a zero' }
+          $n = [int]$righe[0].Programmi
+          if ($n -lt 1) { throw 'nessun programma' }
+          $programmi = @(Import-Csv $prog -Delimiter ';')
+          if ($programmi.Count -ne 2 * $n) { throw "programmi.csv: $($programmi.Count) righe, attese $(2 * $n)" }
+          $programmi | Select-Object -First 5 | Format-Table -AutoSize | Out-String -Width 250 | Write-Host
+
+      - name: Avvio dal file .cmd con le risposte da tastiera
+        timeout-minutes: 3
+        continue-on-error: true
+        run: |
+          Set-Content -Path risposte.txt -Value 'Prova CMD', 'Stanza CMD', '', '' -Encoding ascii
+          cmd /c "scripts\inventario-veloce\inventario-veloce.cmd < risposte.txt"
+          $righe = @(Import-Csv 'scripts\inventario-veloce\inventario.csv' -Delimiter ';')
+          if ($righe.Count -ne 3 -or $righe[2].Postazione -ne 'Prova CMD' -or $righe[2].Note) { throw 'riga del .cmd sbagliata o mancante' }
+          Write-Host 'Riga del .cmd salvata.'
