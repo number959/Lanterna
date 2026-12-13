@@ -1,0 +1,3 @@
+Marchio STARNET preso dal software STARNET Polaris (componente brand-mark):
+su fondo chiaro #022d62 + #00b9fe (markc-*.png), su fondo scuro tutto bianco (mark-*.png).
+label-*.png: etichetta STARNET come .brand-product di Polaris (Saira 700 largo, spaziatura 0,34 em).

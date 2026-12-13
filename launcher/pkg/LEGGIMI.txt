@@ -1,0 +1,128 @@
+﻿STARNET Launcher - guida rapida
+===============================
+
+Il launcher raccoglie in un'unica finestra i programmi portatili della penna,
+con una scheda in italiano per ognuno (cosa fa, a cosa serve, cosa sapere).
+In cima c'è STARNET Polaris, la diagnostica di PC e rete. Il launcher mostra
+anche i sistemi avviabili con Ventoy (come SalvaDati) e le copie fatte con
+SalvaDati.
+
+
+COSA C'È SULLA PENNA
+--------------------
+STARNET.exe               il launcher: aprilo con un doppio clic
+STARNET\                  interfaccia, catalogo dei programmi e 7-Zip (non spostare)
+PortableApps\             i programmi portatili (li installa il launcher)
+PortableApps\STARNETPolaris\
+                          STARNET Polaris (lo installa il launcher)
+SalvaDati.iso             il sistema avviabile che copia i dati di un PC
+SalvaDati_<PC>_<data>\    le copie fatte con SalvaDati
+LEGGIMI.txt               questa guida
+
+
+PREPARARE LA PENNA (una volta sola)
+-----------------------------------
+1. Installa Ventoy sulla penna con Ventoy2Disk.exe (www.ventoy.net).
+   Attenzione: l'installazione di Ventoy cancella tutto il contenuto della penna.
+2. Prima di estrarre lo zip del launcher: tasto destro sullo zip, Proprietà,
+   spunta "Sblocca" e premi OK. Così Windows non bloccherà STARNET.exe.
+3. Copia nella cartella principale della penna STARNET.exe, la cartella STARNET
+   e questo file LEGGIMI.txt.
+4. Copia nella penna SalvaDati.iso e le altre immagini ISO che ti servono.
+5. Apri STARNET.exe e premi "Installa i programmi": installa i 30 programmi
+   consigliati e STARNET Polaris. Servono una connessione a internet e circa
+   2 GB liberi; di solito bastano pochi minuti.
+
+
+USARE IL LAUNCHER
+-----------------
+- Clic su un programma: si apre la sua scheda con "Avvia".
+- Il pulsante tondo che compare passando sopra un programma lo avvia subito.
+- Lo scudo arancione sull'icona indica che il programma chiede i permessi di
+  amministratore: Windows mostrerà la richiesta di conferma.
+- Cerca (tasto /): puoi scrivere il nome o cosa devi fare, ad esempio
+  "temperatura", "password", "disco", "rete", "PDF".
+- La finestra del launcher si chiude come una normale finestra; STARNET.exe si
+  chiude da solo pochi secondi dopo.
+
+
+STARNET POLARIS
+---------------
+Polaris è in cima alla pagina dei programmi: "Avvia" lo apre, "Avvia come
+amministratore" gli fa leggere anche SMART, NVMe, temperatura e usura dei
+dischi e le schermate blu (Windows chiede il permesso).
+- Il launcher lo scarica dalle release ufficiali su GitHub
+  (github.com/number959/Lanterna) e lo installa solo se il pacchetto
+  corrisponde all'impronta SHA-256 pubblicata con la versione.
+- "Controlla gli aggiornamenti" vede anche le nuove versioni di Polaris; con
+  "Installa" la penna passa all'ultima versione pubblicata.
+- Il kit per i PC senza Internet che Polaris prepara (Computer > Cassetta
+  degli attrezzi > Kit per i PC senza Internet) finisce nella cartella
+  PortableApps\STARNETPolaris\strumenti-scaricati e resta anche dopo gli
+  aggiornamenti. Se il kit contiene Memtest86+ (memtest.iso) e vuoi avviarlo
+  con Ventoy, copialo nella cartella ISO della penna: dentro PortableApps
+  Ventoy non cerca i sistemi avviabili.
+- Polaris richiede Windows 10 o 11 a 64 bit. Le sue impostazioni restano sul
+  PC usato, in %LOCALAPPDATA%\STARNET Polaris.
+- Se Polaris è aperto non può essere aggiornato: chiudilo e riprova.
+
+
+INSTALLARE E AGGIORNARE I PROGRAMMI
+-----------------------------------
+Sezione "Installa e aggiorna":
+- "Controlla gli aggiornamenti" confronta le versioni sulla penna con quelle
+  pubblicate su PortableApps.com (per Polaris, su GitHub).
+- "Installa" scarica i programmi selezionati, controlla che ognuno corrisponda
+  all'impronta SHA-256 pubblicata e lo installa in PortableApps.
+- Se il sito non risponde, il controllo segna "Non verificato" e la versione
+  sulla penna resta com'è.
+- Le impostazioni dei programmi (cartella Data) restano anche dopo un
+  aggiornamento. Se qualcosa va storto, la versione precedente viene rimessa
+  a posto da sola.
+- Se un programma è aperto non può essere aggiornato: chiudilo e riprova.
+Puoi aggiungere altri programmi di PortableApps.com nella cartella
+PortableApps: il launcher li mostra in "Altri programmi".
+
+
+AVVIARE UN PC DALLA PENNA (per esempio con SalvaDati)
+-----------------------------------------------------
+1. Collega la penna al PC spento, meglio su una porta USB del PC e non su un hub.
+2. Accendi e premi più volte il tasto del menu di avvio:
+   Dell F12, HP F9, Lenovo F12, Asus F8 o Esc, Acer F12, MSI F11,
+   Fujitsu F12, Gigabyte F12.
+3. Scegli la penna (se compare due volte, la voce con UEFI).
+4. Nel menu di Ventoy scegli SalvaDati.iso.
+Le copie finiscono nella penna, nella cartella SalvaDati_<nome PC>_<data>,
+e il launcher le elenca in "Copie SalvaDati".
+
+Se il PC non avvia la penna per un errore di Secure Boot: entra nel BIOS e
+disattiva Secure Boot per il tempo dell'intervento, poi riattivalo.
+Se il disco del PC è cifrato con BitLocker, prima di cambiare il BIOS sospendi
+BitLocker oppure tieni pronta la chiave di ripristino: Windows potrebbe
+chiederla al riavvio.
+
+
+SE QUALCOSA NON VA
+------------------
+- "PC protetto da Windows": STARNET.exe arriva da internet. Premi "Ulteriori
+  informazioni" e poi "Esegui comunque", oppure sblocca lo zip (punto 2 sopra)
+  e ricopia i file.
+- Il launcher richiede Windows 10 o 11 con Microsoft Edge (o Google Chrome).
+  .NET Framework 4.8 è già incluso in Windows 10 e 11.
+- Se l'antivirus aziendale blocca STARNET.exe, aggiungilo alle eccezioni:
+  il launcher apre una porta solo sul PC stesso (127.0.0.1) e non è
+  raggiungibile dalla rete.
+- La finestra del launcher usa un profilo di Edge separato, nella cartella
+  %LOCALAPPDATA%\StarnetLauncher del PC: si può cancellare quando vuoi.
+- Il registro delle operazioni è in STARNET\dati\launcher.log.
+
+
+LICENZE
+-------
+I programmi vengono scaricati da PortableApps.com e mantengono le loro
+licenze; quelli scelti sono gratuiti anche per uso aziendale. STARNET Polaris
+è software STARNET; le licenze dei programmi che include sono nel file
+THIRD_PARTY_NOTICES.md della sua cartella. Nella scheda di
+ogni programma trovi la licenza e il collegamento alla pagina originale.
+Caratteri Inter e Saira: SIL Open Font License 1.1 (STARNET\ui\fonts).
+7-Zip di Igor Pavlov: GNU LGPL (STARNET\strumenti\7-Zip\License.txt).

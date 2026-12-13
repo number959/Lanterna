@@ -1,0 +1,84 @@
+# Tema del menu di avvio SalvaDati - marchio e colori STARNET come nel software Polaris
+desktop-image: "../splash.png"
+desktop-image-scale-method: "stretch"
+desktop-color: "#020a18"
+title-text: ""
+message-font: "Inter SD Regular 18"
+message-color: "#eaf3ff"
+terminal-font: "Inter SD Regular 18"
+
++ image {
+    top = 5%
+    left = 50%-64
+    width = 128
+    height = 128
+    file = "logo.png"
+}
++ label {
+    top = 5%+134
+    left = 0
+    width = 100%
+    height = 58
+    text = "SalvaDati"
+    align = "center"
+    color = "#eaf3ff"
+    font = "Saira SD Bold 46"
+}
++ label {
+    top = 5%+196
+    left = 0
+    width = 100%
+    height = 34
+    text = "Copia delle cartelle utente di Windows su un disco esterno"
+    align = "center"
+    color = "#a8bedb"
+    font = "Inter SD Regular 26"
+}
++ boot_menu {
+    left = 20%
+    width = 60%
+    top = 5%+254
+    height = 38%
+    item_font = "Inter SD Regular 26"
+    selected_item_font = "Inter SD Bold 26"
+    item_color = "#a8bedb"
+    selected_item_color = "#ffffff"
+    item_height = 40
+    item_padding = 14
+    item_spacing = 8
+    icon_width = 0
+    icon_height = 0
+    item_icon_space = 0
+    selected_item_pixmap_style = "select_*.png"
+    scrollbar = false
+}
++ progress_bar {
+    id = "__timeout__"
+    left = 20%
+    width = 60%
+    top = 83%
+    height = 28
+    font = "Inter SD Regular 18"
+    text_color = "#eaf3ff"
+    fg_color = "#0a6fc2"
+    bg_color = "#081b37"
+    border_color = "#1e3859"
+    text = "Avvio automatico tra %d s"
+}
++ image {
+    top = 100%-92
+    left = 50%-111
+    width = 222
+    height = 24
+    file = "label.png"
+}
++ label {
+    top = 100%-46
+    left = 0
+    width = 100%
+    height = 24
+    text = "Frecce per scegliere, Invio per avviare. Se lo schermo resta nero usa 'Avvio alternativo'."
+    align = "center"
+    color = "#8aa3c4"
+    font = "Inter SD Regular 18"
+}

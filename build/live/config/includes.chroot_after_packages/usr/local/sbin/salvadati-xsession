@@ -1,0 +1,17 @@
+#!/bin/sh
+# Sessione X: window manager "kiosk" + app SalvaDati (riavviata se si chiude per errore)
+xset s off s noblank -dpms 2>/dev/null
+xsetroot -solid "#1f2a44" -cursor_name left_ptr 2>/dev/null
+setxkbmap it 2>/dev/null
+xrdb -merge /root/.Xresources 2>/dev/null
+matchbox-window-manager -use_titlebar no -use_cursor yes &
+WM=$!
+sleep 0.5
+while true; do
+    python3 -X utf8 /opt/salvadati/salvadati.py >>/var/log/salvadati.log 2>&1
+    rc=$?
+    [ "$rc" -eq 0 ] && break
+    xterm -geometry 100x30 -T "SalvaDati - errore" -e /bin/sh -c \
+      "echo 'SalvaDati si e chiuso in modo inatteso (codice $rc).'; echo; tail -n 40 /var/log/salvadati.log; echo; echo 'Premi Invio per riavviare SalvaDati.'; read x"
+done
+kill $WM 2>/dev/null

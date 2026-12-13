@@ -1,0 +1,38 @@
+#!/bin/sh
+set -e
+lb config noauto \
+  --mode debian \
+  --distribution trixie \
+  --architecture amd64 \
+  --archive-areas "main contrib non-free-firmware" \
+  --binary-images iso-hybrid \
+  --bootloaders "grub-efi grub-pc" \
+  --uefi-secure-boot enable \
+  --debian-installer none \
+  --apt-recommends false \
+  --apt-indices false \
+  --memtest none \
+  --firmware-binary false \
+  --firmware-chroot false \
+  --initsystem systemd \
+  --linux-flavours amd64 \
+  --iso-application "SalvaDati" \
+  --iso-publisher "SalvaDati" \
+  --iso-preparer "live-build" \
+  --iso-volume "SALVADATI" \
+  --image-name "SalvaDati" \
+  --checksums sha256 \
+  --chroot-squashfs-compression-type xz \
+  --security true \
+  --updates true \
+  --utc-time false \
+  --zsync false \
+  --win32-loader false \
+  --mirror-bootstrap http://deb.debian.org/debian/ \
+  --mirror-chroot http://deb.debian.org/debian/ \
+  --mirror-binary http://deb.debian.org/debian/ \
+  --mirror-chroot-security http://security.debian.org/debian-security/ \
+  --mirror-binary-security http://security.debian.org/debian-security/ \
+  --bootappend-live "boot=live noeject noprompt quiet loglevel=3 nvme_core.default_ps_max_latency_us=0 usbcore.autosuspend=-1" \
+  --bootappend-live-failsafe "none" \
+  "${@}"

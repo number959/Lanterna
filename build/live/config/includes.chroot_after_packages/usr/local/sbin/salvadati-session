@@ -1,0 +1,37 @@
+#!/bin/bash
+# Sessione di avvio di SalvaDati (tty1, utente root).
+# Avvia l'interfaccia grafica; se X non parte o viene chiusa, mostra un menu testuale.
+export LANG=it_IT.UTF-8
+TESTO=0
+grep -qw "salvadati.testo" /proc/cmdline && TESTO=1
+while true; do
+    clear
+    if [ "$TESTO" = 0 ]; then
+        echo "Avvio di SalvaDati in corso..."
+        startx /usr/local/sbin/salvadati-xsession -- :0 vt1 -keeptty -nolisten tcp \
+            >/var/log/salvadati-startx.log 2>&1
+        clear
+    fi
+    TESTO=0
+    echo "=============================================================="
+    echo "  SalvaDati - modalita' testo"
+    echo "=============================================================="
+    echo
+    if grep -q "(EE)" /var/log/Xorg.0.log 2>/dev/null; then
+        echo "  L'interfaccia grafica non si e' avviata correttamente."
+        echo "  Suggerimento: riavvia e scegli 'Avvio alternativo' nel menu iniziale."
+        echo
+    fi
+    echo "  1) Riavvia l'interfaccia grafica"
+    echo "  2) Apri una shell (tecnico) - comando: salvadati-cli rileva"
+    echo "  3) Riavvia il PC"
+    echo "  4) Spegni il PC"
+    echo
+    read -r -p "  Scelta [1]: " scelta
+    case "$scelta" in
+        2) echo "Digita 'exit' per tornare al menu."; SALVADATI_NOSTART=1 bash --login ;;
+        3) sync; systemctl reboot; sleep 30 ;;
+        4) sync; systemctl poweroff; sleep 30 ;;
+        *) ;;
+    esac
+done

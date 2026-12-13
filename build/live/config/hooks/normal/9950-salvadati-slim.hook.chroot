@@ -1,0 +1,48 @@
+#!/bin/sh
+# Riduzione delle dimensioni dell'immagine live (nessuna funzione persa per SalvaDati)
+set -e
+echo "I: SalvaDati - riduzione dimensioni"
+KVER=$(ls /usr/lib/modules | head -n1)
+M=/usr/lib/modules/$KVER/kernel
+
+# 1) Moduli del kernel inutili per copiare dati da dischi (audio, wifi, bluetooth, TV/webcam, ecc.)
+for d in sound drivers/media drivers/net/wireless drivers/net/wwan drivers/net/can drivers/net/hamradio \
+         drivers/bluetooth net/bluetooth net/mac80211 net/wireless net/nfc net/can drivers/nfc \
+         drivers/infiniband drivers/isdn drivers/iio drivers/comedi drivers/staging drivers/mtd \
+         drivers/net/ethernet/mellanox drivers/net/ethernet/chelsio drivers/net/ethernet/qlogic \
+         drivers/net/ethernet/sfc drivers/net/ethernet/cavium \
+         drivers/gpu/drm/amd drivers/gpu/drm/radeon drivers/gpu/drm/nouveau drivers/gpu/drm/xe \
+         drivers/gpu/drm/vmwgfx drivers/gpu/drm/gma500 \
+         drivers/input/joystick drivers/input/tablet drivers/hwmon drivers/w1 drivers/fpga; do
+    if [ -e "$M/$d" ]; then rm -rf "$M/$d"; fi
+done
+# (i915 resta: utile nell'"Avvio alternativo" sui PC Intel, che non richiede firmware)
+depmod -a "$KVER"
+
+# 2) Mesa/LLVM: l'interfaccia usa X senza accelerazione 3D (glx/glamor disabilitati)
+rm -f /usr/lib/x86_64-linux-gnu/libLLVM*.so* /usr/lib/x86_64-linux-gnu/libgallium-*.so \
+      /usr/lib/x86_64-linux-gnu/libz3.so* /usr/lib/x86_64-linux-gnu/libLLVM-*.so*
+rm -rf /usr/lib/x86_64-linux-gnu/dri /usr/lib/x86_64-linux-gnu/gbm/dri_gbm.so
+
+# 3) Ruby: dislocker (sblocco BitLocker) usa solo la libreria condivisa, non la libreria standard
+rm -rf /usr/lib/ruby /usr/bin/ruby3.3 /usr/bin/gem3.3 /usr/bin/erb3.3 /usr/bin/irb3.3 /usr/bin/rdoc3.3 \
+       /usr/bin/ri3.3 /usr/bin/bundle3.3 /usr/bin/bundler3.3 /usr/bin/racc3.3 /usr/bin/rake3.3
+
+# 4) Documentazione, manuali e traduzioni non italiane (resta il copyright dei pacchetti)
+find /usr/share/doc -mindepth 1 ! -name copyright ! -type d -delete 2>/dev/null || true
+find /usr/share/doc -mindepth 1 -type d -empty -delete 2>/dev/null || true
+rm -rf /usr/share/man/* /usr/share/info/* /usr/share/lintian /usr/share/linda
+find /usr/share/locale -mindepth 1 -maxdepth 1 ! -name it ! -name locale.alias -exec rm -rf {} + 2>/dev/null || true
+# definizioni sorgente delle localizzazioni: servono solo a locale-gen (gia' eseguito)
+rm -rf /usr/share/i18n/locales /usr/share/i18n/charmaps
+# font della console: resta solo il set latino
+find /usr/share/consolefonts -type f ! -name 'Lat15-*' ! -name 'Uni2-*' -delete 2>/dev/null || true
+
+# 5) Cache di apt
+apt-get clean
+rm -f /var/cache/apt/*.bin
+rm -rf /var/lib/apt/lists/*
+
+# 6) Initramfs coerente con i moduli rimasti
+update-initramfs -u -k "$KVER"
+echo "I: riduzione completata"

@@ -1,0 +1,52 @@
+# --- base ---
+linux-image-amd64
+live-boot
+live-boot-initramfs-tools
+busybox
+systemd-sysv
+udev
+kmod
+dbus
+locales
+console-setup
+keyboard-configuration
+kbd
+tzdata
+# --- grafica minima ---
+xserver-xorg-core
+xserver-xorg-input-libinput
+xserver-xorg-video-fbdev
+xserver-xorg-video-vesa
+xinit
+x11-xserver-utils
+x11-xkb-utils
+xkb-data
+matchbox-window-manager
+fonts-dejavu-core
+xterm
+# --- app ---
+python3
+python3-tk
+python3-hivex
+# --- dischi e filesystem ---
+util-linux
+fdisk
+gdisk
+parted
+ntfs-3g
+exfatprogs
+dosfstools
+e2fsprogs
+cryptsetup-bin
+dislocker
+smartmontools
+# --- strumenti per il tecnico ---
+mc
+rsync
+less
+nano
+psmisc
+lsof
+pciutils
+usbutils
+dmsetup

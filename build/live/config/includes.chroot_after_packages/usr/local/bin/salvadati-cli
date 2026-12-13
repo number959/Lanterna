@@ -1,0 +1,3 @@
+#!/bin/sh
+# SalvaDati da terminale (diagnostica): salvadati-cli rileva | analizza | sblocca | copia
+exec python3 -X utf8 /opt/salvadati/sd_cli.py "$@"

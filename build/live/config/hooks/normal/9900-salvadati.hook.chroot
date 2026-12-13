@@ -1,0 +1,46 @@
+#!/bin/sh
+set -e
+echo "I: configurazione SalvaDati"
+
+# live-config non serve (e reimposterebbe UTC, inglese e un utente "user" inesistente):
+# la configurazione e' fissa nell'immagine. live-boot resta.
+dpkg --purge live-config-systemd live-config >/dev/null 2>&1 || true
+
+# Lingua, tastiera e fuso orario italiani
+sed -i 's/^# *\(it_IT.UTF-8 UTF-8\)/\1/' /etc/locale.gen
+grep -q '^it_IT.UTF-8 UTF-8' /etc/locale.gen || echo 'it_IT.UTF-8 UTF-8' >> /etc/locale.gen
+locale-gen
+update-locale LANG=it_IT.UTF-8 LANGUAGE=it_IT:it
+ln -sf /usr/share/zoneinfo/Europe/Rome /etc/localtime
+echo "Europe/Rome" > /etc/timezone
+# I PC Windows tengono l'orologio hardware in ora locale (mai scritto da questo sistema)
+printf '0.0 0 0.0\n0\nLOCAL\n' > /etc/adjtime
+
+# Mai sospensione/ibernazione; niente servizi inutili in un sistema di recupero offline
+systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+for u in systemd-timesyncd.service apt-daily.timer apt-daily-upgrade.timer man-db.timer \
+         e2scrub_all.timer e2scrub_reap.service fstrim.timer smartmontools.service smartd.service \
+         systemd-networkd-wait-online.service; do
+    systemctl mask "$u" >/dev/null 2>&1 || true
+done
+
+# Permessi degli script
+chmod 0755 /usr/local/sbin/salvadati-session /usr/local/sbin/salvadati-xsession
+[ -d /opt/salvadati ] && chmod -R a+rX /opt/salvadati
+# Caratteri di STARNET Polaris (Saira, Inter: SIL Open Font License) usati dall'interfaccia
+[ -d /usr/local/share/fonts/salvadati ] && chmod -R a+rX /usr/local/share/fonts/salvadati
+fc-cache -f >/dev/null 2>&1 || true
+chmod 0700 /root
+
+# Banner console
+cat > /etc/issue <<'EOT'
+SalvaDati - sistema live per la copia dei dati utente (\l)
+
+EOT
+: > /etc/motd
+
+# Openbox: tema scuro di default
+if [ -f /etc/xdg/openbox/rc.xml ]; then
+    sed -i 's#<name>Clearlooks</name>#<name>Onyx</name>#' /etc/xdg/openbox/rc.xml || true
+fi
+echo "I: configurazione SalvaDati completata"

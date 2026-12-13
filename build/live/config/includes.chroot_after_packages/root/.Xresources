@@ -1,0 +1,5 @@
+XTerm*faceName: DejaVu Sans Mono
+XTerm*faceSize: 11
+XTerm*background: #101418
+XTerm*foreground: #e6e6e6
+XTerm*selectToClipboard: true
