@@ -2,6 +2,7 @@ import {
   Activity,
   BookOpen,
   Building2,
+  ClipboardList,
   FileJson,
   FileText,
   Globe,
@@ -38,6 +39,7 @@ import { GuideLinkContext, Segmented, ToastProvider, useToast } from './componen
 import { setFxPref, useFx } from './fx';
 import { useLocalState } from './hooks';
 import { InfraView } from './infra';
+import { InventarioBarra, InventarioView, useInventario } from './inventario';
 import { PcView } from './pc';
 import { useMonitor } from './monitor';
 import { installAudioUnlock, play, useSound } from './sound';
@@ -80,9 +82,10 @@ const NAV: { id: View; label: string; short: string; icon: LucideIcon; match?: (
   { id: 'plan', label: "Piano d'azione", short: 'Piano', icon: ListChecks },
   { id: 'monitor', label: 'Monitor', short: 'Monitor', icon: Activity },
   { id: 'guide', label: 'Guida', short: 'Guida', icon: BookOpen },
+  { id: 'inventario', label: 'Inventario tecnico', short: 'Inventario', icon: ClipboardList },
 ];
-/** Tasto della sezione: 1-9, poi 0 per la decima. */
-const keyOf = (i: number) => (i < 9 ? String(i + 1) : '0');
+/** Tasto della sezione: 1-9, poi 0 per la decima; dall'undicesima nessuno. */
+const keyOf = (i: number) => (i < 9 ? String(i + 1) : i === 9 ? '0' : undefined);
 
 const RANK: Record<Severity, number> = { unknown: 0, ok: 1, info: 2, warn: 3, crit: 4 };
 
@@ -225,6 +228,7 @@ function Shell() {
   const focusRef = useRef<string | undefined>(undefined);
   const { scrollY } = useScroll();
   const barOpacity = useTransform(scrollY, [0, 48], [0, 1]);
+  const inv = useInventario(!!agent);
 
   // La schermata "collegamento all'agente" compare solo se la risposta tarda:
   // senza agente (demo) l'interfaccia parte subito senza lampi.
@@ -259,6 +263,8 @@ function Shell() {
       setView('overview');
       setFocus(undefined);
       toast('Analisi completata', 'ok', 'complete');
+      // A fine analisi l'agente salva questo PC nell'inventario, se è attivo.
+      inv.segui();
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setError(msg);
@@ -266,7 +272,7 @@ function Shell() {
     } finally {
       setBusy(false);
     }
-  }, [toast, show]);
+  }, [toast, show, inv]);
 
   useEffect(() => {
     (async () => {
@@ -596,7 +602,7 @@ function Shell() {
                   className={`nav-item${n.id === 'guide' ? ' nav-guide' : ''}`}
                   aria-current={on ? 'page' : undefined}
                   onClick={() => go(n.id)}
-                  title={`${n.label} (tasto ${keyOf(i)})`}
+                  title={keyOf(i) ? `${n.label} (tasto ${keyOf(i)})` : n.label}
                 >
                   {on && <m.span layoutId="nav-pill" className="nav-pill" transition={spring.snappy} />}
                   {/* L'icona della sezione scelta si ridisegna (la chiave la rimonta). */}
@@ -816,9 +822,11 @@ function Shell() {
                 {view === 'plan' && <PlanView {...props} />}
                 {view === 'monitor' && <MonitorView {...props} />}
                 {view === 'guide' && <GuideView {...props} />}
+                {view === 'inventario' && <InventarioView inv={inv} agente={!!agent} />}
               </m.div>
             ) : null}
           </AnimatePresence>
+          {agent && <InventarioBarra inv={inv} />}
         </main>
       </div>
       <AnimatePresence>

@@ -678,6 +678,64 @@ export const removeTool = (tool: string) => postJson<{ removed: boolean }>('api/
 /** Apre uno strumento di Windows, un programma (la copia inclusa in Polaris o quella installata: app) o il suo sito ufficiale (site). */
 export const openTool = (tool: string, target: 'app' | 'site') => postJson<{ opened: boolean }>('api/open', { tool, target });
 
+// ---- Inventario tecnico: la cartella Inventario accanto a Polaris.exe.
+
+/** Un PC salvato nell'inventario, con i nomi dati dal tecnico. */
+export interface PcInventario {
+  id: string;
+  nome: string;
+  stanza: string;
+  /** Vuoto: vale l'utente rilevato. */
+  utente: string;
+  utenteRilevato: string;
+  note: string;
+  nomeComputer: string;
+  produttore: string;
+  modello: string;
+  seriale: string;
+  salvato: string;
+  /** È il PC su cui gira Polaris. */
+  corrente: boolean;
+}
+
+/** Stato dell'inventario: attivo se accanto a Polaris.exe esiste Inventario\inventario.json. */
+export interface StatoInventario {
+  attivo: boolean;
+  struttura: string;
+  creato: string;
+  cartella: string;
+  /** Per esempio la cartella non scrivibile. */
+  errore: string;
+  /** Salvataggio di questo PC. */
+  corrente: { stato: 'assente' | 'in corso' | 'salvato' | 'errore'; errore: string; id: string; salvato: string };
+  pc: PcInventario[];
+}
+
+export async function inventarioStato(): Promise<StatoInventario> {
+  const r = await fetch('api/inventario', { cache: 'no-store' });
+  if (!r.ok) throw await errorOf(r);
+  return (await r.json()) as StatoInventario;
+}
+
+/** Crea la cartella Inventario con il nome della struttura; 409 se è già aperto. */
+export const creaInventario = (struttura: string) => postJson<StatoInventario>('api/inventario', { struttura });
+
+/** Salva di nuovo questo PC: l'agente risponde subito (202) e salva in sottofondo. */
+export async function salvaPC(): Promise<void> {
+  const r = await fetch('api/inventario/salva', { method: 'POST', cache: 'no-store' });
+  if (!r.ok) throw await errorOf(r);
+}
+
+/** Nome postazione, stanza, utente e note di un PC; 400 con il motivo se un testo non va. */
+export async function impostaNomi(n: { id: string; nome: string; stanza: string; utente: string; note: string }): Promise<StatoInventario> {
+  const r = await fetch('api/inventario/nomi', { method: 'PUT', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(n) });
+  if (!r.ok) throw await errorOf(r);
+  return (await r.json()) as StatoInventario;
+}
+
+/** Rifà Inventario.xlsx e ne restituisce il percorso completo. */
+export const creaExcel = () => postJson<{ file: string }>('api/inventario/excel', {});
+
 export function download(name: string, content: string, type: string) {
   const blob = new Blob([content], { type });
   const a = document.createElement('a');

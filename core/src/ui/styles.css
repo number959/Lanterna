@@ -2067,3 +2067,60 @@ tr.proc-ctx td { color: var(--text-3); }
 @media (max-width: 560px) { .vg-caption { font-size: 15px; } .vg { padding: 10px; } }
 .vg-list { display: grid; gap: 8px; }
 .vg-list .vg-poster { margin: 0; }
+
+/* ---------------------------------------------------------------- Inventario tecnico (inventario.tsx) */
+/* Barra fissa in fondo a ogni pagina: la pagina le lascia il suo spazio (--invt-bar-h, misurata dalla barra). */
+.invt-bar {
+  position: fixed; z-index: 30; left: var(--sidebar-w); right: 0; bottom: 0;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px;
+  padding: 12px clamp(16px, 3vw, 40px) 14px;
+  background: var(--bg); border-top: 1px solid var(--line-strong);
+  box-shadow: 0 -14px 32px -26px rgb(2 20 50 / 0.55);
+}
+.main:has(> .invt-bar) { padding-bottom: calc(var(--invt-bar-h, 0px) + 40px); }
+body:has(.invt-bar) .toasts { bottom: calc(var(--invt-bar-h, 0px) + 16px); }
+.invt-frase { flex: 1 1 340px; min-width: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--text-2); }
+.invt-frase b { color: var(--text); font-weight: 650; }
+.invt-frase .field { flex: 0 1 24ch; min-width: 12ch; padding: 4px 10px; font: 600 17px/1.3 var(--display); font-stretch: 108%; }
+.invt-frase .invt-err { flex-basis: 100%; margin: 0; }
+.invt-stato { margin: 0; display: inline-flex; align-items: center; gap: 7px; min-width: 0; font-size: 14px; font-weight: 650; color: var(--text); }
+.invt-stato.ok { color: var(--ok); }
+.invt-stato.crit { color: var(--crit); }
+.invt-campi { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 18px; }
+.invt-campo { flex: 1 1 190px; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 8px; }
+.invt-campo label { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.invt-campo .field { width: 100%; padding: 6px 10px; }
+.invt-campo .invt-err { grid-column: 2; margin: 0; }
+.invt-err { display: block; margin-top: 4px; font-size: 12.5px; font-weight: 600; line-height: 1.4; color: var(--crit); white-space: normal; }
+/* Fuoco ben visibile; il segnaposto (l'utente rilevato) pieno, leggibile anche nel tema chiaro. */
+.invt-bar .field:focus, .invt-tab .field:focus, .invt-crea .field:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.invt-bar .field::placeholder, .invt-tab .field::placeholder, .invt-crea .field::placeholder { opacity: 1; }
+/* Pagina */
+.invt-attesa { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; }
+.invt-crea { display: grid; gap: 7px; margin-top: 18px; max-width: 640px; }
+.invt-crea label { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.invt-crea-riga { display: flex; flex-wrap: wrap; gap: 10px; }
+.invt-crea-riga .field { flex: 1 1 280px; padding: 9px 12px; font-size: 15px; }
+.invt-crea p { margin: 0; font-size: 13px; }
+.invt-percorso { font-size: 13px; overflow-wrap: anywhere; }
+.invt-azioni { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.invt-avviso, .invt-esito { margin: 14px 0 0; }
+/* Colonne fisse: a 960 px la tabella sta nella pagina senza scorrere di lato. */
+.invt-tab { table-layout: fixed; }
+.invt-tab th, .invt-tab td { padding: 8px 7px; white-space: normal; overflow-wrap: anywhere; vertical-align: middle; }
+.invt-tab td { font-size: 13.5px; }
+.invt-tab td .mono { font-size: 12.5px; }
+.invt-tab td .field { width: 100%; padding: 5px 8px; }
+.invt-tab th:nth-child(1) { width: 17%; }
+.invt-tab th:nth-child(2) { width: 14%; }
+.invt-tab th:nth-child(3) { width: 13%; }
+.invt-tab th:nth-child(4) { width: 17%; }
+.invt-tab th:nth-child(5) { width: 12%; }
+.invt-tab th:nth-child(6) { width: 15%; }
+.invt-tab th:nth-child(7) { width: 12%; }
+@media (max-width: 860px) {
+  /* Sui telefoni la barra del menu è in basso: questa torna nel flusso, in fondo alla pagina. */
+  .invt-bar { position: static; margin-top: 28px; border: 1px solid var(--line-strong); border-radius: var(--radius); box-shadow: none; }
+  .main:has(> .invt-bar) { padding-bottom: 96px; }
+  body:has(.invt-bar) .toasts { bottom: 88px; }
+}
