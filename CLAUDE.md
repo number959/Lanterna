@@ -1,0 +1,199 @@
+# STARNET Polaris (repository Lanterna)
+
+Questo file passa il lavoro a Claude Code, che lo legge da solo. Descrive il progetto al 13/12/2026: comandi,
+test e dati di GitHub citati qui sono stati verificati quel giorno.
+
+**Dove si trova:** repository pubblico `number959/Lanterna`, branch `ccr-9707df92-anhlv0` (il predefinito).
+Repository e modulo Go (`lanterna`) tengono il vecchio nome LANterna.
+
+**Il branch `penna-starnet` è un altro progetto:** la penna USB STARNET (SalvaDati e il launcher STARNET.exe).
+Ha una storia sua: non va unito agli altri branch. Si apre in una cartella a parte, che ha il suo `CLAUDE.md`:
+`git fetch origin penna-starnet && git worktree add ../penna-starnet penna-starnet`.
+
+## Per chi è e come lavorare
+
+- Il progetto è di Giovanni. Scrive in italiano: risposte, interfacce, messaggi, commenti e documentazione
+  vanno in italiano.
+- Non vuole consegne fatte a metà. Prima di dire che una cosa è pronta, provala davvero. Quello che non si è
+  potuto provare va detto chiaramente, come fa `docs/VERIFICHE.md`.
+- Ogni versione: ricerca, costruzione, revisione indipendente, verifiche (Wine e CI su Windows),
+  documentazione, pacchetto con impronta SHA-256 (`docs/PIANO.md`).
+- Il marchio è STARNET: non inventarne altri. I master sono in `brand/` e non si ricopiano a mano.
+- Niente norme o conformità nell'inventario tecnico (spec §3; ricerca sulle norme tolta nel commit `20af601`).
+  Le guide su NIS2 e GDPR (`privacy-normativa-sanita`, richiesta da `core/test/guides.test.ts`) restano: chiedi
+  a Giovanni prima di toglierle.
+
+## Cos'è
+
+STARNET Polaris è l'app di diagnostica di PC e rete di Giovanni, per Windows 10 e 11 a 64 bit. Lo stesso
+programma fa da finestra (`Polaris.exe`, con WebView2) e da riga di comando (`polaris-cli.exe report`, `serve`,
+`bench`, `speedtest`, `win11` e altri). L'interfaccia è servita su `127.0.0.1`, su una porta libera (`serve`
+usa la 8737 se manca `--port`). I dati restano sul PC, salvo il test di velocità con M-Lab, che sceglie l'utente.
+
+Principio (`docs/ARCHITETTURA.md`): **le sonde misurano, il nucleo interpreta.** L'agente Go (`windows/`)
+raccoglie solo dati grezzi in uno **Scan**; il motore TypeScript (`core/src/engine`) li spiega. L'exe esegue con
+goja lo stesso `engine.js`, quindi il rapporto da riga di comando è uguale a quello dell'interfaccia.
+
+- Contratto: `windows/internal/scan/scan.go` e `core/src/engine/types.ts`. Nomi JSON identici, schema 1 da
+  tutti e due i lati. Nessun test li confronta: si cambiano insieme, a mano.
+- Ogni campo è facoltativo: se una sonda non misura, scrive il motivo in `errors` e il motore mostra «non
+  misurato».
+
+## Cartelle
+
+| Cartella | Contenuto |
+|---|---|
+| `windows/cmd/lanterna/` | main dell'agente: finestra e comandi |
+| `windows/internal/` | `collect` (Scan), `engine` (goja), `server`, `gui`, `tools` (cassetta), sonde di rete (`probe`, `wlan`, `netdisc`, `snmp`...) e del PC (`pcinfo`, `procs`, `autoruns`, `bench`, `win11`...) |
+| `windows/winres/` | icona e `winres.json` (manifest e versione) |
+| `core/src/engine/` | motore senza DOM; `global.ts` è l'ingresso per goja |
+| `core/src/ui/` | interfaccia React |
+| `core/src/guides/` | guide; `narrazione/` ha i 147 `.ogg` delle videoguide |
+| `core/src/demo/` | scansioni dimostrative (Casa, Clinica) |
+| `scripts/` | `build-windows.sh`, `strumenti.sh` (programmi inclusi), `notices.sh` (licenze), `brand.mjs`, `narrazione/` |
+| `docs/` | `ARCHITETTURA`, `VERIFICHE`, `PIANO`, `release/` (note), `superpowers/specs/` (inventario), `ANDROID` ed `ESP32` (solo progetti) |
+| `brand/` | master del marchio, copiati senza modifiche dal pacchetto ufficiale |
+
+Tutto quello che la build produce è in `.gitignore`.
+
+## Costruire e provare
+
+Servono Node.js 20+ (CI e release usano il 22) e Go 1.27.2, scritto in `windows/go.mod`: un Go più vecchio
+passa da solo alla 1.27.2 (`GOTOOLCHAIN=auto`). Per i programmi inclusi servono `curl` e `unzip`, o Python 3.
+
+**Prima `npm run build`, poi `go test`:** il test del motore in goja legge `core/dist-engine/engine.js` e, se
+manca, si salta da solo.
+
+Provati il 13/12/2026 su Linux, tutti riusciti:
+
+| Comando | Esito |
+|---|---|
+| `cd core && npm ci` | 114 pacchetti |
+| `npm run typecheck` | ok |
+| `npm test` | 41 file, 693 test |
+| `npm run build` | `dist/` e `dist-engine/engine.js` (Vite avvisa per il blocco da 2,3 MB) |
+| `cd windows && go mod verify` | all modules verified |
+| `go vet ./...`, poi con `GOOS=windows` e `GOARCH` amd64, arm64 e 386 | ok (le 4 varianti della CI) |
+| `go test -race ./...` | 32 pacchetti ok, 3 senza test, nessuno saltato |
+| `VERSION=0.13.1 STRUMENTI=no scripts/build-windows.sh` | `build/STARNET-Polaris/` e lo zip, senza `strumenti/` |
+| `scripts/notices.sh` | 29 componenti, file identico |
+
+- `scripts/build-windows.sh`: build di `core/`, risorse con go-winres, `Polaris.exe` (GUI) e `polaris-cli.exe`
+  (console), programmi inclusi, zip. Versione: `VERSION`, altrimenti `0.13.1+<commit>`. `STRUMENTI=no` salta i
+  programmi inclusi (CrystalDiskInfo, CrystalDiskMark, BlueScreenView, UsbTreeView), che
+  `scripts/strumenti.sh` scarica e verifica con SHA-256.
+- I test con `//go:build windows` girano solo su Windows (li prova la CI); gli `.exe` anche sotto Wine, senza
+  WebView2 (`docs/VERIFICHE.md` §3).
+- `npm run dev` apre l'interfaccia con dati dimostrativi su `http://localhost:5173`.
+
+**CI** (`ci.yml`: push, pull request o a mano). «Test e build (Linux)» rifà i comandi della tabella (non
+`go mod verify`) e carica il pacchetto, con i programmi inclusi, come artefatto. «Collaudo su Windows reale»
+gira su una macchina virtuale di GitHub (Windows Server 2025, senza Wi-Fi), non su un PC: prova
+`polaris-cli.exe`, i test nativi, quelli a 32 bit e la privacy dell'output. Dura 1,5 minuti su Linux, 15 su
+Windows.
+
+## Regole del codice
+
+- **Motore in ES2015.** `build:engine` ne fa con esbuild un IIFE ES2015 per goja; `core/test/engine.test.ts`
+  vieta nel bundle `async`/`await`, `??`, `?.` e `toLocaleString`, poi lo esegue. Nei sorgenti `??` e `?.`
+  vanno bene (esbuild li trasforma); `Intl`, lookbehind nelle regex e operazioni sui bit oltre 31 bit no;
+  `indexOf` al posto di `includes`. L'interfaccia è compilata per es2020.
+- **Privacy del rapporto.** `Cleaner` (`windows/internal/pcinfo/privacy.go`) toglie profili, SID, e-mail, IP
+  pubblici e nome utente da percorsi e righe di comando. Mai la riga di comando dei processi. Niente numeri di
+  serie nello script CIM `PSScript` (`pcinfo.go`): niente EDID, `WmiMonitorID`, `SerialNumber`. Il documento
+  stampabile maschera MAC e IP pubblici. La CI su Windows cerca nell'output nome utente, SID completi e ID dei
+  dispositivi.
+- **Sola lettura.** API di Windows documentate, nessun driver in kernel. La cartella del programma resta
+  portatile: i dati vanno in `%LOCALAPPDATA%\STARNET Polaris`; accanto all'exe va solo il kit
+  `strumenti-scaricati`, su richiesta.
+- **Rete e sistema.** Inventario e verifiche solo su richiesta e con conferma, verso indirizzi privati, senza
+  scansioni di porte; le misure contattano anche resolver pubblici e `generate_204` (`README.md:454-467`).
+  PowerShell sempre tramite `winps`.
+- **Dipendenze e licenze.** Solo versioni pubblicate da almeno 14 giorni, anche per i programmi inclusi.
+  `THIRD_PARTY_NOTICES.md` non si scrive a mano: si aggiorna `scripts/notices.sh` e si rigenera (la CI fallisce
+  se non è allineato). Per l'inventario `go.mod` e `package.json` restano invariati.
+- **`windows/LEGGIMI.txt` solo ASCII** (va nel pacchetto): `file windows/LEGGIMI.txt` deve dire `ASCII text`.
+- **`core/src/guides/video.ts`:** ogni frase ha la sua registrazione Ogg Opus (nome `sha1(chiave|testo)`,
+  niente orfani, meno di 6 MB in tutto). Non cambiare una frase senza rifare l'audio con
+  `scripts/narrazione/genera.py`: `core/test/narrazione.test.ts` lo controlla.
+- **Cassetta degli attrezzi coerente in tre posti:** `core/src/tools.ts`, `windows/internal/tools` e
+  `scripts/strumenti.sh` (più i crediti in `scripts/notices.sh`): lo verificano i test Go di `internal/tools`.
+  Si controllano i programmi inclusi solo con l'impronta SHA-256 scritta nell'agente, quelli scaricati con la
+  firma Authenticode (al download e a ogni avvio) e l'impronta dell'archivio delle versioni fissate.
+- **Testi e accessibilità.** Rapporto di testo con righe di 90 caratteri al massimo; CSV con `;`, virgola
+  decimale e BOM; ogni metrica spiegata in una guida; nei passi i nomi italiani di menu e pulsanti di
+  Windows. Contrasto WCAG 2.1 AA nei due temi, gravità con icona e testo (mai solo il colore), movimento
+  ridotto, niente framework CSS.
+
+## Release e penna USB
+
+1. Porta la versione nuova in `core/package.json` (e nel lock), `windows/winres/winres.json`,
+   `scripts/build-windows.sh:11` e `core/preview/main.tsx:59`. `ENGINE_VERSION` del motore (oggi 1.8.0) ha una
+   numerazione sua.
+2. Scrivi `docs/release/<versione>.md` (sezioni Novità, Come si usa, Verifiche, Da sapere) e la sezione della
+   versione in `docs/VERIFICHE.md`.
+3. Aspetta la CI verde sul commit. Il workflow Release non la controlla e prova meno: niente `-race`, 2 `go vet`
+   su 4, niente licenze, niente collaudo su Windows.
+4. Lancia a mano il workflow Release con `version` = `X.Y.Z` e **`draft` = true**: il default è false e pubblica
+   subito. La pubblicazione la decide STARNET (`docs/PIANO.md:16-17`).
+
+Il workflow rifiuta note mancanti, tag già esistenti e versioni diverse in `core/package.json` o `winres.json`.
+Produce `STARNET-Polaris-<versione>-windows-amd64.zip` (solo amd64: cartella `STARNET-Polaris/` con i due exe,
+`LEGGIMI.txt`, `THIRD_PARTY_NOTICES.md` e `strumenti/`) e `<zip>.sha256`. Una bozza mai pubblicata della stessa
+versione viene sostituita; una pubblicata non si tocca.
+
+**La penna USB.** Il launcher STARNET.exe (branch `penna-starnet`) installa e aggiorna Polaris dalle release in
+`PortableApps\STARNETPolaris`; il 13/12/2026 le sue attese coincidono con la v0.13.1. Per non romperlo:
+
+- Il repository resta pubblico e con questo nome: il launcher legge `releases/latest` senza token, dall'API o
+  dal rinvio della pagina.
+- Tag `v<X.Y.Z>`, solo numeri: niente `-rc1` o `-beta`. Nome del pacchetto invariato, architettura compresa:
+  se cambia, va aggiornato `asset` in `launcher/tools/genera_catalogo.py` sul branch della penna.
+- Sempre il `.sha256`: una riga di `sha256sum`, nome senza percorso, uguale al `digest` di GitHub. La penna si
+  ferma se l'impronta non è valida, se il nome è di un altro file o ha un percorso, o se non coincide col
+  `digest`; senza `.sha256` usa il solo `digest`.
+- Nello zip una sola cartella in cima, con `Polaris.exe` con questo nome. Niente cartelle `App` o
+  `strumenti-scaricati` nel pacchetto. Non pubblicare un pacchetto fatto con `STRUMENTI=no`: i file tolti
+  restano sulla penna dopo l'aggiornamento.
+- Il launcher conserva `strumenti-scaricati` negli aggiornamenti. Se Polaris salva altro accanto all'exe, o la
+  cartella cambia nome, va aggiornato `conserva` nel catalogo della penna.
+- Le penne vedono solo la release segnata Latest e propongono qualunque versione diversa da quella installata,
+  anche più vecchia: Latest deve essere sempre la più alta. Una correzione di una versione vecchia va pubblicata
+  a mano con `--latest=false` (il workflow non lo prevede; non provato). Non pubblicare le bozze v0.11.0 e
+  v0.12.0: secondo la documentazione dell'API diventerebbero Latest.
+- Non cancellare né sostituire la release v0.13.1 e i suoi due file: sono la riserva del catalogo della penna.
+- Polaris non si aggiorna da solo; se un giorno lo farà, dalla penna non deve sostituire i propri file, o deve
+  aggiornare anche `App\AppInfo\appinfo.ini`.
+- Dopo una release nuova si aggiorna anche la penna, sul suo branch: `riserva` del catalogo, il suo
+  `CLAUDE.md`, il test `percorso_polaris.py`; e le icone, se cambia `windows/winres/icon.ico`.
+
+**SalvaDati** (branch `penna-starnet`) è `SalvaDati.iso` nel menu di Ventoy della penna: copia in sola lettura
+le cartelle degli utenti di Windows, anche con BitLocker.
+
+## Stato e cose da verificare
+
+- **Release:** l'ultima pubblicata è la v0.13.1 (12/11/2026, commit `98147a0`). v0.11.0 e v0.12.0 sono
+  bozze, senza tag.
+- **0.14.0 non chiusa:** il codice (processi, avvio automatico, Windows 11) c'è dal 17/11/2026 e la CI è
+  verde. Mancano la versione nei file, le note, la sezione in `VERIFICHE.md`, lo stato in `docs/PIANO.md:18`
+  e i comandi nuovi nel README (`procs`, `autoruns`, `win11`; manca anche `discover`). Una build di oggi si
+  presenta come `0.13.1+<commit>`. Nessun documento dice cosa della 0.14.0 è stato provato.
+- **Piano** (`docs/PIANO.md`): 0.15.0 rete, 0.16.0 tecnici e strutture, 0.17.0 inglese, poi Android ed ESP32.
+  Decisioni aperte di STARNET: privacy e contributo per M-Lab, licenza (se Polaris si vende, BlueScreenView
+  esce dal pacchetto), uscita dall'Italia.
+- **Inventario tecnico:** spec e mockup (12-13/12/2026) in `docs/superpowers/specs/`, versione 3 «da
+  approvare», 26 decisioni da controllare (§16). Niente codice dell'inventario prima che Giovanni approvi
+  la spec. Oggi non ce n'è (l'«Inventario della sottorete» è altro). Il flusso sta nell'interfaccia
+  di Polaris; la sua eccezione di privacy (nomi utente nei percorsi, seriali in una sezione `asset` separata)
+  vale solo lì.
+- **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la
+  funzione non c'è. In che versione: da decidere con lui (`docs/PIANO.md:18` dà alla 0.14.0 altro).
+- **Mai provato** (`docs/VERIFICHE.md` §5, «Da sapere» delle note): hardware e reti vere, un Windows in
+  italiano (voce Elsa), M-Lab vero (per scelta), l'ascolto completo della narrazione 0.13.1, lo zip 0.13.0
+  avviato su un PC.
+- **Il 13/12/2026** sono riusciti anche `scripts/strumenti.sh`, `npm run dev` e la build arm64; non provati
+  l'avvio degli `.exe` e Node 20.
+- **Documenti indietro:** `docs/VERIFICHE.md` dice «Versione attuale: 0.12.0»; `docs/ALTERNATIVE-OPEN-SOURCE.md`
+  usa la vecchia numerazione; `README.md:21`, `:369` e `:491` nominano 3 programmi inclusi su 4 (non UsbTreeView).
+- **IP pubblico:** quello dichiarato dal router via UPnP resta nel rapporto di testo e nel JSON
+  (`analyze.ts:1264`); lo maschera solo il documento stampabile.
