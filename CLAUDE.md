@@ -181,9 +181,10 @@ le cartelle degli utenti di Windows, anche con BitLocker.
 - **Piano** (`docs/PIANO.md`): 0.15.0 rete, 0.16.0 tecnici e strutture, 0.17.0 inglese, poi Android ed ESP32.
   Decisioni aperte di STARNET: privacy e contributo per M-Lab, licenza (se Polaris si vende, BlueScreenView
   esce dal pacchetto), uscita dall'Italia.
-- **Inventario tecnico:** spec e mockup (12-13/12/2026) in `docs/superpowers/specs/`, versione 3 «da
-  approvare», 26 decisioni da controllare (§16). Niente codice dell'inventario prima che Giovanni approvi
-  la spec. Oggi non ce n'è (l'«Inventario della sottorete» è altro). Il flusso sta nell'interfaccia
+- **Inventario tecnico:** spec e mockup (12-13/12/2026) in `docs/superpowers/specs/`, versione 3.
+  Giovanni l'ha approvata il 13/12/2026 con una modifica: il nome utente si legge in automatico.
+  Istruzioni per la prima consegna: `docs/superpowers/plans/2026-12-13-inventario-prima-consegna.md`.
+  Oggi non c'è codice (l'«Inventario della sottorete» è altro). Il flusso sta nell'interfaccia
   di Polaris; la sua eccezione di privacy (nomi utente nei percorsi, seriali in una sezione `asset` separata)
   vale solo lì.
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la
