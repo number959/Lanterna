@@ -1198,7 +1198,7 @@ jobs:
             $f = Get-Content $pcs[0].FullName -Raw | ConvertFrom-Json
             $a = $f.asset
             # .Count e non @(...).Count: un elenco assente (null) conterebbe 1.
-            "File del PC: $($a.produttore) $($a.modello), $($a.programmi.Count) programmi, $($a.dischi.Count) dischi ($(@($a.dischi | Where-Object { -not $_.seriale }).Count) senza numero di serie), $($a.monitor.Count) monitor ($(@($a.monitor | Where-Object { -not $_.seriale }).Count) senza numero di serie); parti non lette: $($a.errori | ConvertTo-Json -Compress)"
+            "File del PC: $($a.produttore) $($a.modello), $($a.programmi.Count) programmi, $($a.dischi.Count) dischi ($(@($a.dischi | Where-Object { $_ -and -not $_.seriale }).Count) senza numero di serie), $($a.monitor.Count) monitor ($(@($a.monitor | Where-Object { $_ -and -not $_.seriale }).Count) senza numero di serie); parti non lette: $($a.errori | ConvertTo-Json -Compress)"
             if (-not $a.nomeComputer -or -not $a.utente -or -not ($a.seriale -or $a.uuid)) { throw "dati del PC incompleti: nome del computer $([bool]$a.nomeComputer), utente $([bool]$a.utente), seriale $([bool]$a.seriale), UUID $([bool]$a.uuid)" }
             if ($a.programmi.Count -lt 1) { throw "nessun programma nel file del PC" }
             $n = (Get-Content Inventario/nomi.json -Raw | ConvertFrom-Json).pc.($f.id)
@@ -1279,8 +1279,8 @@ jobs:
             $a = (Get-Content -LiteralPath $pcs[0].FullName -Raw | ConvertFrom-Json).asset
             # amministratore manca dal JSON quando è falso.
             if ($a.amministratore) { throw "dati letti con i diritti di amministratore: la prova non vale" }
-            $dischiSenza = @($a.dischi | Where-Object { -not $_.seriale }).Count
-            $monitorSenza = @($a.monitor | Where-Object { -not $_.seriale }).Count
+            $dischiSenza = @($a.dischi | Where-Object { $_ -and -not $_.seriale }).Count
+            $monitorSenza = @($a.monitor | Where-Object { $_ -and -not $_.seriale }).Count
             "Letto senza amministratore: $($a.produttore) $($a.modello), $($a.sistema), attivazione '$($a.attivazione)'; $($a.dischi.Count) dischi ($dischiSenza senza numero di serie), $($a.monitor.Count) monitor ($monitorSenza senza numero di serie), $($a.stampanti.Count) stampanti, $($a.programmi.Count) programmi; seriale $([bool]$a.seriale), UUID $([bool]$a.uuid), utente $([bool]$a.utente)"
             "Parti non lette senza amministratore: $($a.errori | ConvertTo-Json -Compress)"
             if ($a.errori) { "::warning::parti non lette senza diritti di amministratore: $(@($a.errori.PSObject.Properties.Name) -join ', ')" }
