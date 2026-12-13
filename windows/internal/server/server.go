@@ -77,6 +77,7 @@ import (
 	"sync"
 	"time"
 
+	"lanterna/internal/asset"
 	"lanterna/internal/bench"
 	"lanterna/internal/certs"
 	"lanterna/internal/collect"
@@ -168,6 +169,13 @@ type Server struct {
 	ADSubnets func(ctx context.Context) netdisc.ADSubnets
 	SNMP      func(ctx context.Context, target string, cr snmp.Creds, progress func(step string)) (*snmp.Result, error)
 	disc      discoverJobs
+
+	// Inventario tecnico (vedi inventario.go): InventarioDir è la cartella
+	// Inventario accanto a Polaris.exe, Asset legge i dati del PC con seriali
+	// e nome utente (vuoti o nil = non disponibile).
+	InventarioDir string
+	Asset         func(ctx context.Context) (*asset.Asset, error)
+	invTec        inventarioJob
 
 	// Survey misura il Wi-Fi in un punto per la mappa per stanza (nil = non
 	// disponibile). Non si sovrappone a un'analisi o a un inventario.
@@ -353,6 +361,7 @@ func (s *Server) startScan() error {
 		s.running = false
 		if result != nil {
 			s.last, _ = json.Marshal(result)
+			s.salvaInventario() // in sottofondo, solo se l'inventario è aperto
 			s.methods = map[string]string{}
 			s.gateway, s.gwHTTPS = "", false
 			if result.Gateway != nil {
@@ -1453,6 +1462,7 @@ func (s *Server) Handler() http.Handler {
 	s.surveyRoutes(mux)
 	s.discoverRoutes(mux)
 	s.win11Routes(mux)
+	s.inventarioRoutes(mux)
 	return guard(mux)
 }
 

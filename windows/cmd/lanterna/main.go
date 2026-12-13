@@ -36,6 +36,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"lanterna/internal/asset"
 	"lanterna/internal/assets"
 	"lanterna/internal/bench"
 	"lanterna/internal/certs"
@@ -46,6 +47,7 @@ import (
 	"lanterna/internal/engine"
 	"lanterna/internal/gui"
 	"lanterna/internal/infra"
+	"lanterna/internal/inventario"
 	"lanterna/internal/l2disc"
 	"lanterna/internal/netdisc"
 	"lanterna/internal/pcinfo"
@@ -435,6 +437,8 @@ func startServer(port int) (*server.Server, string, error) {
 		Win11CPUs: func(ctx context.Context) *scan.Win11CPUCheck {
 			return win11.Check(ctx, win11Options(fetcher))
 		},
+		InventarioDir: inventario.Dir(),
+		Asset:         asset.Collect,
 	}
 	httpSrv := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = httpSrv.Serve(ln) }()
