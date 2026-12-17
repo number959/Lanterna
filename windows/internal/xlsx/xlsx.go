@@ -43,7 +43,8 @@ type Forma struct {
 	Zona       bool   // zona: riempimento chiaro e testo in alto; altrimenti dispositivo
 }
 
-// Linea collega due forme: se se ne sposta una, la linea la segue.
+// Linea collega due forme con un connettore agganciato, scritto come lo scrive
+// Excel perché segua le forme. LibreOffice 24.2 lo apre come linea libera.
 type Linea struct{ Da, A string } // ID di due forme
 
 // Limiti di Excel e larghezze delle colonne (in caratteri).
@@ -272,7 +273,7 @@ func forma(b *strings.Builder, id int, f Forma) {
 }
 
 // linea scrive un connettore diritto da da ad a, agganciato ai due punti
-// scelti da aggancio: se si sposta una forma, Excel ridisegna la linea.
+// scelti da aggancio, perché Excel ridisegni la linea se si sposta una forma.
 func linea(b *strings.Builder, id int, da, a numerata) {
 	pda, pa := aggancio(da.Forma, a.Forma)
 	x1, y1 := punto(da.Forma, pda)

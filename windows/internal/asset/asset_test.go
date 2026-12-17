@@ -73,7 +73,7 @@ func TestUnisciMancanti(t *testing.T) {
 	letto := &Asset{
 		NomeComputer: "PC-01",
 		Processore:   "Intel Core i5",
-		Stampanti:    []Stampante{{Nome: "HP", Porta: "IP_192.168.1.50"}, {Nome: "Kyocera", Porta: "IP_192.168.1.61"}},
+		Stampanti:    []Stampante{{Nome: "HP", Porta: "IP_192.168.1.50"}},
 		Errori:       map[string]string{"bios": "Accesso negato.", "programmi": "Accesso negato.", "ipStampanti": "Timeout.", "uuid": "Timeout."},
 	}
 	vecchio := &Asset{
@@ -82,7 +82,7 @@ func TestUnisciMancanti(t *testing.T) {
 		Seriale:       "PF3ABC12",
 		BIOS:          "1.12.0 10/05/2023",
 		UUID:          "4C4C4544-0042-3510-8051-B4C04F4A3732", // in errore anche qui: non si copia
-		Stampanti:     []Stampante{{Nome: "hp", Porta: "ip_192.168.1.50", IP: "192.168.1.50"}, {Nome: "Kyocera", Porta: "IP_192.168.1.60", IP: "192.168.1.60"}},
+		Stampanti:     []Stampante{{Nome: "hp", Porta: "ip_192.168.1.50", IP: "192.168.1.50"}},
 		Programmi:     []Programma{{Nome: "7-Zip"}, {Nome: "AnyDesk"}, {Nome: "Mozilla Firefox"}},
 		AccessoRemoto: []string{"AnyDesk"},
 		Errori:        map[string]string{"uuid": "Timeout."},
@@ -92,13 +92,12 @@ func TestUnisciMancanti(t *testing.T) {
 	if want := []string{"bios", "ipStampanti", "programmi"}; !reflect.DeepEqual(copiate, want) {
 		t.Errorf("parti copiate %q, attese %q", copiate, want)
 	}
-	// La Kyocera ha cambiato porta: l'IP vecchio non vale più.
 	atteso := Asset{
 		NomeComputer:  "PC-01",
 		Processore:    "Intel Core i5",
 		Seriale:       "PF3ABC12",
 		BIOS:          "1.12.0 10/05/2023",
-		Stampanti:     []Stampante{{Nome: "HP", Porta: "IP_192.168.1.50", IP: "192.168.1.50"}, {Nome: "Kyocera", Porta: "IP_192.168.1.61"}},
+		Stampanti:     []Stampante{{Nome: "HP", Porta: "IP_192.168.1.50", IP: "192.168.1.50"}},
 		Programmi:     vecchio.Programmi,
 		AccessoRemoto: []string{"AnyDesk"},
 		Errori:        map[string]string{"uuid": "Timeout."},
@@ -112,6 +111,53 @@ func TestUnisciMancanti(t *testing.T) {
 	}
 	if UnisciMancanti(&nuovo, nil) != nil || UnisciMancanti(nil, vecchio) != nil {
 		t.Error("unione con un PC mancante")
+	}
+}
+
+// Il tipo di collegamento si riprende solo dalla stessa scheda di rete, l'IP
+// di una stampante solo dalla stessa coda sulla stessa porta: altrimenti la
+// parte resta in errore, anche se qualche IP si è copiato.
+func TestUnisciMancantiStessaSchedaEPorta(t *testing.T) {
+	cavo := &Rete{MAC: "aa:bb:cc:00:00:01", IP: []string{"192.168.1.20"}, Collegamento: "Cavo"}
+	hp := Stampante{Nome: "HP", Porta: "IP_192.168.1.50", IP: "192.168.1.50"}
+	casi := []struct {
+		nome           string
+		nuovo, vecchio Asset
+		copiate        []string
+		atteso         Asset
+	}{
+		{"porta cambiata",
+			Asset{Stampanti: []Stampante{{Nome: "HP", Porta: "IP_192.168.1.50"}, {Nome: "Kyocera", Porta: "IP_192.168.1.61"}}, Errori: map[string]string{"ipStampanti": "Timeout."}},
+			Asset{Stampanti: []Stampante{hp, {Nome: "Kyocera", Porta: "IP_192.168.1.60", IP: "192.168.1.60"}}},
+			nil,
+			Asset{Stampanti: []Stampante{hp, {Nome: "Kyocera", Porta: "IP_192.168.1.61"}}, Errori: map[string]string{"ipStampanti": "Timeout."}}},
+		{"coda nuova senza porta",
+			Asset{Stampanti: []Stampante{{Nome: "HP", Porta: "IP_192.168.1.50"}, {Nome: "Etichette"}}, Errori: map[string]string{"ipStampanti": "Timeout."}},
+			Asset{Stampanti: []Stampante{hp}},
+			[]string{"ipStampanti"},
+			Asset{Stampanti: []Stampante{hp, {Nome: "Etichette"}}, Errori: map[string]string{}}},
+		{"PC salvato senza rete",
+			Asset{Rete: &Rete{MAC: "aa:bb:cc:00:00:01"}, Errori: map[string]string{"collegamento": "Timeout."}},
+			Asset{},
+			nil,
+			Asset{Rete: &Rete{MAC: "aa:bb:cc:00:00:01"}, Errori: map[string]string{"collegamento": "Timeout."}}},
+		{"altra scheda",
+			Asset{Rete: &Rete{MAC: "aa:bb:cc:00:00:02"}, Errori: map[string]string{"collegamento": "Timeout."}},
+			Asset{Rete: &Rete{MAC: "aa:bb:cc:00:00:01", Collegamento: "Wi-Fi"}},
+			nil,
+			Asset{Rete: &Rete{MAC: "aa:bb:cc:00:00:02"}, Errori: map[string]string{"collegamento": "Timeout."}}},
+		{"stessa scheda",
+			Asset{Rete: &Rete{MAC: "AA:BB:CC:00:00:01", IP: []string{"192.168.1.21"}}, Errori: map[string]string{"collegamento": "Timeout."}},
+			Asset{Rete: cavo},
+			[]string{"collegamento"},
+			Asset{Rete: &Rete{MAC: "AA:BB:CC:00:00:01", IP: []string{"192.168.1.21"}, Collegamento: "Cavo"}, Errori: map[string]string{}}},
+	}
+	for _, c := range casi {
+		n := c.nuovo
+		if copiate := UnisciMancanti(&n, &c.vecchio); !reflect.DeepEqual(copiate, c.copiate) || !reflect.DeepEqual(n, c.atteso) {
+			x, _ := json.Marshal(n)
+			t.Errorf("%s: copiate %q, attese %q; ottenuto %s", c.nome, copiate, c.copiate, x)
+		}
 	}
 }
 

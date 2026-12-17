@@ -179,9 +179,11 @@ func Chiave(a *Asset) string {
 // di nuovo.Errori, una per ogni try/catch di AssetScript) con quelle del PC
 // già salvato, se lui le aveva lette: un errore passeggero non cancella
 // seriale, UUID o programmi. Le parti copiate escono da nuovo.Errori e la
-// funzione le dà in ordine. Cambia solo i campi di nuovo, non le mappe, gli
-// elenchi e le strutture a cui punta: chi passa una copia (c := *a) lascia
-// intatta la lettura a.
+// funzione le dà in ordine. Il tipo di collegamento vale solo per la stessa
+// scheda di rete, l'IP solo per la stessa coda sulla stessa porta: se non si
+// ritrovano, la parte resta in errore. Cambia solo i campi di nuovo, non le
+// mappe, gli elenchi e le strutture a cui punta: chi passa una copia
+// (c := *a) lascia intatta la lettura a.
 func UnisciMancanti(nuovo, vecchio *Asset) []string {
 	if nuovo == nil || vecchio == nil {
 		return nil
@@ -189,7 +191,14 @@ func UnisciMancanti(nuovo, vecchio *Asset) []string {
 	n, v := nuovo, vecchio
 	errori := maps.Clone(n.Errori)
 	var copiate []string
-	for k := range n.Errori {
+	// Ordine fisso: rete e stampanti prima del collegamento e degli IP, che
+	// guardano la scheda e le code dopo la copia. Le chiavi sconosciute restano.
+	for _, k := range []string{"computer", "uuid", "bios", "schedaMadre", "processore", "ram", "dischi", "monitor",
+		"sistema", "versione", "antivirus", "rete", "collegamento", "stampanti", "ipStampanti", "condivisioni",
+		"unitaRete", "profili", "programmi", "attivazione"} {
+		if _, manca := n.Errori[k]; !manca {
+			continue
+		}
 		if _, perso := v.Errori[k]; perso {
 			continue
 		}
@@ -217,24 +226,32 @@ func UnisciMancanti(nuovo, vecchio *Asset) []string {
 		case "antivirus":
 			n.Antivirus = v.Antivirus
 		case "collegamento":
-			if n.Rete != nil && v.Rete != nil {
-				r := *n.Rete
-				r.Collegamento = v.Rete.Collegamento
-				n.Rete = &r
+			if n.Rete == nil || v.Rete == nil || n.Rete.MAC == "" || !strings.EqualFold(n.Rete.MAC, v.Rete.MAC) {
+				continue // scheda mancante in una delle due letture, o diversa (MAC)
 			}
+			r := *n.Rete
+			r.Collegamento = v.Rete.Collegamento
+			n.Rete = &r
 		case "rete":
 			n.Rete = v.Rete
 		case "stampanti":
 			n.Stampanti = v.Stampanti
 		case "ipStampanti":
 			// L'IP è quello della porta: vale per la stessa coda sulla stessa porta.
+			// Una coda con porta che il PC salvato non aveva lascia la parte in errore.
 			n.Stampanti = slices.Clone(n.Stampanti)
+			tutte := true
 			for i, s := range n.Stampanti {
-				for _, w := range v.Stampanti {
-					if strings.EqualFold(s.Nome, w.Nome) && strings.EqualFold(s.Porta, w.Porta) {
-						n.Stampanti[i].IP = w.IP
-					}
+				j := slices.IndexFunc(v.Stampanti, func(w Stampante) bool {
+					return strings.EqualFold(s.Nome, w.Nome) && strings.EqualFold(s.Porta, w.Porta)
+				})
+				if j >= 0 {
+					n.Stampanti[i].IP = v.Stampanti[j].IP
 				}
+				tutte = tutte && (j >= 0 || s.Porta == "")
+			}
+			if !tutte {
+				continue
 			}
 		case "condivisioni":
 			n.Condivisioni = v.Condivisioni
@@ -246,8 +263,6 @@ func UnisciMancanti(nuovo, vecchio *Asset) []string {
 			n.Programmi, n.AccessoRemoto = v.Programmi, v.AccessoRemoto
 		case "attivazione":
 			n.Attivazione = v.Attivazione
-		default:
-			continue // parte sconosciuta: resta in errore
 		}
 		delete(errori, k)
 		copiate = append(copiate, k)

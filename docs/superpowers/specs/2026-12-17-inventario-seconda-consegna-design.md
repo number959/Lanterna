@@ -546,11 +546,12 @@ comparire. Un dispositivo abbinato a un PC salvato, se il suo tipo è sconosciut
 **Nell'Excel.**
 - Un rettangolo arrotondato per ogni zona.
 - Un rettangolo arrotondato per ogni dispositivo, con nome e IP.
-- Un connettore diritto agganciato alle forme per ogni collegamento, così forme e linee si spostano insieme.
-  Niente connettori a gomito: LibreOffice li ridisegna a modo suo (provato il 17/12).
+- Un connettore diritto agganciato alle forme per ogni collegamento, così in Excel forme e linee si spostano
+  insieme. Niente connettori a gomito: LibreOffice li ridisegna a modo suo (provato il 17/12).
 - Le posizioni vengono dalle coordinate di `layoutMap`.
 - Il 17/12 una prova usa e getta con queste forme si è aperta e disegnata bene in LibreOffice 24.2; Excel vero
-  non c'è (sezione 12).
+  non c'è (sezione 12). LibreOffice però apre i connettori come linee libere, che non seguono le forme
+  (sezione 11).
 
 **Nella pagina.** Il componente `NetMap`, che c'è già, riceve la stessa Scan finta e le stesse etichette, e
 ha la sua vista a elenco per i lettori di schermo. Se non ci sono scansioni salvate, la pagina dice «Nessuna
@@ -774,11 +775,18 @@ Tutto anche da un utente senza diritti di amministratore.
 - Se si chiude Polaris senza OK, il PC non è salvato (approvato).
 - Gli abbinamenti non si correggono a mano (approvato).
 - Un PC con WMI rotto non si salva (6.3).
+- Un PC senza UUID valido, letto con il BIOS in errore, risulta «stesso nome» e non «Già salvato»: la chiave
+  passa dal numero di serie al MAC. Con «Sì, sostituiscilo» il PC resta senza numero di serie finché una
+  lettura buona non viene salvata, con un altro «Sì, sostituiscilo»; il file di prima, con il numero di
+  serie, è in `Vecchi\PC\` (6.5: l'unione delle parti non lette vale solo per «Già salvato»).
 - Con LibreOffice aperto, Windows può lasciar sostituire il file: va chiuso prima di aggiornare.
 - Due finestre di Polaris sullo stesso PC non si bloccano a vicenda, come oggi.
 
 **Non provabili qui.**
-- Excel vero: forme e connettori agganciati si provano solo con LibreOffice.
+- Excel vero. Qui c'è solo LibreOffice 24.2, che disegna forme e linee al loro posto ma apre i connettori come
+  linee libere e, se salva il file, toglie l'aggancio (`stCxn`, `endCxn`; provato il 17/12). Che le linee
+  seguano le forme non si prova né in Excel né in LibreOffice, e in LibreOffice non succede: l'XML è quello
+  che scrive Excel, e lo prova Giovanni (sezione 12).
 - PC, reti e penna veri.
 - La finestra con WebView2.
 
@@ -791,3 +799,4 @@ Tutto anche da un utente senza diritti di amministratore.
   l'inventario già raccolto compare nell'elenco delle strutture.
 - Insieme al pacchetto arriva un Excel di prova, fatto con i dati dimostrativi. Giovanni lo apre con il suo
   Excel prima di usarlo in una struttura: se Excel propone di riparare il file, la mappa va corretta prima.
+  Sposta anche una forma della mappa: le linee devono seguirla.
