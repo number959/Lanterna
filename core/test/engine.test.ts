@@ -338,12 +338,22 @@ describe('bundle per host senza moduli (goja)', () => {
     ctx.globalThis = ctx;
     vm.createContext(ctx);
     vm.runInContext(code, ctx);
-    const engine = ctx.PolarisEngine as { analyzeJson(s: string): string; reportText(s: string, v: boolean): string; reportHtml(s: string, v: string, g: string): string };
+    const engine = ctx.PolarisEngine as {
+      analyzeJson(s: string): string;
+      reportText(s: string, v: boolean): string;
+      reportHtml(s: string, v: string, g: string): string;
+      riassuntoPcJson(s: string, v: string, g: string): string;
+      inventarioReteJson(s: string): string;
+    };
     const json = JSON.stringify(demoScan);
     expect(JSON.parse(engine.analyzeJson(json))).toEqual(JSON.parse(JSON.stringify(analyze(demoScan))));
     expect(engine.reportText(json, false)).toContain('STARNET Polaris');
     // Il documento stampabile esce uguale anche dal motore della riga di comando.
     expect(engine.reportHtml(json, '0.7.0', '19/10/2026 alle 10:00')).toBe(renderDocument(demoScan, analyze(demoScan), { version: '0.7.0', generated: '19/10/2026 alle 10:00' }));
+    // Inventario tecnico: riassunto del PC e rete, come li chiede il server.
+    expect(JSON.parse(engine.riassuntoPcJson(json, '0.13.1', '17/12/2026 alle 10:15')).riassunto.voto).toMatch(/^\d{1,3} su 100, /);
+    const ingresso = { pc: [], scansioni: [{ salvato: '2026-12-17T10:15:00+01:00', nomeComputer: 'PC-01', inventory: demoScan.infra!.inventory }] };
+    expect(JSON.parse(engine.inventarioReteJson(JSON.stringify(ingresso))).dispositivi.length).toBeGreaterThan(0);
     expect(readFileSync(entry, 'utf8')).toContain('PolarisEngine');
   });
 });

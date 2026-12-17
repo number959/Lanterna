@@ -2,6 +2,8 @@
 // in futuro il WebView di Android): espone il motore come variabile globale.
 import { analyze, ENGINE_VERSION } from './analyze';
 import { renderDocument } from './document';
+import { inventarioRete, riassuntoPC } from './inventario';
+import type { IngressoRete } from './inventario';
 import { renderText } from './report';
 import type { Scan } from './types';
 
@@ -21,6 +23,14 @@ const api = {
   reportHtml(scanJson: string, version: string, generated: string): string {
     const scan = JSON.parse(scanJson) as Scan;
     return renderDocument(scan, analyze(scan), { version, generated });
+  },
+  /** Inventario tecnico: {"riassunto", "html"} di un PC, al salvataggio con l'OK. */
+  riassuntoPcJson(scanJson: string, versione: string, generato: string): string {
+    return JSON.stringify(riassuntoPC(JSON.parse(scanJson) as Scan, versione, generato));
+  },
+  /** Inventario tecnico: scansioni sommate, dispositivi abbinati ai PC e mappa (EsitoRete). */
+  inventarioReteJson(ingressoJson: string): string {
+    return JSON.stringify(inventarioRete(JSON.parse(ingressoJson) as IngressoRete));
   },
 };
 
