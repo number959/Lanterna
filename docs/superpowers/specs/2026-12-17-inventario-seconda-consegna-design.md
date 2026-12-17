@@ -176,7 +176,10 @@ Altri punti:
 
 ## 6. Regole di dettaglio
 
-### 6.1 Cartelle e file [scelta di Claude]
+### 6.1 Cartelle e file [una cartella per struttura: scelta di Giovanni il 17/12; il resto: scelta di Claude]
+
+Giovanni ha scelto una cartella per struttura, con dentro l'Excel, i documenti dei PC e i dati («per copiare o
+mandare una struttura basta la sua cartella»), invece di tutti gli Excel insieme in `Inventario`.
 
 ```
 <cartella di Polaris>\Inventario\
@@ -188,6 +191,7 @@ Altri punti:
     PC\<id>.json           come oggi, più «riassunto» (6.10)
     Rete\<AAAAMMGG-hhmmss>-<nome computer>.json    una scansione confermata
     Documenti\<id>.html    documento stampabile del PC
+    Vecchi\PC\, Vecchi\Documenti\    PC sostituiti, con data e ora nel nome (6.5)
     Inventario <cartella>.xlsx
     Inventario <cartella> (modificato a mano il AAAA-MM-GG hh.mm).xlsx    solo se serve
 ```
@@ -264,6 +268,11 @@ possono già riempire.
 - Il dialogo lo dice e offre «Riprova».
 - Senza i dati del PC, «OK, salva» resta disattivato. È un limite: un PC con WMI rotto non si salva.
 
+**Se mancano solo alcune parti.** La lettura va avanti parte per parte e scrive in `errori` quelle non lette
+(`asset.Errori`: uuid, bios, programmi…).
+- Il dialogo le elenca, per esempio «Non letti: numero di serie, programmi», e offre «Riprova».
+- «OK, salva» resta attivo; cosa succede alle parti mancanti lo dice 6.5.
+
 ### 6.4 Doppioni [scelta di Claude per le regole; le frasi sono approvate]
 
 Per ogni PC già salvato S, Polaris confronta il PC di adesso C su tre punti.
@@ -316,11 +325,14 @@ nuovo.
 ### 6.5 Salvataggio con l'OK [scelta di Claude]
 
 **Cosa fa l'OK, secondo l'esito.**
-- «Già salvato»: riscrive il file del PC trovato, con lo stesso id, i dati nuovi e i nomi del dialogo.
+- «Già salvato»: riscrive il file del PC trovato, con lo stesso id, i dati nuovi e i nomi del dialogo. Le
+  parti che questa lettura non ha letto (in `errori`) restano quelle salvate: un errore passeggero non cancella
+  numero di serie, UUID o programmi già raccolti. Vale solo qui, perché è lo stesso PC.
 - «Sì, sostituiscilo»: calcola un id nuovo dai dati di adesso e scrive in quest'ordine:
   1. il file nuovo;
   2. `nomi.json`, con i nomi del dialogo sull'id nuovo e senza l'id vecchio;
-  3. la cancellazione del file e del documento del PC vecchio.
+  3. lo spostamento del file e del documento del PC vecchio in `Vecchi\PC\` e `Vecchi\Documenti\` della
+     struttura, con data e ora nel nome. Non si cancella niente: un clic sbagliato si recupera a mano.
 
   Se qualcosa si interrompe, resta al massimo un doppione: niente va perso.
 - «PC nuovo» e «No, tienili tutti e due»: id nuovo. Se c'è già un file con quell'id, si aggiunge «_2», «_3» e
@@ -367,10 +379,12 @@ fine analisi e quello alla creazione dell'inventario.
 Casella e testo di autorizzazione sono quelli della pagina Infrastruttura.
 
 **Prima dell'OK.**
-- Oggi il risultato resta nel server al massimo 4 minuti (`invLast`) e ogni altra scansione lo sostituisce.
-- Quando la pagina chiede il riepilogo, il server se ne fa una copia, riconosciuta da sottorete e ora
-  d'inizio.
-- Se il risultato non c'è più, la pagina dice «La scansione è scaduta: rifalla».
+- Il risultato resta nel server (`invLast`) finché un'altra scansione, anche della pagina Infrastruttura, non
+  lo sostituisce. I 4 minuti del codice sono la durata massima della scansione, non del risultato.
+- Vale solo la scansione partita dalla pagina dell'inventario. La pagina ricorda sottorete e ora d'inizio del
+  risultato che ha aspettato, e il server dà il riepilogo solo se il risultato è ancora quello.
+- Quando la pagina chiede il riepilogo, il server se ne fa una copia; l'OK salva quella copia.
+- Se il risultato non c'è più, la pagina dice «La scansione non c'è più: rifalla».
 
 **L'OK.** Scrive `Rete\<AAAAMMGG-hhmmss>-<nome computer>.json`, con
 `{schema, salvato, polaris, nomeComputer, inventory}`, e ricostruisce l'Excel.
@@ -526,11 +540,17 @@ nasconderne.
 - nessun limite di dispositivi per zona. Oggi le zone non locali ne mostrano al massimo 12; nella diagnosi il
   limite resta.
 
+**Nella Scan finta** non c'è «questo PC»: il nodo «Questo PC» e la scritta «Rete di questo PC» non devono
+comparire. Un dispositivo abbinato a un PC salvato, se il suo tipo è sconosciuto, diventa «PC».
+
 **Nell'Excel.**
-- Un rettangolo per ogni zona.
-- Una forma per ogni dispositivo, con nome e IP.
-- Un connettore agganciato alle forme per ogni collegamento, così forme e linee si spostano insieme.
+- Un rettangolo arrotondato per ogni zona.
+- Un rettangolo arrotondato per ogni dispositivo, con nome e IP.
+- Un connettore diritto agganciato alle forme per ogni collegamento, così forme e linee si spostano insieme.
+  Niente connettori a gomito: LibreOffice li ridisegna a modo suo (provato il 17/12).
 - Le posizioni vengono dalle coordinate di `layoutMap`.
+- Il 17/12 una prova usa e getta con queste forme si è aperta e disegnata bene in LibreOffice 24.2; Excel vero
+  non c'è (sezione 12).
 
 **Nella pagina.** Il componente `NetMap`, che c'è già, riceve la stessa Scan finta e le stesse etichette, e
 ha la sua vista a elenco per i lettori di schermo. Se non ci sono scansioni salvate, la pagina dice «Nessuna
@@ -569,7 +589,7 @@ si spostano in `Inventario\Vecchi\`. Non si cancella niente.
 - Il documento di un PC è `Documenti\<id>.html`, con lo stesso id del file del PC: non cambia se cambia il
   nome della postazione.
 - Si scrive all'OK.
-- Se il PC viene sostituito, il documento vecchio si cancella.
+- Se il PC viene sostituito, il documento vecchio va in `Vecchi\Documenti\` (6.5).
 
 ### 6.15 Prestazioni e concorrenza [scelta di Claude]
 
@@ -745,6 +765,7 @@ Tutto anche da un utente senza diritti di amministratore.
 
 **A mano, qui.**
 - L'Excel aperto con LibreOffice senza schermo e convertito in PDF o PNG, per guardare la mappa.
+- L'XML del disegno controllato con gli schemi ECMA-376, se si riescono a scaricare.
 - Schermate di pagina e dialoghi con Playwright e i dati dimostrativi.
 
 ## 11. Limiti accettati e cose non provate
@@ -754,8 +775,19 @@ Tutto anche da un utente senza diritti di amministratore.
 - Gli abbinamenti non si correggono a mano (approvato).
 - Un PC con WMI rotto non si salva (6.3).
 - Con LibreOffice aperto, Windows può lasciar sostituire il file: va chiuso prima di aggiornare.
+- Due finestre di Polaris sullo stesso PC non si bloccano a vicenda, come oggi.
 
 **Non provabili qui.**
 - Excel vero: forme e connettori agganciati si provano solo con LibreOffice.
 - PC, reti e penna veri.
 - La finestra con WebView2.
+
+## 12. Consegna
+
+- Come la prima consegna, Polaris si usa da una cartella a parte, per esempio `Polaris-inventario\`, mai da
+  `PortableApps\STARNETPolaris`: lì un aggiornamento del launcher toglierebbe la cartella `Inventario`
+  (`docs/superpowers/plans/2026-12-13-inventario-prima-consegna.md:164-166`).
+- Si sostituiscono i file del programma nella cartella della prima consegna. La cartella `Inventario` resta, e
+  l'inventario già raccolto compare nell'elenco delle strutture.
+- Insieme al pacchetto arriva un Excel di prova, fatto con i dati dimostrativi. Giovanni lo apre con il suo
+  Excel prima di usarlo in una struttura: se Excel propone di riparare il file, la mappa va corretta prima.
