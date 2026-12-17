@@ -8,7 +8,9 @@
 package asset
 
 import (
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -119,11 +121,25 @@ func Testo(s string) string {
 var segnaposto = regexp.MustCompile(`(?i)^(to be filled by o\.?e\.?m\.?|default string|system serial number|system product name|system manufacturer|system version|not specified|not applicable|not available|none|n/?a|0+|0123456789|1234567890|x+|\.+|-+)$`)
 
 // Seriale è Testo che lascia vuoti i valori segnaposto dei produttori
-// («To be filled by O.E.M.», «Default string», «0»...). Va usato per numeri di
-// serie, produttori e modelli, non per nomi di programmi o percorsi.
+// («To be filled by O.E.M.», «Default string», «0»...). Va usato per
+// produttori e modelli (per i numeri di serie c'è NumeroDiSerie), non per nomi
+// di programmi o percorsi.
 func Seriale(s string) string {
 	s = Testo(s)
 	if segnaposto.MatchString(s) {
+		return ""
+	}
+	return s
+}
+
+// Segnaposto dei soli numeri di serie, oltre a quelli di Seriale: «Unknown», per
+// esempio, è anche il produttore di molti moduli di RAM, e lì resta.
+var serialeFinto = regexp.MustCompile(`(?i)^(unknown|chassis serial number|123456789)$`)
+
+// NumeroDiSerie è Seriale che lascia vuoti anche i segnaposto dei soli numeri
+// di serie: due PC con il seriale «Unknown» non sono lo stesso PC.
+func NumeroDiSerie(s string) string {
+	if s = Seriale(s); serialeFinto.MatchString(s) {
 		return ""
 	}
 	return s
@@ -148,7 +164,7 @@ func Chiave(a *Asset) string {
 	if UUIDValido(a.UUID) {
 		return "uuid:" + strings.ToUpper(Seriale(a.UUID))
 	}
-	if s := Seriale(a.Seriale); s != "" {
+	if s := NumeroDiSerie(a.Seriale); s != "" {
 		return "seriale:" + s
 	}
 	if a.Rete != nil {
@@ -157,4 +173,86 @@ func Chiave(a *Asset) string {
 		}
 	}
 	return ""
+}
+
+// UnisciMancanti riempie le parti che la lettura nuova non ha letto (le chiavi
+// di nuovo.Errori, una per ogni try/catch di AssetScript) con quelle del PC
+// già salvato, se lui le aveva lette: un errore passeggero non cancella
+// seriale, UUID o programmi. Le parti copiate escono da nuovo.Errori e la
+// funzione le dà in ordine. Cambia solo i campi di nuovo, non le mappe, gli
+// elenchi e le strutture a cui punta: chi passa una copia (c := *a) lascia
+// intatta la lettura a.
+func UnisciMancanti(nuovo, vecchio *Asset) []string {
+	if nuovo == nil || vecchio == nil {
+		return nil
+	}
+	n, v := nuovo, vecchio
+	errori := maps.Clone(n.Errori)
+	var copiate []string
+	for k := range n.Errori {
+		if _, perso := v.Errori[k]; perso {
+			continue
+		}
+		switch k {
+		case "computer":
+			n.Utente, n.Dominio, n.InDominio, n.Produttore, n.Modello, n.SKU = v.Utente, v.Dominio, v.InDominio, v.Produttore, v.Modello, v.SKU
+		case "uuid":
+			n.UUID = v.UUID
+		case "bios":
+			n.Seriale, n.BIOS = v.Seriale, v.BIOS
+		case "schedaMadre":
+			n.SchedaMadre = v.SchedaMadre
+		case "processore":
+			n.Processore = v.Processore
+		case "ram":
+			n.RAM, n.RAMGB = v.RAM, v.RAMGB
+		case "dischi":
+			n.Dischi = v.Dischi
+		case "monitor":
+			n.Monitor = v.Monitor
+		case "sistema":
+			n.Sistema, n.Descrizione = v.Sistema, v.Descrizione
+		case "versione": // la descrizione viene da Win32_OperatingSystem, cioè da «sistema»
+			n.Sistema = v.Sistema
+		case "antivirus":
+			n.Antivirus = v.Antivirus
+		case "collegamento":
+			if n.Rete != nil && v.Rete != nil {
+				r := *n.Rete
+				r.Collegamento = v.Rete.Collegamento
+				n.Rete = &r
+			}
+		case "rete":
+			n.Rete = v.Rete
+		case "stampanti":
+			n.Stampanti = v.Stampanti
+		case "ipStampanti":
+			// L'IP è quello della porta: vale per la stessa coda sulla stessa porta.
+			n.Stampanti = slices.Clone(n.Stampanti)
+			for i, s := range n.Stampanti {
+				for _, w := range v.Stampanti {
+					if strings.EqualFold(s.Nome, w.Nome) && strings.EqualFold(s.Porta, w.Porta) {
+						n.Stampanti[i].IP = w.IP
+					}
+				}
+			}
+		case "condivisioni":
+			n.Condivisioni = v.Condivisioni
+		case "unitaRete":
+			n.UnitaRete = v.UnitaRete
+		case "profili":
+			n.Profili = v.Profili
+		case "programmi":
+			n.Programmi, n.AccessoRemoto = v.Programmi, v.AccessoRemoto
+		case "attivazione":
+			n.Attivazione = v.Attivazione
+		default:
+			continue // parte sconosciuta: resta in errore
+		}
+		delete(errori, k)
+		copiate = append(copiate, k)
+	}
+	n.Errori = errori
+	slices.Sort(copiate)
+	return copiate
 }

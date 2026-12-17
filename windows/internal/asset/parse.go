@@ -78,8 +78,9 @@ func (t *testo) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-func (t testo) pulito() string  { return Testo(string(t)) }
-func (t testo) seriale() string { return Seriale(string(t)) }
+func (t testo) pulito() string        { return Testo(string(t)) }
+func (t testo) seriale() string       { return Seriale(string(t)) }
+func (t testo) numeroDiSerie() string { return NumeroDiSerie(string(t)) }
 
 // numero è un numero dello script, anche scritto come testo. Quello che non è
 // un numero vale zero.
@@ -152,7 +153,7 @@ func Parse(out []byte) (*Asset, error) {
 		Produttore:   g.CS.Produttore.seriale(),
 		Modello:      g.CS.Modello.seriale(),
 		SKU:          g.CS.SKU.seriale(),
-		Seriale:      g.BIOS.Seriale.seriale(),
+		Seriale:      g.BIOS.Seriale.numeroDiSerie(),
 		BIOS:         bios(g.BIOS.Versione, g.BIOS.Rilascio),
 		Processore:   g.CPU.pulito(),
 		Sistema:      sistema(&g),
@@ -170,14 +171,14 @@ func Parse(out []byte) (*Asset, error) {
 	if UUIDValido(string(g.UUID)) {
 		a.UUID = g.UUID.seriale()
 	}
-	if m := (Componente{Produttore: g.Scheda.Produttore.seriale(), Modello: g.Scheda.Modello.seriale(), Seriale: g.Scheda.Seriale.seriale()}); m != (Componente{}) {
+	if m := (Componente{Produttore: g.Scheda.Produttore.seriale(), Modello: g.Scheda.Modello.seriale(), Seriale: g.Scheda.Seriale.numeroDiSerie()}); m != (Componente{}) {
 		a.SchedaMadre = &m
 	}
 
 	var ram numero
 	for _, m := range g.RAM {
 		ram += max(m.Byte, 0)
-		c := Componente{Posizione: m.Slot.pulito(), Produttore: m.Produttore.seriale(), Modello: m.Modello.seriale(), Seriale: m.Seriale.seriale(), GB: gb(m.Byte, 1<<30)}
+		c := Componente{Posizione: m.Slot.pulito(), Produttore: m.Produttore.seriale(), Modello: m.Modello.seriale(), Seriale: m.Seriale.numeroDiSerie(), GB: gb(m.Byte, 1<<30)}
 		if c != (Componente{}) {
 			a.RAM = append(a.RAM, c)
 		}
@@ -185,7 +186,7 @@ func Parse(out []byte) (*Asset, error) {
 	a.RAMGB = gb(ram, 1<<30)
 	for _, d := range g.Dischi {
 		// GB da 10⁹ byte, come per i dischi nel resto di Polaris.
-		c := Componente{Modello: d.Modello.seriale(), Seriale: d.Seriale.seriale(), GB: gb(d.Byte, 1e9), Tipo: d.Tipo.pulito()}
+		c := Componente{Modello: d.Modello.seriale(), Seriale: d.Seriale.numeroDiSerie(), GB: gb(d.Byte, 1e9), Tipo: d.Tipo.pulito()}
 		// I dischi USB non contano, come in scripts/inventario-veloce: tra
 		// loro c'è la penna da cui gira Polaris, uguale su ogni PC.
 		if c != (Componente{}) && !strings.EqualFold(c.Tipo, "USB") {
@@ -193,7 +194,7 @@ func Parse(out []byte) (*Asset, error) {
 		}
 	}
 	for _, m := range g.Monitor {
-		c := Componente{Produttore: Seriale(caratteri(m.Produttore)), Modello: Seriale(caratteri(m.Nome)), Seriale: Seriale(caratteri(m.Seriale)), Anno: int(m.Anno)}
+		c := Componente{Produttore: Seriale(caratteri(m.Produttore)), Modello: Seriale(caratteri(m.Nome)), Seriale: NumeroDiSerie(caratteri(m.Seriale)), Anno: int(m.Anno)}
 		if c.Modello == "" {
 			c.Modello = Seriale(caratteri(m.Codice)) // pannelli dei portatili: spesso senza nome
 		}

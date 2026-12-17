@@ -163,7 +163,7 @@ func TestParseElencoDiUno(t *testing.T) {
 }
 
 // Valori segnaposto dei produttori: diventano vuoti, e la chiave ripiega sul
-// MAC. «Unknown» non è tra i segnaposto e resta.
+// MAC. «Unknown» come produttore resta: è un segnaposto solo nei numeri di serie.
 func TestParseSegnaposto(t *testing.T) {
 	a := controlla(t, `{"nome":"PC-03","cs":{"produttore":"To be filled by O.E.M.","modello":"System Product Name","sku":"Default string"},`+
 		`"uuid":"FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF","bios":{"seriale":"System Serial Number","versione":"","rilascio":""},`+
@@ -184,6 +184,21 @@ func TestParseSegnaposto(t *testing.T) {
 	if got := Chiave(a); got != "mac:10:7B:44:AA:BB:CC" {
 		t.Errorf("Chiave = %q", got)
 	}
+}
+
+// I segnaposto dei soli numeri di serie diventano vuoti in PC, scheda madre,
+// RAM, dischi e monitor; «Unknown» come produttore della RAM resta.
+func TestParseNumeroDiSerie(t *testing.T) {
+	controlla(t, `{"nome":"PC-09","bios":{"seriale":"Unknown"},"scheda":{"modello":"H610M-E","seriale":"Chassis Serial Number"},`+
+		`"ram":[{"produttore":"Unknown","seriale":"unknown"}],"dischi":[{"modello":"WDC WD10EZEX","seriale":" 123456789 "}],`+
+		`"monitor":[{"nome":[80,50,52],"seriale":[85,110,107,110,111,119,110,0]}]}`,
+		&Asset{
+			NomeComputer: "PC-09",
+			SchedaMadre:  &Componente{Modello: "H610M-E"},
+			RAM:          []Componente{{Produttore: "Unknown"}},
+			Dischi:       []Componente{{Modello: "WDC WD10EZEX"}},
+			Monitor:      []Componente{{Modello: "P24"}},
+		})
 }
 
 // null dappertutto, anche negli elementi degli elenchi: niente panico, dati
