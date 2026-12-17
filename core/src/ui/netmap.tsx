@@ -35,7 +35,7 @@ import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { buildNetworkMap, KIND_GROUP, KIND_LABEL, KIND_ORDER, KIND_PLURAL, ZONE_BUS } from '../engine';
-import type { Analysis, DeviceKind, MapFlow, MapNode, MapSegment, NetworkMap, Scan, Severity } from '../engine';
+import type { Analysis, DeviceKind, MapFlow, MapNode, MapSegment, NetworkMap, OpzioniMappa, Scan, Severity } from '../engine';
 import { TableWrap } from './components';
 import { IsoDevice, isoTop } from './isoart';
 import {
@@ -417,6 +417,8 @@ export interface NetMapProps {
   compact?: boolean;
   /** Pacchetti e corsie in movimento; la videoguida li muove solo mentre è in riproduzione. */
   animate?: boolean;
+  /** Mappa dell'inventario tecnico: etichette, PC salvati, niente «questo PC». */
+  opzioni?: OpzioniMappa;
 }
 
 type CamMode = 'glide' | 'jump';
@@ -425,9 +427,9 @@ type Wire = { key: string; d: string; cls: string; style?: { stroke: string }; d
 const matchNarrow = () => typeof window !== 'undefined' && !!window.matchMedia?.(NARROW).matches;
 const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-export function NetMap({ scan, analysis, height = 620, compact = false, animate }: NetMapProps) {
+export function NetMap({ scan, analysis, height = 620, compact = false, animate, opzioni }: NetMapProps) {
   // La disposizione piana del motore, con più aria tra le zone, proiettata sul piano isometrico.
-  const map = useMemo(() => spaceMap(buildNetworkMap(scan, analysis)), [scan, analysis]);
+  const map = useMemo(() => spaceMap(buildNetworkMap(scan, analysis, opzioni)), [scan, analysis, opzioni]);
   // Una nuova analisi della stessa rete non è una mappa nuova: si confronta la firma, non l'oggetto.
   const sig = useMemo(() => networkSignature(map), [map]);
   const scene = useMemo(() => buildScene(map, isoTop), [map]);

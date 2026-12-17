@@ -12,6 +12,35 @@ import { demoScan } from '../src/demo/sample';
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 const h = (p: Partial<InventoryHost>): InventoryHost => ({ ip: '192.168.1.50', ...p });
 
+// Scan finta come quella dell'inventario tecnico: niente schede di questo PC, la sottorete
+// dell'ultima scansione come rete locale e le altre come reti remote.
+const scanInventario = (): Scan => ({
+  schema: 1,
+  agent: { name: 'STARNET Polaris', version: '', platform: 'windows', startedAt: '2026-12-17T10:00:00Z', durationMs: 0 },
+  adapters: [],
+  errors: [],
+  gateway: { ip: '192.168.1.1' },
+  infra: {
+    inventory: {
+      subnet: '192.168.1.0/24',
+      scanned: 7,
+      startedAt: '2026-12-17T10:00:00Z',
+      durationMs: 0,
+      hosts: [
+        { ip: '192.168.1.1', gateway: true },
+        { ip: '192.168.1.10', mac: '00:1b:21:00:00:10', self: true, netbios: 'PC-01', ttl: 128 },
+        { ip: '192.168.1.20', mac: 'AA-BB-CC-DD-EE-01', netbios: 'RECEPTION1', ttl: 128 },
+        { ip: '192.168.1.30', services: ['_ipp._tcp'] },
+        { ip: '192.168.1.31' },
+        { ip: '192.168.1.40', mac: '00:11:32:00:00:40', vendor: 'Synology', services: ['_smb._tcp'] },
+        { ip: '192.168.1.50', mac: '44:19:b6:00:00:50', vendor: 'Hikvision' },
+      ],
+    },
+    remote: [{ subnet: '10.0.0.0/24', scanned: 20, startedAt: '2026-12-17T10:00:00Z', durationMs: 0, hosts: Array.from({ length: 20 }, (_, i) => ({ ip: `10.0.0.${i + 1}` })) }],
+  },
+});
+const idValidi = (m: ReturnType<typeof buildNetworkMap>) => new Set([...m.nodes.map((n) => n.id), ...m.segments.map((z) => z.id)]);
+
 describe('riconoscimento del tipo', () => {
   it('ruolo, servizi, produttore, nome, TTL e MAC casuale', () => {
     expect(classifyHost(h({ ip: '192.168.1.1', gateway: true }), { gatewayIp: '192.168.1.1' }).kind).toBe('router');
@@ -120,6 +149,49 @@ describe('mappa della rete', () => {
     expect(m.fromInventory).toBe(false);
     expect(m.nodes.filter((n) => n.segment === 'seg:local').length).toBe(6);
     expect(m.notes[0]).toContain('inventario');
+  });
+
+  it("mappa dell'inventario", () => {
+    const m = buildNetworkMap(scanInventario(), undefined, {
+      inventario: true,
+      etichette: { 'aa:bb:cc:dd:ee:01': 'Reception 1', '192.168.1.30': 'Stampante sala' },
+      pc: ['192.168.1.31'],
+    });
+    const nodo = (ip: string) => m.nodes.find((n) => n.ip === ip);
+    // Niente «questo PC»: chi ha fatto la scansione è un dispositivo come gli altri.
+    expect(m.nodes.some((n) => n.label === 'Questo PC' || n.self)).toBe(false);
+    expect(nodo('192.168.1.10')?.label).toBe('PC-01');
+    expect(m.segments.some((z) => z.label.indexOf('questo PC') >= 0)).toBe(false);
+    expect(m.segments.find((z) => z.kind === 'local')).toMatchObject({ label: 'Rete 192.168.1.0/24', subnet: '192.168.1.0/24' });
+    // Nessun limite nelle altre reti, e quindi nessuna nota «altri N dispositivi».
+    expect(m.nodes.filter((n) => n.segment === 'seg:10.0.0.0/24').length).toBe(20);
+    expect(m.notes).toEqual([]);
+    // Il nome della postazione vince sul nome del dispositivo; un PC salvato sconosciuto diventa PC.
+    expect(nodo('192.168.1.20')?.label).toBe('Reception 1');
+    expect(nodo('192.168.1.30')).toMatchObject({ label: 'Stampante sala', kind: 'printer' });
+    expect(nodo('192.168.1.31')?.kind).toBe('pc');
+    const ids = idValidi(m);
+    for (const l of m.links) expect(ids.has(l.from) && ids.has(l.to), l.id).toBe(true);
+  });
+
+  it("mappa dell'inventario: IP preso da un altro dispositivo, senza gateway, diagnosi invariata", () => {
+    // Un MAC vero con l'IP di un PC salvato è un altro dispositivo, come nell'abbinamento.
+    const m = buildNetworkMap(scanInventario(), undefined, { inventario: true, etichette: { '192.168.1.50': 'Reception 2' }, pc: ['192.168.1.50'] });
+    expect(m.nodes.find((n) => n.ip === '192.168.1.50')).toMatchObject({ label: 'Hikvision', kind: 'camera' });
+    // Senza gateway la rete remota non si collega a un «internet» che non c'è.
+    const s = scanInventario();
+    delete s.gateway;
+    delete s.infra!.inventory!.hosts[0].gateway;
+    const g = buildNetworkMap(s, undefined, { inventario: true });
+    const ids = idValidi(g);
+    expect(g.links.length).toBeGreaterThan(0);
+    for (const l of g.links) expect(ids.has(l.from) && ids.has(l.to), l.id).toBe(true);
+    // Nella diagnosi restano questo PC, il limite di 12 dispositivi per rete e le note.
+    const d = buildNetworkMap(scanInventario());
+    expect(d.nodes.find((n) => n.self)?.label).toBe('Questo PC');
+    expect(d.segments.find((z) => z.kind === 'local')?.label).toBe('Rete di questo PC');
+    expect(d.nodes.filter((n) => n.segment === 'seg:10.0.0.0/24').length).toBe(12);
+    expect(d.notes.some((x) => x.indexOf('altri 8 dispositivi') >= 0)).toBe(true);
   });
 
   it('disposizione: zone che non si sovrappongono, dispositivi dentro la propria zona', () => {
