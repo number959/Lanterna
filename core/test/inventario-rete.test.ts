@@ -280,21 +280,43 @@ describe('rete dell\'inventario', () => {
     expect(infra.inventory!.hosts.map((h) => h.ip)).toEqual(['192.168.1.1', '192.168.1.10', '192.168.1.254']);
     expect(infra.remote!.map((x) => [x.subnet, x.scanned, x.startedAt, x.durationMs])).toEqual([['10.0.0.0/24', 2, T1, 0]]);
     expect(r.dispositivi.find((d) => d.ip === '192.168.1.254')!.tipo).toBe('Router');
-    const ipNodi = r.mappa.nodi.map((n) => n.ip);
-    for (const d of r.dispositivi) expect(ipNodi.indexOf(d.ip) >= 0, d.ip).toBe(true);
+    // Foglio e mappa danno a ogni dispositivo lo stesso tipo, anche al vecchio router della rete locale.
+    for (const d of r.dispositivi) expect(r.mappa.nodi.find((n) => n.ip === d.ip)?.tipo, d.ip).toBe(d.tipo);
     // Mappa: una linea da ogni zona al gateway; i dispositivi nella loro zona non hanno linee.
     expect(r.mappa.zone.map((z) => z.nome)).toEqual(['Rete 192.168.1.0/24', 'Rete 10.0.0.0/24']);
     expect(r.mappa.linee).toEqual([
       { da: 'seg:local', a: 'ip:192.168.1.1' },
       { da: 'seg:10.0.0.0/24', a: 'ip:192.168.1.1' },
     ]);
-    // Foglio Rete: i collegamenti della mappa più la rete locale verso il gateway.
+    // Foglio Rete: ogni dispositivo nella sua zona, in tutte le zone e non solo nella rete scansionata
+    // per ultima; poi le zone verso il gateway.
     expect(r.collegamenti).toEqual([
       { da: 'Reception', a: 'Rete 192.168.1.0/24', tipo: 'nella rete', zona: 'Rete 192.168.1.0/24', ip: '192.168.1.10' },
-      { da: 'Dispositivo', a: 'Rete 192.168.1.0/24', tipo: 'nella rete', zona: 'Rete 192.168.1.0/24', ip: '192.168.1.254' },
+      { da: 'Router', a: 'Rete 192.168.1.0/24', tipo: 'nella rete', zona: 'Rete 192.168.1.0/24', ip: '192.168.1.254' },
+      { da: 'Router', a: 'Rete 10.0.0.0/24', tipo: 'nella rete', zona: 'Rete 10.0.0.0/24', ip: '10.0.0.1' },
+      { da: 'Dispositivo', a: 'Rete 10.0.0.0/24', tipo: 'nella rete', zona: 'Rete 10.0.0.0/24', ip: '10.0.0.7' },
       { da: 'Rete 10.0.0.0/24', a: 'router', tipo: 'attraverso il router', zona: 'Rete 10.0.0.0/24', ip: '' },
       { da: 'Rete 192.168.1.0/24', a: 'router', tipo: 'nella rete', zona: 'Rete 192.168.1.0/24', ip: '' },
     ]);
+  });
+
+  it('sottoreti annidate: ogni sottorete scansionata è una zona, ogni dispositivo un nodo', () => {
+    // Nella stessa LAN un PC con /22 e uno con /24 scansionano due sottoreti annidate; poi si scansiona
+    // un'altra rete, così le due annidate sono entrambe remote.
+    const r = inventarioRete({
+      pc: [],
+      scansioni: [
+        scansione('2026-12-01T09:00:00+01:00', 'PC-A', '192.168.0.0/22', [host('192.168.0.1', { gateway: true }), host('192.168.2.50'), host('192.168.1.60')]),
+        scansione('2026-12-02T09:00:00+01:00', 'PC-B', RETE, [host('192.168.1.70')]),
+        scansione('2026-12-03T09:00:00+01:00', 'PC-C', '10.10.0.0/24', [host('10.10.0.1', { gateway: true }), host('10.10.0.5')]),
+      ],
+    });
+    expect(r.mappa.zone.map((z) => z.nome)).toEqual(['Rete 10.10.0.0/24', 'Rete 192.168.0.0/22', 'Rete 192.168.1.0/24']);
+    expect(r.dispositivi).toHaveLength(6);
+    for (const d of r.dispositivi) expect(r.mappa.nodi.some((n) => n.ip === d.ip), d.ip).toBe(true);
+    const ids = [...r.mappa.zone.map((z) => z.id), ...r.mappa.nodi.map((n) => n.id)];
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const l of r.mappa.linee) expect(ids.indexOf(l.da) >= 0 && ids.indexOf(l.a) >= 0, `${l.da} > ${l.a}`).toBe(true);
   });
 
   it('senza scansioni', () => {

@@ -323,8 +323,7 @@ export function inventarioRete(i: IngressoRete): EsitoRete {
     for (const v of elenco) {
       if (perIp[`${v.rete}|${v.h.ip}`] !== v) continue;
       const inv = inventari[v.rete];
-      // buildNetworkMap salta gli host della rete locale segnati come gateway che non sono il suo gateway.
-      inv.hosts.push(v.rete === locale && v.h.gateway && v.h.ip !== gwIp ? { ...v.h, gateway: undefined } : v.h);
+      inv.hosts.push(v.h);
       inv.scanned = inv.hosts.length;
     }
     scan = {
@@ -356,8 +355,11 @@ export function inventarioRete(i: IngressoRete): EsitoRete {
       ...(gwNodo ? m.segments.map((z) => ({ da: z.id, a: gwNodo.id })) : []),
       ...m.links.filter((l) => nodi.has(l.from) && nodi.has(l.to)).map((l) => ({ da: l.from, a: l.to })),
     ];
-    // Foglio Rete: i collegamenti della mappa, più le zone che la mappa unisce al gateway senza un collegamento (la rete locale).
-    const righe = m.links.map((l) => ({ da: l.from, a: l.to, tipo: TIPO_COLLEGAMENTO[l.kind] }));
+    // Foglio Rete: ogni dispositivo nella sua zona, in tutte le zone (la mappa collega con «lan» solo quelli
+    // della rete locale, che cambia con la scansione più recente), poi gli altri collegamenti della mappa e
+    // le zone che la mappa unisce al gateway senza un collegamento (la rete locale).
+    const righe = m.nodes.filter((n) => zone.has(n.segment)).map((n) => ({ da: n.id, a: n.segment, tipo: TIPO_COLLEGAMENTO.lan }));
+    for (const l of m.links) if (l.kind !== 'lan') righe.push({ da: l.from, a: l.to, tipo: TIPO_COLLEGAMENTO[l.kind] });
     if (gwNodo) for (const z of m.segments) if (!m.links.some((l) => l.from === z.id && l.to === gwNodo.id)) righe.push({ da: z.id, a: gwNodo.id, tipo: 'nella rete' });
     const nome = (id: string) => (nodi.get(id) || zone.get(id) || { label: id }).label;
     for (const r of righe) {

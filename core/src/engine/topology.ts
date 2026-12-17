@@ -107,7 +107,9 @@ export interface NetworkMap {
 
 export interface OpzioniMappa {
   /** Mappa dell'inventario: niente «questo PC» (né nodo, né «Rete di questo PC», né note sul suo traffico),
-   *  zona locale «Rete <sottorete>» presa da scan.infra.inventory.subnet, nessun limite di dispositivi nelle altre reti. */
+   *  zona locale «Rete <sottorete>» presa da scan.infra.inventory.subnet, una zona per ogni altra sottorete
+   *  scansionata (anche se ne contiene un'altra), tutti i dispositivi come nodi: senza limite e anche quelli
+   *  che un'altra scansione ha segnato come gateway. */
   inventario?: boolean;
   /** Etichetta per MAC (minuscole con «:») o per IP (solo senza MAC o con un MAC casuale): vince sul nome del dispositivo. */
   etichette?: Record<string, string>;
@@ -339,9 +341,10 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis, opzioni?: Opzio
     localSeg.subnet = inv?.subnet;
   }
 
-  // Dispositivi della rete del PC.
+  // Dispositivi della rete del PC. Nella mappa dell'inventario un host che un'altra scansione ha
+  // segnato come gateway (un secondo router, un router sostituito) resta un dispositivo della rete.
   for (const h of hosts.values()) {
-    if (h.gateway) continue;
+    if (h.gateway && (!inventario || h === gwHost)) continue;
     if (local && !inCidr(h.ip, local) && !h.self) continue;
     nodeOf(h, localSeg.id);
   }
@@ -470,10 +473,12 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis, opzioni?: Opzio
   };
   // Reti scoperte (switch, Active Directory, SNMP, inventari): le zone hanno
   // il numero e il nome della VLAN. Gli aggregati (una /16 che contiene reti
-  // già note) e le /24 presunte dai soli server non diventano zone.
+  // già note) e le /24 presunte dai soli server non diventano zone. Nella mappa
+  // dell'inventario ogni sottorete scansionata è una zona, anche quella che ne
+  // contiene un'altra: senza zona i suoi dispositivi non sarebbero nella mappa.
   const named = new Set<string>();
   for (const n of nets) {
-    if (n.local || !n.prefix || n.contains || n.guessed) continue;
+    if (n.local || !n.prefix || (n.contains && !inventario) || n.guessed) continue;
     const c = parseCidr(n.prefix);
     if (!c || privateKind(numIp(c.net)) !== 'private') continue;
     let r: ReturnType<typeof addSegment>;
