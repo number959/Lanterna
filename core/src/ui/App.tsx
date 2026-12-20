@@ -507,6 +507,8 @@ function Shell() {
       // Un tasto già gestito (per esempio 0 per adattare la mappa) non cambia sezione.
       if (e.defaultPrevented) return;
       if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+      // Con un dialogo o il documento stampabile aperto la sezione dietro non cambia.
+      if (document.documentElement.classList.contains('pdoc-open')) return;
       if (e.key >= '0' && e.key <= '9') {
         e.preventDefault();
         go(NAV[e.key === '0' ? 9 : Number(e.key) - 1].id);

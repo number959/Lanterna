@@ -1,13 +1,13 @@
 import { Check, Circle, CircleStop, ExternalLink, Gauge, Play, TriangleAlert } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject } from 'react';
-import { createPortal } from 'react-dom';
+import type { ReactNode, RefObject } from 'react';
 import { BLOAT_LABEL, mbpsText, primaryAdapter, SPEED_LEGAL_NOTE, speedBloat, speedBytes, speedCaveats, speedErr, speedLoadedText, speedMs, speedWhere } from '../engine';
 import type { Scan, SpeedDir, SpeedServer, SpeedTest } from '../engine';
 import { simulatedSpeed } from '../demo/simulate';
 import { lossText } from '../engine/speedtest';
 import { HexLoader } from './anim';
+import { Modale } from './modale';
 import { runSpeed, speedStatus, stopSpeed } from './api';
 import type { SpeedState } from './api';
 import { fmtNum, SevIcon, useOpenGuide, useToast } from './components';
@@ -67,94 +67,38 @@ function linkify(text: string): ReactNode[] {
   return out;
 }
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
 /**
- * Finestra del consenso: modale, con il fuoco intrappolato, Esc che chiude e
- * il fuoco che torna dove era. "Avvia il test" si abilita solo con la casella
- * spuntata, e la casella è vuota a ogni apertura: il consenso vale per un test.
+ * Finestra del consenso: modale (modale.tsx). "Avvia il test" si abilita solo
+ * con la casella spuntata, e la casella è vuota a ogni apertura: il consenso
+ * vale per un test.
  */
 export function ConsentDialog({ onCancel, onAccept }: { onCancel: () => void; onAccept: () => void }) {
   const [checked, setChecked] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  const title = useRef<HTMLHeadingElement>(null);
   const id = useId();
-
-  useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
-    // Il resto della pagina diventa inerte: né il mouse né la tastiera né i
-    // lettori di schermo lo raggiungono finché la finestra è aperta.
-    const root = document.getElementById('root');
-    root?.setAttribute('inert', '');
-    document.documentElement.classList.add('pdoc-open');
-    title.current?.focus();
-    return () => {
-      root?.removeAttribute('inert');
-      document.documentElement.classList.remove('pdoc-open');
-      prev?.focus();
-    };
-  }, []);
-
-  const onKeyDown = (e: ReactKeyboardEvent) => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      onCancel();
-      return;
-    }
-    if (e.key !== 'Tab' || !box.current) return;
-    const items = Array.from(box.current.querySelectorAll<HTMLElement>(FOCUSABLE));
-    if (!items.length) return;
-    const first = items[0];
-    const last = items[items.length - 1];
-    const active = document.activeElement;
-    if (e.shiftKey && (active === first || active === title.current || !box.current.contains(active))) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && (active === last || !box.current.contains(active))) {
-      e.preventDefault();
-      first.focus();
-    }
-  };
-
-  return createPortal(
-    <div className="pdoc-portal speed-portal" onKeyDown={onKeyDown}>
-      <m.div className="pdoc-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={onCancel} aria-hidden="true" />
-      <m.div
-        ref={box}
-        className="speed-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${id}-title`}
-        initial={{ opacity: 0, y: 18, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1, transition: spring.smooth }}
-      >
-        <h2 id={`${id}-title`} ref={title} tabIndex={-1}>
-          <Gauge size={20} aria-hidden /> {CONSENT_TITLE}
-        </h2>
-        <div className="speed-consent">
-          {CONSENT_TEXT.map((p, i) => (
-            <p key={i}>{linkify(p)}</p>
-          ))}
-        </div>
-        <label className="speed-check">
-          <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
-          <span>{CONSENT_CHECK}</span>
-        </label>
-        <div className="speed-dialog-actions">
-          <span id={`${id}-hint`} className="faint">
-            {checked ? 'Il consenso vale solo per questo test.' : 'Spunta la casella per avviare il test.'}
-          </span>
-          <span className="spacer" />
-          <button className="btn" onClick={onCancel}>
-            Annulla
-          </button>
-          <button className="btn primary" disabled={!checked} aria-describedby={`${id}-hint`} onClick={onAccept}>
-            <Play size={16} aria-hidden /> Avvia il test
-          </button>
-        </div>
-      </m.div>
-    </div>,
-    document.body,
+  return (
+    <Modale titolo={CONSENT_TITLE} icona={<Gauge size={20} aria-hidden />} onChiudi={onCancel}>
+      <div className="speed-consent">
+        {CONSENT_TEXT.map((p, i) => (
+          <p key={i}>{linkify(p)}</p>
+        ))}
+      </div>
+      <label className="speed-check">
+        <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+        <span>{CONSENT_CHECK}</span>
+      </label>
+      <div className="speed-dialog-actions">
+        <span id={`${id}-hint`} className="faint">
+          {checked ? 'Il consenso vale solo per questo test.' : 'Spunta la casella per avviare il test.'}
+        </span>
+        <span className="spacer" />
+        <button className="btn" onClick={onCancel}>
+          Annulla
+        </button>
+        <button className="btn primary" disabled={!checked} aria-describedby={`${id}-hint`} onClick={onAccept}>
+          <Play size={16} aria-hidden /> Avvia il test
+        </button>
+      </div>
+    </Modale>
   );
 }
 
