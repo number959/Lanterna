@@ -76,6 +76,8 @@ func describe(err error) string {
 	var unknownCA x509.UnknownAuthorityError
 	var hostErr x509.HostnameError
 	var netErr net.Error
+	var errno syscall.Errno
+	isErrno := errors.As(err, &errno)
 	switch {
 	case errors.Is(err, ErrProxyAuth):
 		return ErrProxyAuth.Error()
@@ -96,10 +98,17 @@ func describe(err error) string {
 		return "certificato del server non valido o non attendibile su questo PC (un proxy che ispeziona le connessioni cifrate può causarlo)"
 	case errors.Is(err, websocket.ErrBadHandshake):
 		return "il server ha rifiutato il test"
-	case errors.Is(err, syscall.ECONNREFUSED):
+	// Su Windows il testo è nella lingua del sistema e syscall.ECONNREFUSED e
+	// ECONNRESET non sono i codici di Winsock: contano i numeri (10061
+	// WSAECONNREFUSED, 10054 WSAECONNRESET, 10053 WSAECONNABORTED, 10051
+	// WSAENETUNREACH, 10065 WSAEHOSTUNREACH).
+	case errors.Is(err, syscall.ECONNREFUSED), isErrno && errno == 10061:
 		return "connessione rifiutata"
-	case errors.Is(err, syscall.ECONNRESET), errors.Is(err, io.ErrUnexpectedEOF), errors.Is(err, io.EOF):
+	case errors.Is(err, syscall.ECONNRESET), isErrno && (errno == 10054 || errno == 10053),
+		errors.Is(err, io.ErrUnexpectedEOF), errors.Is(err, io.EOF):
 		return "connessione interrotta"
+	case isErrno && (errno == 10051 || errno == 10065):
+		return "rete non raggiungibile"
 	case errors.As(err, &netErr) && netErr.Timeout():
 		return "tempo scaduto"
 	case isProxyAuth(err):

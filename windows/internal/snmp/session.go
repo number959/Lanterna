@@ -58,6 +58,7 @@ func open(ctx context.Context, ip netip.Addr, cr Creds, opt Options) (*session, 
 		s.wipe()
 		return nil, e
 	}
+	reportClosedPort(g.Conn)
 	// gosnmp controlla il contesto solo tra un tentativo e l'altro: chiudere
 	// il socket interrompe subito anche l'attesa di una risposta.
 	conn := g.Conn

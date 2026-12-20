@@ -10,9 +10,12 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"errors"
+	"io"
 	"math/big"
 	"net"
+	"os"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -253,8 +256,16 @@ func TestRefusals(t *testing.T) {
 			if err != nil {
 				return
 			}
-			c.Write([]byte("HTTP/1.1 400 Bad Request\r\n\r\n"))
-			c.Close()
+			// Risponde come un server web e legge la richiesta fino alla
+			// chiusura: chiudendo con dati non letti partirebbe un RST, che
+			// su Windows cancella la risposta prima che il client la legga.
+			go func() {
+				defer c.Close()
+				c.Write([]byte("HTTP/1.1 400 Bad Request\r\n\r\n"))
+				c.(*net.TCPConn).CloseWrite()
+				c.SetReadDeadline(time.Now().Add(5 * time.Second))
+				io.Copy(io.Discard, c)
+			}()
 		}
 	}()
 	closed, _ := net.Listen("tcp", "127.0.0.1:0")
@@ -267,6 +278,15 @@ func TestRefusals(t *testing.T) {
 	}
 	if r[1].OK || !strings.Contains(r[1].Error, "porta chiusa") {
 		t.Errorf("porta chiusa: %+v", r[1])
+	}
+}
+
+// Su Windows il testo degli errori è nella lingua del sistema: la porta
+// chiusa si riconosce dal numero (10061 = WSAECONNREFUSED).
+func TestExplainRefusedByNumber(t *testing.T) {
+	err := &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connectex", syscall.Errno(10061))}
+	if got := explain(err); got != "porta chiusa: nessun servizio in ascolto" {
+		t.Errorf("10061: %q", got)
 	}
 }
 

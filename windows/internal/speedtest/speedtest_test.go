@@ -12,10 +12,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -744,6 +746,24 @@ func TestDescribeHidesAddresses(t *testing.T) {
 	}
 	if got := describe(errs[3]); got != "il proxy configurato su questo PC non risponde" {
 		t.Errorf("proxy irraggiungibile: %q", got)
+	}
+}
+
+// Su Windows il testo degli errori è nella lingua del sistema: contano i
+// numeri (WSAECONNREFUSED, WSAECONNRESET, WSAECONNABORTED, WSAENETUNREACH,
+// WSAEHOSTUNREACH).
+func TestDescribeWindowsErrors(t *testing.T) {
+	for code, want := range map[syscall.Errno]string{
+		10061: "connessione rifiutata",
+		10054: "connessione interrotta",
+		10053: "connessione interrotta",
+		10051: "rete non raggiungibile",
+		10065: "rete non raggiungibile",
+	} {
+		err := &net.OpError{Op: "read", Net: "tcp", Err: os.NewSyscallError("wsarecv", code)}
+		if got := describe(err); got != want {
+			t.Errorf("%d: %q", code, got)
+		}
 	}
 }
 

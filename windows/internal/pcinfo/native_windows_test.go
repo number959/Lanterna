@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/sys/windows"
+
 	"lanterna/internal/scan"
 )
 
@@ -43,9 +45,13 @@ func TestMaintenanceWindows(t *testing.T) {
 	if s == nil || s.WU == nil || s.WU.Start == "unknown" {
 		t.Errorf("servizi di Windows Update: %+v", s)
 	}
+	// Il volume si apre solo da amministratore: senza, Windows nega
+	// l'apertura e il valore resta nil.
 	drive := "C:"
-	if d := volumeDirty(drive); d == nil {
+	if d := volumeDirty(drive); d == nil && windows.GetCurrentProcessToken().IsElevated() {
 		t.Errorf("stato da controllare di %s non letto", drive)
+	} else if d == nil {
+		t.Logf("stato da controllare di %s non letto: serve l'amministratore", drive)
 	}
 	if m := readMemDiag(context.Background()); m == nil {
 		t.Error("registro di sistema non letto per Diagnostica memoria")

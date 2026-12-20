@@ -561,7 +561,7 @@ func TestCollectDeadline(t *testing.T) {
 }
 
 func TestCollectRefused(t *testing.T) {
-	// Porta UDP chiusa: Linux risponde con ICMP "port unreachable".
+	// Porta UDP chiusa: il sistema risponde con ICMP "port unreachable".
 	c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
 		t.Fatal(err)

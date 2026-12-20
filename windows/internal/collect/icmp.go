@@ -2,11 +2,13 @@ package collect
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"lanterna/internal/probe"
@@ -68,7 +70,7 @@ func (c *Collector) pingSeries(ctx context.Context, target, label string, tcpPor
 		for i := 0; i < c.Opt.PingCount && ctx.Err() == nil; i++ {
 			t0 := time.Now()
 			d, err := c.Net.TCPConnect(ctx, addr, c.Opt.PingTimeout)
-			if err == nil || strings.Contains(err.Error(), "refused") {
+			if err == nil || refused(err) {
 				if err != nil {
 					d = time.Since(t0)
 				}
@@ -92,6 +94,15 @@ func (c *Collector) pingSeries(ctx context.Context, target, label string, tcpPor
 		st.Error = "nessuna risposta né ai ping né a connessioni TCP"
 	}
 	return st
+}
+
+// refused dice se la porta ha rifiutato la connessione (RST): l'host ha
+// risposto. Su Windows il testo è nella lingua del sistema, quindi conta il
+// numero (10061 = WSAECONNREFUSED).
+func refused(err error) bool {
+	var errno syscall.Errno
+	return errors.As(err, &errno) && (errno == syscall.ECONNREFUSED || errno == 10061) ||
+		strings.Contains(err.Error(), "refused")
 }
 
 func countOK(xs []*float64) int {
@@ -242,7 +253,7 @@ func (c *Collector) QuickPing(ctx context.Context, target string, tcpPorts []int
 	for _, port := range tcpPorts {
 		t0 := time.Now()
 		_, err := c.Net.TCPConnect(ctx, net.JoinHostPort(target, strconv.Itoa(port)), time.Second)
-		if err == nil || strings.Contains(err.Error(), "refused") {
+		if err == nil || refused(err) {
 			v := ms(time.Since(t0))
 			return &v
 		}

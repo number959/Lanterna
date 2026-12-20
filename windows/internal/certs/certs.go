@@ -24,6 +24,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"lanterna/internal/infra"
@@ -397,10 +398,13 @@ func explain(err error) string {
 	}
 	msg := err.Error()
 	var ne net.Error
+	var errno syscall.Errno
 	switch {
 	case errors.As(err, &ne) && ne.Timeout(), errors.Is(err, context.DeadlineExceeded):
 		return "il servizio non ha risposto in tempo"
-	case strings.Contains(msg, "connection refused"), strings.Contains(msg, "actively refused"):
+	// 10061 = WSAECONNREFUSED: su Windows il testo è nella lingua del sistema.
+	case errors.As(err, &errno) && (errno == syscall.ECONNREFUSED || errno == 10061),
+		strings.Contains(msg, "connection refused"), strings.Contains(msg, "actively refused"):
 		return "porta chiusa: nessun servizio in ascolto"
 	case strings.Contains(msg, "first record does not look like a TLS handshake"):
 		return "il servizio su questa porta non usa TLS"

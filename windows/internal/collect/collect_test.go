@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"net"
+	"os"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -307,6 +309,24 @@ func TestSilentRouterStopsEarly(t *testing.T) {
 	st := c.pingSeries(context.Background(), "192.168.1.1", "Router", []int{80})
 	if st.Sent != 4 || st.Received != 0 || st.Error == "" {
 		t.Fatalf("attesa interruzione dopo 4 echo senza risposta: %+v", st)
+	}
+}
+
+// Porta TCP chiusa: il rifiuto è una risposta anche se il testo dell'errore
+// non è inglese (su Windows è nella lingua del sistema; 10061 =
+// WSAECONNREFUSED).
+func TestTCPRefusedCountsAsReply(t *testing.T) {
+	n := &fakeNet{hops: 3, mtu: 1500, silent: map[string]bool{"192.168.1.1": true}, rtt: func(string) time.Duration { return time.Millisecond }}
+	nw := fakeNetwork(false)
+	nw.TCPConnect = func(context.Context, string, time.Duration) (time.Duration, error) {
+		return 0, &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connectex", syscall.Errno(10061))}
+	}
+	c := &Collector{Platform: &fakePlatform{n: n, adapters: homeAdapters}, Net: nw, Opt: fastOpts()}
+	if st := c.pingSeries(context.Background(), "192.168.1.1", "Router", []int{80}); st.Method != "tcp" || st.Received == 0 {
+		t.Fatalf("serie: rifiuto non contato come risposta: %+v", st)
+	}
+	if v := c.QuickPing(context.Background(), "192.168.1.1", []int{80}, true); v == nil {
+		t.Fatal("monitor: rifiuto non contato come risposta")
 	}
 }
 
