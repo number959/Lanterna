@@ -1,3 +1,5 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   aggiornaExcel,
@@ -12,7 +14,9 @@ import {
   scegliStruttura,
 } from '../src/ui/api';
 import type { RigaInv, StatoInventario } from '../src/ui/api';
-import { inventario } from '../src/ui/inventario';
+import { TESTO_AUTORIZZAZIONE } from '../src/ui/infra';
+import { inventario, InventarioView, testoAnteprima, testoConteggi, vistoInRete } from '../src/ui/inventario';
+import type { Inventario } from '../src/ui/inventario';
 
 // Inventario tecnico nell'interfaccia: chiamate all'agente e stato condiviso
 // da dialoghi, barra e pagina (strutture, OK, nomi della tabella, rete).
@@ -339,6 +343,34 @@ describe("stato dell'inventario", () => {
     expect(a.chiamate.slice(n).map((c) => `${c.metodo} ${c.url}`)).toEqual(['POST api/inventario/struttura', 'GET api/inventario']);
   });
 
+  it("salvaScansione: l'OK della scansione manda sottorete e inizio e prende lo stato della risposta", async () => {
+    const a = agenteFinto(stato());
+    const inv = inventario();
+    await inv.ricarica();
+    await giro();
+    a.stato = stato({ rete: { scansioni: 2, ultima: { salvato: '2026-12-17T10:15:00', nomeComputer: 'PC-01' }, firma: 'f2' } });
+    const n = a.chiamate.length;
+    await inv.salvaScansione('192.168.1.0/24', '2026-12-17T10:14:00Z');
+    await giro();
+    expect(senzaConsegna(a.chiamate.slice(n))).toEqual([
+      { metodo: 'POST', url: 'api/inventario/rete/salva', corpo: { sottorete: '192.168.1.0/24', inizio: '2026-12-17T10:14:00Z' } },
+      { metodo: 'GET', url: 'api/inventario/rete', corpo: undefined }, // la firma è cambiata
+    ]);
+    expect(inv.leggi().stato?.rete.scansioni).toBe(2);
+  });
+
+  it('le modifiche della tabella non passano a un\'altra struttura', async () => {
+    const a = agenteFinto(stato());
+    const inv = inventario();
+    await inv.ricarica();
+    inv.modifica('pc1', 'stanza', 'Ingresso');
+    await inv.ricarica();
+    expect(inv.leggi().modifiche).toEqual({ pc1: { stanza: 'Ingresso' } }); // stessa struttura: restano
+    a.stato = stato({ scelta: { ...clinica, id: 'Studio Bianchi', nome: 'Studio Bianchi' } });
+    await inv.ricarica();
+    expect(inv.leggi().modifiche).toEqual({});
+  });
+
   it("salva: l'OK manda la richiesta, restituisce l'esito e rilegge lo stato", async () => {
     const a = agenteFinto(stato());
     a.risposte['POST api/inventario/salva'] = { status: 200, body: { id: 'pc3', nome: 'Reception 1', salvato: '2026-12-17T09:06:00Z', avviso: '' } };
@@ -351,5 +383,119 @@ describe("stato dell'inventario", () => {
     await giro();
     expect(es.nome).toBe('Reception 1');
     expect(a.chiamate.slice(n).map((c) => `${c.metodo} ${c.url}`)).toEqual(['POST api/inventario/salva', 'GET api/inventario']);
+  });
+});
+
+describe('pagina', () => {
+  /** Pagina resa dopo una lettura dello stato (e della rete) dall'agente finto. */
+  async function pagina(s: StatoInventario, prima?: (a: ReturnType<typeof agenteFinto>) => void, dopo?: (inv: Inventario) => void) {
+    const a = agenteFinto(s);
+    const inv = inventario();
+    prima?.(a);
+    await inv.ricarica();
+    await giro();
+    dopo?.(inv);
+    return renderToStaticMarkup(createElement(InventarioView, { inv, agente: true })).replace(/&#x27;/g, "'");
+  }
+  const bottone = (html: string, testo: string) => html.match(new RegExp(`<button[^>]*>(?:(?!</button>).)*${testo}`))?.[0] ?? '';
+
+  it('senza la cartella Inventario: nome della struttura e «Crea»', async () => {
+    const html = await pagina(stato({ esiste: false, strutture: [], scelta: null, pc: [] }));
+    expect(html).toContain('>Inventario tecnico<');
+    expect(html).toContain('Nome della struttura');
+    expect(html).toMatch(/<button[^>]*>(?:(?!<\/button>).)*Crea<\/button>/);
+    expect(html).not.toContain('type="radio"');
+  });
+
+  it('con la cartella e senza una scelta: le strutture, senza «Nessuno»', async () => {
+    const html = await pagina(stato({ scelta: null, pc: [] }));
+    expect(html).toContain('type="radio"');
+    expect(html).toContain('Clinica Rossi — 2 PC');
+    expect(html).toContain('Nuova struttura');
+    expect(html).not.toContain('Nessuno, solo diagnosi');
+  });
+
+  it('con una struttura: titolo, cartella, intestazioni esatte e tre campi per riga', async () => {
+    const html = await pagina(stato());
+    expect(html).toContain('Inventario «Clinica Rossi»');
+    expect(html).toContain('E:\\Polaris\\Inventario\\Clinica Rossi');
+    expect(bottone(html, 'Cambia struttura')).not.toBe('');
+    expect(bottone(html, 'Aggiorna Excel')).not.toContain('disabled');
+    expect(html).toContain('Excel: Inventario Clinica Rossi.xlsx');
+    expect(html).toContain('PC salvati (2)');
+    const th = [...html.matchAll(/<th(?:\s[^>]*)?>(.*?)<\/th>/g)].map((m) => m[1]);
+    expect(th).toEqual(['Nome postazione', 'Stanza', 'Utente', 'Nome computer', 'Modello', 'Visto in rete', 'Salvato il']);
+    const righe = [...html.matchAll(/<tbody>(.*?)<\/tbody>/g)][0][1].split('</tr>').filter(Boolean);
+    expect(righe.map((r) => (r.match(/<input/g) ?? []).length)).toEqual([3, 3]);
+    expect(html).not.toMatch(/salva da solo|si salva a fine analisi/i);
+  });
+
+  it('«Salva le modifiche» e «Annulla le modifiche» solo con modifiche in sospeso', async () => {
+    const senza = await pagina(stato());
+    expect(senza).not.toContain('Salva le modifiche');
+    expect(senza).not.toContain('Annulla le modifiche');
+    // Una modifica uguale al nome salvato non conta.
+    expect(await pagina(stato(), undefined, (inv) => inv.modifica('pc1', 'stanza', 'Sala'))).not.toContain('Salva le modifiche');
+    const con = await pagina(stato(), undefined, (inv) => inv.modifica('pc1', 'stanza', 'Ingresso'));
+    expect(con).toContain('Salva le modifiche');
+    expect(con).toContain('Annulla le modifiche');
+    expect(con).toContain('value="Ingresso"');
+  });
+
+  it('sezione Rete: casella con il testo di Infrastruttura, «Scansiona la rete» e mappa vuota', async () => {
+    const html = await pagina(stato({ rete: { scansioni: 0, ultima: null, firma: 'f0' } }));
+    expect(html).toContain(TESTO_AUTORIZZAZIONE);
+    expect(bottone(html, 'Scansiona la rete')).toContain('disabled=""'); // senza la casella spuntata
+    expect(html).toContain('Nessuna scansione della rete salvata: premi «Scansiona la rete».');
+  });
+
+  it('sezione Rete: conteggi e «Visto in rete» delle postazioni', async () => {
+    const html = await pagina(stato({ rete: { scansioni: 2, ultima: { salvato: '2026-12-17T10:15:00', nomeComputer: 'PC-01' }, firma: 'f1' } }), (a) => {
+      a.risposte['GET api/inventario/rete'] = {
+        status: 200,
+        body: { ...rete('f1'), dispositivi: 43, postazioni: { pc1: { stato: 'visto', ip: '192.168.1.23', mac: 'aa:bb:cc:00:11:22', come: 'MAC' } } },
+      };
+    });
+    expect(html).toContain("43 dispositivi da 2 scansioni; l'ultima il 17/12 alle 10:15 da PC-01");
+    expect(html).toContain('sì, 192.168.1.23 (MAC)');
+  });
+});
+
+describe('testi della rete', () => {
+  it("riepilogo della scansione prima dell'OK, con le frasi vuote omesse e il singolare", () => {
+    expect(
+      testoAnteprima({
+        dispositivi: 43,
+        gia: 38,
+        nuovi: 5,
+        abbinati: 12,
+        pcNonSalvati: [
+          { nome: 'PC-AMM02', ip: '192.168.1.23' },
+          { nome: 'PC-AMM03', ip: '192.168.1.24' },
+          { nome: 'PC-LAB', ip: '192.168.1.40' },
+        ],
+        pcNonVisti: ['Reception 2', 'Sala 3'],
+      }),
+    ).toBe(
+      "43 dispositivi: 38 già nell'inventario, 5 nuovi. 12 sono PC già salvati. 3 sembrano PC non ancora salvati: PC-AMM02 (192.168.1.23), PC-AMM03 (192.168.1.24), PC-LAB (192.168.1.40). 2 PC salvati non si sono visti, spenti o in un'altra rete: Reception 2, Sala 3.",
+    );
+    expect(testoAnteprima({ dispositivi: 1, gia: 0, nuovi: 1, abbinati: 0, pcNonSalvati: [], pcNonVisti: [] })).toBe("1 dispositivo: 0 già nell'inventario, 1 nuovo.");
+    expect(testoAnteprima({ dispositivi: 5, gia: 4, nuovi: 1, abbinati: 1, pcNonSalvati: [{ nome: 'PC-X', ip: '10.0.0.9' }], pcNonVisti: ['Reception 2'] })).toBe(
+      "5 dispositivi: 4 già nell'inventario, 1 nuovo. 1 è un PC già salvato. 1 sembra un PC non ancora salvato: PC-X (10.0.0.9). 1 PC salvato non si è visto, spento o in un'altra rete: Reception 2.",
+    );
+  });
+
+  it('conteggi delle scansioni salvate', () => {
+    const ultima = { salvato: '2026-12-17T10:15:00', nomeComputer: 'PC-01' };
+    expect(testoConteggi(43, 2, ultima)).toBe("43 dispositivi da 2 scansioni; l'ultima il 17/12 alle 10:15 da PC-01");
+    expect(testoConteggi(1, 1, ultima)).toBe('1 dispositivo da 1 scansione, il 17/12 alle 10:15 da PC-01');
+  });
+
+  it("«Visto in rete» come nell'Excel", () => {
+    expect(vistoInRete({ stato: 'visto', ip: '192.168.1.23', mac: 'aa:bb:cc:00:11:22', come: 'MAC' })).toBe('sì, 192.168.1.23 (MAC)');
+    expect(vistoInRete({ stato: 'visto', ip: '', mac: '', come: 'nome' })).toBe('sì (nome)');
+    expect(vistoInRete({ stato: 'non visto', ip: '', mac: '', come: '' })).toBe('no');
+    expect(vistoInRete({ stato: 'non controllato', ip: '', mac: '', come: '' })).toBe('—');
+    expect(vistoInRete(undefined)).toBe('—');
   });
 });

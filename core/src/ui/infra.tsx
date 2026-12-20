@@ -124,6 +124,9 @@ export function InfraView(props: ViewProps) {
 
 // ---------------------------------------------------------------- Inventario
 
+/** Casella di autorizzazione dell'inventario della sottorete: la stessa nella pagina dell'inventario tecnico. */
+export const TESTO_AUTORIZZAZIONE = "Sono autorizzato ad analizzare questa rete e, se ci sono dispositivi medicali, l'attività è concordata con l'ingegneria clinica.";
+
 type Phase = { phase: string; done: number; total: number };
 
 // L'inventario continua anche se si cambia pagina: lo stato vive a livello di
@@ -322,7 +325,7 @@ function InventoryCard({ scan, live, source, setInfra }: ViewProps) {
           <div className="infra-start">
             <label className="consent">
               <input type="checkbox" checked={authorized} onChange={(e) => setAuthorized(e.target.checked)} disabled={!!phase} />
-              <span>Sono autorizzato ad analizzare questa rete e, se ci sono dispositivi medicali, l'attività è concordata con l'ingegneria clinica.</span>
+              <span>{TESTO_AUTORIZZAZIONE}</span>
             </label>
             <button className="btn primary" onClick={start} disabled={!authorized || !!phase} aria-describedby="inv-hint">
               <Radar size={16} className={phase ? 'spin' : undefined} aria-hidden />

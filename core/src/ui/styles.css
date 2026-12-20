@@ -2121,7 +2121,14 @@ body:has(.invt-bar) .toasts { bottom: calc(var(--invt-bar-h, 0px) + 16px); }
 .invt-crea-riga .field { flex: 1 1 280px; padding: 9px 12px; font-size: 15px; }
 .invt-crea p { margin: 0; font-size: 13px; }
 .invt-percorso { font-size: 13px; overflow-wrap: anywhere; }
-.invt-azioni { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.invt-azioni { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 14px; }
+.invt-azioni .invt-stato { margin-left: 6px; }
+.invt-crea .invt-dialogo { max-width: 640px; }
+.invt-conteggi { margin: 0 0 14px; }
+/* Riepilogo della scansione che aspetta l'OK. */
+.invt-anteprima { margin-top: 16px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line-strong)); border-radius: var(--radius-s); background: var(--surface-2); }
+.invt-anteprima p { margin: 0; font-size: 14.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.invt-anteprima .invt-azioni { margin-top: 12px; }
 .invt-avviso, .invt-esito { margin: 14px 0 0; }
 /* Colonne fisse: a 960 px la tabella sta nella pagina senza scorrere di lato. */
 .invt-tab { table-layout: fixed; }

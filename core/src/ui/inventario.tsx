@@ -1,15 +1,19 @@
-import { ClipboardList, FileSpreadsheet, Save } from 'lucide-react';
-import { m } from 'motion/react';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { ReactNode } from 'react';
+import { ClipboardList, FileSpreadsheet, FolderPlus, OctagonX, Radar, Repeat, Save, Undo2 } from 'lucide-react';
+import { AnimatePresence, m } from 'motion/react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import type { FormEvent, ReactNode } from 'react';
+import type { VistoInRete } from '../engine/inventario';
 import { HexLoader } from './anim';
-import { aggiornaExcel, inventarioStato, reteInventario, salvaNomi, salvaPC, scegliStruttura } from './api';
-import type { EsitoSalva, NomiInv, ReteInventario, RichiestaSalva, RigaInv, StatoInventario } from './api';
-import { SevIcon, useToast } from './components';
+import { aggiornaExcel, anteprimaRete, inventarioStato, reteInventario, runInventory, salvaNomi, salvaPC, salvaRete, scegliStruttura } from './api';
+import type { AnteprimaRete, EsitoSalva, NomiInv, ReteInventario, RichiestaSalva, RigaInv, StatoInventario } from './api';
+import { SevIcon, TableWrap, useToast } from './components';
 import { readError } from './errors';
-import { ora } from './inventario-dialoghi';
+import { TESTO_AUTORIZZAZIONE } from './infra';
+import { ContenutoScelta, DialogoScelta, giornoOra, LIMITI, ora } from './inventario-dialoghi';
 import type { SceltaStruttura } from './inventario-dialoghi';
-import { rise } from './motion';
+import { ease, rise, spring } from './motion';
+import { NetMap } from './netmap';
+import { Section } from './views';
 
 // Inventario tecnico: lo stato che condividono dialoghi, barra e pagina. I
 // file stanno nella cartella Inventario accanto a Polaris.exe e li scrive solo
@@ -84,8 +88,8 @@ export function inventario() {
     if (n !== ultima) return;
     const prima = snap.stato?.scelta?.id;
     const id = stato.scelta?.id;
-    // La rete di un'altra struttura non si mostra neanche per un momento.
-    metti(id === prima ? { stato, errore: '' } : { stato, errore: '', rete: null, erroreRete: '' });
+    // La rete e le modifiche della tabella di un'altra struttura non si mostrano neanche per un momento.
+    metti(id === prima ? { stato, errore: '' } : { stato, errore: '', rete: null, erroreRete: '', modifiche: {} });
     if (!id) {
       chiaveRete = '';
       ultimaRete++;
@@ -156,6 +160,13 @@ export function inventario() {
     await ricarica();
   }
 
+  /** L'OK sul riepilogo della scansione: il server salva la sua copia e risponde con lo stato. */
+  async function salvaScansione(sottorete: string, inizio: string) {
+    agisci();
+    const n = ++ultima;
+    nuovo(n, await salvaRete(sottorete, inizio));
+  }
+
   return {
     ascolta: (f: () => void) => {
       ascolti.add(f);
@@ -172,6 +183,7 @@ export function inventario() {
     annullaModifiche: () => metti({ modifiche: {} }),
     salvaModifiche,
     excel,
+    salvaScansione,
     /** Analisi per cui aprire il dialogo di salvataggio, o "". */
     daMostrare: () => {
       const s = snap.stato;
@@ -197,20 +209,6 @@ export function useInventario(agente: boolean): Inventario {
 }
 
 export const useIstantanea = (inv: Inventario) => useSyncExternalStore(inv.ascolta, inv.leggi, inv.leggi);
-
-function Intro({ titolo, children }: { titolo: ReactNode; children: ReactNode }) {
-  return (
-    <m.section variants={rise} className="card infra-intro">
-      <span className="infra-mark" aria-hidden>
-        <ClipboardList size={26} />
-      </span>
-      <div style={{ minWidth: 0 }}>
-        <h2>{titolo}</h2>
-        {children}
-      </div>
-    </m.section>
-  );
-}
 
 interface RigaStato {
   cls: '' | ' ok' | ' warn' | ' crit';
@@ -301,12 +299,398 @@ export function InventarioBarra({ inv, inCorso, onSalva }: { inv: Inventario; in
   );
 }
 
-/** Pagina «Inventario tecnico»: la rifà il compito 15. */
-export function InventarioView({ inv, agente }: { inv: Inventario; agente: boolean }) {
-  const { stato } = useIstantanea(inv);
+// ---------------------------------------------------------------- Pagina
+
+const conta = (k: number, uno: string, tanti: string) => `${k} ${k === 1 ? uno : tanti}`;
+
+/** Riepilogo della scansione prima dell'OK; le frasi senza elementi si omettono. */
+export function testoAnteprima(a: AnteprimaRete): string {
+  const frasi = [`${conta(a.dispositivi, 'dispositivo', 'dispositivi')}: ${a.gia} già nell'inventario, ${conta(a.nuovi, 'nuovo', 'nuovi')}.`];
+  if (a.abbinati) frasi.push(a.abbinati === 1 ? '1 è un PC già salvato.' : `${a.abbinati} sono PC già salvati.`);
+  const pc = a.pcNonSalvati.map((p) => `${p.nome} (${p.ip})`).join(', ');
+  if (a.pcNonSalvati.length) frasi.push(a.pcNonSalvati.length === 1 ? `1 sembra un PC non ancora salvato: ${pc}.` : `${a.pcNonSalvati.length} sembrano PC non ancora salvati: ${pc}.`);
+  const nv = a.pcNonVisti.join(', ');
+  if (a.pcNonVisti.length)
+    frasi.push(a.pcNonVisti.length === 1 ? `1 PC salvato non si è visto, spento o in un'altra rete: ${nv}.` : `${a.pcNonVisti.length} PC salvati non si sono visti, spenti o in un'altra rete: ${nv}.`);
+  return frasi.join(' ');
+}
+
+/** «43 dispositivi da 2 scansioni; l'ultima il 17/12 alle 10:15 da PC-01». */
+export function testoConteggi(dispositivi: number, scansioni: number, ultima: StatoInventario['rete']['ultima']): string {
+  const base = `${conta(dispositivi, 'dispositivo', 'dispositivi')} da ${conta(scansioni, 'scansione', 'scansioni')}`;
+  if (!ultima) return base;
+  const quando = `il ${giornoOra(ultima.salvato)}${ultima.nomeComputer ? ` da ${ultima.nomeComputer}` : ''}`;
+  return scansioni === 1 ? `${base}, ${quando}` : `${base}; l'ultima ${quando}`;
+}
+
+/** Colonna «Visto in rete», come nell'Excel: «sì, 192.168.1.23 (MAC)», «no» o «—». */
+export function vistoInRete(v: VistoInRete | undefined): string {
+  if (v?.stato === 'visto') return `${v.ip ? `sì, ${v.ip}` : 'sì'}${v.come ? ` (${v.come})` : ''}`;
+  return v?.stato === 'non visto' ? 'no' : '—';
+}
+
+// La scansione della pagina continua anche se si cambia pagina: lo stato vive
+// a livello di modulo e la pagina che si rimonta ne segue l'avanzamento. Vale
+// solo la scansione partita da qui (quella di Infrastruttura non si salva).
+interface Scansione {
+  fase: { phase: string; done: number; total: number } | null;
+  errore: string;
+  /** Riepilogo che aspetta l'OK, per la struttura in cui è stato chiesto. */
+  attesa: { anteprima: AnteprimaRete; sottorete: string; inizio: string; struttura: string } | null;
+  salvo: boolean;
+}
+let scansione: Scansione = { fase: null, errore: '', attesa: null, salvo: false };
+const ascoltiScansione = new Set<() => void>();
+const pubblica = (p: Partial<Scansione>) => {
+  scansione = { ...scansione, ...p };
+  ascoltiScansione.forEach((f) => f());
+};
+const ascoltaScansione = (f: () => void) => {
+  ascoltiScansione.add(f);
+  return () => {
+    ascoltiScansione.delete(f);
+  };
+};
+const leggiScansione = () => scansione;
+
+async function scansiona(struttura: string) {
+  if (scansione.fase) return;
+  pubblica({ fase: { phase: 'ping', done: 0, total: 0 }, errore: '', attesa: null });
+  try {
+    const r = await runInventory((p) => pubblica({ fase: { phase: p.phase ?? 'ping', done: p.done, total: p.total } }));
+    const anteprima = await anteprimaRete(r.subnet, r.startedAt);
+    pubblica({ fase: null, attesa: { anteprima, sottorete: r.subnet, inizio: r.startedAt, struttura } });
+  } catch (e) {
+    pubblica({ fase: null, errore: readError(e) });
+  }
+}
+
+function Avviso({ testo }: { testo: string }) {
   return (
-    <Intro titolo={stato?.scelta ? `Inventario «${stato.scelta.nome}»` : 'Inventario tecnico'}>
-      <p className="muted">{agente ? 'Pagina in costruzione.' : "L'inventario funziona solo con Polaris avviato su un PC."}</p>
-    </Intro>
+    <p className="notice alert invt-avviso" role="alert">
+      <OctagonX size={18} aria-hidden />
+      <span>{testo}</span>
+    </p>
+  );
+}
+
+function Intro({ titolo, children }: { titolo: ReactNode; children: ReactNode }) {
+  return (
+    <m.section variants={rise} className="card infra-intro">
+      <span className="infra-mark" aria-hidden>
+        <ClipboardList size={26} />
+      </span>
+      <div style={{ minWidth: 0 }}>
+        <h2>{titolo}</h2>
+        {children}
+      </div>
+    </m.section>
+  );
+}
+
+/** Pagina «Inventario tecnico»: struttura, PC salvati con i nomi modificabili, scansioni della rete e mappa. */
+export function InventarioView({ inv, agente }: { inv: Inventario; agente: boolean }) {
+  const snap = useIstantanea(inv);
+  useEffect(() => {
+    if (agente) void inv.ricarica();
+  }, [agente, inv]);
+  const { stato, errore } = snap;
+  if (!agente)
+    return (
+      <Intro titolo="Inventario tecnico">
+        <p className="muted">
+          L'inventario funziona solo con Polaris avviato su un PC: apri <span className="mono">Polaris.exe</span> dalla penna e scegli la struttura da questa
+          pagina. Polaris salva un PC solo quando confermi con «OK, salva».
+        </p>
+      </Intro>
+    );
+  if (!stato)
+    return (
+      <Intro titolo="Inventario tecnico">
+        {errore ? (
+          <Avviso testo={errore} />
+        ) : (
+          <p className="muted invt-attesa">
+            <HexLoader size={18} /> Lettura dell'inventario…
+          </p>
+        )}
+      </Intro>
+    );
+  if (!stato.scelta)
+    return (
+      <Intro titolo="Inventario tecnico">
+        <p className="muted">
+          Scegli la struttura in cui lavori: su ogni PC, a fine analisi, Polaris chiede se salvarlo e lo salva solo quando confermi con «OK, salva».
+        </p>
+        {(stato.errore || errore) && <Avviso testo={stato.errore || errore} />}
+        {stato.esiste ? (
+          <div className="invt-crea">
+            <ContenutoScelta stato={stato} conNessuno={false} onScelta={(s) => inv.scegli(s)} />
+          </div>
+        ) : (
+          <Crea inv={inv} radice={stato.radice} />
+        )}
+      </Intro>
+    );
+  return <Struttura inv={inv} snap={snap} stato={stato} />;
+}
+
+function Crea({ inv, radice }: { inv: Inventario; radice: string }) {
+  const id = useId();
+  const [nome, setNome] = useState('');
+  const [corso, setCorso] = useState(false);
+  const [err, setErr] = useState('');
+  const invia = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!nome.trim() || corso) return;
+    setCorso(true);
+    setErr('');
+    try {
+      await inv.scegli({ nuova: nome.trim() });
+    } catch (x) {
+      setErr(readError(x));
+      setCorso(false);
+    }
+  };
+  return (
+    <form className="invt-crea" onSubmit={invia}>
+      <label htmlFor={id}>Nome della struttura</label>
+      <div className="invt-crea-riga">
+        <input
+          id={id}
+          className="field"
+          value={nome}
+          maxLength={80}
+          onChange={(e) => setNome(e.target.value)}
+          placeholder="per esempio Clinica Rossi"
+          autoComplete="off"
+          spellCheck={false}
+          aria-invalid={err ? true : undefined}
+          aria-describedby={err ? `${id}nota ${id}err` : `${id}nota`}
+        />
+        <button type="submit" className="btn primary" disabled={!nome.trim() || corso}>
+          {corso ? <HexLoader size={16} /> : <FolderPlus size={16} aria-hidden />} Crea
+        </button>
+      </div>
+      <p id={`${id}nota`} className="faint">
+        La cartella <span className="mono invt-percorso">{radice || 'Inventario'}</span> nasce accanto a Polaris: sulla penna, se avvii Polaris da lì.
+      </p>
+      {err && (
+        <p id={`${id}err`} className="invt-err" role="alert">
+          {err}
+        </p>
+      )}
+    </form>
+  );
+}
+
+const COLONNE: [CampoTabella, string][] = [
+  ['nome', 'Nome postazione'],
+  ['stanza', 'Stanza'],
+  ['utente', 'Utente'],
+];
+
+function Struttura({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; stato: StatoInventario }) {
+  const toast = useToast();
+  const scelta = stato.scelta!;
+  const [cambia, setCambia] = useState(false);
+  const [aggiorno, setAggiorno] = useState(false);
+  const [salvo, setSalvo] = useState(false);
+  const [errNomi, setErrNomi] = useState('');
+  const excel = statoExcel(stato.excel);
+  const cambiate = righeCambiate(stato.pc, snap.modifiche).length;
+  const aggiorna = async () => {
+    setAggiorno(true);
+    try {
+      await inv.excel();
+    } catch (e) {
+      toast(`Excel non aggiornato: ${readError(e)}`, 'error');
+    } finally {
+      setAggiorno(false);
+    }
+  };
+  const salvaNomiTabella = async () => {
+    setSalvo(true);
+    setErrNomi('');
+    try {
+      await inv.salvaModifiche();
+      toast('Modifiche salvate', 'ok');
+    } catch (e) {
+      setErrNomi(readError(e));
+    } finally {
+      setSalvo(false);
+    }
+  };
+  return (
+    <>
+      <Intro titolo={`Inventario «${scelta.nome}»`}>
+        <p className="muted">
+          Cartella <span className="mono invt-percorso">{scelta.cartella}</span>
+        </p>
+        <p className="muted">Polaris salva un PC solo quando confermi con «OK, salva»: a fine analisi, o con «Salva questo PC…» in fondo alla pagina.</p>
+        {(stato.errore || snap.errore) && <Avviso testo={stato.errore || snap.errore} />}
+        <div className="invt-azioni">
+          <button className="btn" onClick={() => setCambia(true)}>
+            <Repeat size={16} aria-hidden /> Cambia struttura
+          </button>
+          <button className="btn primary" onClick={aggiorna} disabled={aggiorno || stato.excel.stato === 'in corso'}>
+            {aggiorno ? <HexLoader size={16} /> : <FileSpreadsheet size={16} aria-hidden />} Aggiorna Excel
+          </button>
+          <Stato r={excel} />
+        </div>
+      </Intro>
+      <Section title={`PC salvati (${stato.pc.length})`}>
+        {stato.pc.length ? (
+          <TableWrap label="PC salvati nell'inventario">
+            <table className="invt-tab">
+              <thead>
+                <tr>
+                  <th>Nome postazione</th>
+                  <th>Stanza</th>
+                  <th>Utente</th>
+                  <th>Nome computer</th>
+                  <th>Modello</th>
+                  <th>Visto in rete</th>
+                  <th>Salvato il</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stato.pc.map((r) => (
+                  <tr key={r.id} className={r.corrente ? 'mine' : undefined}>
+                    {COLONNE.map(([campo, label]) => (
+                      <td key={campo}>
+                        <input
+                          className="field"
+                          value={snap.modifiche[r.id]?.[campo] ?? r[campo]}
+                          maxLength={LIMITI[campo]}
+                          required={campo === 'nome'}
+                          placeholder={campo === 'utente' ? r.utenteRilevato || undefined : undefined}
+                          aria-label={`${label} di ${r.nomeComputer}`}
+                          autoComplete="off"
+                          spellCheck={false}
+                          disabled={salvo}
+                          onChange={(e) => inv.modifica(r.id, campo, e.target.value)}
+                        />
+                      </td>
+                    ))}
+                    <td>
+                      <span className="mono">{r.nomeComputer}</span>
+                      {r.corrente && <> <span className="tag accent">questo PC</span></>}
+                    </td>
+                    <td>{r.modello || '—'}</td>
+                    <td>{vistoInRete(snap.rete?.postazioni[r.id])}</td>
+                    <td>{giornoOra(r.salvato) || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        ) : (
+          <div className="card empty">Nessun PC salvato: a fine analisi Polaris chiede se salvare il PC, e lo salva con «OK, salva».</div>
+        )}
+        {cambiate > 0 && (
+          <div className="invt-azioni">
+            <button className="btn primary" onClick={salvaNomiTabella} disabled={salvo}>
+              {salvo ? <HexLoader size={16} /> : <Save size={16} aria-hidden />} Salva le modifiche
+            </button>
+            <button className="btn" onClick={inv.annullaModifiche} disabled={salvo}>
+              <Undo2 size={16} aria-hidden /> Annulla le modifiche
+            </button>
+          </div>
+        )}
+        {errNomi && <Avviso testo={errNomi} />}
+      </Section>
+      <Rete inv={inv} snap={snap} stato={stato} />
+      {cambia && <DialogoScelta inv={inv} conNessuno onChiudi={() => setCambia(false)} />}
+    </>
+  );
+}
+
+function Rete({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; stato: StatoInventario }) {
+  const toast = useToast();
+  const sc = useSyncExternalStore(ascoltaScansione, leggiScansione, leggiScansione);
+  const [autorizzato, setAutorizzato] = useState(false);
+  const struttura = stato.scelta!.id;
+  // Il riepilogo di un'altra struttura non vale qui: il server ne ha già tolto la copia.
+  const attesa = sc.attesa?.struttura === struttura ? sc.attesa : null;
+  const { scansioni, ultima } = stato.rete;
+  const fase = sc.fase;
+  const pct = fase && fase.total ? Math.min(1, fase.done / fase.total) : 0;
+  const ok = async () => {
+    if (!attesa) return;
+    pubblica({ salvo: true, errore: '' });
+    try {
+      await inv.salvaScansione(attesa.sottorete, attesa.inizio);
+      pubblica({ salvo: false, attesa: null });
+      toast("Scansione salvata nell'inventario", 'ok');
+    } catch (e) {
+      pubblica({ salvo: false, errore: readError(e) });
+    }
+  };
+  return (
+    <Section title="Rete">
+      <m.section variants={rise} className="card">
+        {scansioni > 0 && <p className="muted invt-conteggi">{testoConteggi(snap.rete?.dispositivi ?? 0, scansioni, ultima)}</p>}
+        <div className="infra-start">
+          <label className="consent">
+            <input type="checkbox" checked={autorizzato} onChange={(e) => setAutorizzato(e.target.checked)} disabled={!!fase} />
+            <span>{TESTO_AUTORIZZAZIONE}</span>
+          </label>
+          <button className="btn primary" onClick={() => void scansiona(struttura)} disabled={!autorizzato || !!fase || sc.salvo}>
+            <Radar size={16} className={fase ? 'spin' : undefined} aria-hidden />
+            {fase ? 'Scansione in corso…' : 'Scansiona la rete'}
+          </button>
+          <span className="faint" style={{ fontSize: 13 }}>
+            {autorizzato ? 'Una sottorete /24 richiede circa dieci secondi.' : "Conferma l'autorizzazione per avviare."}
+          </span>
+        </div>
+        <AnimatePresence initial={false}>
+          {fase && (
+            <m.div
+              key="progress"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1, transition: { height: spring.smooth, opacity: { duration: 0.25 } } }}
+              exit={{ height: 0, opacity: 0, transition: { duration: 0.25, ease: ease.inOut } }}
+              style={{ overflow: 'hidden' }}
+            >
+              <div className="infra-progress">
+                <div className="progress live" role="progressbar" aria-label="Avanzamento della scansione" aria-valuemin={0} aria-valuemax={fase.total || 1} aria-valuenow={fase.done}>
+                  <m.i initial={false} animate={{ scaleX: pct }} transition={spring.gentle} />
+                </div>
+                <span className="faint mono" aria-live="polite">
+                  {fase.phase === 'nomi' ? 'Nomi dei dispositivi' : 'Ping degli indirizzi'} · {fase.done}/{fase.total || '…'}
+                </span>
+              </div>
+            </m.div>
+          )}
+        </AnimatePresence>
+        {sc.errore && <Avviso testo={sc.errore} />}
+        {attesa && (
+          <div className="invt-anteprima" role="status">
+            <p>{testoAnteprima(attesa.anteprima)}</p>
+            <div className="invt-azioni">
+              <button className="btn primary" onClick={ok} disabled={sc.salvo}>
+                {sc.salvo ? <HexLoader size={16} /> : <Save size={16} aria-hidden />} OK, salva nell'inventario
+              </button>
+              <button className="btn" onClick={() => pubblica({ attesa: null })} disabled={sc.salvo}>
+                Annulla
+              </button>
+            </div>
+          </div>
+        )}
+      </m.section>
+      {snap.erroreRete && <Avviso testo={`Mappa non letta: ${snap.erroreRete}`} />}
+      {snap.rete?.scan ? (
+        <NetMap scan={snap.rete.scan} opzioni={snap.rete.opzioni} />
+      ) : scansioni === 0 ? (
+        <div className="card empty">Nessuna scansione della rete salvata: premi «Scansiona la rete».</div>
+      ) : (
+        !snap.erroreRete && (
+          <p className="muted invt-attesa">
+            <HexLoader size={18} /> Lettura della mappa…
+          </p>
+        )
+      )}
+    </Section>
   );
 }
