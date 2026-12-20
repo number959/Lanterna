@@ -54,6 +54,13 @@ type Salvato struct {
 	Avviso  string `json:"avviso"`
 }
 
+// Avviso è l'errore di quello che non riesce dopo la scrittura chiesta dal
+// tecnico, che resta valida: chi chiama non la ripete e mostra il messaggio
+// come avviso, come Salvato.Avviso.
+type Avviso string
+
+func (e Avviso) Error() string { return string(e) }
+
 const cartellaDocumenti = "Documenti"
 
 // spostaVecchio sposta in Vecchi\ file e documento del PC sostituito; i test
@@ -140,17 +147,18 @@ func Salva(dir string, r Salvataggio) (Salvato, error) {
 	// Senza nomi.json scritto, il PC vecchio resta: al massimo un doppione.
 	if sostituisci && err == nil {
 		if e := spostaInVecchi(dir, trovato.ID); e != nil {
-			avvisi = append(avvisi, fmt.Sprintf("Il PC sostituito è rimasto nella cartella PC (%v): spostalo a mano in Vecchi\\PC", senzaPercorso(e)))
+			avvisi = append(avvisi, e.Error())
 		}
 	}
 	if e := segnaAggiornato(dir, salvato); e != nil {
-		avvisi = append(avvisi, "Data di aggiornamento della struttura non scritta: "+e.Error())
+		avvisi = append(avvisi, e.Error())
 	}
 	return Salvato{ID: id, Nome: nomi.Nome, Salvato: salvato, Avviso: strings.Join(avvisi, "; ")}, nil
 }
 
 // ImpostaNomi cambia i nomi di più PC con una sola scrittura di nomi.json. Se
-// un testo non vale o un PC non c'è, non scrive niente.
+// un testo non vale o un PC non c'è, non scrive niente; se dopo nomi.json non
+// si aggiorna inventario.json, dà un Avviso.
 func ImpostaNomi(dir string, modifiche map[string]Nomi) error {
 	if len(modifiche) == 0 {
 		return nil
@@ -370,35 +378,42 @@ func scriviDocumento(dir, id string, html []byte) error {
 }
 
 // spostaInVecchi sposta file e documento del PC id in Vecchi\PC\ e
-// Vecchi\Documenti\, con data e ora nel nome. Va chiamata con mu preso.
+// Vecchi\Documenti\, con data e ora nel nome; se uno non si sposta, l'errore
+// dice quale è rimasto e dove spostarlo. Va chiamata con mu preso.
 func spostaInVecchi(dir, id string) error {
 	quando := time.Now().Format("20060102-150405")
-	for _, p := range []struct{ cartella, est string }{{cartellaPC, ".json"}, {cartellaDocumenti, ".html"}} {
+	for _, p := range []struct{ cartella, est, cosa string }{
+		{cartellaPC, ".json", "Il PC sostituito"}, {cartellaDocumenti, ".html", "Il documento del PC sostituito"},
+	} {
 		da := filepath.Join(dir, p.cartella, id+p.est)
 		if _, err := os.Stat(da); errors.Is(err, os.ErrNotExist) && p.cartella == cartellaDocumenti {
 			continue // PC senza documento
 		}
 		v := filepath.Join(dir, "Vecchi", p.cartella)
-		if err := os.MkdirAll(v, 0o755); err != nil {
-			return err
+		err := os.MkdirAll(v, 0o755)
+		if err == nil {
+			err = spostaVecchio(da, filepath.Join(v, id+"-"+quando+p.est))
+			dimentica(da)
+			scritture++
 		}
-		err := spostaVecchio(da, filepath.Join(v, id+"-"+quando+p.est))
-		dimentica(da)
-		scritture++
 		if err != nil {
-			return err
+			return fmt.Errorf("%s è rimasto nella cartella %s (%v): spostalo a mano in Vecchi\\%s", p.cosa, p.cartella, senzaPercorso(err), p.cartella)
 		}
 	}
 	return nil
 }
 
-// segnaAggiornato scrive in inventario.json l'ora dell'ultimo OK. Va
-// chiamata con mu preso.
+// segnaAggiornato scrive in inventario.json l'ora dell'ultimo OK; se non ci
+// riesce dà un Avviso, perché si chiama dopo la scrittura dell'OK. Va chiamata
+// con mu preso.
 func segnaAggiornato(dir, quando string) error {
 	inf, err := leggiInfo(dir)
-	if err != nil {
-		return err
+	if err == nil {
+		inf.Aggiornato = quando
+		err = scriviJSON(filepath.Join(dir, fileInfo), inf)
 	}
-	inf.Aggiornato = quando
-	return scriviJSON(filepath.Join(dir, fileInfo), inf)
+	if err != nil {
+		return Avviso("Data di aggiornamento della struttura non scritta: " + err.Error())
+	}
+	return nil
 }

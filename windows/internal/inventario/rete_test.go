@@ -62,6 +62,56 @@ func TestSalvaRete(t *testing.T) {
 	nessunTemp(t, dir)
 }
 
+// Se inventario.json non si aggiorna (qui è rovinato; su Windows basta che sia
+// in sola lettura o aperto da un altro programma) la scansione è già scritta:
+// SalvaRete dà il suo nome con un Avviso, perché non va salvata di nuovo.
+func TestSalvaReteSenzaAggiornato(t *testing.T) {
+	dir := nuova(t)
+	scrivi(t, filepath.Join(dir, "inventario.json"), "{")
+	sc := Scansione{Salvato: "2026-12-17T10:00:00+01:00", NomeComputer: "PC-01", Inventory: json.RawMessage(`{}`)}
+	nome, err := SalvaRete(dir, sc, "t")
+	var avviso Avviso
+	if nome != "20261217-100000-PC-01.json" || !errors.As(err, &avviso) ||
+		!strings.HasPrefix(err.Error(), "Data di aggiornamento della struttura non scritta: inventario.json non si legge") {
+		t.Fatalf("%q %v", nome, err)
+	}
+	if f := elencoFile(t, filepath.Join(dir, "Rete")); !slices.Equal(f, []string{".", nome}) {
+		t.Fatalf("Rete: %q", f)
+	}
+}
+
+// L'ultima scansione della pagina è la più recente per ora vera, come per il
+// motore e l'Excel: il nome del file segue l'ora locale di chi ha salvato, e un
+// file copiato a mano può avere un altro nome.
+func TestUltimaPerOraVera(t *testing.T) {
+	dir := nuova(t)
+	for _, sc := range []Scansione{
+		{Salvato: "2026-12-17T10:00:00+01:00", NomeComputer: "PC-A", Inventory: json.RawMessage(`{}`)},
+		{Salvato: "2026-12-17T09:30:00Z", NomeComputer: "PC-B", Inventory: json.RawMessage(`{}`)}, // le 10:30 in Italia
+	} {
+		if _, err := SalvaRete(dir, sc, "t"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	scrivi(t, filepath.Join(dir, "Rete", "copia.json"), `{"schema":1,"salvato":"2026-12-01T08:00:00+01:00","nomeComputer":"PC-VECCHIO","inventory":{}}`)
+	if st := Leggi(dir); st.Errore != "" || st.Ultima == nil || *st.Ultima != (UltimaScansione{Salvato: "2026-12-17T09:30:00Z", NomeComputer: "PC-B"}) {
+		t.Fatalf("ultima: %+v (errore %q)", st.Ultima, st.Errore)
+	}
+	// A parità d'ora vale l'ordine del motore: l'ultima del suo elenco.
+	for _, pc := range []string{"PC-D", "PC-C"} {
+		if _, err := SalvaRete(dir, Scansione{Salvato: "2026-12-17T11:00:00+01:00", NomeComputer: pc, Inventory: json.RawMessage(`{}`)}, "t"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st := Leggi(dir)
+	mu.Lock()
+	in, err := ingressoRete(dir)
+	mu.Unlock()
+	if err != nil || st.Ultima == nil || st.Ultima.NomeComputer != "PC-D" || in.Scansioni[len(in.Scansioni)-1].NomeComputer != "PC-D" {
+		t.Fatalf("stessa ora: %+v %v", st.Ultima, err)
+	}
+}
+
 func TestReteIngresso(t *testing.T) {
 	dir := nuova(t)
 	a := pcDiProva()

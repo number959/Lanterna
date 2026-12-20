@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
@@ -76,11 +77,11 @@ type inventarioJob struct {
 	letta      int          // nAnalisi dell'ultima lettura avviata
 	finLettura chan struct{}
 
-	salvato inventario.Salvato // il PC salvato con questa analisi nella struttura scelta
+	salvati map[string]inventario.Salvato // il PC salvato con questa analisi, per struttura (id)
 
 	excel    statoExcel // della struttura scelta
 	excelVa  bool
-	excelPoi *inventario.Struttura // chiesto un altro Excel durante la costruzione
+	excelPoi []inventario.Struttura // Excel chiesti durante la costruzione, in fila, uno per struttura
 	finExcel chan struct{}
 
 	copia     *copiaRete // la scansione vista nell'anteprima, fino all'OK
@@ -129,6 +130,7 @@ type statoInventario struct {
 	Corrente    statoCorrente          `json:"corrente"`
 	Excel       statoExcel             `json:"excel"`
 	Rete        statoRete              `json:"rete"`
+	Avviso      string                 `json:"avviso,omitempty"` // solo PUT nomi e POST rete/salva: cosa non è riuscito dopo la scrittura, che resta valida
 }
 
 // controlloInventario è la risposta di GET /api/inventario/controllo.
@@ -154,7 +156,7 @@ func (s *Server) analisiFinita(analisi string) {
 	j.nAnalisi++
 	j.analisi = analisi
 	j.lettura, j.errLettura, j.asset = letturaFerma, "", nil
-	j.salvato = inventario.Salvato{}
+	j.salvati = map[string]inventario.Salvato{}
 	s.avviaLettura(false)
 }
 
@@ -209,20 +211,21 @@ func (s *Server) leggiAsset() (a *asset.Asset, err error) {
 	return a, nil
 }
 
-// avviaExcel ricostruisce in sottofondo l'Excel della struttura scelta, uno
-// alla volta: le richieste che arrivano durante la costruzione diventano una
-// sola costruzione in più, per la struttura dell'ultima.
-func (s *Server) avviaExcel() {
+// avviaExcel ricostruisce in sottofondo l'Excel di st, la struttura appena
+// scritta o chiesta, anche se nel frattempo il tecnico ne ha scelta un'altra;
+// lo stato si aggiorna solo se st è la scelta. Uno alla volta: le richieste
+// che arrivano durante la costruzione aspettano in fila, una per struttura.
+func (s *Server) avviaExcel(st inventario.Struttura) {
 	j := &s.invTec
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	if j.scelta == nil {
-		return
+	if j.scelta != nil && j.scelta.ID == st.ID {
+		j.excel = statoExcel{Stato: excelInCorso, File: inventario.FileExcel(st), Quando: j.excel.Quando}
 	}
-	st := *j.scelta
-	j.excel = statoExcel{Stato: excelInCorso, File: inventario.FileExcel(st), Quando: j.excel.Quando}
 	if j.excelVa {
-		j.excelPoi = &st
+		if !j.excelInFila(st.ID) {
+			j.excelPoi = append(j.excelPoi, st)
+		}
 		return
 	}
 	j.excelVa = true
@@ -232,7 +235,7 @@ func (s *Server) avviaExcel() {
 		for {
 			file, err := s.costruisciExcel(st)
 			j.mu.Lock()
-			if j.excelPoi == nil && j.scelta != nil && j.scelta.ID == st.ID {
+			if !j.excelInFila(st.ID) && j.scelta != nil && j.scelta.ID == st.ID {
 				switch {
 				case errors.Is(err, inventario.ErrExcelAperto):
 					j.excel = statoExcel{Stato: excelAperto, File: inventario.FileExcel(st), Quando: j.excel.Quando, Errore: err.Error()}
@@ -242,15 +245,21 @@ func (s *Server) avviaExcel() {
 					j.excel = statoExcel{Stato: excelAggiornato, File: file, Quando: time.Now().Format(time.RFC3339)}
 				}
 			}
-			if j.excelPoi == nil {
+			if len(j.excelPoi) == 0 {
 				j.excelVa = false
 				j.mu.Unlock()
 				return
 			}
-			st, j.excelPoi = *j.excelPoi, nil
+			st, j.excelPoi = j.excelPoi[0], j.excelPoi[1:]
 			j.mu.Unlock()
 		}
 	}(st, j.finExcel)
+}
+
+// excelInFila dice se l'Excel della struttura id aspetta in fila. Va chiamata
+// con mu preso.
+func (j *inventarioJob) excelInFila(id string) bool {
+	return slices.ContainsFunc(j.excelPoi, func(p inventario.Struttura) bool { return p.ID == id })
 }
 
 // costruisciExcel scrive l'Excel della struttura. Non tiene blocchi.
@@ -319,9 +328,13 @@ func (s *Server) statoInventario() statoInventario {
 	j := &s.invTec
 	j.mu.Lock()
 	scelta := j.scelta
+	var sv inventario.Salvato
+	if scelta != nil {
+		sv = j.salvati[scelta.ID]
+	}
 	st.DaScegliere = st.Esiste && !j.scelto
 	st.Corrente = statoCorrente{Analisi: j.analisi, Lettura: cmp.Or(j.lettura, letturaFerma), Errore: j.errLettura,
-		ID: j.salvato.ID, Nome: j.salvato.Nome, Salvato: j.salvato.Salvato}
+		ID: sv.ID, Nome: sv.Nome, Salvato: sv.Salvato}
 	a := j.asset
 	st.Excel = j.excel
 	j.mu.Unlock()
@@ -433,8 +446,9 @@ func (s *Server) inventarioRoutes(mux *http.ServeMux) {
 		s.mu.Lock()
 		j.mu.Lock()
 		if j.scelta == nil || scelta == nil || j.scelta.ID != scelta.ID {
-			// Un'altra struttura: Excel, PC salvato e scansione erano di quella di prima.
-			j.excel, j.salvato, j.copia, j.esitoRete = excel, inventario.Salvato{}, nil, nil
+			// Un'altra struttura: Excel e scansione erano di quella di prima (il PC
+			// salvato resta in salvati, con la sua struttura).
+			j.excel, j.copia, j.esitoRete = excel, nil, nil
 		}
 		j.scelto, j.scelta = true, scelta
 		if !s.running { // durante l'analisi la lettura la avvia la sua fine
@@ -519,11 +533,11 @@ func (s *Server) inventarioRoutes(mux *http.ServeMux) {
 			return err
 		}
 		j.mu.Lock()
-		if j.nAnalisi == n && j.scelta != nil && j.scelta.ID == scelta.ID {
-			j.salvato = res
+		if j.nAnalisi == n {
+			j.salvati[scelta.ID] = res
 		}
 		j.mu.Unlock()
-		s.avviaExcel()
+		s.avviaExcel(*scelta)
 		writeJSON(w, http.StatusOK, res)
 		return nil
 	})
@@ -546,21 +560,25 @@ func (s *Server) inventarioRoutes(mux *http.ServeMux) {
 		for _, m := range body.Modifiche {
 			modifiche[m.ID] = m.Nomi
 		}
-		if err := inventario.ImpostaNomi(scelta.Cartella, modifiche); err != nil {
+		var avviso inventario.Avviso // nomi scritti, inventario.json no
+		if err := inventario.ImpostaNomi(scelta.Cartella, modifiche); err != nil && !errors.As(err, &avviso) {
 			return err
 		}
 		if len(modifiche) > 0 {
-			s.avviaExcel()
+			s.avviaExcel(scelta)
 		}
-		writeJSON(w, http.StatusOK, s.statoInventario())
+		st := s.statoInventario()
+		st.Avviso = string(avviso)
+		writeJSON(w, http.StatusOK, st)
 		return nil
 	})
 
 	rotta("POST /api/inventario/excel", func(w http.ResponseWriter, r *http.Request) error {
-		if _, err := s.sceltaCorrente(); err != nil {
+		scelta, err := s.sceltaCorrente()
+		if err != nil {
 			return err
 		}
-		s.avviaExcel()
+		s.avviaExcel(scelta)
 		writeJSON(w, http.StatusAccepted, map[string]bool{"started": true})
 		return nil
 	})
@@ -631,16 +649,19 @@ func (s *Server) inventarioRoutes(mux *http.ServeMux) {
 		}
 		host, _ := os.Hostname()
 		sc := inventario.Scansione{Salvato: time.Now().Format(time.RFC3339), NomeComputer: host, Inventory: c.inventory}
-		if _, err := inventario.SalvaRete(scelta.Cartella, sc, s.Version); err != nil {
+		var avviso inventario.Avviso // scansione scritta, inventario.json no: non si riprova
+		if _, err := inventario.SalvaRete(scelta.Cartella, sc, s.Version); err != nil && !errors.As(err, &avviso) {
 			j.mu.Lock()
 			if j.copia == nil && j.scelta != nil && j.scelta.ID == scelta.ID {
-				j.copia = c // si può riprovare
+				j.copia = c // niente scritto: si può riprovare
 			}
 			j.mu.Unlock()
 			return err
 		}
-		s.avviaExcel()
-		writeJSON(w, http.StatusOK, s.statoInventario())
+		s.avviaExcel(*scelta)
+		st := s.statoInventario()
+		st.Avviso = string(avviso)
+		writeJSON(w, http.StatusOK, st)
 		return nil
 	})
 

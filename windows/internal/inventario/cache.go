@@ -196,27 +196,25 @@ func normaMAC(m string) string {
 	return strings.ReplaceAll(strings.ToLower(strings.TrimSpace(m)), "-", ":")
 }
 
-// ultima dà la scansione salvata più recente. I nomi dei file cominciano con
-// data e ora (AAAAMMGG-hhmmss), quindi è quella con l'inizio più grande.
+// ultima dà la scansione salvata più recente per ora vera, come l'ordine di
+// ingressoRete (a parità d'ora, l'ultima per nome): il nome del file segue
+// l'ora locale di chi ha salvato. I file stanno in ordine di nome.
 func ultima(rete []file) (*UltimaScansione, error) {
-	if len(rete) == 0 {
-		return nil, nil
-	}
-	f := rete[0]
-	for _, g := range rete[1:] {
-		if g.nome[:min(len(g.nome), 15)] >= f.nome[:min(len(f.nome), 15)] {
-			f = g
+	var u *UltimaScansione
+	for _, f := range rete {
+		t, err := daCache(cacheRete, f.path, f.info, func(b []byte) (testaRete, error) {
+			var t testaRete
+			err := json.Unmarshal(b, &t)
+			return t, err
+		})
+		if err != nil {
+			return nil, fmt.Errorf("il file Rete\\%s.json non si legge (%v)", f.nome, senzaPercorso(err))
+		}
+		if u == nil || !ora(t.Salvato).Before(ora(u.Salvato)) {
+			u = &UltimaScansione{Salvato: t.Salvato, NomeComputer: t.NomeComputer}
 		}
 	}
-	t, err := daCache(cacheRete, f.path, f.info, func(b []byte) (testaRete, error) {
-		var t testaRete
-		err := json.Unmarshal(b, &t)
-		return t, err
-	})
-	if err != nil {
-		return nil, fmt.Errorf("il file Rete\\%s.json non si legge (%v)", f.nome, senzaPercorso(err))
-	}
-	return &UltimaScansione{Salvato: t.Salvato, NomeComputer: t.NomeComputer}, nil
+	return u, nil
 }
 
 // firma riassume nomi, dimensioni e date dei file dei PC, delle scansioni e

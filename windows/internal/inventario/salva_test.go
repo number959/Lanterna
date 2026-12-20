@@ -246,6 +246,34 @@ func TestSalvaSostituisciInterrotto(t *testing.T) {
 	}
 }
 
+// Se il file del PC sostituito va in Vecchi\PC ma il suo documento no (per
+// esempio è aperto in Word), l'avviso parla del documento rimasto in Documenti.
+func TestSalvaSostituisciDocumentoBloccato(t *testing.T) {
+	dir := nuova(t)
+	if _, err := Salva(dir, Salvataggio{Asset: pcDiProva(), Esito: EsitoNuovo, Nomi: Nomi{Nome: "Reception 1"}, Motore: motoreFinto{}}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { spostaVecchio = rinomina })
+	spostaVecchio = func(da, a string) error {
+		if strings.HasSuffix(da, ".html") {
+			return errors.New("file aperto in un altro programma")
+		}
+		return rinomina(da, a)
+	}
+	a := pcDiProva()
+	a.NomeComputer = "PC-NUOVO"
+	s, err := Salva(dir, Salvataggio{Asset: a, Esito: EsitoStessoSeriale, Altro: idProva, Sostituisci: true, Nomi: Nomi{Nome: "Reception 1"}, Motore: motoreFinto{}})
+	if want := `Il documento del PC sostituito è rimasto nella cartella Documenti (file aperto in un altro programma): spostalo a mano in Vecchi\Documenti`; err != nil || s.Avviso != want {
+		t.Fatalf("salvataggio: %+v %v", s, err)
+	}
+	if f := elencoFile(t, filepath.Join(dir, "PC")); !slices.Equal(f, []string{".", s.ID + ".json"}) {
+		t.Fatalf("PC: %q", f)
+	}
+	if f := elencoFile(t, filepath.Join(dir, "Documenti")); !slices.Equal(f, []string{".", s.ID + ".html", idProva + ".html"}) {
+		t.Fatalf("Documenti: %q", f)
+	}
+}
+
 func TestSalvaIDUsato(t *testing.T) {
 	dir := nuova(t)
 	for i, want := range []string{"PC-1", "PC-1_2", "PC-1_3"} {
@@ -330,6 +358,21 @@ func TestImpostaNomi(t *testing.T) {
 	}
 	if dopo, _ := os.ReadFile(nomi); string(dopo) != string(prima) {
 		t.Fatalf("nomi.json cambiato: %s", dopo)
+	}
+}
+
+// Se inventario.json non si aggiorna, i nomi sono già scritti: ImpostaNomi dà
+// un Avviso, non un errore.
+func TestImpostaNomiSenzaAggiornato(t *testing.T) {
+	dir := aperto(t)
+	scrivi(t, filepath.Join(dir, "inventario.json"), "{")
+	err := ImpostaNomi(dir, map[string]Nomi{idProva: {Nome: "Accettazione"}})
+	var avviso Avviso
+	if !errors.As(err, &avviso) || !strings.HasPrefix(err.Error(), "Data di aggiornamento della struttura non scritta: inventario.json non si legge") {
+		t.Fatalf("%v", err)
+	}
+	if n, err := leggiNomi(dir); err != nil || n.PC[idProva].Nome != "Accettazione" {
+		t.Fatalf("nomi: %+v %v", n.PC, err)
 	}
 }
 

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"runtime"
@@ -484,6 +485,27 @@ func TestInventarioDoppione(t *testing.T) {
 	}
 }
 
+// Il PC salvato con questa analisi è della sua struttura: in un'altra non
+// c'è, tornando alla sua sì.
+func TestInventarioSalvatoDopoCambio(t *testing.T) {
+	s, _ := invServer(t)
+	h := s.Handler()
+	a := scegli(t, h, `{"nuova":"Clinica Rossi"}`).Scelta
+	analisi := analisiFinta(t, s, scanMinimo("2026-12-20T09:00:00Z"))
+	s.WaitInventario()
+	if r := salva(t, h, okDialogo{Analisi: analisi, Esito: inventario.EsitoNuovo, Nomi: inventario.Nomi{Nome: "PC 1"}}); r.Code != 200 {
+		t.Fatalf("OK: %d %s", r.Code, r.Body)
+	}
+	s.WaitInventario()
+	if c := scegli(t, h, `{"nuova":"Clinica Bianchi"}`).Corrente; c.ID != "" || c.Nome != "" || c.Salvato != "" {
+		t.Fatalf("nell'altra struttura: %+v", c)
+	}
+	st := scegli(t, h, jsonDi(t, map[string]string{"id": a.ID}))
+	if c := st.Corrente; c.ID != idFinto || c.Nome != "PC 1" || c.Salvato == "" || len(st.PC) != 1 || !st.PC[0].Corrente {
+		t.Fatalf("tornando alla struttura del PC: %+v, PC %+v", c, st.PC)
+	}
+}
+
 // Le parti non lette si elencano; «Riprova» rifà la lettura.
 func TestInventarioLetturaParziale(t *testing.T) {
 	s, _ := invServer(t)
@@ -698,6 +720,34 @@ func TestInventarioNomi(t *testing.T) {
 	}
 }
 
+// Nomi scritti ma inventario.json che non si aggiorna (qui è rovinato): 200
+// con l'avviso, e l'Excel riparte.
+func TestInventarioNomiAvvisoAggiornato(t *testing.T) {
+	s, _ := invServer(t)
+	h := s.Handler()
+	dir := scegli(t, h, `{"nuova":"Clinica Rossi"}`).Scelta.Cartella
+	analisi := analisiFinta(t, s, scanMinimo("2026-12-20T09:00:00Z"))
+	s.WaitInventario()
+	if r := salva(t, h, okDialogo{Analisi: analisi, Esito: inventario.EsitoNuovo, Nomi: inventario.Nomi{Nome: "PC 1"}}); r.Code != 200 {
+		t.Fatalf("OK: %d %s", r.Code, r.Body)
+	}
+	s.WaitInventario()
+	if err := os.WriteFile(filepath.Join(dir, "inventario.json"), []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := doBody(t, h, "PUT", "/api/inventario/nomi", "application/json", `{"modifiche":[{"id":"`+idFinto+`","nome":"Reception 2"}]}`)
+	var st statoInventario
+	if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &st) != nil || len(st.PC) != 1 || st.PC[0].Nome != "Reception 2" ||
+		!strings.HasPrefix(st.Avviso, "Data di aggiornamento della struttura non scritta: inventario.json non si legge") {
+		t.Fatalf("nomi: %d %s", r.Code, r.Body)
+	}
+	s.WaitInventario()
+	// L'Excel è partito; con inventario.json rovinato non si scrive, e lo stato lo dice.
+	if e := statoInv(t, h).Excel; e.Stato != excelErrore || !strings.Contains(e.Errore, "inventario.json") {
+		t.Fatalf("Excel dopo i nomi: %+v", e)
+	}
+}
+
 // L'Excel si costruisce uno alla volta: le richieste arrivate durante la
 // costruzione diventano una sola in più. Excel aperto → «aperto».
 func TestInventarioExcel(t *testing.T) {
@@ -788,6 +838,228 @@ func TestInventarioExcelAltraStruttura(t *testing.T) {
 	}
 }
 
+// motoreSospeso è un motore che alla prima chiamata si ferma finché sblocca
+// non si chiude; poi non riesce, e l'Excel si scrive senza i suoi dati.
+type motoreSospeso struct {
+	volte            atomic.Int32
+	entrato, sblocca chan struct{}
+}
+
+func nuovoMotoreSospeso() *motoreSospeso {
+	return &motoreSospeso{entrato: make(chan struct{}), sblocca: make(chan struct{})}
+}
+
+func (m *motoreSospeso) ferma() error {
+	if m.volte.Add(1) == 1 {
+		close(m.entrato)
+		<-m.sblocca
+	}
+	return errors.New("motore di prova assente")
+}
+
+func (m *motoreSospeso) Riassunto([]byte, string, string) ([]byte, error) { return nil, m.ferma() }
+func (m *motoreSospeso) Rete([]byte) ([]byte, error)                      { return nil, m.ferma() }
+
+// rispostaEntro attende la risposta di una richiesta mandata in sottofondo, al
+// massimo 10 secondi.
+func rispostaEntro(t *testing.T, ch <-chan *httptest.ResponseRecorder, cosa string) *httptest.ResponseRecorder {
+	t.Helper()
+	select {
+	case r := <-ch:
+		return r
+	case <-time.After(10 * time.Second):
+		t.Fatalf("%s: risposta bloccata", cosa)
+		return nil
+	}
+}
+
+// Durante l'OK del PC si sceglie «Nessuno, solo diagnosi»: l'Excel si
+// ricostruisce lo stesso, per la struttura in cui il PC è scritto.
+func TestInventarioExcelStrutturaScritta(t *testing.T) {
+	s, _ := invServer(t)
+	h := s.Handler()
+	a := scegli(t, h, `{"nuova":"Clinica Rossi"}`).Scelta
+	analisi := analisiFinta(t, s, scanMinimo("2026-12-20T09:00:00Z"))
+	s.WaitInventario()
+	m := nuovoMotoreSospeso()
+	s.Motore = func() (inventario.Motore, error) { return m, nil }
+	corpo := jsonDi(t, okDialogo{Analisi: analisi, Esito: inventario.EsitoNuovo, Nomi: inventario.Nomi{Nome: "PC 1"}})
+	fatto := make(chan *httptest.ResponseRecorder, 1)
+	go func() { fatto <- doBody(t, h, "POST", "/api/inventario/salva", "application/json", corpo) }()
+	aspetta(t, m.entrato, "OK del PC") // fermo nel motore, prima di scrivere
+	scegli(t, h, `{"nessuna":true}`)
+	close(m.sblocca)
+	if r := rispostaEntro(t, fatto, "OK del PC"); r.Code != 200 {
+		t.Fatalf("OK: %d %s", r.Code, r.Body)
+	}
+	s.WaitInventario()
+	if _, err := os.Stat(inventario.FileExcel(*a)); err != nil {
+		t.Fatalf("Excel della struttura scritta: %v", err)
+	}
+}
+
+// Le richieste di Excel arrivate durante una costruzione aspettano in fila,
+// una per struttura: i nomi scritti in A mentre si costruisce il suo Excel ci
+// finiscono, anche se poi si sceglie B e se ne chiede l'Excel.
+func TestInventarioExcelInAttesa(t *testing.T) {
+	s, _ := invServer(t)
+	h := s.Handler()
+	a := scegli(t, h, `{"nuova":"Clinica Rossi"}`).Scelta
+	analisi := analisiFinta(t, s, scanMinimo("2026-12-20T09:00:00Z"))
+	s.WaitInventario()
+	if r := salva(t, h, okDialogo{Analisi: analisi, Esito: inventario.EsitoNuovo, Nomi: inventario.Nomi{Nome: "PC 1"}}); r.Code != 200 {
+		t.Fatalf("OK: %d %s", r.Code, r.Body)
+	}
+	s.WaitInventario()
+	m := nuovoMotoreSospeso()
+	s.Motore = func() (inventario.Motore, error) { return m, nil }
+	doBody(t, h, "POST", "/api/inventario/excel", "application/json", `{}`)
+	aspetta(t, m.entrato, "costruzione dell'Excel") // file già letti, fermo nel riassunto del PC
+	if r := doBody(t, h, "PUT", "/api/inventario/nomi", "application/json", `{"modifiche":[{"id":"`+idFinto+`","nome":"Reception 2"}]}`); r.Code != 200 {
+		t.Fatalf("nomi: %d %s", r.Code, r.Body)
+	}
+	b := scegli(t, h, `{"nuova":"Clinica Bianchi"}`).Scelta
+	doBody(t, h, "POST", "/api/inventario/excel", "application/json", `{}`)
+	close(m.sblocca)
+	s.WaitInventario()
+	if !nelExcel(t, inventario.FileExcel(*a), "Reception 2") {
+		t.Error("i nomi scritti durante la costruzione non sono nell'Excel della loro struttura")
+	}
+	if e := statoInv(t, h).Excel; e.Stato != excelAggiornato || e.File != inventario.FileExcel(*b) {
+		t.Errorf("Excel della struttura scelta: %+v", e)
+	}
+}
+
+// pennaLenta mette una pipe con nome al posto di inventario.json di dir, come
+// una penna lenta: chi lo legge resta fermo, con il blocco del pacchetto
+// inventario preso, finché riprendi non gli dà il contenuto di prima; lettore
+// aspetta che qualcuno lo legga. Su Windows non c'è mkfifo: il test si salta.
+func pennaLenta(t *testing.T, dir string) (lettore, riprendi func()) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("su Windows non c'è mkfifo: la penna lenta si prova su Linux")
+	}
+	path := filepath.Join(dir, "inventario.json")
+	vecchio, err := os.ReadFile(path)
+	if err == nil {
+		err = os.Remove(path)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("mkfifo", path).CombinedOutput(); err != nil {
+		t.Fatalf("mkfifo: %v %s", err, out)
+	}
+	aperto := make(chan *os.File, 1)
+	go func() {
+		w, _ := os.OpenFile(path, os.O_WRONLY, 0) // si apre quando qualcuno legge
+		aperto <- w
+	}()
+	var w *os.File
+	lettore = func() {
+		t.Helper()
+		select {
+		case w = <-aperto:
+		case <-time.After(10 * time.Second):
+		}
+		if w == nil {
+			t.Fatal("nessuno legge inventario.json")
+		}
+	}
+	riprendi = func() {
+		if w == nil {
+			return
+		}
+		_, err := w.Write(vecchio)
+		if e := w.Close(); err == nil {
+			err = e
+		}
+		w = nil
+		if err != nil {
+			t.Error(err)
+		}
+	}
+	t.Cleanup(riprendi) // un test fallito non lascia fermo il pacchetto inventario
+	return lettore, riprendi
+}
+
+// scritturaLenta manda la scrittura con inventario.json lento e, mentre la
+// scrittura aspetta, sceglie «Nessuno, solo diagnosi»; poi la lascia finire.
+// Vuole 200 da tutte e due.
+func scritturaLenta(t *testing.T, s *Server, h http.Handler, dir, method, url, body string) {
+	t.Helper()
+	lettore, riprendi := pennaLenta(t, dir)
+	scrittura, nessuna := make(chan *httptest.ResponseRecorder, 1), make(chan *httptest.ResponseRecorder, 1)
+	go func() { scrittura <- doBody(t, h, method, url, "application/json", body) }()
+	lettore()
+	go func() {
+		nessuna <- doBody(t, h, "POST", "/api/inventario/struttura", "application/json", `{"nessuna":true}`)
+	}()
+	// «Nessuno» toglie la scelta subito, poi aspetta il blocco del pacchetto per l'elenco.
+	for fine := time.Now().Add(10 * time.Second); ; time.Sleep(time.Millisecond) {
+		s.invTec.mu.Lock()
+		tolta := s.invTec.scelta == nil
+		s.invTec.mu.Unlock()
+		if tolta {
+			break
+		}
+		if time.Now().After(fine) {
+			t.Fatal("«Nessuno, solo diagnosi» non è arrivato")
+		}
+	}
+	riprendi()
+	if r := rispostaEntro(t, scrittura, url); r.Code != 200 {
+		t.Fatalf("%s %s: %d %s", method, url, r.Code, r.Body)
+	}
+	if r := rispostaEntro(t, nessuna, "«Nessuno»"); r.Code != 200 {
+		t.Fatalf("«Nessuno»: %d %s", r.Code, r.Body)
+	}
+	s.WaitInventario()
+}
+
+// Penna lenta: durante «Salva le modifiche» e durante l'OK della scansione di
+// rete il tecnico sceglie «Nessuno, solo diagnosi». L'Excel della struttura
+// scritta si ricostruisce lo stesso.
+func TestInventarioExcelPennaLenta(t *testing.T) {
+	s := infraServer()
+	s.InventarioDir = filepath.Join(t.TempDir(), "Inventario")
+	s.Asset = func(context.Context) (*asset.Asset, error) { return pcFinto(), nil }
+	conMotore(t, s)
+	h := s.Handler()
+	a := scegli(t, h, `{"nuova":"Clinica Rossi"}`).Scelta
+	analisi := analisiFinta(t, s, scanMinimo("2026-12-20T09:00:00Z"))
+	s.WaitInventario()
+	if r := salva(t, h, okDialogo{Analisi: analisi, Esito: inventario.EsitoNuovo, Nomi: inventario.Nomi{Nome: "PC 1"}}); r.Code != 200 {
+		t.Fatalf("OK: %d %s", r.Code, r.Body)
+	}
+	s.WaitInventario()
+	scritturaLenta(t, s, h, a.Cartella, "PUT", "/api/inventario/nomi", `{"modifiche":[{"id":"`+idFinto+`","nome":"Reception 2"}]}`)
+	if !nelExcel(t, inventario.FileExcel(*a), "Reception 2") {
+		t.Error("dopo i nomi l'Excel della struttura scritta non si è ricostruito")
+	}
+
+	scegli(t, h, jsonDi(t, map[string]string{"id": a.ID}))
+	if r := doBody(t, h, "POST", "/api/inventory", "application/json", `{"authorized":true}`); r.Code != http.StatusAccepted {
+		t.Fatalf("scansione: %d %s", r.Code, r.Body)
+	}
+	s.WaitInventory()
+	var inv inventoryState
+	if r := do(t, h, "GET", "/api/inventory", nil); r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &inv) != nil || inv.Result == nil {
+		t.Fatalf("risultato della scansione: %d %s", r.Code, r.Body)
+	}
+	corpo := jsonDi(t, map[string]string{"sottorete": inv.Result.Subnet, "inizio": inv.Result.StartedAt})
+	if r := doBody(t, h, "POST", "/api/inventario/rete/anteprima", "application/json", corpo); r.Code != 200 {
+		t.Fatalf("anteprima: %d %s", r.Code, r.Body)
+	}
+	if err := os.Remove(inventario.FileExcel(*a)); err != nil {
+		t.Fatal(err)
+	}
+	scritturaLenta(t, s, h, a.Cartella, "POST", "/api/inventario/rete/salva", corpo)
+	if _, err := os.Stat(inventario.FileExcel(*a)); err != nil {
+		t.Errorf("dopo l'OK della rete l'Excel della struttura scritta non si è ricostruito: %v", err)
+	}
+}
+
 // Scansione di rete dalla pagina dell'inventario: anteprima sulla copia del
 // risultato, OK, mappa.
 func TestInventarioRete(t *testing.T) {
@@ -855,6 +1127,49 @@ func TestInventarioRete(t *testing.T) {
 	}
 	s.WaitInventario()
 	if e := statoInv(t, h).Excel; e.Stato != excelAggiornato {
+		t.Fatalf("Excel dopo la scansione: %+v", e)
+	}
+}
+
+// Scansione scritta ma inventario.json che non si aggiorna (qui è rovinato):
+// l'OK è riuscito, quindi 200 con l'avviso e l'Excel che parte, e la copia non
+// resta per un altro OK, che salverebbe di nuovo la stessa scansione.
+func TestInventarioReteAvvisoAggiornato(t *testing.T) {
+	s := infraServer()
+	s.InventarioDir = filepath.Join(t.TempDir(), "Inventario")
+	s.Asset = func(context.Context) (*asset.Asset, error) { return pcFinto(), nil }
+	conMotore(t, s)
+	h := s.Handler()
+	dir := scegli(t, h, `{"nuova":"Clinica Rossi"}`).Scelta.Cartella
+	if r := doBody(t, h, "POST", "/api/inventory", "application/json", `{"authorized":true}`); r.Code != http.StatusAccepted {
+		t.Fatalf("scansione: %d %s", r.Code, r.Body)
+	}
+	s.WaitInventory()
+	var inv inventoryState
+	if r := do(t, h, "GET", "/api/inventory", nil); r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &inv) != nil || inv.Result == nil {
+		t.Fatalf("risultato della scansione: %d %s", r.Code, r.Body)
+	}
+	corpo := jsonDi(t, map[string]string{"sottorete": inv.Result.Subnet, "inizio": inv.Result.StartedAt})
+	if r := doBody(t, h, "POST", "/api/inventario/rete/anteprima", "application/json", corpo); r.Code != 200 {
+		t.Fatalf("anteprima: %d %s", r.Code, r.Body)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "inventario.json"), []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := doBody(t, h, "POST", "/api/inventario/rete/salva", "application/json", corpo)
+	var st statoInventario
+	if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &st) != nil || st.Rete.Scansioni != 1 ||
+		!strings.HasPrefix(st.Avviso, "Data di aggiornamento della struttura non scritta: inventario.json non si legge") {
+		t.Fatalf("OK della scansione: %d %s", r.Code, r.Body)
+	}
+	if r := doBody(t, h, "POST", "/api/inventario/rete/salva", "application/json", corpo); r.Code != http.StatusGone {
+		t.Fatalf("secondo OK: %d %s", r.Code, r.Body)
+	}
+	if f := fileIn(t, filepath.Join(dir, "Rete")); len(f) != 1 {
+		t.Fatalf("file delle scansioni: %v", f)
+	}
+	s.WaitInventario()
+	if e := statoInv(t, h).Excel; e.Stato != excelErrore || !strings.Contains(e.Errore, "inventario.json") {
 		t.Fatalf("Excel dopo la scansione: %+v", e)
 	}
 }

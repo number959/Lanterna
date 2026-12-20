@@ -22,7 +22,8 @@ type fileRete struct {
 }
 
 // SalvaRete scrive Rete\<AAAAMMGG-hhmmss>-<nome computer>.json con
-// {schema, salvato, polaris, nomeComputer, inventory}; dà il nome del file.
+// {schema, salvato, polaris, nomeComputer, inventory}; dà il nome del file, con
+// un Avviso se poi inventario.json non si aggiorna.
 func SalvaRete(dir string, sc Scansione, versione string) (string, error) {
 	t, err := time.Parse(time.RFC3339, sc.Salvato)
 	if err != nil {
