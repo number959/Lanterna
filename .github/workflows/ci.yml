@@ -1213,6 +1213,8 @@ jobs:
             $ok = @{ analisi = $c2.analisi; esito = 'salvato'; altro = $s1.id; sostituisci = $false; nomi = $nomi } | ConvertTo-Json -Depth 5 -Compress
             $s2 = Invoke-RestMethod -Method Post -ContentType 'application/json' -Body $ok "$api/inventario/salva"
             if ($s2.id -ne $s1.id) { throw "il secondo OK ha salvato un altro PC" }
+            # Al secondo OK i file ci sono già: un avviso vuol dire che una riscrittura non è riuscita.
+            if ($s2.avviso) { throw "secondo OK con avviso: $($s2.avviso)" }
             "Secondo OK: esito 'salvato', stesso PC"
             Wait-Excel
             Stop-Process $p
@@ -1264,9 +1266,10 @@ jobs:
         timeout-minutes: 12
         run: |
           # Polaris.exe parte «as invoker»: con il doppio clic gira senza diritti di amministratore, anche quando
-          # l'utente è amministratore. Qui serve, analisi e lettura dei dati del PC girano con un utente locale nuovo,
-          # solo del gruppo Users, da una cartella sua come sulla penna. Process.Start con UserName usa
-          # CreateProcessWithLogonW: senza toccare Environment il processo ha l'ambiente e il profilo di quell'utente.
+          # l'utente è amministratore. Qui lo stesso flusso del passo prima (struttura, analisi, lettura dei dati del PC,
+          # due OK, file della struttura e rapporto) gira con un utente locale nuovo, solo del gruppo Users, da una
+          # cartella sua come sulla penna. Process.Start con UserName usa CreateProcessWithLogonW: senza toccare
+          # Environment il processo ha l'ambiente e il profilo di quell'utente.
           # Nel registro solo conteggi e motivi: niente seriali, UUID e id dei PC.
           $utente = 'polarisprova'
           $pw = 'Pp1!' + [guid]::NewGuid().ToString('N').Substring(0, 10)
@@ -1279,19 +1282,29 @@ jobs:
             Copy-Item ./polaris-cli.exe $dir
             icacls $dir /grant "${utente}:(OI)(CI)M" | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "permessi sulla cartella di prova non dati" }
-            $si = [Diagnostics.ProcessStartInfo]::new("$dir\polaris-cli.exe", 'serve --port 8746')
-            $si.UserName = $utente
-            $si.Domain = '.'
-            $si.PasswordInClearText = $pw
-            $si.LoadUserProfile = $true
-            $si.UseShellExecute = $false
-            $si.WorkingDirectory = $dir
-            $si.RedirectStandardOutput = $true
-            $si.RedirectStandardError = $true
-            $p = [Diagnostics.Process]::Start($si)
+            # polaris-cli.exe con l'utente di prova: prima serve, alla fine report.
+            function Start-Utente([string]$argomenti) {
+              $si = [Diagnostics.ProcessStartInfo]::new("$dir\polaris-cli.exe", $argomenti)
+              $si.UserName = $utente
+              $si.Domain = '.'
+              $si.PasswordInClearText = $pw
+              $si.LoadUserProfile = $true
+              $si.UseShellExecute = $false
+              $si.WorkingDirectory = $dir
+              $si.RedirectStandardOutput = $true
+              $si.RedirectStandardError = $true
+              [Diagnostics.Process]::Start($si)
+            }
+            $p = Start-Utente 'serve --port 8746'
             $out = $p.StandardOutput.ReadToEndAsync()
             $err = $p.StandardError.ReadToEndAsync()
             $api = 'http://127.0.0.1:8746/api'
+            function Wait-Excel {
+              $t = 0
+              do { Start-Sleep 1; $t++; $s = Invoke-RestMethod "$api/inventario" } while ($s.excel.stato -eq 'in corso' -and $t -lt 120)
+              if ($s.excel.stato -ne 'aggiornato') { throw "Excel '$($s.excel.stato)' dopo $t s: $($s.excel.errore)" }
+              Write-Host "Excel aggiornato in $t s"
+            }
             $st = $null
             for ($t = 0; -not $st -and -not $p.HasExited -and $t -lt 90; $t++) {
               try { $st = Invoke-RestMethod "$api/inventario" } catch { Start-Sleep 1 }
@@ -1321,15 +1334,29 @@ jobs:
             $s1 = Invoke-RestMethod -Method Post -ContentType 'application/json' -Body $ok "$api/inventario/salva"
             if (-not $s1.id -or $s1.nome -ne 'PC utente') { throw "OK non riuscito: id $([bool]$s1.id), nome '$($s1.nome)'" }
             "PC salvato come «$($s1.nome)»$(if ($s1.avviso) { "; avviso: $($s1.avviso)" })"
-            $t = 0
-            do { Start-Sleep 1; $t++; $st = Invoke-RestMethod "$api/inventario" } while ($st.excel.stato -eq 'in corso' -and $t -lt 120)
-            if ($st.excel.stato -ne 'aggiornato') { throw "Excel '$($st.excel.stato)' dopo $t s: $($st.excel.errore)" }
-            "Excel aggiornato in $t s"
+            Wait-Excel
+            $c2 = Invoke-RestMethod "$api/inventario/controllo"
+            if ($c2.esito -ne 'salvato' -or $c2.altro.id -ne $s1.id) { throw "secondo controllo: esito '$($c2.esito)', stesso PC $($c2.altro.id -eq $s1.id)" }
+            if ($c2.nomi.nome -ne 'PC utente' -or $c2.nomi.stanza -ne 'Ufficio') { throw "secondo controllo: proposti nome '$($c2.nomi.nome)' e stanza '$($c2.nomi.stanza)'" }
+            $ok = @{ analisi = $c2.analisi; esito = 'salvato'; altro = $s1.id; sostituisci = $false; nomi = $nomi } | ConvertTo-Json -Depth 5 -Compress
+            $s2 = Invoke-RestMethod -Method Post -ContentType 'application/json' -Body $ok "$api/inventario/salva"
+            if ($s2.id -ne $s1.id) { throw "il secondo OK ha salvato un altro PC" }
+            # Al secondo OK i file ci sono già: un avviso vuol dire che una riscrittura non è riuscita.
+            if ($s2.avviso) { throw "secondo OK con avviso: $($s2.avviso)" }
+            "Secondo OK: esito 'salvato', stesso PC"
+            Wait-Excel
+            $p.Kill($true)
+            $p.WaitForExit(10000) | Out-Null
+            # File scritti dall'utente di prova accanto all'exe, nella cartella della struttura.
             $sdir = "$dir\Inventario\Prova utente"
-            if (-not (Test-Path -LiteralPath "$sdir\Inventario Prova utente.xlsx")) { throw "Excel non creato" }
+            $info = Get-Content -LiteralPath "$sdir\inventario.json" -Raw | ConvertFrom-Json
+            if ($info.struttura -ne 'Prova utente' -or -not $info.aggiornato) { throw "inventario.json: struttura '$($info.struttura)', aggiornato '$($info.aggiornato)'" }
             $pcs = @(Get-ChildItem -LiteralPath "$sdir\PC" -File)
             if ($pcs.Count -ne 1) { throw "file nella cartella PC: $($pcs.Count), atteso 1" }
-            $a = (Get-Content -LiteralPath $pcs[0].FullName -Raw | ConvertFrom-Json).asset
+            $f = Get-Content -LiteralPath $pcs[0].FullName -Raw | ConvertFrom-Json
+            if ($f.id -ne $s1.id) { throw "il file del PC non è quello dell'OK" }
+            if (-not $f.riassunto.voto) { throw "riassunto del motore assente nel file del PC" }
+            $a = $f.asset
             # amministratore manca dal JSON quando è falso.
             if ($a.amministratore) { throw "dati letti con i diritti di amministratore: la prova non vale" }
             $dischiSenza = @($a.dischi | Where-Object { $_ -and -not $_.seriale }).Count
@@ -1339,6 +1366,34 @@ jobs:
             if ($a.errori) { "::warning::parti non lette senza diritti di amministratore: $(@($a.errori.PSObject.Properties.Name) -join ', ')" }
             if (-not $a.nomeComputer -or -not $a.utente -or -not ($a.seriale -or $a.uuid) -or -not $a.sistema) { throw "dati del PC incompleti: nome del computer $([bool]$a.nomeComputer), utente $([bool]$a.utente), seriale $([bool]$a.seriale), UUID $([bool]$a.uuid), sistema $([bool]$a.sistema)" }
             if ($a.dischi.Count -lt 1 -or $a.programmi.Count -lt 1) { throw "senza amministratore: $($a.dischi.Count) dischi, $($a.programmi.Count) programmi" }
+            $n = (Get-Content -LiteralPath "$sdir\nomi.json" -Raw | ConvertFrom-Json).pc.($f.id)
+            if ($n.nome -ne 'PC utente' -or $n.stanza -ne 'Ufficio') { throw "nomi.json: nome '$($n.nome)', stanza '$($n.stanza)'" }
+            # Il documento stampabile del PC: senza numero di serie, UUID e nome dell'utente di prova.
+            $docPC = "$sdir\Documenti\$($f.id).html"
+            if (-not (Test-Path -LiteralPath $docPC)) { throw "documento del PC non scritto" }
+            $doc = Get-Content -LiteralPath $docPC -Raw -Encoding UTF8
+            if ($doc -notmatch '<h1>Stato del computer</h1>') { throw "documento del PC incompleto" }
+            $valori = @(@($a.seriale, $a.uuid) | Where-Object { "$_".Length -ge 6 })
+            foreach ($v in $valori) { if ($doc.IndexOf($v, [StringComparison]::OrdinalIgnoreCase) -ge 0) { throw "numero di serie o UUID nel documento del PC" } }
+            $who = [regex]::Escape($utente)
+            if ([regex]::IsMatch($doc, "(?<![\w.-])$who(?![\w-])", 'IgnoreCase')) { throw "nome dell'utente nel documento del PC" }
+            "Documento del PC senza numero di serie, UUID e nome utente ($($valori.Count) valori cercati)"
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $zip = [IO.Compression.ZipFile]::OpenRead("$sdir\Inventario Prova utente.xlsx")
+            try { $parti = @($zip.Entries.FullName) } finally { $zip.Dispose() }
+            $fogli = @($parti -match '^xl/worksheets/sheet\d+\.xml$')
+            if ('xl/workbook.xml' -notin $parti -or $fogli.Count -ne 10) { throw "Excel senza le parti attese: $($parti -join ', ')" }
+            "Excel: $($parti.Count) parti, $($fogli.Count) fogli"
+            # Il rapporto fatto dall'utente di prova resta senza la sezione asset, il numero di serie e l'UUID.
+            $rap = Start-Utente 'report --json --out scan-utente.json'
+            $rapOut = $rap.StandardOutput.ReadToEndAsync()
+            $rapErr = $rap.StandardError.ReadToEndAsync()
+            if (-not $rap.WaitForExit(180000)) { $rap.Kill($true); throw "report dell'utente di prova non finito in 180 s" }
+            if ($rap.ExitCode -ne 0) { throw "report dell'utente di prova fallito (codice $($rap.ExitCode)): $(($rapOut.Result + $rapErr.Result).Trim())" }
+            $raw = Get-Content -LiteralPath "$dir\scan-utente.json" -Raw
+            if ($raw.Contains('"asset"')) { throw "sezione asset nel rapporto" }
+            foreach ($v in $valori) { if ($raw.IndexOf($v, [StringComparison]::OrdinalIgnoreCase) -ge 0) { throw "numero di serie o UUID del PC nel rapporto" } }
+            "Rapporto senza asset; numero di serie e UUID cercati: $($valori.Count) valori, nessuno trovato"
           } finally {
             if ($p) {
               try { if (-not $p.HasExited) { $p.Kill($true) }; $p.WaitForExit(10000) | Out-Null } catch { "Arresto del server: $_" }
