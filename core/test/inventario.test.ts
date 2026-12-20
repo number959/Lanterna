@@ -408,7 +408,7 @@ describe("stato dell'inventario", () => {
     expect(inv.leggi().modifiche).toEqual({});
   });
 
-  it("l'errore di «Salva le modifiche» vale finché restano quelle modifiche", async () => {
+  it("l'errore di «Salva le modifiche» se ne va alla prima modifica, in qualunque riga, con «Annulla», un nuovo salvataggio o un'altra struttura", async () => {
     const a = agenteFinto(stato());
     const inv = inventario();
     await inv.ricarica();
@@ -424,6 +424,10 @@ describe("stato dell'inventario", () => {
     await rifiutoNomi();
     inv.modifica('pc1', 'nome', 'Reception 1'); // il tecnico corregge
     expect(inv.leggi().erroreNomi).toBe('');
+    await rifiutoNomi();
+    inv.modifica('pc2', 'stanza', 'Magazzino'); // un'altra riga: l'errore se ne va, anche con la modifica sbagliata ancora lì
+    expect(inv.leggi()).toMatchObject({ erroreNomi: '', modifiche: { pc1: { nome: '' }, pc2: { stanza: 'Magazzino' } } });
+    inv.annullaModifiche();
     await rifiutoNomi();
     delete a.risposte['PUT api/inventario/nomi'];
     inv.modifica('pc1', 'nome', 'Reception 1');
