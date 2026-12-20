@@ -2112,7 +2112,6 @@ body:has(.invt-bar) .toasts { bottom: calc(var(--invt-bar-h, 0px) + 16px); }
 .invt-nome { display: grid; gap: 5px; min-width: 0; }
 .invt-nome.note { grid-column: 1 / -1; }
 .invt-nome .field { width: 100%; }
-.invt-nome textarea.field { min-height: 58px; resize: vertical; }
 /* Pagina */
 .invt-attesa { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; }
 .invt-crea { display: grid; gap: 7px; margin-top: 18px; max-width: 640px; }

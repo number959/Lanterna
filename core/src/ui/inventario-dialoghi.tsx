@@ -47,7 +47,8 @@ const voceDi = (s: StrutturaInv) => `s:${s.id}`;
 
 function etichetta(s: StrutturaInv): string {
   if (s.errore) return `${s.nome} — non si apre: ${s.errore}`;
-  const quando = giornoOra(s.aggiornato);
+  // Senza PC salvati «aggiornato» è la data di creazione, non un salvataggio.
+  const quando = s.pc > 0 ? giornoOra(s.aggiornato) : '';
   return `${s.nome} — ${s.pc} PC${quando ? ` — ultimo salvataggio ${quando}` : ''}`;
 }
 
@@ -139,15 +140,16 @@ export function ContenutoScelta({ stato, conNessuno, onScelta }: {
 
 /**
  * Dialogo di scelta della struttura. onChiudi(true) dopo una scelta riuscita,
- * onChiudi(false) con Esc o il clic fuori: all'avvio vale «Nessuno», da
- * «Cambia struttura» chiude e basta. Mentre una scelta è in viaggio Esc non fa nulla.
+ * onChiudi(false) con Esc: all'avvio vale «Nessuno», da «Cambia struttura»
+ * chiude e basta. Il clic sullo sfondo non fa nulla, e mentre una scelta è in
+ * viaggio nemmeno Esc.
  */
 export function DialogoScelta({ inv, conNessuno, onChiudi }: { inv: Inventario; conNessuno: boolean; onChiudi: (scelto: boolean) => void }) {
   const { stato } = useSyncExternalStore(inv.ascolta, inv.leggi, inv.leggi);
   const occupato = useRef(false);
   if (!stato) return null;
   return (
-    <Modale titolo={TITOLO_SCELTA} icona={<ClipboardList size={20} aria-hidden />} onChiudi={() => !occupato.current && onChiudi(false)}>
+    <Modale titolo={TITOLO_SCELTA} icona={<ClipboardList size={20} aria-hidden />} onChiudi={() => !occupato.current && onChiudi(false)} clicFuori={false}>
       <ContenutoScelta
         stato={stato}
         conNessuno={conNessuno}
@@ -176,6 +178,9 @@ function RigaStato({ testo, cls, icona, children }: { testo: string; cls: string
   );
 }
 
+/** « (x)», o "" senza x: per esempio un seriale segnaposto, salvato vuoto. */
+const traParentesi = (x = '') => (x ? ` (${x})` : '');
+
 function fraseEsito(c: ControlloInv): string {
   const a = c.altro;
   switch (c.esito) {
@@ -184,11 +189,11 @@ function fraseEsito(c: ControlloInv): string {
     case 'salvato':
       return `Già salvato il ${giorno(a?.salvato ?? '')} come «${a?.nome ?? ''}»: aggiorno i dati`;
     case 'stesso-seriale':
-      return `C'è già un PC con lo stesso numero di serie ma un altro nome (${a?.nomeComputer ?? ''}): è lo stesso?`;
+      return `C'è già un PC con lo stesso numero di serie ma un altro nome${traParentesi(a?.nomeComputer)}: è lo stesso?`;
     case 'stesso-nome':
-      return `C'è già un PC con lo stesso nome (${a?.nomeComputer ?? ''}): è lo stesso?`;
+      return `C'è già un PC con lo stesso nome${traParentesi(a?.nomeComputer)}: è lo stesso?`;
     case 'altro-seriale':
-      return `C'è già un PC con lo stesso nome ma un altro numero di serie (${a?.seriale ?? ''}): è lo stesso?`;
+      return `C'è già un PC con lo stesso nome ma un altro numero di serie${traParentesi(a?.seriale)}: è lo stesso?`;
     default:
       return '';
   }
@@ -274,31 +279,23 @@ export function ContenutoSalva({ stato, controllo, errore: erroreControllo = '',
         </fieldset>
       )}
       <div className="invt-nomi">
-        {CAMPI.map(([campo, label]) => {
-          const props = {
-            id: `${id}-${campo}`,
-            className: 'field',
-            value: nomi[campo],
-            maxLength: LIMITI[campo],
-            disabled: invio,
-            onChange: (e: { target: { value: string } }) => setToccati((t) => ({ ...t, [campo]: e.target.value })),
-          };
-          return (
-            <div key={campo} className={campo === 'note' ? 'invt-nome note' : 'invt-nome'}>
-              <label htmlFor={props.id}>{label}</label>
-              {campo === 'note' ? (
-                <textarea {...props} rows={2} />
-              ) : (
-                <input
-                  {...props}
-                  autoComplete="off"
-                  required={campo === 'nome'}
-                  placeholder={campo === 'utente' && controllo?.utenteRilevato ? `rilevato: ${controllo.utenteRilevato}` : undefined}
-                />
-              )}
-            </div>
-          );
-        })}
+        {/* Campi di una riga, come li vuole l'agente: niente a capo, tabulazioni o caratteri di controllo, nemmeno incollati. */}
+        {CAMPI.map(([campo, label]) => (
+          <div key={campo} className={campo === 'note' ? 'invt-nome note' : 'invt-nome'}>
+            <label htmlFor={`${id}-${campo}`}>{label}</label>
+            <input
+              id={`${id}-${campo}`}
+              className="field"
+              value={nomi[campo]}
+              maxLength={LIMITI[campo]}
+              disabled={invio}
+              onChange={(e) => setToccati((t) => ({ ...t, [campo]: e.target.value.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ') }))}
+              autoComplete="off"
+              required={campo === 'nome'}
+              placeholder={campo === 'utente' && controllo?.utenteRilevato ? `rilevato: ${controllo.utenteRilevato}` : undefined}
+            />
+          </div>
+        ))}
       </div>
       {errore && (
         <p className="invt-err" role="alert">
@@ -355,7 +352,7 @@ export function DialogoSalva({ inv, onChiudi }: { inv: Inventario; onChiudi: () 
   if (!stato?.scelta) return null;
   const struttura = stato.scelta.nome;
   return (
-    <Modale titolo={titoloSalva(struttura)} icona={<Save size={20} aria-hidden />} onChiudi={onChiudi}>
+    <Modale titolo={titoloSalva(struttura)} icona={<Save size={20} aria-hidden />} onChiudi={onChiudi} clicFuori={false}>
       <ContenutoSalva
         stato={stato}
         controllo={controllo}

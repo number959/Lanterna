@@ -30,18 +30,32 @@ export function fermateTab(items: HTMLElement[]): HTMLElement[] {
 }
 
 /**
+ * Indice di attivo tra le fermate, -1 se non c'è. Un gruppo di radio senza
+ * scelta è una fermata sola, come per il browser: all'indietro conta il suo
+ * primo radio, in avanti l'ultimo.
+ */
+export function posizioneFuoco(items: HTMLElement[], attivo: Element | null, indietro: boolean): number {
+  const r = attivo as HTMLInputElement | null;
+  if (!r || r.type !== 'radio' || !r.name) return items.indexOf(r as HTMLElement);
+  const gruppo = items.filter((e) => (e as HTMLInputElement).type === 'radio' && (e as HTMLInputElement).name === r.name);
+  return items.indexOf(gruppo[indietro ? 0 : gruppo.length - 1]);
+}
+
+/**
  * Dialogo modale: portale in document.body, resto della pagina inerte (né il
  * mouse né la tastiera né i lettori di schermo lo raggiungono), fuoco sul
- * titolo all'apertura (o sul campo con autoFocus) e di nuovo dove era alla
- * chiusura, Tab che resta dentro,
- * Esc e clic sullo sfondo che chiamano onChiudi.
+ * titolo all'apertura (o sul campo con autoFocus), di nuovo sul titolo se
+ * si perde e dove era alla chiusura, Tab che resta dentro, Esc che chiama
+ * onChiudi; il clic sullo sfondo la chiama solo con clicFuori.
  */
-export function Modale({ titolo, icona, onChiudi, children, className }: {
+export function Modale({ titolo, icona, onChiudi, children, className, clicFuori = true }: {
   titolo: ReactNode;
   icona?: ReactNode;
   onChiudi: () => void;
   children: ReactNode;
   className?: string;
+  /** false: il clic sullo sfondo non fa nulla, dove chiudere vorrebbe dire scegliere o perdere i campi scritti. */
+  clicFuori?: boolean;
 }): ReactPortal {
   const box = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -51,13 +65,24 @@ export function Modale({ titolo, icona, onChiudi, children, className }: {
 
   useEffect(() => {
     const root = document.getElementById('root');
+    const b = box.current;
+    // Fuoco perso (un campo disattivato durante l'invio, «Riprova» che sparisce, un clic su un
+    // punto vuoto): finirebbe su body, dove Esc non arriva al dialogo. Torna sul titolo.
+    const perso = (e: FocusEvent) => {
+      if (!e.relatedTarget)
+        setTimeout(() => {
+          if (document.activeElement === document.body) title.current?.focus();
+        });
+    };
+    b?.addEventListener('focusout', perso);
     if (aperti++ === 0) {
       giaFerma = document.documentElement.classList.contains('pdoc-open');
       root?.setAttribute('inert', '');
       document.documentElement.classList.add('pdoc-open');
     }
-    if (!box.current?.contains(document.activeElement)) title.current?.focus();
+    if (!b?.contains(document.activeElement)) title.current?.focus();
     return () => {
+      b?.removeEventListener('focusout', perso);
       if (--aperti === 0) {
         root?.removeAttribute('inert');
         if (!giaFerma) document.documentElement.classList.remove('pdoc-open');
@@ -74,7 +99,7 @@ export function Modale({ titolo, icona, onChiudi, children, className }: {
     }
     if (e.key !== 'Tab' || !box.current) return;
     const items = fermateTab(Array.from(box.current.querySelectorAll<HTMLElement>(FOCUSABLE)));
-    const i = prossimoFuoco(items.length, items.indexOf(document.activeElement as HTMLElement), e.shiftKey);
+    const i = prossimoFuoco(items.length, posizioneFuoco(items, document.activeElement, e.shiftKey), e.shiftKey);
     if (i >= 0) {
       e.preventDefault();
       items[i].focus();
@@ -83,7 +108,8 @@ export function Modale({ titolo, icona, onChiudi, children, className }: {
 
   return createPortal(
     <div className="pdoc-portal modal-portal" onKeyDown={onKeyDown}>
-      <m.div className="pdoc-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={onChiudi} aria-hidden="true" />
+      {/* Il clic sullo sfondo non toglie il fuoco al dialogo. */}
+      <m.div className="pdoc-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} onMouseDown={(e) => e.preventDefault()} onClick={clicFuori ? onChiudi : undefined} aria-hidden="true" />
       <m.div
         ref={box}
         className={className ? `modal-dialog ${className}` : 'modal-dialog'}

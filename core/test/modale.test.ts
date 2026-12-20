@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fermateTab, prossimoFuoco } from '../src/ui/modale';
+import { fermateTab, posizioneFuoco, prossimoFuoco } from '../src/ui/modale';
 
 describe('prossimoFuoco', () => {
   it('fa girare Tab dentro il dialogo', () => {
@@ -18,5 +18,35 @@ describe('fermateTab', () => {
     const [a, b, c, d, e, f] = [el('radio', 'g'), el('radio', 'g', true), el('text'), el('radio', 'h'), el('radio', 'h'), el('submit')];
     // Nel gruppo h nessuna voce è scelta: restano tutte e due.
     expect(fermateTab([a, b, c, d, e, f])).toEqual([b, c, d, e, f]);
+  });
+});
+
+describe('posizioneFuoco', () => {
+  const elFuoco = (type: string, name = '', checked = false) => ({ type, name, checked }) as unknown as HTMLElement;
+  /** Indice da mettere a fuoco con Tab dall'elemento attivo, o -1 (fa il browser). */
+  const tabDa = (items: HTMLElement[], attivo: HTMLElement, indietro: boolean) => prossimoFuoco(items.length, posizioneFuoco(items, attivo, indietro), indietro);
+
+  it('un gruppo di radio senza scelta è una fermata sola, come per il browser', () => {
+    const [si, no, nome, annulla] = [elFuoco('radio', 'g'), elFuoco('radio', 'g'), elFuoco('text'), elFuoco('button')];
+    const items = fermateTab([si, no, nome, annulla]);
+    // Il gruppo è la prima fermata: Maiusc+Tab dal «No» gira all'ultima, non esce dal dialogo.
+    expect(tabDa(items, no, true)).toBe(3);
+    expect(tabDa(items, si, true)).toBe(3);
+    // In avanti il browser salta l'altro radio del gruppo e va a Nome.
+    expect(tabDa(items, si, false)).toBe(-1);
+    expect(tabDa(items, nome, true)).toBe(-1);
+    // Con «Riprova» prima del gruppo, all'indietro ci va il browser.
+    const riprova = elFuoco('button');
+    expect(tabDa(fermateTab([riprova, si, no, nome, annulla]), no, true)).toBe(-1);
+    // Gruppo come ultima fermata: Tab dal «Sì» gira alla prima.
+    expect(tabDa(fermateTab([nome, si, no]), si, false)).toBe(0);
+  });
+
+  it('con una voce scelta il gruppo è quella voce', () => {
+    const [si, no, nome] = [elFuoco('radio', 'g', true), elFuoco('radio', 'g'), elFuoco('text')];
+    const items = fermateTab([si, no, nome]);
+    expect(posizioneFuoco(items, si, true)).toBe(0);
+    expect(posizioneFuoco(items, nome, false)).toBe(1);
+    expect(posizioneFuoco(items, elFuoco('text'), false)).toBe(-1); // fuori dall'elenco
   });
 });

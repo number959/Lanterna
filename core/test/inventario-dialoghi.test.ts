@@ -1,9 +1,17 @@
 import { createElement } from 'react';
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ControlloInv, RigaInv, StatoInventario, StrutturaInv } from '../src/ui/api';
 import { inventario, InventarioBarra } from '../src/ui/inventario';
-import { ContenutoSalva, ContenutoScelta, giornoOra, TITOLO_SCELTA, titoloSalva } from '../src/ui/inventario-dialoghi';
+import type { Inventario } from '../src/ui/inventario';
+import { ContenutoSalva, ContenutoScelta, DialogoSalva, DialogoScelta, giornoOra, TITOLO_SCELTA, titoloSalva } from '../src/ui/inventario-dialoghi';
+
+// Il Modale vero va in un portale, che qui non c'è: questo scrive solo se il clic sullo sfondo chiude.
+vi.mock('../src/ui/modale', async () => {
+  const { createElement: crea } = await import('react');
+  return { Modale: (p: { clicFuori?: boolean; children: ReactNode }) => crea('section', { 'data-clic-fuori': String(p.clicFuori ?? true) }, p.children) };
+});
 
 // Dialoghi dell'inventario (scelta della struttura, salvataggio con l'OK) e
 // barra in basso: i testi esatti, le scelte già fatte e i pulsanti attivi.
@@ -99,6 +107,26 @@ describe('scelta della struttura', () => {
     expect(radio(html, 'Nuova struttura')).toContain('checked');
     expect(html).not.toContain('Nessuno, solo diagnosi');
   });
+
+  it('una struttura senza PC salvati non ha un «ultimo salvataggio»', () => {
+    // Appena creata: «aggiornato» è la data di creazione (strutture.go), non un salvataggio.
+    const nuovaSenzaPC = struttura('Clinica Nuova', { pc: 0, aggiornato: '2026-12-20T09:30:00' });
+    const html = scelta(stato({ strutture: [clinica, nuovaSenzaPC], scelta: null }));
+    expect(html).toContain('Clinica Nuova — 0 PC</span>');
+    expect(html).not.toContain('ultimo salvataggio 20/12');
+    expect(html).toContain('Clinica Rossi — 12 PC — ultimo salvataggio 16/12 alle 18:40');
+  });
+});
+
+describe('dialoghi nel modale', () => {
+  const invFinto = (s: StatoInventario) => ({ ascolta: () => () => undefined, leggi: () => ({ stato: s }) }) as unknown as Inventario;
+
+  it('il clic sullo sfondo non chiude la scelta della struttura né il salvataggio', () => {
+    const conScelta = renderToStaticMarkup(createElement(DialogoScelta, { inv: invFinto(stato({ scelta: null, daScegliere: true })), conNessuno: true, onChiudi: () => undefined }));
+    expect(conScelta).toContain('data-clic-fuori="false"');
+    const conSalva = renderToStaticMarkup(createElement(DialogoSalva, { inv: invFinto(stato()), onChiudi: () => undefined }));
+    expect(conSalva).toContain('data-clic-fuori="false"');
+  });
 });
 
 describe('salvataggio con l\'OK', () => {
@@ -156,6 +184,18 @@ describe('salvataggio con l\'OK', () => {
 
   it('senza nome l\'OK è disattivato', () => {
     expect(ok(salva(controllo({ nomi: { nome: '', stanza: '', utente: '', note: '' } })))).toContain('disabled=""');
+  });
+
+  it('le note sono un campo di una riga: l\'agente rifiuta gli a capo', () => {
+    const html = salva(controllo());
+    expect(html).not.toContain('<textarea');
+    expect(html).toMatch(/<input[^>]*id="[^"]*-note"/);
+  });
+
+  it('altro numero di serie senza un seriale valido: niente parentesi vuote', () => {
+    const html = salva(controllo({ esito: 'altro-seriale', altro: riga({ seriale: '' }) })).replace(/&#x27;/g, "'");
+    expect(html).toContain("C'è già un PC con lo stesso nome ma un altro numero di serie: è lo stesso?");
+    expect(html).not.toContain('()');
   });
 });
 
