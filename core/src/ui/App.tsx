@@ -263,8 +263,8 @@ function Shell() {
       setView('overview');
       setFocus(undefined);
       toast('Analisi completata', 'ok', 'complete');
-      // A fine analisi l'agente salva questo PC nell'inventario, se è attivo.
-      inv.segui();
+      // Con una struttura scelta a fine analisi l'agente legge i dati del PC: lo stato lo segue.
+      void inv.ricarica();
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setError(msg);

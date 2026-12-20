@@ -1,5 +1,6 @@
 import type { CertData, CertTarget, CpuBench, DefenderInfo, DiskBench, Inventory, RamTest, ReachData, ReachTarget, Scan, SpaceReport, SpeedServer, SpeedTest, SurveySample, Threat } from '../engine';
-import type { ADSubnets, CrashData, L2Discovery, ProcessesData, SnmpResult, Win11CPUCheck } from '../engine';
+import type { ADSubnets, CrashData, L2Discovery, OpzioniMappa, ProcessesData, SnmpResult, Win11CPUCheck } from '../engine';
+import type { Anteprima, VistoInRete } from '../engine/inventario';
 
 // Comunicazione con l'agente locale (Polaris.exe serve / finestra).
 // L'interfaccia è servita dallo stesso agente, quindi i percorsi sono relativi.
@@ -678,10 +679,23 @@ export const removeTool = (tool: string) => postJson<{ removed: boolean }>('api/
 /** Apre uno strumento di Windows, un programma (la copia inclusa in Polaris o quella installata: app) o il suo sito ufficiale (site). */
 export const openTool = (tool: string, target: 'app' | 'site') => postJson<{ opened: boolean }>('api/open', { tool, target });
 
-// ---- Inventario tecnico: la cartella Inventario accanto a Polaris.exe.
+// ---- Inventario tecnico: una cartella per struttura dentro Inventario, accanto a Polaris.exe.
 
-/** Un PC salvato nell'inventario, con i nomi dati dal tecnico. */
-export interface PcInventario {
+/** Una struttura della cartella Inventario. */
+export interface StrutturaInv {
+  /** Nome della cartella. */
+  id: string;
+  nome: string;
+  cartella: string;
+  /** PC salvati. */
+  pc: number;
+  aggiornato: string;
+  /** inventario.json illeggibile: non si può scegliere. */
+  errore: string;
+}
+
+/** Un PC salvato nella struttura, con i nomi dati dal tecnico. */
+export interface RigaInv {
   id: string;
   nome: string;
   stanza: string;
@@ -694,47 +708,103 @@ export interface PcInventario {
   modello: string;
   seriale: string;
   salvato: string;
-  /** È il PC su cui gira Polaris. */
+  /** Salvato con l'OK dell'analisi di adesso. */
   corrente: boolean;
 }
 
-/** Stato dell'inventario: attivo se accanto a Polaris.exe esiste Inventario\inventario.json. */
+export type NomiInv = Pick<RigaInv, 'nome' | 'stanza' | 'utente' | 'note'>;
+
+/** Lettura dei dati di questo PC (numeri di serie, programmi, stampanti), fatta dopo ogni analisi. */
+export type LetturaInv = 'ferma' | 'in corso' | 'pronta' | 'errore';
+
 export interface StatoInventario {
-  attivo: boolean;
-  struttura: string;
-  creato: string;
-  cartella: string;
-  /** Per esempio la cartella non scrivibile. */
+  radice: string;
+  /** Esiste la cartella Inventario. */
+  esiste: boolean;
+  /** Al primo avvio con la cartella: chiedere su quale struttura si lavora. */
+  daScegliere: boolean;
+  strutture: StrutturaInv[];
+  scelta: StrutturaInv | null;
+  pc: RigaInv[];
   errore: string;
-  /** Salvataggio di questo PC. */
-  corrente: { stato: 'assente' | 'in corso' | 'salvato' | 'errore'; errore: string; id: string; salvato: string };
-  pc: PcInventario[];
+  /** Questo PC: analisi di adesso, lettura e, dopo l'OK, il PC salvato. */
+  corrente: { analisi: string; lettura: LetturaInv; errore: string; nonLetti: string[]; id: string; nome: string; salvato: string };
+  excel: { stato: 'nessuno' | 'presente' | 'in corso' | 'aggiornato' | 'aperto' | 'errore'; file: string; quando: string; errore: string };
+  rete: { scansioni: number; ultima: { salvato: string; nomeComputer: string } | null; firma: string };
 }
 
-export async function inventarioStato(): Promise<StatoInventario> {
-  const r = await fetch('api/inventario', { cache: 'no-store' });
+/** Controllo di questo PC nella struttura, prima dell'OK. */
+export interface ControlloInv {
+  analisi: string;
+  lettura: LetturaInv;
+  errore: string;
+  nonLetti: string[];
+  /** Vuoto finché la lettura non è pronta. */
+  esito: '' | 'nuovo' | 'salvato' | 'stesso-seriale' | 'stesso-nome' | 'altro-seriale';
+  /** Il PC già salvato a cui somiglia. */
+  altro: RigaInv | null;
+  /** Valori iniziali dei campi. */
+  nomi: NomiInv;
+  utenteRilevato: string;
+  nomeComputer: string;
+}
+
+export interface RichiestaSalva {
+  /** L'analisi controllata: se nel frattempo ne è finita un'altra, l'agente rifiuta (409). */
+  analisi: string;
+  esito: ControlloInv['esito'];
+  altro: string;
+  sostituisci: boolean;
+  nomi: NomiInv;
+}
+
+export interface EsitoSalva {
+  id: string;
+  nome: string;
+  salvato: string;
+  /** Per esempio l'Excel aperto. */
+  avviso: string;
+}
+
+export type AnteprimaRete = Anteprima;
+
+export interface ReteInventario {
+  scan: Scan | null;
+  opzioni: OpzioniMappa;
+  postazioni: Record<string, VistoInRete>;
+  dispositivi: number;
+  reti: string[];
+  firma: string;
+}
+
+async function chiedi<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
+  const r = await fetch(url, {
+    method,
+    cache: 'no-store',
+    ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  });
   if (!r.ok) throw await errorOf(r);
-  return (await r.json()) as StatoInventario;
+  return (await r.json()) as T;
 }
 
-/** Crea la cartella Inventario con il nome della struttura; 409 se è già aperto. */
-export const creaInventario = (struttura: string) => postJson<StatoInventario>('api/inventario', { struttura });
-
-/** Salva di nuovo questo PC: l'agente risponde subito (202) e salva in sottofondo. */
-export async function salvaPC(): Promise<void> {
-  const r = await fetch('api/inventario/salva', { method: 'POST', cache: 'no-store' });
-  if (!r.ok) throw await errorOf(r);
-}
-
-/** Nome postazione, stanza, utente e note di un PC; 400 con il motivo se un testo non va. */
-export async function impostaNomi(n: { id: string; nome: string; stanza: string; utente: string; note: string }): Promise<StatoInventario> {
-  const r = await fetch('api/inventario/nomi', { method: 'PUT', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(n) });
-  if (!r.ok) throw await errorOf(r);
-  return (await r.json()) as StatoInventario;
-}
-
-/** Rifà Inventario.xlsx e ne restituisce il percorso completo. */
-export const creaExcel = () => postJson<{ file: string }>('api/inventario/excel', {});
+export const inventarioStato = () => chiedi<StatoInventario>('api/inventario');
+/** Sceglie la struttura su cui lavorare (o nessuna) fino alla chiusura di Polaris; nuova la crea. */
+export const scegliStruttura = (s: { id: string } | { nuova: string } | { nessuna: true }) => chiedi<StatoInventario>('api/inventario/struttura', 'POST', s);
+export const controlloInventario = () => chiedi<ControlloInv>('api/inventario/controllo');
+/** Rilegge i dati di questo PC (dopo un errore o con parti non lette). */
+export const rileggiPC = () => chiedi<{ started: boolean }>('api/inventario/lettura', 'POST', {});
+/** L'OK: salva questo PC nella struttura scelta. */
+export const salvaPC = (r: RichiestaSalva) => chiedi<EsitoSalva>('api/inventario/salva', 'POST', r);
+/** Nomi cambiati nella tabella, con tutti e quattro i nomi di ogni riga. */
+export const salvaNomi = (modifiche: (NomiInv & { id: string })[]) => chiedi<StatoInventario>('api/inventario/nomi', 'PUT', { modifiche });
+/** Ricostruisce l'Excel in sottofondo. */
+export const aggiornaExcel = () => chiedi<{ started: boolean }>('api/inventario/excel', 'POST', {});
+/** Riepilogo della scansione appena finita, prima dell'OK. */
+export const anteprimaRete = (sottorete: string, inizio: string) => chiedi<AnteprimaRete>('api/inventario/rete/anteprima', 'POST', { sottorete, inizio });
+/** L'OK: salva la scansione nella struttura. */
+export const salvaRete = (sottorete: string, inizio: string) => chiedi<StatoInventario>('api/inventario/rete/salva', 'POST', { sottorete, inizio });
+/** Dispositivi, mappa e postazioni viste dalle scansioni salvate. */
+export const reteInventario = () => chiedi<ReteInventario>('api/inventario/rete');
 
 export function download(name: string, content: string, type: string) {
   const blob = new Blob([content], { type });
