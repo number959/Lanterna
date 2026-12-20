@@ -30,7 +30,8 @@ type Struttura struct {
 	Nome       string `json:"nome"`       // nome completo, da inventario.json
 	Cartella   string `json:"cartella"`   // percorso completo
 	PC         int    `json:"pc"`         // file PC\*.json, contati senza aprirli
-	Aggiornato string `json:"aggiornato"` // RFC 3339; se manca vale creato
+	Aggiornato string `json:"aggiornato"` // RFC 3339, per l'ordine e la scelta già fatta; se manca vale creato
+	Salvato    string `json:"salvato"`    // RFC 3339 dell'ultimo salvataggio vero; vuoto se non ce n'è
 	Errore     string `json:"errore"`     // inventario.json illeggibile: non si può scegliere
 }
 
@@ -88,7 +89,7 @@ func struttura(id, dir string) (s Struttura, ok bool) {
 	if inf.Struttura != "" {
 		s.Nome = inf.Struttura
 	}
-	s.Aggiornato = cmp.Or(inf.Aggiornato, inf.Creato)
+	s.Aggiornato, s.Salvato = cmp.Or(inf.Aggiornato, inf.Creato), inf.Aggiornato
 	pcs, _ := elenca(dir, cartellaPC, idValido)
 	s.PC = len(pcs)
 	return s, true

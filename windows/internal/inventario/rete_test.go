@@ -53,6 +53,10 @@ func TestSalvaRete(t *testing.T) {
 	if st := Leggi(dir); st.Scansioni != 4 || st.Aggiornato != "2026-12-17T10:17:00+01:00" || st.Errore != "" {
 		t.Fatalf("stato: %+v", st)
 	}
+	// Una scansione salvata è un salvataggio vero anche senza PC (E4).
+	if s, err := Trova(filepath.Dir(dir), filepath.Base(dir)); err != nil || s.PC != 0 || s.Salvato != "2026-12-17T10:17:00+01:00" {
+		t.Fatalf("struttura: %+v %v", s, err)
+	}
 	if _, err := SalvaRete(dir, Scansione{Salvato: "17/12/2026", Inventory: inv}, "t"); err == nil {
 		t.Fatal("ora non valida accettata")
 	}

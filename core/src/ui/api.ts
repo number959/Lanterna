@@ -689,7 +689,10 @@ export interface StrutturaInv {
   cartella: string;
   /** PC salvati. */
   pc: number;
+  /** Per l'ordine e la scelta già fatta: senza salvataggi vale la data di creazione. */
   aggiornato: string;
+  /** Ultimo salvataggio vero (PC, nomi o scansione della rete); vuoto se non ce n'è. */
+  salvato: string;
   /** inventario.json illeggibile: non si può scegliere. */
   errore: string;
 }

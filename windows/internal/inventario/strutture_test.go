@@ -90,8 +90,9 @@ func TestNuovaStruttura(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Appena creata non ha un salvataggio: «aggiornato» vale creato solo per l'ordine.
 	if _, e := time.Parse(time.RFC3339, s.Aggiornato); e != nil || s.ID != "Clinica Rossi" || s.Nome != "Clinica Rossi" ||
-		s.Cartella != filepath.Join(radice, "Clinica Rossi") || s.PC != 0 || s.Errore != "" {
+		s.Cartella != filepath.Join(radice, "Clinica Rossi") || s.PC != 0 || s.Salvato != "" || s.Errore != "" {
 		t.Fatalf("struttura: %+v", s)
 	}
 	if f := elencoFile(t, radice); !slices.Equal(f, []string{".", "Clinica Rossi", "Clinica Rossi/inventario.json"}) {
@@ -142,6 +143,11 @@ func TestNuovaStruttura(t *testing.T) {
 	elenco, err := Strutture(radice)
 	if err != nil || len(elenco) != 6 {
 		t.Fatalf("elenco: %+v %v", elenco, err)
+	}
+	for _, e := range elenco {
+		if e.Salvato != "" || e.Aggiornato == "" {
+			t.Errorf("struttura nuova con un salvataggio: %+v", e)
+		}
 	}
 	nessunTemp(t, radice)
 }
@@ -208,10 +214,13 @@ func TestStrutture(t *testing.T) {
 		t.Fatalf("ordine: %q", ids)
 	}
 	r := elenco[1]
-	if r.Nome != "Clinica Rossi" || r.PC != 2 || r.Cartella != radice || r.Aggiornato != "2026-12-13T10:00:00+01:00" || r.Errore != "" {
+	// Senza «aggiornato» l'ordine usa creato, ma un salvataggio non c'è.
+	if r.Nome != "Clinica Rossi" || r.PC != 2 || r.Cartella != radice || r.Aggiornato != "2026-12-13T10:00:00+01:00" ||
+		r.Salvato != "" || r.Errore != "" {
 		t.Fatalf("radice: %+v", r)
 	}
-	if b := elenco[0]; b.Nome != "Studio Bianchi" || b.Aggiornato != "2026-12-17T18:40:00+01:00" || b.Cartella != filepath.Join(radice, "B") {
+	if b := elenco[0]; b.Nome != "Studio Bianchi" || b.Aggiornato != "2026-12-17T18:40:00+01:00" ||
+		b.Salvato != "2026-12-17T18:40:00+01:00" || b.Cartella != filepath.Join(radice, "B") {
 		t.Fatalf("B: %+v", b)
 	}
 	if c := elenco[3]; c.Errore == "" || !strings.Contains(c.Errore, "inventario.json") || c.Nome != "C" {

@@ -37,7 +37,7 @@ const riga = (id: string, p: Partial<RigaInv> = {}): RigaInv => ({
   corrente: false,
   ...p,
 });
-const clinica = { id: 'Clinica Rossi', nome: 'Clinica Rossi', cartella: 'E:\\Polaris\\Inventario\\Clinica Rossi', pc: 2, aggiornato: '2026-12-16T18:40:00+01:00', errore: '' };
+const clinica = { id: 'Clinica Rossi', nome: 'Clinica Rossi', cartella: 'E:\\Polaris\\Inventario\\Clinica Rossi', pc: 2, aggiornato: '2026-12-16T18:40:00+01:00', salvato: '2026-12-16T18:40:00+01:00', errore: '' };
 const stato = (p: Partial<StatoInventario> = {}): StatoInventario => ({
   radice: 'E:\\Polaris\\Inventario',
   esiste: true,

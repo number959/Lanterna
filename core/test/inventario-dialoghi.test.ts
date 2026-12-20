@@ -23,6 +23,7 @@ const struttura = (nome: string, p: Partial<StrutturaInv> = {}): StrutturaInv =>
   cartella: `E:\\Polaris\\Inventario\\${nome}`,
   pc: 12,
   aggiornato: '2026-12-16T18:40:00',
+  salvato: '2026-12-16T18:40:00',
   errore: '',
   ...p,
 });
@@ -81,7 +82,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('scelta della struttura', () => {
   it('titolo, voci con numero di PC e ultimo salvataggio, la più recente già scelta', () => {
-    const studio = struttura('Studio Bianchi', { pc: 1, aggiornato: '2026-12-17T09:30:00' });
+    const studio = struttura('Studio Bianchi', { pc: 1, aggiornato: '2026-12-17T09:30:00', salvato: '2026-12-17T09:30:00' });
     const html = scelta(stato({ strutture: [clinica, studio], scelta: null, daScegliere: true }));
     expect(TITOLO_SCELTA).toBe('Su quale inventario lavori?');
     expect(html).toContain('Clinica Rossi — 12 PC — ultimo salvataggio 16/12 alle 18:40');
@@ -108,13 +109,19 @@ describe('scelta della struttura', () => {
     expect(html).not.toContain('Nessuno, solo diagnosi');
   });
 
-  it('una struttura senza PC salvati non ha un «ultimo salvataggio»', () => {
-    // Appena creata: «aggiornato» è la data di creazione (strutture.go), non un salvataggio.
-    const nuovaSenzaPC = struttura('Clinica Nuova', { pc: 0, aggiornato: '2026-12-20T09:30:00' });
-    const html = scelta(stato({ strutture: [clinica, nuovaSenzaPC], scelta: null }));
+  it('«ultimo salvataggio» solo con un salvataggio vero, anche senza PC (E4)', () => {
+    // Senza salvataggi «aggiornato» vale creato (strutture.go): serve all'ordine, non è un salvataggio.
+    const appenaCreata = struttura('Clinica Nuova', { pc: 0, aggiornato: '2026-12-20T09:30:00', salvato: '' });
+    const primaConsegna = struttura('Prima Consegna', { pc: 3, aggiornato: '2026-12-13T10:00:00', salvato: '' });
+    const soloRete = struttura('Solo Rete', { pc: 0, aggiornato: '2026-12-19T11:00:00', salvato: '2026-12-19T11:00:00' });
+    const html = scelta(stato({ strutture: [clinica, appenaCreata, primaConsegna, soloRete], scelta: null }));
     expect(html).toContain('Clinica Nuova — 0 PC</span>');
+    expect(html).toContain('Prima Consegna — 3 PC</span>');
     expect(html).not.toContain('ultimo salvataggio 20/12');
+    expect(html).not.toContain('ultimo salvataggio 13/12');
+    expect(html).toContain('Solo Rete — 0 PC — ultimo salvataggio 19/12 alle 11:00'); // una scansione della rete salvata
     expect(html).toContain('Clinica Rossi — 12 PC — ultimo salvataggio 16/12 alle 18:40');
+    expect(radio(html, 'Clinica Nuova')).toContain('checked'); // la più recente resta già scelta anche senza salvataggi
   });
 });
 

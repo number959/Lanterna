@@ -47,8 +47,7 @@ const voceDi = (s: StrutturaInv) => `s:${s.id}`;
 
 function etichetta(s: StrutturaInv): string {
   if (s.errore) return `${s.nome} — non si apre: ${s.errore}`;
-  // Senza PC salvati «aggiornato» è la data di creazione, non un salvataggio.
-  const quando = s.pc > 0 ? giornoOra(s.aggiornato) : '';
+  const quando = giornoOra(s.salvato);
   return `${s.nome} — ${s.pc} PC${quando ? ` — ultimo salvataggio ${quando}` : ''}`;
 }
 
