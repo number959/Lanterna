@@ -38,6 +38,22 @@ func TestNomeCartella(t *testing.T) {
 		{"vecchi", "Struttura vecchi"},
 		{"PC", "Struttura PC"},
 		{"Console", "Console"},
+		// Anche gli apici ¹ ² ³ valgono come cifre, CONIN$ e CONOUT$ sono la
+		// console, e gli spazi prima del punto non contano (come per Go).
+		{"COM¹", "Struttura COM¹"},
+		{"lpt³", "Struttura lpt³"},
+		{"Com².log", "Struttura Com².log"},
+		{"CONIN$", "Struttura CONIN$"},
+		{"conout$.txt", "Struttura conout$.txt"},
+		{"CON .txt", "Struttura CON .txt"},
+		{"Nul   .x", "Struttura Nul .x"},
+		{"AUX. Medico", "Struttura AUX. Medico"},
+		{"COM0", "COM0"},
+		{"LPT10", "LPT10"},
+		{"COM¹²", "COM¹²"},
+		{"CON abc", "CON abc"},
+		{"CONIN", "CONIN"},
+		{"PC .x", "PC .x"},
 		{strings.Repeat("a", 50), strings.Repeat("a", 40)},
 		{strings.Repeat("a", 39) + " b", strings.Repeat("a", 39)},
 		{"Studio 😀", "Studio 😀"},
@@ -128,6 +144,37 @@ func TestNuovaStruttura(t *testing.T) {
 		t.Fatalf("elenco: %+v %v", elenco, err)
 	}
 	nessunTemp(t, radice)
+}
+
+// L'Excel di una struttura nuova non ha il nome di quello della radice, anche
+// se i nomi diversi danno la stessa cartella: Excel non apre insieme due file
+// con lo stesso nome (spec 6.1).
+func TestNuovaStrutturaExcelDiversoDallaRadice(t *testing.T) {
+	for _, c := range []struct{ radice, occupata, nuova, id string }{
+		{radice: "Poliambulatorio Specialistico Villa Fiorita - Sede di Roma",
+			nuova: "Poliambulatorio Specialistico Villa Fiorita - Sede di Latina", id: "Poliambulatorio Specialistico Villa Fior (2)"},
+		{radice: "Studio Medico Bianchi/Verdi", nuova: "Studio Medico Bianchi-Verdi", id: "Studio Medico Bianchi-Verdi (2)"},
+		{radice: "Studio Rossi S.r.l.", nuova: "studio rossi s.r.l", id: "studio rossi s.r.l (2)"},
+		{radice: "Studio (2)", occupata: "studio", nuova: "Studio", id: "Studio (3)"},
+	} {
+		radice := filepath.Join(t.TempDir(), "Inventario")
+		scrivi(t, filepath.Join(radice, "inventario.json"), `{"schema":1,"struttura":"`+c.radice+`","creato":"2026-12-13T10:00:00+01:00"}`)
+		if c.occupata != "" {
+			scrivi(t, filepath.Join(radice, c.occupata, "nota.txt"), "non è una struttura")
+		}
+		r, err := Trova(radice, Radice)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n, err := NuovaStruttura(radice, c.nuova)
+		if err != nil || n.ID != c.id {
+			t.Errorf("%q: %+v %v, atteso l'identificativo %q", c.nuova, n, err, c.id)
+			continue
+		}
+		if a, b := filepath.Base(FileExcel(r)), filepath.Base(FileExcel(n)); strings.EqualFold(a, b) {
+			t.Errorf("%q: stesso nome di file per i due Excel: %q", c.nuova, a)
+		}
+	}
 }
 
 func TestStrutture(t *testing.T) {

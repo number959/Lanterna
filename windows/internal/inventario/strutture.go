@@ -115,18 +115,24 @@ func NuovaStruttura(radice, nome string) (Struttura, error) {
 	if err != nil {
 		return Struttura{}, err
 	}
+	excelRadice := "" // l'Excel della radice si chiama «Inventario <excelRadice>.xlsx»
 	for _, s := range elenco {
 		if s.Errore == "" && strings.EqualFold(strings.Join(strings.Fields(s.Nome), " "), n) {
 			return Struttura{}, TestoNonValido(fmt.Sprintf("C'è già la struttura «%s»: sceglila dall'elenco", s.Nome))
+		}
+		if s.ID == Radice && s.Errore == "" {
+			excelRadice = NomeCartella(s.Nome)
 		}
 	}
 	voci, err := os.ReadDir(radice)
 	if err != nil {
 		return Struttura{}, nonScrivibile(err)
 	}
+	// Una cartella che darebbe all'Excel il nome di quello della radice conta
+	// come occupata: Excel non apre insieme due file con lo stesso nome (6.1).
 	base := NomeCartella(n)
 	cartella := base
-	for i := 2; occupato(voci, cartella); i++ {
+	for i := 2; occupato(voci, cartella) || strings.EqualFold(cartella, excelRadice); i++ {
 		cartella = fmt.Sprintf("%s (%d)", base, i)
 	}
 	dir := filepath.Join(radice, cartella)
@@ -170,8 +176,10 @@ func Trova(radice, id string) (Struttura, error) {
 }
 
 // riservati sono i nomi che Windows non accetta per un file o una cartella,
-// anche con un'estensione, e quelli delle sottocartelle di una struttura.
-var riservati = regexp.MustCompile(`(?i)^((con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?|pc|rete|documenti|foto|vecchi)$`)
+// anche con spazi e un'estensione dopo (Windows 10), e quelli delle
+// sottocartelle di una struttura. Gli apici ¹ ² ³ contano come cifre; CONIN$ e
+// CONOUT$ aprono la console (come isReservedName di Go).
+var riservati = regexp.MustCompile(`(?i)^((con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]|conin\$|conout\$) *(\..*)?|pc|rete|documenti|foto|vecchi)$`)
 
 // NomeCartella fa del nome di una struttura un nome di cartella valido su
 // Windows (spec 6.1). Il « (2)» dei doppioni lo aggiunge NuovaStruttura.

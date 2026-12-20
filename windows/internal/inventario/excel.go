@@ -187,8 +187,13 @@ func documenti(dir string, pcs []pc, files map[string]file, html map[string][]by
 				v.val.Riassunto = p.Riassunto
 				cachePC[f.path] = v
 			}
-			if _, err := os.Stat(doc); errors.Is(err, fs.ErrNotExist) {
-				_ = scriviDocumento(dir, p.ID, h) // se non riesce, la colonna dice «—»
+			// Solo se il file del PC è ancora quello letto: un PC sostituito
+			// mentre il motore lavorava è già in Vecchi\PC (spec 6.14), uno
+			// riscritto ha un'altra analisi. La costruzione dopo l'OK rifà i conti.
+			if fi, err := os.Stat(f.path); err == nil && fi.Size() == f.info.Size() && fi.ModTime().Equal(f.info.ModTime()) {
+				if _, err := os.Stat(doc); errors.Is(err, fs.ErrNotExist) {
+					_ = scriviDocumento(dir, p.ID, h) // se non riesce, la colonna dice «—»
+				}
 			}
 		}
 		_, err := os.Stat(doc)

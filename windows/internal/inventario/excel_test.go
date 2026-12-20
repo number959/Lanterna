@@ -387,6 +387,71 @@ func TestExcelRadice(t *testing.T) {
 	nessunTemp(t, radice)
 }
 
+// motoreDocumentoOrfano si ferma nel riassunto dell'analisi della prima
+// consegna, avvisando su dentro, finché il test non chiude via.
+type motoreDocumentoOrfano struct {
+	dentro, via chan struct{}
+}
+
+func (m *motoreDocumentoOrfano) Riassunto(scan []byte, versione, generato string) ([]byte, error) {
+	if string(scan) == `{"schema":1,"prima":true}` {
+		m.dentro <- struct{}{}
+		<-m.via
+	}
+	return json.Marshal(map[string]any{"riassunto": riassuntoProva, "html": "<p>" + versione + " " + generato + "</p>"})
+}
+
+func (m *motoreDocumentoOrfano) Rete([]byte) ([]byte, error) { return json.Marshal(EsitoRete{}) }
+
+// Un PC della prima consegna sostituito con l'OK mentre il motore lavora per
+// l'Excel non lascia il suo documento in Documenti\ (spec 6.14), che ci fosse
+// già o no.
+func TestExcelPCSostituitoDuranteLaCostruzione(t *testing.T) {
+	for _, c := range []struct {
+		documento bool // documento scritto in una sessione di prima
+		vecchi    int  // documenti attesi in Vecchi\Documenti
+	}{{false, 0}, {true, 1}} {
+		radice, s := radiceProva(t)
+		scrivi(t, filepath.Join(radice, "PC", "PC-A.json"), `{"schema":1,"id":"PC-A","salvato":"2026-12-13T18:30:00+01:00","polaris":"0.13.1",`+
+			`"asset":{"nomeComputer":"PC-A","uuid":"4C4C4544-0042-3510-8051-B4C04F583732"},"scan":{"schema":1,"prima":true}}`)
+		if c.documento {
+			scrivi(t, filepath.Join(radice, "Documenti", "PC-A.html"), "di prima")
+		}
+		m := &motoreDocumentoOrfano{dentro: make(chan struct{}), via: make(chan struct{})}
+		fatto := make(chan error)
+		go func() { _, err := Excel(s, m, "9.9.9"); fatto <- err }()
+		<-m.dentro // i file sono letti, il motore lavora fuori dal blocco
+
+		// Intanto arriva l'OK per un PC con lo stesso nome e un altro hardware.
+		nuovo := &asset.Asset{NomeComputer: "PC-A", UUID: "4C4C4544-0099-3510-8051-B4C04F583799"}
+		ctl, errCtl := Controlla(radice, nuovo)
+		sv, errSalva := Salva(radice, Salvataggio{Asset: nuovo, Scan: json.RawMessage(`{"schema":1}`), Versione: "t",
+			Esito: ctl.Esito, Altro: idDi(ctl.Altro), Nomi: ctl.Nomi, Sostituisci: true, Motore: m})
+		close(m.via)
+		errExcel := <-fatto
+		if errCtl != nil || ctl.Esito != EsitoAltroSeriale || idDi(ctl.Altro) != "PC-A" || errSalva != nil || sv.Avviso != "" || errExcel != nil {
+			t.Fatalf("controllo %+v %v; salvataggio %+v %v; Excel %v", ctl, errCtl, sv, errSalva, errExcel)
+		}
+
+		if _, err := os.Stat(filepath.Join(radice, "Documenti", "PC-A.html")); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("con documento %v: il documento del PC sostituito è in Documenti (%v)", c.documento, err)
+		}
+		if vecchi, _ := filepath.Glob(filepath.Join(radice, "Vecchi", "Documenti", "PC-A-*.html")); len(vecchi) != c.vecchi {
+			t.Errorf("con documento %v: in Vecchi\\Documenti %q", c.documento, vecchi)
+		}
+		// La costruzione che segue l'OK ha solo il PC nuovo, con il suo documento.
+		path, err := Excel(s, m, "9.9.9")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, fogli := leggiExcel(t, path)
+		if post := fogli["Postazioni"]; len(post) != 2 || cella(post, 1, "Documento") != `Documenti\`+sv.ID+".html" {
+			t.Errorf("con documento %v: Postazioni %q", c.documento, post)
+		}
+		nessunTemp(t, radice)
+	}
+}
+
 func TestExcelRadiceVecchioAperto(t *testing.T) {
 	radice, s := radiceProva(t)
 	spostaVecchio = func(da, a string) error {
