@@ -33,8 +33,9 @@ export interface Istantanea {
   /** Modifiche della tabella non ancora salvate, per PC. */
   modifiche: Record<string, Partial<Pick<NomiInv, CampoTabella>>>;
   /**
-   * Perché l'ultimo «Salva le modifiche» non è riuscito: vale finché le modifiche restano quelle. La pagina lo mostra
-   * solo con modifiche in sospeso, così sparisce se la rilettura trova i nomi già scritti (errore arrivato dopo la scrittura).
+   * Perché l'ultimo «Salva le modifiche» non è riuscito: se ne va alla prima modifica, con «Annulla», un nuovo
+   * salvataggio o un'altra struttura. La pagina lo mostra solo con modifiche in sospeso, così sparisce se la rilettura
+   * trova i nomi già scritti (errore arrivato dopo la scrittura).
    */
   erroreNomi: string;
   /** Scansioni salvate: si rilegge quando cambia stato.rete.firma. */

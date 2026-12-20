@@ -122,8 +122,8 @@ stessa mappa. Il costo è contenuto:
 **5.1 Apertura.** All'avvio, se accanto a Polaris c'è la cartella `Inventario`, Polaris chiede «Su quale
 inventario lavori?». Le scelte:
 - le strutture trovate, ciascuna con nome, numero di PC e ultima attività, con la più recente già scelta:
-  basta «Continua». Una struttura senza salvataggi (appena creata, o la radice della prima consegna) non ha la
-  data dell'ultima attività (7.2) [revisione, 20/12];
+  basta «Continua». Una struttura in cui questa versione non ha ancora scritto (appena creata, o la radice
+  della prima consegna, anche con i suoi PC) non ha la data dell'ultima attività (7.2) [revisione, 20/12];
 - «Nuova struttura: [nome]»;
 - «Nessuno, solo diagnosi».
 
