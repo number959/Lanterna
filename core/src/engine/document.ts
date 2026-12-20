@@ -21,7 +21,7 @@ import { attrState, bytesText, diskStatus, isFlashDisk, smartId, smartName, smar
 import { pctText, sizeText, SPACE_CATEGORY_LABEL, SPACE_HINTS, SPACE_RISK_LABEL, unattributedBytes } from './space';
 import { dbmText, gatewayText, radioText, rssiWord, surveyAliases, surveyRooms } from './survey';
 import { SPEED_LEGAL_NOTE, speedDocRows } from './speedtest';
-import type { Analysis, EventKind, Finding, PcData, Scan, Severity, SurveySample } from './types';
+import type { Analysis, EventKind, Finding, PcData, PcGpu, Scan, Severity, SurveySample } from './types';
 
 // Documento stampabile ed esportabile sullo stato del PC (e della rete): HTML
 // autonomo in formato A4, con gli stessi giudizi del programma. Lo usano
@@ -106,7 +106,11 @@ function scrub6(s: string): string {
     return first >= 0x2000 && first <= 0x3fff ? `${pre}[IP pubblico]${tail}` : m;
   });
 }
-const t = (s: unknown) => esc(scrub6(scrub(String(s === undefined || s === null ? '' : s))));
+/** Testo con MAC e IP pubblici (IPv4 e IPv6) tolti, come nel documento, ma senza escape HTML. */
+export function maschera(s: string): string {
+  return scrub6(scrub(s));
+}
+const t = (s: unknown) => esc(maschera(String(s === undefined || s === null ? '' : s)));
 
 /** Da dove viene il giudizio sulla generazione del processore, per la nota sotto i requisiti. */
 function win11CpuSourceText(pc: PcData): string {
@@ -120,6 +124,11 @@ function win11CpuSourceText(pc: PcData): string {
 
 const sev = (s: Severity) => `<span class="pd-sev pd-${s}"><b aria-hidden="true">${SEV[s].mark}</b> ${SEV[s].label}</span>`;
 const n1 = (v: number) => fmt(v, v < 10 ? 1 : 0);
+
+/** Riga «Video» della scheda tecnica: nome, memoria, schermo e data del driver. */
+export function testoGpu(g: PcGpu): string {
+  return `${g.name}${g.vramMB ? `, ${g.vramMB >= 1024 ? `${n1(g.vramMB / 1024)} GB` : `${g.vramMB} MB`}` : ''}${g.width && g.height ? `, schermo ${g.width}×${g.height}${g.refreshHz ? ` a ${g.refreshHz} Hz` : ''}` : ''}${g.driverDate ? `, driver del ${dateIt(g.driverDate)}` : ''}`;
+}
 const gb = (v: number) => (v >= 1000 ? `${fmt(v / 1000, 1)} TB` : `${Math.round(v)} GB`);
 
 /** Data e ora locali registrate dall'agente ("2026-10-19T09:41:00+02:00"). */
@@ -314,7 +323,7 @@ export function documentParts(scan: Scan, a: Analysis, opts: DocOptions = {}): {
       ['Firmware', [hw.firmware === 'uefi' ? 'UEFI' : hw.firmware === 'bios' ? 'BIOS legacy' : '', hw.hypervisor ? 'hypervisor attivo' : ''].filter(Boolean).join(', ') || undefined],
       ['Memoria', mods.length ? `${mods.length} ${mods.length === 1 ? 'modulo' : 'moduli'}${hw.memory?.slots ? ` su ${hw.memory.slots} slot` : ''}${mode === 'single' || mode === 'same-channel' ? ', canale singolo' : mode === 'multi' ? ', dual channel' : ''}` : undefined],
       ...mods.map((m): [string, string] => [m.slot || m.bank || 'Modulo', `${moduleText(m)}${memVendor(m.vendor) || m.part ? `, ${[memVendor(m.vendor), m.part].filter(Boolean).join(' ')}` : ''}`]),
-      ...(pc.gpus ?? []).map((g): [string, string] => ['Video', `${g.name}${g.vramMB ? `, ${g.vramMB >= 1024 ? `${n1(g.vramMB / 1024)} GB` : `${g.vramMB} MB`}` : ''}${g.width && g.height ? `, schermo ${g.width}×${g.height}${g.refreshHz ? ` a ${g.refreshHz} Hz` : ''}` : ''}${g.driverDate ? `, driver del ${dateIt(g.driverDate)}` : ''}`]),
+      ...(pc.gpus ?? []).map((g): [string, string] => ['Video', testoGpu(g)]),
     ]);
     out.push(`<section><h2>Scheda tecnica</h2><table class="pd-kv pd-tech"><tbody>${tech}${rows([['Schermi', displaysText(hw.displays) || undefined]])}</tbody></table></section>`);
   }

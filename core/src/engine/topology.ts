@@ -4,7 +4,7 @@ import type { Cidr } from './cidr';
 import { discoveredNets, netLabel, switchPort } from './discovery';
 import { classifyHost, KIND_ORDER, nearBssid, vlanIn } from './devicetype';
 import type { Confidence, DeviceKind } from './devicetype';
-import type { Analysis, InventoryHost, Scan, Severity } from './types';
+import type { Analysis, Inventory, InventoryHost, Scan, Severity } from './types';
 
 // Mappa della rete: dai dati del rapporto (inventario, dispositivi visti dal
 // PC, gateway, Wi-Fi, traceroute, server DNS e DHCP, verifiche dei servizi)
@@ -105,6 +105,18 @@ export interface NetworkMap {
   backbone?: { x: number; y1: number; y2: number };
 }
 
+export interface OpzioniMappa {
+  /** Mappa dell'inventario: niente «questo PC» (né nodo, né «Rete di questo PC», né note sul suo traffico),
+   *  zona locale «Rete <sottorete>» presa da scan.infra.inventory.subnet, una zona per ogni altra sottorete
+   *  scansionata (anche se ne contiene un'altra), tutti i dispositivi come nodi: senza limite e anche quelli
+   *  che un'altra scansione ha segnato come gateway. */
+  inventario?: boolean;
+  /** Etichetta per MAC (minuscole con «:») o per IP (solo senza MAC o con un MAC casuale): vince sul nome del dispositivo. */
+  etichette?: Record<string, string>;
+  /** MAC (minuscole con «:») o IP dei dispositivi abbinati a un PC salvato: se il tipo è «unknown» diventa «pc». */
+  pc?: string[];
+}
+
 // ---------------------------------------------------------------- indirizzi
 
 export { cidrText, inCidr, ipNum, parseCidr, privateKind } from './cidr';
@@ -175,7 +187,11 @@ function signalsOf(h: InventoryHost): string[] {
 }
 
 /** Costruisce la mappa della rete dal rapporto. */
-export function buildNetworkMap(scan: Scan, analysis?: Analysis): NetworkMap {
+export function buildNetworkMap(scan: Scan, analysis?: Analysis, opzioni?: OpzioniMappa): NetworkMap {
+  const inventario = !!opzioni?.inventario;
+  // Nella mappa dell'inventario il PC che ha fatto una scansione è un dispositivo come gli altri.
+  const senzaSelf = (i: Inventory): Inventory => ({ ...i, hosts: i.hosts.map((h) => ({ ...h, self: undefined })) });
+  if (inventario && scan.infra) scan = { ...scan, infra: { ...scan.infra, inventory: scan.infra.inventory && senzaSelf(scan.infra.inventory), remote: scan.infra.remote && scan.infra.remote.map(senzaSelf) } };
   const primary = primaryAdapter(scan);
   const local = parseCidr(primary?.ipv4[0]);
   const selfIp = primary?.ipv4[0]?.split('/')[0];
@@ -234,10 +250,12 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis): NetworkMap {
     if (h.ip === selfIp) h.self = true;
     if (h.ip === gwIp) h.gateway = true;
   }
-  if (!inv) notes.push('Ci sono solo i dispositivi che il PC ha contattato di recente: l\'inventario della sezione Infrastruttura li trova tutti.');
+  if (!inv && !inventario) notes.push('Ci sono solo i dispositivi che il PC ha contattato di recente: l\'inventario della sezione Infrastruttura li trova tutti.');
 
   const nodes: MapNode[] = [];
   const byIp = new Map<string, MapNode>();
+  const etichette = opzioni?.etichette ?? {};
+  const pcSalvati = opzioni?.pc ?? [];
   const nodeOf = (h: InventoryHost, segment: string): MapNode => {
     const g = classifyHost(h, { gatewayIp: gwIp, gatewayFirewall, dnsServers, dhcpServer, bssids, roles, labels, neighborCaps, zones });
     let kind = g.kind;
@@ -248,6 +266,16 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis): NetworkMap {
       reasons = ['è il PC su cui gira Polaris'];
       confidence = 'alta';
     }
+    // Etichette e PC salvati dell'inventario: per MAC; per IP solo senza MAC o con un MAC casuale,
+    // come nell'abbinamento (un MAC vero con l'IP di un PC è un altro dispositivo).
+    const mac = (h.mac ?? '').toLowerCase().replace(/-/g, ':');
+    const chiavi = mac && !h.randomMac && !/^.[26ae]/.test(mac) ? [mac] : mac ? [mac, h.ip] : [h.ip];
+    const etichetta = chiavi.map((k) => etichette[k]).find((x) => !!x);
+    if (kind === 'unknown' && chiavi.some((k) => pcSalvati.indexOf(k) >= 0)) {
+      kind = 'pc';
+      reasons = ['è abbinato a un PC salvato nell\'inventario'];
+      confidence = 'media';
+    }
     const r: string[] = [];
     if (h.gateway) r.push('Gateway');
     if (dnsServers.indexOf(h.ip) >= 0) r.push('DNS');
@@ -256,7 +284,7 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis): NetworkMap {
     const n: MapNode = {
       id: `ip:${h.ip}`,
       kind,
-      label: h.self ? scan.agent.host || 'Questo PC' : labelOf(h, KIND_SHORT[kind]),
+      label: etichetta || (h.self ? scan.agent.host || 'Questo PC' : labelOf(h, KIND_SHORT[kind])),
       ip: h.ip,
       mac: h.mac,
       vendor: h.vendor,
@@ -307,10 +335,16 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis): NetworkMap {
   }
   if (localNet?.name) localSeg.label = `Rete di questo PC · ${localNet.name}`;
   for (const x of localNet?.sources ?? []) if (x !== 'rete di questo PC' && localSeg.sources.indexOf(x) < 0) localSeg.sources.push(x);
+  // Nella mappa dell'inventario la rete locale è la sottorete dell'inventario, non quella di questo PC.
+  if (inventario) {
+    localSeg.label = `Rete ${inv?.subnet ?? 'locale'}`;
+    localSeg.subnet = inv?.subnet;
+  }
 
-  // Dispositivi della rete del PC.
+  // Dispositivi della rete del PC. Nella mappa dell'inventario un host che un'altra scansione ha
+  // segnato come gateway (un secondo router, un router sostituito) resta un dispositivo della rete.
   for (const h of hosts.values()) {
-    if (h.gateway) continue;
+    if (h.gateway && (!inventario || h === gwHost)) continue;
     if (local && !inCidr(h.ip, local) && !h.self) continue;
     nodeOf(h, localSeg.id);
   }
@@ -439,10 +473,12 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis): NetworkMap {
   };
   // Reti scoperte (switch, Active Directory, SNMP, inventari): le zone hanno
   // il numero e il nome della VLAN. Gli aggregati (una /16 che contiene reti
-  // già note) e le /24 presunte dai soli server non diventano zone.
+  // già note) e le /24 presunte dai soli server non diventano zone. Nella mappa
+  // dell'inventario ogni sottorete scansionata è una zona, anche quella che ne
+  // contiene un'altra: senza zona i suoi dispositivi non sarebbero nella mappa.
   const named = new Set<string>();
   for (const n of nets) {
-    if (n.local || !n.prefix || n.contains || n.guessed) continue;
+    if (n.local || !n.prefix || (n.contains && !inventario) || n.guessed) continue;
     const c = parseCidr(n.prefix);
     if (!c || privateKind(numIp(c.net)) !== 'private') continue;
     let r: ReturnType<typeof addSegment>;
@@ -500,12 +536,14 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis): NetworkMap {
   const arpMac = new Map<string, { mac: string; vendor?: string }>();
   for (const r of disc?.snmp ?? []) for (const a of r.arp) if (!arpMac.has(a.ip)) arpMac.set(a.ip, { mac: a.mac, vendor: a.vendor });
   let hidden = 0;
+  // Nella mappa dell'inventario si vedono tutti.
+  const max = inventario ? Infinity : MAX_DISCOVERED;
   for (const n of nets) {
     if (n.local || !n.prefix) continue;
     const r = remote.get(n.prefix);
     if (!r) continue;
     const fresh = n.hosts.filter((ip) => !hosts.has(ip));
-    for (const ip of fresh.slice(0, MAX_DISCOVERED)) {
+    for (const ip of fresh.slice(0, max)) {
       const known = remoteInv.get(ip);
       const arp = arpMac.get(ip);
       const mac = known?.mac ?? arp?.mac;
@@ -519,7 +557,7 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis): NetworkMap {
       r.ips.push(ip);
       nodeOf(h, r.seg.id);
     }
-    hidden += Math.max(0, fresh.length - MAX_DISCOVERED);
+    hidden += Math.max(0, fresh.length - max);
   }
   if (hidden) notes.push(`Nelle altre reti ci sono altri ${hidden} dispositivi noti: l'elenco completo è in Infrastruttura, nella scheda Reti e VLAN.`);
 
@@ -702,12 +740,14 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis): NetworkMap {
     }
   }
 
-  notes.push('Le linee animate mostrano da dove passa il traffico di questo PC: Polaris non vede il traffico degli altri dispositivi.');
+  if (!inventario) notes.push('Le linee animate mostrano da dove passa il traffico di questo PC: Polaris non vede il traffico degli altri dispositivi.');
 
   const counts: Partial<Record<DeviceKind, number>> = {};
   for (const n of nodes) if (n.kind !== 'internet' && n.kind !== 'isp') counts[n.kind] = (counts[n.kind] ?? 0) + 1;
 
-  const map: NetworkMap = { nodes, segments, links, flows, width: 0, height: 0, notes, counts, fromInventory: !!inv };
+  // Nella mappa dell'inventario un collegamento verso un nodo che non c'è (Internet senza gateway) non si aggiunge.
+  const ids = new Set([...nodes.map((n) => n.id), ...segments.map((s) => s.id)]);
+  const map: NetworkMap = { nodes, segments, links: inventario ? links.filter((l) => ids.has(l.from) && ids.has(l.to)) : links, flows, width: 0, height: 0, notes, counts, fromInventory: !!inv };
   layoutMap(map);
   return map;
 }

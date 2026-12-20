@@ -1,11 +1,13 @@
 package engine
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"strings"
 	"testing"
 
+	"lanterna/internal/inventario"
 	"lanterna/internal/scan"
 )
 
@@ -301,5 +303,104 @@ func TestDefenderProgramDataInGoja(t *testing.T) {
 	}
 	if s := worst(append(defender, unsigned))["pc.autoruns.unsigned"]; s != "crit" {
 		t.Errorf("servizio di sistema senza firma in ProgramData: %q, atteso crit", s)
+	}
+}
+
+// clinica è la scansione dimostrativa del poliambulatorio (clinicScan di
+// core/src/demo/clinic.ts) in JSON.
+func clinica(t *testing.T) []byte {
+	t.Helper()
+	b, err := os.ReadFile("testdata/clinica.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// decodifica legge l'uscita del motore nei tipi Go dell'inventario: un nome
+// JSON senza il suo campo fa fallire il test.
+func decodifica(t *testing.T, b []byte, v any) {
+	t.Helper()
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields()
+	if err := d.Decode(v); err != nil {
+		t.Fatalf("uscita del motore diversa dai tipi Go: %v", err)
+	}
+}
+
+// Il riassunto del PC per l'inventario tecnico esce dal motore in goja, con il
+// documento stampabile.
+func TestRiassunto(t *testing.T) {
+	e := load(t)
+	out, err := e.Riassunto(clinica(t), "0.13.1", "17/12/2026 alle 10:15")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var r struct {
+		Riassunto inventario.Riassunto `json:"riassunto"`
+		HTML      string               `json:"html"`
+	}
+	decodifica(t, out, &r)
+	vuoto := func(s string) bool { return s == "" || s == "—" }
+	if vuoto(r.Riassunto.Voto) || vuoto(r.Riassunto.Frase) || vuoto(r.Riassunto.SchedaVideo) {
+		t.Errorf("riassunto incompleto: %+v", r.Riassunto)
+	}
+	if !strings.HasPrefix(r.HTML, "<!doctype html>") {
+		t.Errorf("documento stampabile: %.80q", r.HTML)
+	}
+}
+
+// La rete dell'inventario passa dal motore in goja: una scansione salvata
+// (l'inventario della scansione dimostrativa) e un PC con il MAC della sua
+// prima scheda. La stessa scansione come nuova porta nell'uscita anche
+// l'anteprima, così si controllano i nomi JSON di tutti i tipi.
+func TestRete(t *testing.T) {
+	e := load(t)
+	var fix struct {
+		Adapters []struct {
+			MAC string `json:"mac"`
+		} `json:"adapters"`
+		Infra struct {
+			Inventory json.RawMessage `json:"inventory"`
+		} `json:"infra"`
+	}
+	if err := json.Unmarshal(clinica(t), &fix); err != nil {
+		t.Fatal(err)
+	}
+	var inv struct {
+		Hosts []json.RawMessage `json:"hosts"`
+	}
+	if err := json.Unmarshal(fix.Infra.Inventory, &inv); err != nil || len(inv.Hosts) == 0 || len(fix.Adapters) == 0 {
+		t.Fatalf("fixture senza inventario o senza schede: %v", err)
+	}
+	salvata := inventario.Scansione{Salvato: "2026-12-17T10:15:00+01:00", NomeComputer: "AMB-07", Inventory: fix.Infra.Inventory}
+	in, err := json.Marshal(inventario.IngressoRete{
+		PC:        []inventario.PCRete{{ID: "AMB-07_prova", Nome: "Ambulatorio 7", NomeComputer: "AMB-07", MAC: []string{fix.Adapters[0].MAC}}},
+		Scansioni: []inventario.Scansione{salvata},
+		Nuova:     &salvata,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := e.Rete(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var r inventario.EsitoRete
+	decodifica(t, out, &r)
+	if len(r.Dispositivi) != len(inv.Hosts) {
+		t.Errorf("%d dispositivi, attesi %d", len(r.Dispositivi), len(inv.Hosts))
+	}
+	if len(r.Mappa.Nodi) == 0 {
+		t.Error("mappa senza nodi")
+	}
+	if s := string(r.Scan); s == "" || s == "null" {
+		t.Error("manca la Scan finta per la mappa")
+	}
+	if p := r.Postazioni["AMB-07_prova"]; p.Stato != "visto" {
+		t.Errorf("PC non visto in rete: %+v", p)
+	}
+	if a := r.Anteprima; a == nil || a.Dispositivi != len(inv.Hosts) || a.Gia != len(inv.Hosts) || a.Abbinati != 1 || len(a.PCNonSalvati) == 0 {
+		t.Errorf("anteprima: %+v", a)
 	}
 }

@@ -15,12 +15,14 @@ import (
 )
 
 type Engine struct {
-	mu      sync.Mutex
-	vm      *goja.Runtime
-	version string
-	report  goja.Callable
-	analyze goja.Callable
-	html    goja.Callable
+	mu        sync.Mutex
+	vm        *goja.Runtime
+	version   string
+	report    goja.Callable
+	analyze   goja.Callable
+	html      goja.Callable
+	riassunto goja.Callable
+	rete      goja.Callable
 }
 
 // Load compila engine.js da src (o dalle risorse incorporate se src è nil).
@@ -51,6 +53,12 @@ func Load(src []byte) (*Engine, error) {
 	}
 	if e.html, ok = goja.AssertFunction(o.Get("reportHtml")); !ok {
 		return nil, fmt.Errorf("PolarisEngine.reportHtml mancante")
+	}
+	if e.riassunto, ok = goja.AssertFunction(o.Get("riassuntoPcJson")); !ok {
+		return nil, fmt.Errorf("PolarisEngine.riassuntoPcJson mancante")
+	}
+	if e.rete, ok = goja.AssertFunction(o.Get("inventarioReteJson")); !ok {
+		return nil, fmt.Errorf("PolarisEngine.inventarioReteJson mancante")
 	}
 	return e, nil
 }
@@ -84,6 +92,32 @@ func (e *Engine) Analyze(scanJSON []byte) ([]byte, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	v, err := e.analyze(goja.Undefined(), e.vm.ToValue(string(scanJSON)))
+	if err != nil {
+		return nil, err
+	}
+	return []byte(v.String()), nil
+}
+
+// Riassunto dà in JSON il riassunto di un PC per l'inventario tecnico, con il
+// documento stampabile: {"riassunto": …, "html": …}. generato ha il formato di
+// report --html ("02/01/2006 alle 15:04").
+func (e *Engine) Riassunto(scanJSON []byte, versione, generato string) ([]byte, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	v, err := e.riassunto(goja.Undefined(), e.vm.ToValue(string(scanJSON)), e.vm.ToValue(versione), e.vm.ToValue(generato))
+	if err != nil {
+		return nil, err
+	}
+	return []byte(v.String()), nil
+}
+
+// Rete somma le scansioni di rete dell'inventario, abbina i dispositivi ai PC
+// salvati e prepara la mappa: dall'ingresso (inventario.IngressoRete) dà
+// l'esito (inventario.EsitoRete), tutti e due in JSON.
+func (e *Engine) Rete(ingresso []byte) ([]byte, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	v, err := e.rete(goja.Undefined(), e.vm.ToValue(string(ingresso)))
 	if err != nil {
 		return nil, err
 	}
