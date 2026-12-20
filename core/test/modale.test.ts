@@ -42,6 +42,17 @@ describe('posizioneFuoco', () => {
     expect(tabDa(fermateTab([nome, si, no]), si, false)).toBe(0);
   });
 
+  it('un gruppo diviso in due (il campo del nome in mezzo) conta solo i radio vicini, come per il browser', () => {
+    // La scelta della struttura senza voce scelta: «Nessuno» è dopo il campo del nome.
+    const [rossi, nuova, nome, nessuno, continua] = [elFuoco('radio', 'g'), elFuoco('radio', 'g'), elFuoco('text'), elFuoco('radio', 'g'), elFuoco('submit')];
+    const items = fermateTab([rossi, nuova, nome, nessuno, continua]);
+    expect(tabDa(items, nessuno, true)).toBe(-1); // il browser va al campo del nome
+    expect(tabDa(items, nuova, true)).toBe(4); // prima del gruppo non c'è niente: gira a Continua
+    expect(tabDa(items, nuova, false)).toBe(-1); // al campo del nome
+    expect(tabDa(items, nessuno, false)).toBe(-1); // a Continua
+    expect(tabDa(fermateTab([rossi, nuova, nome, nessuno]), nessuno, false)).toBe(0); // Continua disattivato: gira alla prima
+  });
+
   it('con una voce scelta il gruppo è quella voce', () => {
     const [si, no, nome] = [elFuoco('radio', 'g', true), elFuoco('radio', 'g'), elFuoco('text')];
     const items = fermateTab([si, no, nome]);

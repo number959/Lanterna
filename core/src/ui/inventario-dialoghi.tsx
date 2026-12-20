@@ -140,16 +140,16 @@ export function ContenutoScelta({ stato, conNessuno, onScelta }: {
 
 /**
  * Dialogo di scelta della struttura. onChiudi(true) dopo una scelta riuscita,
- * onChiudi(false) con Esc: all'avvio vale «Nessuno», da «Cambia struttura»
- * chiude e basta. Il clic sullo sfondo non fa nulla, e mentre una scelta è in
- * viaggio nemmeno Esc.
+ * onChiudi(false) con Esc o il clic sullo sfondo: all'avvio vale «Nessuno»,
+ * da «Cambia struttura» chiude e basta. All'avvio (daScegliere) il clic sullo
+ * sfondo non fa nulla; mentre una scelta è in viaggio nemmeno Esc.
  */
 export function DialogoScelta({ inv, conNessuno, onChiudi }: { inv: Inventario; conNessuno: boolean; onChiudi: (scelto: boolean) => void }) {
   const { stato } = useSyncExternalStore(inv.ascolta, inv.leggi, inv.leggi);
   const occupato = useRef(false);
   if (!stato) return null;
   return (
-    <Modale titolo={TITOLO_SCELTA} icona={<ClipboardList size={20} aria-hidden />} onChiudi={() => !occupato.current && onChiudi(false)} clicFuori={false}>
+    <Modale titolo={TITOLO_SCELTA} icona={<ClipboardList size={20} aria-hidden />} onChiudi={() => !occupato.current && onChiudi(false)} clicFuori={!stato.daScegliere}>
       <ContenutoScelta
         stato={stato}
         conNessuno={conNessuno}
@@ -197,6 +197,22 @@ function fraseEsito(c: ControlloInv): string {
     default:
       return '';
   }
+}
+
+/**
+ * Toglie dal campo quello che l'agente rifiuta (a capo, tabulazioni, caratteri di controllo e
+ * U+FFFD, anche incollati): uno spazio per ciascuno, così il cursore resta dov'era. Il valore
+ * pulito va nel campo prima di React: lo trova già uguale, non lo riscrive e non sposta il
+ * cursore in fondo.
+ */
+export function senzaControllo(el: HTMLInputElement): string {
+  const v = el.value.replace(/[\u0000-\u001f\u007f-\u009f\ufffd]/g, ' ');
+  if (v !== el.value) {
+    const { selectionStart: a, selectionEnd: b } = el;
+    el.value = v;
+    el.setSelectionRange(a, b);
+  }
+  return v;
 }
 
 const CAMPI: [keyof NomiInv, string][] = [
@@ -289,7 +305,10 @@ export function ContenutoSalva({ stato, controllo, errore: erroreControllo = '',
               value={nomi[campo]}
               maxLength={LIMITI[campo]}
               disabled={invio}
-              onChange={(e) => setToccati((t) => ({ ...t, [campo]: e.target.value.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ') }))}
+              onChange={(e) => {
+                const v = senzaControllo(e.currentTarget);
+                setToccati((t) => ({ ...t, [campo]: v }));
+              }}
               autoComplete="off"
               required={campo === 'nome'}
               placeholder={campo === 'utente' && controllo?.utenteRilevato ? `rilevato: ${controllo.utenteRilevato}` : undefined}
@@ -304,7 +323,7 @@ export function ContenutoSalva({ stato, controllo, errore: erroreControllo = '',
       )}
       <div className="speed-dialog-actions">
         <span className="spacer" />
-        <button type="button" className="btn" onClick={onAnnulla}>
+        <button type="button" className="btn" onClick={onAnnulla} disabled={invio}>
           Annulla
         </button>
         <button type="submit" className="btn primary" disabled={!puoi}>
@@ -316,10 +335,15 @@ export function ContenutoSalva({ stato, controllo, errore: erroreControllo = '',
   );
 }
 
-/** Dialogo di salvataggio: legge il controllo dall'agente, lo rilegge con «Riprova» e dopo un rifiuto. */
+/**
+ * Dialogo di salvataggio: legge il controllo dall'agente, lo rilegge con «Riprova» e dopo un
+ * rifiuto. Durante l'invio non si chiude (Esc e «Annulla» spento): un salvataggio partito non
+ * si ferma, e il tecnico deve vederne l'esito.
+ */
 export function DialogoSalva({ inv, onChiudi }: { inv: Inventario; onChiudi: () => void }) {
   const { stato } = useSyncExternalStore(inv.ascolta, inv.leggi, inv.leggi);
   const toast = useToast();
+  const occupato = useRef(false);
   const [controllo, setControllo] = useState<ControlloInv | null>(null);
   const [errore, setErrore] = useState('');
   const [giro, setGiro] = useState(0);
@@ -352,7 +376,7 @@ export function DialogoSalva({ inv, onChiudi }: { inv: Inventario; onChiudi: () 
   if (!stato?.scelta) return null;
   const struttura = stato.scelta.nome;
   return (
-    <Modale titolo={titoloSalva(struttura)} icona={<Save size={20} aria-hidden />} onChiudi={onChiudi} clicFuori={false}>
+    <Modale titolo={titoloSalva(struttura)} icona={<Save size={20} aria-hidden />} onChiudi={() => !occupato.current && onChiudi()} clicFuori={false}>
       <ContenutoSalva
         stato={stato}
         controllo={controllo}
@@ -366,6 +390,7 @@ export function DialogoSalva({ inv, onChiudi }: { inv: Inventario; onChiudi: () 
             .finally(() => setGiro((g) => g + 1));
         }}
         onSalva={async (r) => {
+          occupato.current = true;
           try {
             const es = await inv.salva(r);
             onChiudi();
@@ -374,6 +399,8 @@ export function DialogoSalva({ inv, onChiudi }: { inv: Inventario; onChiudi: () 
           } catch (e) {
             setGiro((g) => g + 1); // per esempio un 409: i dati sono cambiati, il controllo si rilegge
             throw e;
+          } finally {
+            occupato.current = false;
           }
         }}
         onAnnulla={onChiudi}

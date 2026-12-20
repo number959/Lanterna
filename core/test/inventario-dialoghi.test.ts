@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ControlloInv, RigaInv, StatoInventario, StrutturaInv } from '../src/ui/api';
 import { inventario, InventarioBarra } from '../src/ui/inventario';
 import type { Inventario } from '../src/ui/inventario';
-import { ContenutoSalva, ContenutoScelta, DialogoSalva, DialogoScelta, giornoOra, TITOLO_SCELTA, titoloSalva } from '../src/ui/inventario-dialoghi';
+import { ContenutoSalva, ContenutoScelta, DialogoSalva, DialogoScelta, giornoOra, senzaControllo, TITOLO_SCELTA, titoloSalva } from '../src/ui/inventario-dialoghi';
 
 // Il Modale vero va in un portale, che qui non c'è: questo scrive solo se il clic sullo sfondo chiude.
 vi.mock('../src/ui/modale', async () => {
@@ -121,11 +121,17 @@ describe('scelta della struttura', () => {
 describe('dialoghi nel modale', () => {
   const invFinto = (s: StatoInventario) => ({ ascolta: () => () => undefined, leggi: () => ({ stato: s }) }) as unknown as Inventario;
 
-  it('il clic sullo sfondo non chiude la scelta della struttura né il salvataggio', () => {
+  it('il clic sullo sfondo non chiude la scelta all\'avvio né il salvataggio', () => {
     const conScelta = renderToStaticMarkup(createElement(DialogoScelta, { inv: invFinto(stato({ scelta: null, daScegliere: true })), conNessuno: true, onChiudi: () => undefined }));
-    expect(conScelta).toContain('data-clic-fuori="false"');
+    expect(conScelta).toContain('data-clic-fuori="false"'); // all'avvio chiudere vale «Nessuno»
     const conSalva = renderToStaticMarkup(createElement(DialogoSalva, { inv: invFinto(stato()), onChiudi: () => undefined }));
     expect(conSalva).toContain('data-clic-fuori="false"');
+  });
+
+  it('«Cambia struttura» si chiude ancora con il clic sullo sfondo', () => {
+    // Con una struttura già scelta chiudere non sceglie nulla: senza il clic fuori, col mouse si uscirebbe solo scegliendo.
+    const cambia = renderToStaticMarkup(createElement(DialogoScelta, { inv: invFinto(stato()), conNessuno: true, onChiudi: () => undefined }));
+    expect(cambia).toContain('data-clic-fuori="true"');
   });
 });
 
@@ -190,6 +196,19 @@ describe('salvataggio con l\'OK', () => {
     const html = salva(controllo());
     expect(html).not.toContain('<textarea');
     expect(html).toMatch(/<input[^>]*id="[^"]*-note"/);
+  });
+
+  it('nei campi a capo, tabulazioni, controllo e «\uFFFD» diventano spazi, e il cursore resta dov\'era', () => {
+    // Come un testo incollato in mezzo: l'agente rifiuta questi caratteri (unicode.IsControl e utf8.RuneError).
+    const sel: number[] = [];
+    const campo = (value: string) => ({ value, selectionStart: 7, selectionEnd: 7, setSelectionRange: (a: number, b: number) => sel.push(a, b) }) as unknown as HTMLInputElement;
+    const el = campo('abcX\tY\uFFFD\u0085def');
+    expect(senzaControllo(el)).toBe('abcX Y  def');
+    expect(el.value).toBe('abcX Y  def'); // scritto nel campo prima di React, che così non sposta il cursore in fondo
+    expect(sel).toEqual([7, 7]);
+    const giusto = campo('Città di Castello');
+    expect(senzaControllo(giusto)).toBe('Città di Castello');
+    expect(sel).toEqual([7, 7]); // niente da togliere: il campo non si tocca
   });
 
   it('altro numero di serie senza un seriale valido: niente parentesi vuote', () => {

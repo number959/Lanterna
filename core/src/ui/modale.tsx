@@ -31,14 +31,19 @@ export function fermateTab(items: HTMLElement[]): HTMLElement[] {
 
 /**
  * Indice di attivo tra le fermate, -1 se non c'è. Un gruppo di radio senza
- * scelta è una fermata sola, come per il browser: all'indietro conta il suo
- * primo radio, in avanti l'ultimo.
+ * scelta è una fermata sola, come per il browser: all'indietro conta il primo
+ * dei radio vicini a quello attivo, in avanti l'ultimo. Solo i vicini: se in
+ * mezzo al gruppo c'è altro (il campo del nome nella scelta), il browser si
+ * ferma lì.
  */
 export function posizioneFuoco(items: HTMLElement[], attivo: Element | null, indietro: boolean): number {
+  let i = items.indexOf(attivo as HTMLElement);
   const r = attivo as HTMLInputElement | null;
-  if (!r || r.type !== 'radio' || !r.name) return items.indexOf(r as HTMLElement);
-  const gruppo = items.filter((e) => (e as HTMLInputElement).type === 'radio' && (e as HTMLInputElement).name === r.name);
-  return items.indexOf(gruppo[indietro ? 0 : gruppo.length - 1]);
+  if (i < 0 || r?.type !== 'radio' || !r.name) return i;
+  const stesso = (e?: HTMLElement) => (e as HTMLInputElement | undefined)?.type === 'radio' && (e as HTMLInputElement).name === r.name;
+  const passo = indietro ? -1 : 1;
+  while (stesso(items[i + passo])) i += passo;
+  return i;
 }
 
 /**
@@ -46,7 +51,9 @@ export function posizioneFuoco(items: HTMLElement[], attivo: Element | null, ind
  * mouse né la tastiera né i lettori di schermo lo raggiungono), fuoco sul
  * titolo all'apertura (o sul campo con autoFocus), di nuovo sul titolo se
  * si perde e dove era alla chiusura, Tab che resta dentro, Esc che chiama
- * onChiudi; il clic sullo sfondo la chiama solo con clicFuori.
+ * onChiudi; il clic sullo sfondo la chiama solo con clicFuori. Un clic sul
+ * testo mette il fuoco sul riquadro (tabIndex -1): il testo si seleziona e
+ * il dialogo non scorre.
  */
 export function Modale({ titolo, icona, onChiudi, children, className, clicFuori = true }: {
   titolo: ReactNode;
@@ -66,12 +73,13 @@ export function Modale({ titolo, icona, onChiudi, children, className, clicFuori
   useEffect(() => {
     const root = document.getElementById('root');
     const b = box.current;
-    // Fuoco perso (un campo disattivato durante l'invio, «Riprova» che sparisce, un clic su un
-    // punto vuoto): finirebbe su body, dove Esc non arriva al dialogo. Torna sul titolo.
+    // Fuoco perso (un campo disattivato durante l'invio, «Riprova» che sparisce): finirebbe su
+    // body, dove Esc non arriva al dialogo. Torna sul titolo, senza far scorrere il dialogo:
+    // l'errore in fondo, vicino ai pulsanti, resta in vista.
     const perso = (e: FocusEvent) => {
       if (!e.relatedTarget)
         setTimeout(() => {
-          if (document.activeElement === document.body) title.current?.focus();
+          if (document.activeElement === document.body) title.current?.focus({ preventScroll: true });
         });
     };
     b?.addEventListener('focusout', perso);
@@ -116,6 +124,7 @@ export function Modale({ titolo, icona, onChiudi, children, className, clicFuori
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${id}-title`}
+        tabIndex={-1}
         initial={{ opacity: 0, y: 18, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1, transition: spring.smooth }}
       >
