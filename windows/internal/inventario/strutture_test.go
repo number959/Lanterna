@@ -223,7 +223,7 @@ func TestCache(t *testing.T) {
 	}
 
 	// Una scrittura del pacchetto toglie il file dalla cache.
-	if err := ImpostaNomi(dir, idProva, Nomi{Nome: "Reception 1"}); err != nil {
+	if err := ImpostaNomi(dir, map[string]Nomi{idProva: Nomi{Nome: "Reception 1"}}); err != nil {
 		t.Fatal(err)
 	}
 	if quarto := Leggi(dir); quarto.Firma == terzo.Firma || quarto.PC[0].Nome != "Reception 1" {
@@ -239,9 +239,7 @@ func TestIdentitaDiRete(t *testing.T) {
 		{"name":"Loopback","kind":"loopback","up":true,"ipv4":["127.0.0.1/8"]}]}`
 	a := pcDiProva()
 	a.Rete.MAC = "AA:BB:CC:DD:EE:03"
-	if _, _, err := SalvaPC(dir, a, json.RawMessage(scan), "t"); err != nil {
-		t.Fatal(err)
-	}
+	salvaPC(t, dir, a, json.RawMessage(scan))
 	files, err := elenca(dir, cartellaPC, idValido)
 	if err != nil || len(files) != 1 {
 		t.Fatalf("file: %v %v", files, err)
@@ -255,9 +253,7 @@ func TestIdentitaDiRete(t *testing.T) {
 		t.Fatalf("identità: %+v", p)
 	}
 	// Senza analisi: solo il MAC dell'asset.
-	if _, _, err := SalvaPC(dir, pcDiProva(), nil, "t"); err != nil {
-		t.Fatal(err)
-	}
+	salvaPC(t, dir, pcDiProva(), nil)
 	files, _ = elenca(dir, cartellaPC, idValido)
 	if p, err = leggiPC(files[0]); err != nil || p.HaScan || !slices.Equal(p.MAC, []string{"aa:bb:cc:dd:ee:01"}) || p.IPv4 != nil {
 		t.Fatalf("senza analisi: %+v %v", p, err)

@@ -27,7 +27,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -175,75 +174,6 @@ func attivo(dir string) bool {
 	return err == nil
 }
 
-// SalvaPC salva nel file di questo PC i suoi dati e l'ultima analisi (scan,
-// anche vuota). Al primo salvataggio il PC prende il nome iniziale. Dà
-// l'identificativo del PC e l'ora del salvataggio.
-func SalvaPC(dir string, a *asset.Asset, scan json.RawMessage, versione string) (string, string, error) {
-	if a == nil {
-		return "", "", errors.New("dati del PC mancanti")
-	}
-	c := *a
-	if c.NomeComputer == "" {
-		c.NomeComputer, _ = os.Hostname()
-	}
-	chiave := asset.Chiave(&c)
-	id := idPC(c.NomeComputer, chiave)
-	if id == "" {
-		return "", "", errors.New("non riesco a identificare questo PC: nome del computer non letto")
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	if !attivo(dir) {
-		return "", "", ErrNonAttivo
-	}
-	// nomi.json che non si legge non ferma il salvataggio del PC: il PC resta
-	// con il nome iniziale, nomi.json non si riscrive (si perderebbero i nomi
-	// dati dal tecnico) e l'errore lo dà lo stato (Leggi).
-	n, errNomi := leggiNomi(dir)
-	salvato := adesso()
-	if err := os.MkdirAll(filepath.Join(dir, cartellaPC), 0o755); err != nil {
-		return "", "", nonScrivibile(err)
-	}
-	f := filePC{Schema: Schema, ID: id, Chiave: chiave, Salvato: salvato, Polaris: versione, Asset: &c, Scan: scan}
-	if err := scriviJSON(filepath.Join(dir, cartellaPC, id+".json"), f); err != nil {
-		return "", "", err
-	}
-	if _, ok := n.PC[id]; !ok && errNomi == nil {
-		n.PC[id] = Nomi{Nome: nomeIniziale(&c, id)}
-		if err := scriviJSON(filepath.Join(dir, fileNomi), n); err != nil {
-			return "", "", err
-		}
-	}
-	return id, salvato, nil
-}
-
-// ImpostaNomi cambia nome postazione, stanza, utente e note del PC id, che
-// deve avere già il suo file.
-func ImpostaNomi(dir, id string, v Nomi) error {
-	v, err := ControllaNomi(v)
-	if err != nil {
-		return err
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	if !attivo(dir) {
-		return ErrNonAttivo
-	}
-	files, err := elenca(dir, cartellaPC, idValido)
-	if err != nil {
-		return err
-	}
-	if !slices.ContainsFunc(files, func(f file) bool { return f.nome == id }) {
-		return ErrSconosciuto
-	}
-	n, err := leggiNomi(dir)
-	if err != nil {
-		return err
-	}
-	n.PC[id] = v
-	return scriviJSON(filepath.Join(dir, fileNomi), n)
-}
-
 // ControllaNomi applica le regole dei testi del tecnico: nome da 1 a 40
 // caratteri, stanza fino a 40, utente fino a 64, note fino a 500.
 func ControllaNomi(v Nomi) (Nomi, error) {
@@ -252,7 +182,7 @@ func ControllaNomi(v Nomi) (Nomi, error) {
 		return v, err
 	}
 	if v.Nome == "" {
-		return v, TestoNonValido("indica il nome della postazione, per esempio Reception 1")
+		return v, TestoNonValido("Scrivi il nome della postazione")
 	}
 	if v.Stanza, err = testo(v.Stanza, "Stanza", maxStanza, true); err != nil {
 		return v, err
@@ -331,10 +261,7 @@ func Leggi(dir string) Stato {
 	pcs, err := leggiPCs(files)
 	errore(cmp.Or(errNomi, err))
 	for _, p := range pcs {
-		v := nomiDi(p, n)
-		st.PC = append(st.PC, Riga{ID: p.ID, Nome: v.Nome, Stanza: v.Stanza, Utente: v.Utente, UtenteRilevato: p.Asset.Utente,
-			Note: v.Note, NomeComputer: p.Asset.NomeComputer, Produttore: p.Asset.Produttore, Modello: p.Asset.Modello,
-			Seriale: p.Asset.Seriale, Salvato: p.Salvato})
+		st.PC = append(st.PC, rigaDi(p, n))
 	}
 	rete, err := elenca(dir, cartellaRete, nomeRete)
 	errore(err)
@@ -351,6 +278,14 @@ func nomiDi(p pc, n tuttiNomi) Nomi {
 		return v
 	}
 	return Nomi{Nome: nomeIniziale(p.Asset, p.ID)}
+}
+
+// rigaDi è la riga della tabella per il PC salvato p.
+func rigaDi(p pc, n tuttiNomi) Riga {
+	v := nomiDi(p, n)
+	return Riga{ID: p.ID, Nome: v.Nome, Stanza: v.Stanza, Utente: v.Utente, UtenteRilevato: p.Asset.Utente,
+		Note: v.Note, NomeComputer: p.Asset.NomeComputer, Produttore: p.Asset.Produttore, Modello: p.Asset.Modello,
+		Seriale: p.Asset.Seriale, Salvato: p.Salvato}
 }
 
 // leggiTutti legge nomi.json e i file dei PC, in ordine di identificativo.
@@ -409,6 +344,12 @@ func scriviJSON(path string, v any) error {
 	if err != nil {
 		return err
 	}
+	return scriviFile(path, b)
+}
+
+// scriviFile scrive i dati nel file in modo atomico e toglie il file dalla
+// cache. Va chiamata con mu preso.
+func scriviFile(path string, b []byte) error {
 	tmp, err := scriviTemp(filepath.Dir(path), b)
 	if err == nil {
 		if err = rinomina(tmp, path); err != nil {

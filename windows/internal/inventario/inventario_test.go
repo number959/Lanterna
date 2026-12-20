@@ -53,9 +53,7 @@ func aperto(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := SalvaPC(s.Cartella, pcDiProva(), nil, "t"); err != nil {
-		t.Fatal(err)
-	}
+	salvaPC(t, s.Cartella, pcDiProva(), nil)
 	return s.Cartella
 }
 
@@ -82,7 +80,10 @@ func TestSalvaPC(t *testing.T) {
 	if st := Leggi(dir); st.PC == nil || len(st.PC) != 0 || st.Cartella != dir || st.Errore != ErrNonAttivo.Error() {
 		t.Fatalf("prima di crearlo: %+v", st)
 	}
-	if _, _, err := SalvaPC(dir, pcDiProva(), nil, "t"); !errors.Is(err, ErrNonAttivo) {
+	if _, err := Controlla(dir, pcDiProva()); !errors.Is(err, ErrNonAttivo) {
+		t.Fatalf("controllo senza inventario: %v", err)
+	}
+	if _, err := Salva(dir, Salvataggio{Asset: pcDiProva(), Esito: EsitoNuovo, Nomi: Nomi{Nome: "X"}}); !errors.Is(err, ErrNonAttivo) {
 		t.Fatalf("salvataggio senza inventario: %v", err)
 	}
 	if _, err := NuovaStruttura(radice, "  Clinica   Rossi "); err != nil {
@@ -95,9 +96,10 @@ func TestSalvaPC(t *testing.T) {
 	}
 
 	scan := json.RawMessage(`{"schema":1,"agent":{"name":"STARNET Polaris"}}`)
-	id, salvato, err := SalvaPC(dir, pcDiProva(), scan, "0.14.0")
-	if err != nil || id != idProva {
-		t.Fatalf("salvataggio: %q %v", id, err)
+	s := salvaPC(t, dir, pcDiProva(), scan)
+	id, salvato := s.ID, s.Salvato
+	if id != idProva {
+		t.Fatalf("salvataggio: %q", id)
 	}
 	b, err := os.ReadFile(filepath.Join(dir, "PC", id+".json"))
 	if err != nil {
@@ -108,7 +110,7 @@ func TestSalvaPC(t *testing.T) {
 		t.Fatal(err)
 	}
 	for k, want := range map[string]string{"schema": `1`, "id": `"` + id + `"`, "chiave": `"uuid:4C4C4544-0042-3510-8051-B4C04F4A3732"`,
-		"salvato": `"` + salvato + `"`, "polaris": `"0.14.0"`, "scan": string(scan)} {
+		"salvato": `"` + salvato + `"`, "polaris": `"t"`, "scan": string(scan)} {
 		if string(f[k]) != want {
 			t.Errorf("%s = %s, atteso %s", k, f[k], want)
 		}
@@ -127,12 +129,12 @@ func TestSalvaPC(t *testing.T) {
 		t.Fatalf("riga: %+v", r)
 	}
 
-	// Un nuovo salvataggio dello stesso PC aggiorna lo stesso file e non tocca i nomi.
-	if err := ImpostaNomi(dir, id, Nomi{Nome: "Reception 1", Stanza: "Ingresso"}); err != nil {
+	// Un nuovo salvataggio dello stesso PC aggiorna lo stesso file e tiene i nomi.
+	if err := ImpostaNomi(dir, map[string]Nomi{id: {Nome: "Reception 1", Stanza: "Ingresso"}}); err != nil {
 		t.Fatal(err)
 	}
-	if id2, _, err := SalvaPC(dir, pcDiProva(), scan, "0.14.0"); err != nil || id2 != id {
-		t.Fatalf("secondo salvataggio: %q %v", id2, err)
+	if s := salvaPC(t, dir, pcDiProva(), scan); s.ID != id {
+		t.Fatalf("secondo salvataggio: %q", s.ID)
 	}
 	if st = Leggi(dir); len(st.PC) != 1 || st.PC[0].Nome != "Reception 1" || st.PC[0].Stanza != "Ingresso" {
 		t.Fatalf("dopo il secondo salvataggio: %+v", st.PC)
@@ -140,13 +142,13 @@ func TestSalvaPC(t *testing.T) {
 
 	// Nome iniziale: senza descrizione (o con una troppo lunga) il nome del computer.
 	a2 := &asset.Asset{NomeComputer: "PC-2", Descrizione: strings.Repeat("d", 41)}
-	if id, _, err := SalvaPC(dir, a2, nil, "t"); err != nil || id != "PC-2" {
-		t.Fatalf("PC senza chiave: %q %v", id, err)
+	if s := salvaPC(t, dir, a2, nil); s.ID != "PC-2" {
+		t.Fatalf("PC senza chiave: %q", s.ID)
 	}
 	// Senza nome del computer vale quello del sistema.
 	host, _ := os.Hostname()
-	if id, _, err := SalvaPC(dir, &asset.Asset{Seriale: "XYZ"}, nil, "t"); err != nil || id != idPC(host, "seriale:XYZ") {
-		t.Fatalf("PC senza nome: %q %v", id, err)
+	if s := salvaPC(t, dir, &asset.Asset{Seriale: "XYZ"}, nil); s.ID != idPC(host, "seriale:XYZ") {
+		t.Fatalf("PC senza nome: %q", s.ID)
 	}
 	st = Leggi(dir)
 	nomi := map[string]string{}
@@ -181,7 +183,7 @@ func TestIDPC(t *testing.T) {
 func TestNomi(t *testing.T) {
 	dir := aperto(t)
 	limite := Nomi{Nome: strings.Repeat("à", 40), Stanza: strings.Repeat("s", 40), Utente: strings.Repeat("u", 64), Note: strings.Repeat("n", 500)}
-	if err := ImpostaNomi(dir, idProva, limite); err != nil {
+	if err := ImpostaNomi(dir, map[string]Nomi{idProva: limite}); err != nil {
 		t.Fatalf("testi al limite: %v", err)
 	}
 	var tnv TestoNonValido
@@ -191,12 +193,12 @@ func TestNomi(t *testing.T) {
 		{Nome: "a", Note: strings.Repeat("n", 501)}, {Nome: "a", Note: "riga\nriga"}, {Nome: "a\x07b"},
 		{Nome: "a", Stanza: "\x00"}, {Nome: "\uFFFD"},
 	} {
-		if err := ImpostaNomi(dir, idProva, v); !errors.As(err, &tnv) {
+		if err := ImpostaNomi(dir, map[string]Nomi{idProva: v}); !errors.As(err, &tnv) {
 			t.Errorf("%+v accettato: %v", v, err)
 		}
 	}
 	for _, id := range []string{"", "sconosciuto", "../nomi", `..\inventario`, "PC/../nomi", strings.ToLower(idProva)} {
-		if err := ImpostaNomi(dir, id, Nomi{Nome: "X"}); !errors.Is(err, ErrSconosciuto) {
+		if err := ImpostaNomi(dir, map[string]Nomi{id: Nomi{Nome: "X"}}); !errors.Is(err, ErrSconosciuto) {
 			t.Errorf("id %q: %v", id, err)
 		}
 	}
@@ -205,7 +207,7 @@ func TestNomi(t *testing.T) {
 	}
 
 	// Spazi ripetuti ridotti a uno, ma non nelle note; utente vuoto = quello rilevato.
-	if err := ImpostaNomi(dir, idProva, Nomi{Nome: "  Reception\t 1 ", Stanza: " Piano  terra ", Note: "  due  spazi  "}); err != nil {
+	if err := ImpostaNomi(dir, map[string]Nomi{idProva: Nomi{Nome: "  Reception\t 1 ", Stanza: " Piano  terra ", Note: "  due  spazi  "}}); err != nil {
 		t.Fatal(err)
 	}
 	r := Leggi(dir).PC[0]
@@ -219,7 +221,7 @@ func TestNomi(t *testing.T) {
 	if _, fogli := leggiExcel(t, path); cella(fogli["Postazioni"], 1, "Utente") != `CLINICA\anna` {
 		t.Fatalf("utente rilevato nell'Excel: %q", cella(fogli["Postazioni"], 1, "Utente"))
 	}
-	if err := ImpostaNomi(dir, idProva, Nomi{Nome: "Reception 1", Utente: "Anna Bianchi"}); err != nil {
+	if err := ImpostaNomi(dir, map[string]Nomi{idProva: Nomi{Nome: "Reception 1", Utente: "Anna Bianchi"}}); err != nil {
 		t.Fatal(err)
 	}
 	if path, err = Excel(dir); err != nil {
@@ -232,7 +234,7 @@ func TestNomi(t *testing.T) {
 
 func TestScrittureAtomiche(t *testing.T) {
 	dir := aperto(t)
-	if err := ImpostaNomi(dir, idProva, Nomi{Nome: "Reception 1"}); err != nil {
+	if err := ImpostaNomi(dir, map[string]Nomi{idProva: Nomi{Nome: "Reception 1"}}); err != nil {
 		t.Fatal(err)
 	}
 	for range 2 {
@@ -261,7 +263,7 @@ func TestScrittureAtomiche(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(file, "x"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := SalvaPC(dir, pcDiProva(), nil, "t"); err == nil || !strings.Contains(err.Error(), "non riesco a scrivere") {
+	if _, err := Salva(dir, Salvataggio{Asset: pcDiProva(), Esito: EsitoNuovo, Nomi: Nomi{Nome: "X"}}); err == nil || !strings.Contains(err.Error(), "non riesco a scrivere") {
 		t.Fatalf("errore atteso: %v", err)
 	}
 	nessunTemp(t, dir)
@@ -297,12 +299,12 @@ func TestFileRovinati(t *testing.T) {
 	if err := os.WriteFile(nomi, []byte("{rovinato"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := ImpostaNomi(dir, idProva, Nomi{Nome: "X"}); err == nil || !strings.Contains(err.Error(), "nomi.json") {
+	if err := ImpostaNomi(dir, map[string]Nomi{idProva: Nomi{Nome: "X"}}); err == nil || !strings.Contains(err.Error(), "nomi.json") {
 		t.Fatalf("nomi rovinati: %v", err)
 	}
 	// Il PC si salva lo stesso, con il nome iniziale; l'errore lo dà lo stato.
-	if id, _, err := SalvaPC(dir, &asset.Asset{NomeComputer: "PC-NUOVO"}, nil, "t"); err != nil || id != "PC-NUOVO" {
-		t.Fatalf("salvataggio con nomi.json rovinato: %q %v", id, err)
+	if s := salvaPC(t, dir, &asset.Asset{NomeComputer: "PC-NUOVO"}, nil); s.ID != "PC-NUOVO" || !strings.Contains(s.Avviso, "nomi.json") {
+		t.Fatalf("salvataggio con nomi.json rovinato: %+v", s)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "PC", "PC-NUOVO.json")); err != nil {
 		t.Fatalf("file del PC: %v", err)
@@ -330,7 +332,7 @@ func TestFileRovinati(t *testing.T) {
 	if st := Leggi(dir); st.Errore != "" || nome(st, idProva) != "Reception 1" {
 		t.Fatalf("nomi.json con il BOM: %+v", st)
 	}
-	if err := ImpostaNomi(dir, idProva, Nomi{Nome: "Reception 2"}); err != nil || nome(Leggi(dir), idProva) != "Reception 2" {
+	if err := ImpostaNomi(dir, map[string]Nomi{idProva: Nomi{Nome: "Reception 2"}}); err != nil || nome(Leggi(dir), idProva) != "Reception 2" {
 		t.Fatalf("nomi dopo il BOM: %v", err)
 	}
 }
@@ -341,10 +343,8 @@ func TestExcel(t *testing.T) {
 		t.Fatalf("Excel senza inventario: %v", err)
 	}
 	dir = aperto(t)
-	if _, _, err := SalvaPC(dir, &asset.Asset{NomeComputer: "PC-2"}, nil, "t"); err != nil {
-		t.Fatal(err)
-	}
-	if err := ImpostaNomi(dir, idProva, Nomi{Nome: "Reception 1", Stanza: "Ingresso", Note: "=1+1"}); err != nil {
+	salvaPC(t, dir, &asset.Asset{NomeComputer: "PC-2"}, nil)
+	if err := ImpostaNomi(dir, map[string]Nomi{idProva: Nomi{Nome: "Reception 1", Stanza: "Ingresso", Note: "=1+1"}}); err != nil {
 		t.Fatal(err)
 	}
 	path, err := Excel(dir)
@@ -412,7 +412,7 @@ func TestExcel(t *testing.T) {
 
 	// Il secondo Excel tiene il primo come copia precedente.
 	primo, _ := os.ReadFile(path)
-	if err := ImpostaNomi(dir, idProva, Nomi{Nome: "Accettazione"}); err != nil {
+	if err := ImpostaNomi(dir, map[string]Nomi{idProva: Nomi{Nome: "Accettazione"}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Excel(dir); err != nil {
