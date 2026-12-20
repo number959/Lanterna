@@ -32,6 +32,8 @@ export interface Istantanea {
   errore: string;
   /** Modifiche della tabella non ancora salvate, per PC. */
   modifiche: Record<string, Partial<Pick<NomiInv, CampoTabella>>>;
+  /** Perché l'ultimo «Salva le modifiche» non è riuscito: vale finché le modifiche restano quelle. */
+  erroreNomi: string;
   /** Scansioni salvate: si rilegge quando cambia stato.rete.firma. */
   rete: ReteInventario | null;
   erroreRete: string;
@@ -52,7 +54,7 @@ export function righeCambiate(pc: RigaInv[], modifiche: Istantanea['modifiche'])
 export type Inventario = ReturnType<typeof inventario>;
 
 export function inventario() {
-  let snap: Istantanea = { stato: null, errore: '', modifiche: {}, rete: null, erroreRete: '' };
+  let snap: Istantanea = { stato: null, errore: '', modifiche: {}, erroreNomi: '', rete: null, erroreRete: '' };
   const ascolti = new Set<() => void>();
   // Vale solo la risposta all'ultima richiesta dello stato: una lettura
   // partita prima di un'azione non riporta indietro il suo risultato.
@@ -89,7 +91,7 @@ export function inventario() {
     const prima = snap.stato?.scelta?.id;
     const id = stato.scelta?.id;
     // La rete e le modifiche della tabella di un'altra struttura non si mostrano neanche per un momento.
-    metti(id === prima ? { stato, errore: '' } : { stato, errore: '', rete: null, erroreRete: '', modifiche: {} });
+    metti(id === prima ? { stato, errore: '' } : { stato, errore: '', rete: null, erroreRete: '', modifiche: {}, erroreNomi: '' });
     if (!id) {
       chiaveRete = '';
       ultimaRete++;
@@ -136,7 +138,7 @@ export function inventario() {
   }
 
   function modifica(id: string, campo: CampoTabella, valore: string) {
-    metti({ modifiche: { ...snap.modifiche, [id]: { ...snap.modifiche[id], [campo]: valore } } });
+    metti({ modifiche: { ...snap.modifiche, [id]: { ...snap.modifiche[id], [campo]: valore } }, erroreNomi: '' });
   }
 
   async function salvaModifiche() {
@@ -145,8 +147,14 @@ export function inventario() {
     if (righe.length) {
       agisci();
       const n = ++ultima;
-      const stato = await salvaNomi(righe);
-      nuovo(n, stato);
+      metti({ erroreNomi: '' });
+      try {
+        nuovo(n, await salvaNomi(righe));
+      } catch (e) {
+        // Con un'altra struttura scelta intanto, le modifiche inviate non ci sono più e l'errore non vale.
+        if (snap.modifiche === inviate) metti({ erroreNomi: readError(e) });
+        throw e;
+      }
     }
     // Le modifiche fatte mentre si salvava restano.
     const resto = { ...snap.modifiche };
@@ -180,7 +188,7 @@ export function inventario() {
     scegli,
     salva,
     modifica,
-    annullaModifiche: () => metti({ modifiche: {} }),
+    annullaModifiche: () => metti({ modifiche: {}, erroreNomi: '' }),
     salvaModifiche,
     excel,
     salvaScansione,
@@ -315,9 +323,10 @@ export function testoAnteprima(a: AnteprimaRete): string {
   return frasi.join(' ');
 }
 
-/** «43 dispositivi da 2 scansioni; l'ultima il 17/12 alle 10:15 da PC-01». */
-export function testoConteggi(dispositivi: number, scansioni: number, ultima: StatoInventario['rete']['ultima']): string {
-  const base = `${conta(dispositivi, 'dispositivo', 'dispositivi')} da ${conta(scansioni, 'scansione', 'scansioni')}`;
+/** «43 dispositivi da 2 scansioni; l'ultima il 17/12 alle 10:15 da PC-01»; senza il numero dei dispositivi (null), solo le scansioni. */
+export function testoConteggi(dispositivi: number | null, scansioni: number, ultima: StatoInventario['rete']['ultima']): string {
+  const sc = conta(scansioni, 'scansione', 'scansioni');
+  const base = dispositivi === null ? sc : `${conta(dispositivi, 'dispositivo', 'dispositivi')} da ${sc}`;
   if (!ultima) return base;
   const quando = `il ${giornoOra(ultima.salvato)}${ultima.nomeComputer ? ` da ${ultima.nomeComputer}` : ''}`;
   return scansioni === 1 ? `${base}, ${quando}` : `${base}; l'ultima ${quando}`;
@@ -353,7 +362,7 @@ const ascoltaScansione = (f: () => void) => {
 };
 const leggiScansione = () => scansione;
 
-async function scansiona(struttura: string) {
+export async function scansiona(struttura: string) {
   if (scansione.fase) return;
   pubblica({ fase: { phase: 'ping', done: 0, total: 0 }, errore: '', attesa: null });
   try {
@@ -496,7 +505,8 @@ function Struttura({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; st
   const [cambia, setCambia] = useState(false);
   const [aggiorno, setAggiorno] = useState(false);
   const [salvo, setSalvo] = useState(false);
-  const [errNomi, setErrNomi] = useState('');
+  // Fino al riepilogo la struttura non si cambia: l'agente lo calcolerebbe su quella scelta in quel momento.
+  const scansioneInCorso = !!useSyncExternalStore(ascoltaScansione, leggiScansione, leggiScansione).fase;
   const excel = statoExcel(stato.excel);
   const cambiate = righeCambiate(stato.pc, snap.modifiche).length;
   const aggiorna = async () => {
@@ -511,12 +521,11 @@ function Struttura({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; st
   };
   const salvaNomiTabella = async () => {
     setSalvo(true);
-    setErrNomi('');
     try {
       await inv.salvaModifiche();
       toast('Modifiche salvate', 'ok');
-    } catch (e) {
-      setErrNomi(readError(e));
+    } catch {
+      // il motivo è in snap.erroreNomi, sotto la tabella
     } finally {
       setSalvo(false);
     }
@@ -530,7 +539,7 @@ function Struttura({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; st
         <p className="muted">Polaris salva un PC solo quando confermi con «OK, salva»: a fine analisi, o con «Salva questo PC…» in fondo alla pagina.</p>
         {(stato.errore || snap.errore) && <Avviso testo={stato.errore || snap.errore} />}
         <div className="invt-azioni">
-          <button className="btn" onClick={() => setCambia(true)}>
+          <button className="btn" onClick={() => setCambia(true)} disabled={scansioneInCorso}>
             <Repeat size={16} aria-hidden /> Cambia struttura
           </button>
           <button className="btn primary" onClick={aggiorna} disabled={aggiorno || stato.excel.stato === 'in corso'}>
@@ -598,7 +607,7 @@ function Struttura({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; st
             </button>
           </div>
         )}
-        {errNomi && <Avviso testo={errNomi} />}
+        {snap.erroreNomi && <Avviso testo={snap.erroreNomi} />}
       </Section>
       <Rete inv={inv} snap={snap} stato={stato} />
       {cambia && <DialogoScelta inv={inv} conNessuno onChiudi={() => setCambia(false)} />}
@@ -614,6 +623,8 @@ function Rete({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; stato: 
   // Il riepilogo di un'altra struttura non vale qui: il server ne ha già tolto la copia.
   const attesa = sc.attesa?.struttura === struttura ? sc.attesa : null;
   const { scansioni, ultima } = stato.rete;
+  // Il numero dei dispositivi vale solo per la mappa di queste scansioni: mentre si legge, o se non si legge, non si dà.
+  const dispositivi = snap.rete && snap.rete.firma === stato.rete.firma ? snap.rete.dispositivi : null;
   const fase = sc.fase;
   const pct = fase && fase.total ? Math.min(1, fase.done / fase.total) : 0;
   const ok = async () => {
@@ -630,7 +641,7 @@ function Rete({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; stato: 
   return (
     <Section title="Rete">
       <m.section variants={rise} className="card">
-        {scansioni > 0 && <p className="muted invt-conteggi">{testoConteggi(snap.rete?.dispositivi ?? 0, scansioni, ultima)}</p>}
+        {scansioni > 0 && <p className="muted invt-conteggi">{testoConteggi(dispositivi, scansioni, ultima)}</p>}
         <div className="infra-start">
           <label className="consent">
             <input type="checkbox" checked={autorizzato} onChange={(e) => setAutorizzato(e.target.checked)} disabled={!!fase} />

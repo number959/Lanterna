@@ -175,6 +175,17 @@ describe('due test di velocità: del PC e di Internet', () => {
   });
 });
 
+describe('inventario tecnico nelle domande frequenti', () => {
+  it('le scritture dell\'inventario partono solo da un comando del tecnico, anche dal dialogo d\'avvio e dalla barra', () => {
+    const faq = guideById('domande-frequenti')!.blocks;
+    const i = faq.findIndex((b) => b.t === 'h' && b.text === 'Polaris modifica qualcosa sul PC o sulla rete?');
+    const risposta = faq[i + 1];
+    const testoFaqInv = risposta.t === 'p' ? risposta.text : '';
+    for (const w of ['solo con un tuo comando', '«OK, salva»', '«Nuova struttura»', '«Aggiorna Excel»']) expect(testoFaqInv, w).toContain(w);
+    expect(testoFaqInv).not.toContain('pulsante della pagina Inventario tecnico');
+  });
+});
+
 describe('disegni nelle guide', () => {
   const diagramBlocks = GUIDES.flatMap((g) => g.blocks.flatMap((b) => (b.t === 'diagram' ? [{ g: g.id, id: b.id, caption: b.caption }] : [])));
 

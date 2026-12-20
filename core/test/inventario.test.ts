@@ -371,6 +371,66 @@ describe("stato dell'inventario", () => {
     expect(inv.leggi().modifiche).toEqual({});
   });
 
+  it("l'errore di «Salva le modifiche» vale finché restano quelle modifiche", async () => {
+    const a = agenteFinto(stato());
+    const inv = inventario();
+    await inv.ricarica();
+    const rifiutoNomi = async () => {
+      a.risposte['PUT api/inventario/nomi'] = { status: 400, body: { error: 'Scrivi il nome della postazione' } };
+      inv.modifica('pc1', 'nome', '');
+      await expect(inv.salvaModifiche()).rejects.toThrow('Scrivi il nome della postazione');
+      expect(inv.leggi().erroreNomi).toBe('Scrivi il nome della postazione');
+    };
+    await rifiutoNomi();
+    inv.annullaModifiche();
+    expect(inv.leggi().erroreNomi).toBe('');
+    await rifiutoNomi();
+    inv.modifica('pc1', 'nome', 'Reception 1'); // il tecnico corregge
+    expect(inv.leggi().erroreNomi).toBe('');
+    await rifiutoNomi();
+    delete a.risposte['PUT api/inventario/nomi'];
+    inv.modifica('pc1', 'nome', 'Reception 1');
+    await inv.salvaModifiche();
+    expect(inv.leggi().erroreNomi).toBe('');
+    await rifiutoNomi();
+    a.stato = stato({ scelta: { ...clinica, id: 'Studio Bianchi', nome: 'Studio Bianchi' } });
+    await inv.ricarica(); // un'altra struttura
+    expect(inv.leggi().erroreNomi).toBe('');
+  });
+
+  it("l'errore di «Salva le modifiche» che arriva dopo un cambio di struttura non passa alla struttura nuova", async () => {
+    const a = agenteFinto(stato());
+    const inv = inventario();
+    await inv.ricarica();
+    a.risposte['PUT api/inventario/nomi'] = { status: 400, body: { error: 'Scrivi il nome della postazione' } };
+    a.trattieni = true;
+    const nomiInViaggio = async () => {
+      inv.modifica('pc1', 'nome', '');
+      const p = inv.salvaModifiche();
+      await giro();
+      return { p, put: a.chiamate.at(-1)! };
+    };
+    const statoLetto = async () => {
+      const l = inv.ricarica();
+      await giro();
+      a.chiamate.at(-1)!.consegna();
+      await l;
+    };
+    // Una lettura dello stato della stessa struttura, mentre si salva, non toglie l'errore.
+    let { p, put } = await nomiInViaggio();
+    await statoLetto();
+    put.consegna();
+    await expect(p).rejects.toThrow('Scrivi il nome della postazione');
+    expect(inv.leggi().erroreNomi).toBe('Scrivi il nome della postazione');
+    // Un'altra struttura scelta mentre si salvava: l'errore resta di quella di prima.
+    ({ p, put } = await nomiInViaggio());
+    a.stato = stato({ scelta: { ...clinica, id: 'Studio Bianchi', nome: 'Studio Bianchi' } });
+    await statoLetto();
+    put.consegna();
+    await expect(p).rejects.toThrow('Scrivi il nome della postazione');
+    expect(inv.leggi().erroreNomi).toBe('');
+  });
+
   it("salva: l'OK manda la richiesta, restituisce l'esito e rilegge lo stato", async () => {
     const a = agenteFinto(stato());
     a.risposte['POST api/inventario/salva'] = { status: 200, body: { id: 'pc3', nome: 'Reception 1', salvato: '2026-12-17T09:06:00Z', avviso: '' } };
@@ -459,6 +519,92 @@ describe('pagina', () => {
     expect(html).toContain("43 dispositivi da 2 scansioni; l'ultima il 17/12 alle 10:15 da PC-01");
     expect(html).toContain('sì, 192.168.1.23 (MAC)');
   });
+
+  const rendiPaginaInv = (inv: Inventario) => renderToStaticMarkup(createElement(InventarioView, { inv, agente: true })).replace(/&#x27;/g, "'");
+  const rigaConteggi = (html: string) => html.match(/<p class="muted invt-conteggi">(.*?)<\/p>/)?.[1] ?? '';
+  const ultimaD3 = { salvato: '2026-12-17T10:15:00', nomeComputer: 'PC-01' };
+
+  it('sezione Rete: finché la mappa delle scansioni contate non è letta, i conteggi non dicono quanti dispositivi', async () => {
+    const a = agenteFinto(stato({ rete: { scansioni: 2, ultima: ultimaD3, firma: 'f1' } }));
+    const inv = inventario();
+    a.trattieni = true;
+    const p = inv.ricarica();
+    a.chiamate[0].consegna(); // lo stato sì, la mappa non ancora
+    await p;
+    expect(a.chiamate.map((c) => c.url)).toEqual(['api/inventario', 'api/inventario/rete']);
+    expect(rigaConteggi(rendiPaginaInv(inv))).toBe("2 scansioni; l'ultima il 17/12 alle 10:15 da PC-01");
+    a.chiamate[1].consegna();
+    await giro();
+    expect(rigaConteggi(rendiPaginaInv(inv))).toBe("3 dispositivi da 2 scansioni; l'ultima il 17/12 alle 10:15 da PC-01");
+    // Una scansione in più: il numero della mappa di prima non vale per tre scansioni.
+    a.stato = stato({ rete: { scansioni: 3, ultima: ultimaD3, firma: 'f2' } });
+    const q = inv.ricarica();
+    a.chiamate[2].consegna();
+    await q;
+    expect(rigaConteggi(rendiPaginaInv(inv))).toBe("3 scansioni; l'ultima il 17/12 alle 10:15 da PC-01");
+    a.chiamate[3].consegna();
+    await giro();
+    expect(rigaConteggi(rendiPaginaInv(inv))).toBe("3 dispositivi da 3 scansioni; l'ultima il 17/12 alle 10:15 da PC-01");
+  });
+
+  it('sezione Rete: con la mappa non letta i conteggi dicono solo le scansioni, sopra il motivo', async () => {
+    const html = await pagina(stato({ rete: { scansioni: 2, ultima: ultimaD3, firma: 'f1' } }), (a) => {
+      a.risposte['GET api/inventario/rete'] = { status: 422, body: { error: 'il file Rete\\X.json non si legge' } };
+    });
+    expect(rigaConteggi(html)).toBe("2 scansioni; l'ultima il 17/12 alle 10:15 da PC-01");
+    expect(html).toContain('Mappa non letta: il file Rete\\X.json non si legge');
+  });
+
+  it("l'avviso di «Salva le modifiche» si vede sotto la tabella e sparisce con «Annulla le modifiche»", async () => {
+    const a = agenteFinto(stato());
+    const inv = inventario();
+    await inv.ricarica();
+    await giro();
+    a.risposte['PUT api/inventario/nomi'] = { status: 400, body: { error: 'Scrivi il nome della postazione' } };
+    inv.modifica('pc1', 'nome', '');
+    await expect(inv.salvaModifiche()).rejects.toThrow();
+    expect(rendiPaginaInv(inv)).toContain('role="alert"><svg');
+    expect(rendiPaginaInv(inv)).toContain('<span>Scrivi il nome della postazione</span>');
+    inv.annullaModifiche();
+    expect(rendiPaginaInv(inv)).not.toContain('Scrivi il nome della postazione');
+  });
+
+  it('«Cambia struttura» resta spento dall\'avvio della scansione della rete fino al riepilogo', async () => {
+    // Lo stato della scansione è del modulo: una copia nuova del modulo non lo lascia agli altri test.
+    vi.resetModules();
+    const modD2 = await import('../src/ui/inventario');
+    vi.useFakeTimers();
+    const a = agenteFinto(stato());
+    a.risposte['POST api/inventory'] = { status: 200, body: { started: true } };
+    a.risposte['GET api/inventory'] = { status: 200, body: { running: true, phase: 'ping', done: 100, total: 254 } };
+    const inv = modD2.inventario();
+    await inv.ricarica();
+    await giro();
+    const paginaD2 = () => renderToStaticMarkup(createElement(modD2.InventarioView, { inv, agente: true })).replace(/&#x27;/g, "'");
+    expect(bottone(paginaD2(), 'Cambia struttura')).not.toContain('disabled');
+    const fatta = modD2.scansiona('Clinica Rossi');
+    expect(bottone(paginaD2(), 'Cambia struttura')).toContain('disabled=""');
+    await vi.advanceTimersByTimeAsync(600);
+    expect(paginaD2()).toContain('Avanzamento della scansione');
+    expect(bottone(paginaD2(), 'Cambia struttura')).toContain('disabled=""');
+    // Fine della scansione: il riepilogo si chiede con la struttura di partenza, e anche intanto non si cambia.
+    a.risposte['GET api/inventory'] = {
+      status: 200,
+      body: { running: false, done: 254, total: 254, result: { subnet: '192.168.1.0/24', startedAt: '2026-12-20T10:00:00Z', scanned: 254, durationMs: 9000, hosts: [] } },
+    };
+    a.risposte['POST api/inventario/rete/anteprima'] = { status: 200, body: { dispositivi: 3, gia: 0, nuovi: 3, abbinati: 0, pcNonSalvati: [], pcNonVisti: [] } };
+    a.trattieni = true;
+    await vi.advanceTimersByTimeAsync(600);
+    a.chiamate.at(-1)!.consegna();
+    for (let i = 0; i < 5 && a.chiamate.at(-1)!.url !== 'api/inventario/rete/anteprima'; i++) await giro();
+    expect(a.chiamate.at(-1)!.url).toBe('api/inventario/rete/anteprima');
+    expect(bottone(paginaD2(), 'Cambia struttura')).toContain('disabled=""');
+    a.chiamate.at(-1)!.consegna();
+    await fatta;
+    const html = paginaD2();
+    expect(bottone(html, 'Cambia struttura')).not.toContain('disabled');
+    expect(html).toContain("3 dispositivi: 0 già nell'inventario, 3 nuovi.");
+  });
 });
 
 describe('testi della rete', () => {
@@ -489,6 +635,9 @@ describe('testi della rete', () => {
     const ultima = { salvato: '2026-12-17T10:15:00', nomeComputer: 'PC-01' };
     expect(testoConteggi(43, 2, ultima)).toBe("43 dispositivi da 2 scansioni; l'ultima il 17/12 alle 10:15 da PC-01");
     expect(testoConteggi(1, 1, ultima)).toBe('1 dispositivo da 1 scansione, il 17/12 alle 10:15 da PC-01');
+    // Senza la mappa letta il numero dei dispositivi non si sa: solo le scansioni.
+    expect(testoConteggi(null, 2, ultima)).toBe("2 scansioni; l'ultima il 17/12 alle 10:15 da PC-01");
+    expect(testoConteggi(null, 1, ultima)).toBe('1 scansione, il 17/12 alle 10:15 da PC-01');
   });
 
   it("«Visto in rete» come nell'Excel", () => {
