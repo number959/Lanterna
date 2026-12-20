@@ -9,7 +9,7 @@ import type { AnteprimaRete, EsitoSalva, NomiInv, ReteInventario, RichiestaSalva
 import { SevIcon, TableWrap, useToast } from './components';
 import { readError } from './errors';
 import { TESTO_AUTORIZZAZIONE } from './infra';
-import { ContenutoScelta, DialogoScelta, giornoOra, LIMITI, ora } from './inventario-dialoghi';
+import { ContenutoScelta, DialogoScelta, esitoScrittura, giornoOra, LIMITI, ora } from './inventario-dialoghi';
 import type { SceltaStruttura } from './inventario-dialoghi';
 import { ease, rise, spring } from './motion';
 import { NetMap } from './netmap';
@@ -144,15 +144,19 @@ export function inventario() {
     metti({ modifiche: { ...snap.modifiche, [id]: { ...snap.modifiche[id], [campo]: valore } }, erroreNomi: '' });
   }
 
-  async function salvaModifiche() {
+  /** Restituisce l'avviso del server, o "". */
+  async function salvaModifiche(): Promise<string> {
     const inviate = snap.modifiche;
     const righe = righeCambiate(snap.stato?.pc ?? [], inviate);
+    let avviso = '';
     if (righe.length) {
       agisci();
       const n = ++ultima;
       metti({ erroreNomi: '' });
       try {
-        nuovo(n, await salvaNomi(righe));
+        const st = await salvaNomi(righe);
+        avviso = st.avviso ?? '';
+        nuovo(n, st);
       } catch (e) {
         // Con un'altra struttura scelta intanto, le modifiche inviate non ci sono più e l'errore non vale.
         if (snap.modifiche === inviate) metti({ erroreNomi: readError(e) });
@@ -163,6 +167,7 @@ export function inventario() {
     const resto = { ...snap.modifiche };
     for (const id of Object.keys(inviate)) if (resto[id] === inviate[id]) delete resto[id];
     metti({ modifiche: resto });
+    return avviso;
   }
 
   async function excel() {
@@ -171,11 +176,13 @@ export function inventario() {
     await ricarica();
   }
 
-  /** L'OK sul riepilogo della scansione: il server salva la sua copia e risponde con lo stato. */
-  async function salvaScansione(sottorete: string, inizio: string) {
+  /** L'OK sul riepilogo della scansione: il server salva la sua copia e risponde con lo stato. Restituisce l'avviso, o "". */
+  async function salvaScansione(sottorete: string, inizio: string): Promise<string> {
     agisci();
     const n = ++ultima;
-    nuovo(n, await salvaRete(sottorete, inizio));
+    const st = await salvaRete(sottorete, inizio);
+    nuovo(n, st);
+    return st.avviso ?? '';
   }
 
   return {
@@ -525,8 +532,7 @@ function Struttura({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; st
   const salvaNomiTabella = async () => {
     setSalvo(true);
     try {
-      await inv.salvaModifiche();
-      toast('Modifiche salvate', 'ok');
+      toast(...esitoScrittura('Modifiche salvate', await inv.salvaModifiche()));
     } catch {
       // il motivo è in snap.erroreNomi, sotto la tabella
     } finally {
@@ -634,9 +640,9 @@ function Rete({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; stato: 
     if (!attesa) return;
     pubblica({ salvo: true, errore: '' });
     try {
-      await inv.salvaScansione(attesa.sottorete, attesa.inizio);
+      const avviso = await inv.salvaScansione(attesa.sottorete, attesa.inizio);
       pubblica({ salvo: false, attesa: null });
-      toast("Scansione salvata nell'inventario", 'ok');
+      toast(...esitoScrittura("Scansione salvata nell'inventario", avviso));
     } catch (e) {
       pubblica({ salvo: false, errore: readError(e) });
     }

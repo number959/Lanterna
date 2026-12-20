@@ -734,6 +734,8 @@ export interface StatoInventario {
   corrente: { analisi: string; lettura: LetturaInv; errore: string; nonLetti: string[]; id: string; nome: string; salvato: string };
   excel: { stato: 'nessuno' | 'presente' | 'in corso' | 'aggiornato' | 'aperto' | 'errore'; file: string; quando: string; errore: string };
   rete: { scansioni: number; ultima: { salvato: string; nomeComputer: string } | null; firma: string };
+  /** Solo nella risposta di «Salva le modifiche» e dell'OK della scansione: dati scritti, inventario.json no. */
+  avviso?: string;
 }
 
 /** Controllo di questo PC nella struttura, prima dell'OK. */

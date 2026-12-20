@@ -187,6 +187,24 @@ describe("stato dell'inventario", () => {
     expect(inv.leggi().modifiche).toEqual({ pc2: { stanza: 'Laboratorio' } });
   });
 
+  it("«Salva le modifiche» e l'OK della scansione restituiscono l'avviso del server (F2)", async () => {
+    // Risposta 200 con «avviso»: i dati sono scritti, inventario.json no.
+    const a = agenteFinto(stato());
+    const inv = inventario();
+    await inv.ricarica();
+    await giro();
+    inv.modifica('pc1', 'nome', 'Reception 1');
+    expect(await inv.salvaModifiche()).toBe('');
+    expect(await inv.salvaScansione('192.168.1.0/24', '2026-12-17T10:14:00Z')).toBe('');
+    const avviso = 'Data di aggiornamento della struttura non scritta: accesso negato';
+    a.risposte['PUT api/inventario/nomi'] = { status: 200, body: { ...stato(), avviso } };
+    a.risposte['POST api/inventario/rete/salva'] = { status: 200, body: { ...stato(), avviso } };
+    inv.modifica('pc2', 'nome', 'Laboratorio');
+    expect(await inv.salvaModifiche()).toBe(avviso);
+    expect(inv.leggi().modifiche).toEqual({}); // scritte: non restano in sospeso
+    expect(await inv.salvaScansione('192.168.1.0/24', '2026-12-17T10:20:00Z')).toBe(avviso);
+  });
+
   it('daMostrare: analisi da salvare solo con una struttura, una volta e se il PC non è già salvato', async () => {
     const a = agenteFinto(stato({ scelta: null }));
     const inv = inventario();

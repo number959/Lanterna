@@ -35,6 +35,9 @@ export const ora = (iso: string) => {
 /** «gg/mm alle hh:mm», o "". */
 export const giornoOra = (iso: string) => (data(iso) ? `${giorno(iso)} alle ${ora(iso)}` : '');
 
+/** Messaggio e tipo dopo una scrittura riuscita: con l'avviso del server (dati scritti, inventario.json no) è di attenzione. */
+export const esitoScrittura = (testo: string, avviso = ''): [string, 'ok' | 'warn'] => (avviso ? [`${testo}. ${avviso}`, 'warn'] : [testo, 'ok']);
+
 export const TITOLO_SCELTA = 'Su quale inventario lavori?';
 export const titoloSalva = (struttura: string) => `Salvo questo PC in «${struttura}»?`;
 
@@ -393,8 +396,7 @@ export function DialogoSalva({ inv, onChiudi }: { inv: Inventario; onChiudi: () 
           try {
             const es = await inv.salva(r);
             onChiudi();
-            const testo = `PC salvato in «${struttura}» come «${es.nome}»`;
-            toast(es.avviso ? `${testo}. ${es.avviso}` : testo, es.avviso ? 'warn' : 'ok');
+            toast(...esitoScrittura(`PC salvato in «${struttura}» come «${es.nome}»`, es.avviso));
           } catch (e) {
             setGiro((g) => g + 1); // per esempio un 409: i dati sono cambiati, il controllo si rilegge
             throw e;

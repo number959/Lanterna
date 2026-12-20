@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ControlloInv, RigaInv, StatoInventario, StrutturaInv } from '../src/ui/api';
 import { inventario, InventarioBarra } from '../src/ui/inventario';
 import type { Inventario } from '../src/ui/inventario';
-import { ContenutoSalva, ContenutoScelta, DialogoSalva, DialogoScelta, giornoOra, senzaControllo, TITOLO_SCELTA, titoloSalva } from '../src/ui/inventario-dialoghi';
+import { ContenutoSalva, ContenutoScelta, DialogoSalva, DialogoScelta, esitoScrittura, giornoOra, senzaControllo, TITOLO_SCELTA, titoloSalva } from '../src/ui/inventario-dialoghi';
 
 // Il Modale vero va in un portale, che qui non c'è: questo scrive solo se il clic sullo sfondo chiude.
 vi.mock('../src/ui/modale', async () => {
@@ -222,6 +222,15 @@ describe('salvataggio con l\'OK', () => {
     const html = salva(controllo({ esito: 'altro-seriale', altro: riga({ seriale: '' }) })).replace(/&#x27;/g, "'");
     expect(html).toContain("C'è già un PC con lo stesso nome ma un altro numero di serie: è lo stesso?");
     expect(html).not.toContain('()');
+  });
+
+  it("dopo una scrittura riuscita l'avviso del server dà un messaggio di attenzione, con il suo testo (F2)", () => {
+    // Stesso esito per il PC, «Salva le modifiche» e l'OK della scansione: dati scritti, inventario.json no.
+    const avviso = 'Data di aggiornamento della struttura non scritta: accesso negato';
+    expect(esitoScrittura('Modifiche salvate')).toEqual(['Modifiche salvate', 'ok']);
+    expect(esitoScrittura('Modifiche salvate', '')).toEqual(['Modifiche salvate', 'ok']);
+    expect(esitoScrittura('Modifiche salvate', avviso)).toEqual([`Modifiche salvate. ${avviso}`, 'warn']);
+    expect(esitoScrittura("Scansione salvata nell'inventario", avviso)).toEqual([`Scansione salvata nell'inventario. ${avviso}`, 'warn']);
   });
 });
 
