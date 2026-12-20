@@ -569,6 +569,25 @@ describe('pagina', () => {
     expect(rendiPaginaInv(inv)).not.toContain('Scrivi il nome della postazione');
   });
 
+  it("l'avviso di «Salva le modifiche» sparisce quando la rilettura mostra i nomi già scritti", async () => {
+    const a = agenteFinto(stato());
+    const inv = inventario();
+    await inv.ricarica();
+    await giro();
+    // L'agente scrive nomi.json e poi risponde con un errore (come ImpostaNomi con inventario.json di sola lettura).
+    a.risposte['PUT api/inventario/nomi'] = { status: 500, body: { error: 'il file inventario.json non si scrive: è di sola lettura' } };
+    a.stato.pc[0].stanza = 'Ingresso';
+    inv.modifica('pc1', 'stanza', 'Ingresso');
+    await expect(inv.salvaModifiche()).rejects.toThrow('di sola lettura');
+    expect(rendiPaginaInv(inv)).toContain('<span>il file inventario.json non si scrive: è di sola lettura</span>'); // fino alla rilettura
+    await inv.ricarica();
+    await giro();
+    const html = rendiPaginaInv(inv); // anche uscendo e tornando nella pagina: si rende dallo stesso stato
+    expect(html).toContain('value="Ingresso"');
+    expect(html).not.toContain('Salva le modifiche');
+    expect(html).not.toContain('inventario.json non si scrive');
+  });
+
   it('«Cambia struttura» resta spento dall\'avvio della scansione della rete fino al riepilogo', async () => {
     // Lo stato della scansione è del modulo: una copia nuova del modulo non lo lascia agli altri test.
     vi.resetModules();
