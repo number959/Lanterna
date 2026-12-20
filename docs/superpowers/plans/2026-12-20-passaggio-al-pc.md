@@ -133,13 +133,11 @@ Inizia leggendo i tre file. Poi dimmi in poche righe da quale compito parti e co
 
 ## 6. Penna USB (branch `penna-starnet`)
 
-Le modifiche fatte in cloud alla penna (SalvaDati, launcher e test) non erano ancora su GitHub. Sono nel file
-`penna-starnet-modifiche-2026-12-20.patch`, mandato in chat il 20/12/2026. Finché la penna resta ferma non
-servono. Per rimetterle, dalla cartella `Lanterna`:
+Le modifiche fatte in cloud alla penna (SalvaDati, launcher e test) sono su GitHub dal 20/12/2026, nel branch
+`penna-starnet` (commit `b506384`). Il file `penna-starnet-modifiche-2026-12-20.patch` mandato in chat non serve
+più. Per aprire la penna, dalla cartella `Lanterna`:
 
 ```
 git fetch origin penna-starnet
 git worktree add ../penna-starnet penna-starnet
-cd ../penna-starnet
-git apply --binary <percorso del file>/penna-starnet-modifiche-2026-12-20.patch
 ```
