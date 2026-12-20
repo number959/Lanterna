@@ -85,7 +85,7 @@ func Salva(dir string, r Salvataggio) (Salvato, error) {
 	}
 	// Il motore è lento: lavora prima del blocco.
 	var avvisi []string
-	rias, html, err := riassunto(r.Motore, r.Scan, r.Versione)
+	rias, html, err := riassunto(r.Motore, r.Scan, r.Versione, time.Now().Format(formatoAlle))
 	if err != nil {
 		avvisi = append(avvisi, "Riassunto e documento del PC non creati: "+err.Error())
 	}
@@ -337,12 +337,13 @@ func idLibero(base string, files []file) string {
 	return id
 }
 
-// riassunto chiede al motore riassunto e documento stampabile dell'analisi.
-func riassunto(m Motore, scan json.RawMessage, versione string) (*Riassunto, []byte, error) {
+// riassunto chiede al motore riassunto e documento stampabile dell'analisi;
+// generato è la data del documento.
+func riassunto(m Motore, scan json.RawMessage, versione, generato string) (*Riassunto, []byte, error) {
 	if m == nil {
-		return nil, nil, errors.New("motore di analisi non disponibile")
+		return nil, nil, errSenzaMotore
 	}
-	b, err := m.Riassunto(scan, versione, time.Now().Format("02/01/2006 alle 15:04"))
+	b, err := m.Riassunto(scan, versione, generato)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -1,16 +1,11 @@
 package inventario
 
 import (
-	"archive/zip"
 	"encoding/json"
-	"encoding/xml"
 	"errors"
-	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -214,7 +209,7 @@ func TestNomi(t *testing.T) {
 	if r.Nome != "Reception 1" || r.Stanza != "Piano terra" || r.Note != "  due  spazi  " || r.Utente != "" || r.UtenteRilevato != `CLINICA\anna` {
 		t.Fatalf("riga: %+v", r)
 	}
-	path, err := Excel(dir)
+	path, err := Excel(strutturaDi(t, dir), nil, "t")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +219,7 @@ func TestNomi(t *testing.T) {
 	if err := ImpostaNomi(dir, map[string]Nomi{idProva: Nomi{Nome: "Reception 1", Utente: "Anna Bianchi"}}); err != nil {
 		t.Fatal(err)
 	}
-	if path, err = Excel(dir); err != nil {
+	if path, err = Excel(strutturaDi(t, dir), nil, "t"); err != nil {
 		t.Fatal(err)
 	}
 	if _, fogli := leggiExcel(t, path); cella(fogli["Postazioni"], 1, "Utente") != "Anna Bianchi" {
@@ -238,7 +233,7 @@ func TestScrittureAtomiche(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if _, err := Excel(dir); err != nil {
+		if _, err := Excel(strutturaDi(t, dir), nil, "t"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -250,7 +245,7 @@ func TestScrittureAtomiche(t *testing.T) {
 		return nil
 	})
 	slices.Sort(tutti)
-	attesi := []string{".", "Inventario (precedente).xlsx", "Inventario.xlsx", "PC", "PC/" + idProva + ".json", "inventario.json", "nomi.json"}
+	attesi := []string{".", "Inventario Clinica Rossi.xlsx", "PC", "PC/" + idProva + ".json", "inventario.json", "nomi.json"}
 	if !slices.Equal(tutti, attesi) {
 		t.Fatalf("file: %q, attesi %q", tutti, attesi)
 	}
@@ -288,7 +283,7 @@ func TestFileRovinati(t *testing.T) {
 	if st := Leggi(dir); len(st.PC) != 1 || !strings.Contains(st.Errore, `PC\rotto.json`) {
 		t.Fatalf("file del PC rovinato: %+v", st)
 	}
-	if _, err := Excel(dir); err == nil || !strings.Contains(err.Error(), "rotto.json") {
+	if _, err := Excel(strutturaDi(t, dir), nil, "t"); err == nil || !strings.Contains(err.Error(), "rotto.json") {
 		t.Fatalf("Excel con un file rovinato: %v", err)
 	}
 	if err := os.Remove(filepath.Join(dir, "PC", "rotto.json")); err != nil {
@@ -335,183 +330,4 @@ func TestFileRovinati(t *testing.T) {
 	if err := ImpostaNomi(dir, map[string]Nomi{idProva: Nomi{Nome: "Reception 2"}}); err != nil || nome(Leggi(dir), idProva) != "Reception 2" {
 		t.Fatalf("nomi dopo il BOM: %v", err)
 	}
-}
-
-func TestExcel(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "Inventario")
-	if _, err := Excel(dir); !errors.Is(err, ErrNonAttivo) {
-		t.Fatalf("Excel senza inventario: %v", err)
-	}
-	dir = aperto(t)
-	salvaPC(t, dir, &asset.Asset{NomeComputer: "PC-2"}, nil)
-	if err := ImpostaNomi(dir, map[string]Nomi{idProva: Nomi{Nome: "Reception 1", Stanza: "Ingresso", Note: "=1+1"}}); err != nil {
-		t.Fatal(err)
-	}
-	path, err := Excel(dir)
-	if err != nil || path != filepath.Join(dir, "Inventario.xlsx") {
-		t.Fatalf("%q %v", path, err)
-	}
-	nomi, fogli := leggiExcel(t, path)
-	if !slices.Equal(nomi, []string{"Postazioni", "Seriali", "Programmi", "Stampanti", "Condivisioni"}) {
-		t.Fatalf("fogli: %q", nomi)
-	}
-	for nome, col := range map[string][]string{"Postazioni": colPostazioni, "Seriali": colSeriali, "Programmi": colProgrammi,
-		"Stampanti": colStampanti, "Condivisioni": colCondivisioni} {
-		if !slices.Equal(fogli[nome][0], col) {
-			t.Fatalf("intestazione di %s: %q", nome, fogli[nome][0])
-		}
-	}
-	if len(colPostazioni) != 35 {
-		t.Fatalf("colonne di Postazioni: %d", len(colPostazioni))
-	}
-	post := fogli["Postazioni"]
-	if len(post) != 3 {
-		t.Fatalf("righe di Postazioni: %d", len(post))
-	}
-	for col, want := range map[string]string{
-		"Nome postazione": "Reception 1", "Stanza": "Ingresso", "Utente": `CLINICA\anna`, "Note": "=1+1",
-		"Profili sul PC": `C:\Users\anna, C:\Users\admin`, "Dominio o gruppo di lavoro": "CLINICA (dominio)",
-		"Numero di serie": "SN123", "UUID": "4c4c4544-0042-3510-8051-b4c04f4a3732", "Scheda madre": "Dell Inc. 0K0N3W",
-		"Seriale scheda madre": "MB-77", "RAM (GB)": "16", "Dischi": "Samsung SSD 980 (1000 GB, NVMe)",
-		"Monitor": "DEL U2419H (anno 2021)", "DHCP o statico": "DHCP", "Cavo o Wi-Fi": "Cavo", "Stampanti": "HP LaserJet",
-		"Unità di rete": `Z: \\server\dati`, "Cartelle condivise": `Scansioni (C:\Scansioni)`, "Programmi (numero)": "2",
-		"Accesso remoto": "AnyDesk",
-	} {
-		if got := cella(post, 2, col); got != want {
-			t.Errorf("Postazioni, %s = %q, atteso %q", col, got, want)
-		}
-	}
-	if !regexp.MustCompile(`^\d\d/\d\d/\d{4} \d\d:\d\d$`).MatchString(cella(post, 2, "Inventariato il")) {
-		t.Errorf("Inventariato il: %q", cella(post, 2, "Inventariato il"))
-	}
-	// Righe in ordine di identificativo: PC-2 viene prima di PC-RECEPTION_…
-	if cella(post, 1, "Nome postazione") != "PC-2" || cella(post, 1, "Programmi (numero)") != "" {
-		t.Errorf("PC senza dati: %q", post[1])
-	}
-	ser := fogli["Seriali"]
-	var componenti []string
-	for i := 1; i < len(ser); i++ {
-		componenti = append(componenti, cella(ser, i, "Postazione")+"/"+cella(ser, i, "Componente")+"/"+cella(ser, i, "Numero di serie"))
-	}
-	if want := []string{"PC-2/PC/", "Reception 1/PC/SN123", "Reception 1/Scheda madre/MB-77", "Reception 1/RAM/R1", "Reception 1/RAM/R2",
-		"Reception 1/Disco/D1", "Reception 1/Monitor/M1"}; !slices.Equal(componenti, want) {
-		t.Errorf("Seriali: %q", componenti)
-	}
-	if got := cella(ser, 4, "Dettagli"); got != "DIMM1, 8 GB" {
-		t.Errorf("dettagli della RAM: %q", got)
-	}
-	if prog := fogli["Programmi"]; len(prog) != 3 || cella(prog, 1, "Installato il") != "15/03/2024" || cella(prog, 1, "Bit") != "64" || cella(prog, 2, "Per") != "utente" {
-		t.Errorf("Programmi: %q", prog)
-	}
-	if st := fogli["Stampanti"]; len(st) != 2 || cella(st, 1, "Predefinita") != "sì" || cella(st, 1, "Condivisa") != "no" || cella(st, 1, "IP") != "192.168.1.50" {
-		t.Errorf("Stampanti: %q", st)
-	}
-	if c := fogli["Condivisioni"]; len(c) != 3 || cella(c, 1, "Tipo") != "Cartella condivisa" || cella(c, 2, "Tipo") != "Unità di rete" || cella(c, 2, "Nome o lettera") != "Z:" {
-		t.Errorf("Condivisioni: %q", c)
-	}
-
-	// Il secondo Excel tiene il primo come copia precedente.
-	primo, _ := os.ReadFile(path)
-	if err := ImpostaNomi(dir, map[string]Nomi{idProva: Nomi{Nome: "Accettazione"}}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Excel(dir); err != nil {
-		t.Fatal(err)
-	}
-	if prima, _ := os.ReadFile(filepath.Join(dir, "Inventario (precedente).xlsx")); string(prima) != string(primo) {
-		t.Fatal("la copia precedente non è il primo Excel")
-	}
-	if _, fogli := leggiExcel(t, path); cella(fogli["Postazioni"], 2, "Nome postazione") != "Accettazione" {
-		t.Fatal("Excel non rifatto")
-	}
-
-	// File che non si può sostituire (come quando è aperto in Excel): niente cambia.
-	secondo, _ := os.ReadFile(path)
-	prima := filepath.Join(dir, "Inventario (precedente).xlsx")
-	if err := os.Remove(prima); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(prima, "x"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Excel(dir); !errors.Is(err, ErrExcelAperto) || !strings.Contains(err.Error(), "chiudi Excel e riprova") {
-		t.Fatalf("Excel aperto: %v", err)
-	}
-	if ora, _ := os.ReadFile(path); string(ora) != string(secondo) {
-		t.Fatal("Inventario.xlsx cambiato anche se non si poteva sostituire")
-	}
-	nessunTemp(t, dir)
-}
-
-// leggiExcel rilegge i fogli scritti da xlsx.Write: nomi in ordine e righe
-// di ogni foglio.
-func leggiExcel(t *testing.T, path string) ([]string, map[string][][]string) {
-	t.Helper()
-	z, err := zip.OpenReader(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer z.Close()
-	parti := map[string][]byte{}
-	for _, f := range z.File {
-		r, err := f.Open()
-		if err != nil {
-			t.Fatal(err)
-		}
-		parti[f.Name], err = io.ReadAll(r)
-		r.Close()
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	var wb struct {
-		Sheets []struct {
-			Name string `xml:"name,attr"`
-		} `xml:"sheets>sheet"`
-	}
-	if err := xml.Unmarshal(parti["xl/workbook.xml"], &wb); err != nil {
-		t.Fatal(err)
-	}
-	var nomi []string
-	fogli := map[string][][]string{}
-	for i, s := range wb.Sheets {
-		var sh struct {
-			Rows []struct {
-				Cells []struct {
-					R    string `xml:"r,attr"`
-					Text string `xml:"is>t"`
-				} `xml:"c"`
-			} `xml:"sheetData>row"`
-		}
-		if err := xml.Unmarshal(parti[fmt.Sprintf("xl/worksheets/sheet%d.xml", i+1)], &sh); err != nil {
-			t.Fatal(err)
-		}
-		var righe [][]string
-		for _, r := range sh.Rows {
-			var riga []string
-			for _, c := range r.Cells {
-				j := 0
-				for _, ch := range strings.TrimRight(c.R, "0123456789") {
-					j = j*26 + int(ch-'A'+1)
-				}
-				for len(riga) < j {
-					riga = append(riga, "")
-				}
-				riga[j-1] = c.Text
-			}
-			righe = append(righe, riga)
-		}
-		nomi = append(nomi, s.Name)
-		fogli[s.Name] = righe
-	}
-	return nomi, fogli
-}
-
-// cella dà il valore della colonna col nella riga i (0 è l'intestazione).
-func cella(righe [][]string, i int, col string) string {
-	j := slices.Index(righe[0], col)
-	if j < 0 || i >= len(righe) || j >= len(righe[i]) {
-		return ""
-	}
-	return righe[i][j]
 }

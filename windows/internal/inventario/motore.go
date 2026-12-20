@@ -1,6 +1,12 @@
 package inventario
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"errors"
+)
+
+// errSenzaMotore: il server non ha potuto caricare il motore di analisi.
+var errSenzaMotore = errors.New("motore di analisi non disponibile")
 
 // Motore è la parte del motore TypeScript che serve all'inventario
 // (*engine.Engine). Il server la passa al pacchetto; i test usano un motore

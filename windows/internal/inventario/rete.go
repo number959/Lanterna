@@ -65,6 +65,14 @@ func Rete(dir string, m Motore, nuova *Scansione) (*EsitoRete, error) {
 		return nil, err
 	}
 	in.Nuova = nuova
+	return esitoRete(m, in)
+}
+
+// esitoRete chiede al motore l'esito della rete per l'ingresso in.
+func esitoRete(m Motore, in IngressoRete) (*EsitoRete, error) {
+	if m == nil {
+		return nil, errSenzaMotore
+	}
 	b, err := json.Marshal(in)
 	if err != nil {
 		return nil, err
