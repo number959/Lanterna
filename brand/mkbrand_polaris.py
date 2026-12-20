@@ -9,10 +9,11 @@ import sys
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-B = "/home/claude/brand/polaris/"
-APP_IMG = "/home/claude/app/salvadati/img/"
-GRUB = "/home/claude/build/live/config/bootloaders/grub-pc/"
-FONT_WIDE = "/home/claude/brand/fonts/SairaSDWide-Bold.ttf"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+B = ROOT + "/brand/polaris/"
+APP_IMG = ROOT + "/app/salvadati/img/"
+GRUB = ROOT + "/build/live/config/bootloaders/grub-pc/"
+FONT_WIDE = ROOT + "/brand/fonts/SairaSDWide-Bold.ttf"
 
 c = open("/tmp/polaris_logo_consts.txt").read()
 D = dict(re.findall(r'(\w+)="([^"]*)"', c))
@@ -155,7 +156,7 @@ def step_badge(text, h, fill, ink, out, scale=4):
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     d.polygon([(W / 2.0, 0), (W, H * .25), (W, H * .75), (W / 2.0, H), (0, H * .75), (0, H * .25)], fill=fill)
-    font = ImageFont.truetype("/home/claude/brand/fonts/SairaSD-Bold.ttf", int(H * 0.44))
+    font = ImageFont.truetype(ROOT + "/brand/fonts/SairaSD-Bold.ttf", int(H * 0.44))
     bb = font.getbbox(text)
     tw, th = bb[2] - bb[0], bb[3] - bb[1]
     d.text(((W - tw) / 2.0 - bb[0], (H - th) / 2.0 - bb[1]), text, font=font, fill=ink)

@@ -723,7 +723,9 @@ def umount(vol, lazy_ok=True, keep_map=False):
             unmap_partition(vol)
         return True
     if vol.mnt == LIVE_MEDIUM:
-        run(["mount", "-o", "remount,ro", LIVE_MEDIUM], timeout=30)
+        r = run(["mount", "-o", "remount,ro", LIVE_MEDIUM], timeout=30)
+        if not r.ok and not lazy_ok:
+            return False   # resta scrivibile: chi chiama deve dire di non scollegarla
         vol.mnt = vol.mnt_mode = None
         return True
     r = run(["umount", vol.mnt], timeout=120)
@@ -803,13 +805,26 @@ def unlock_bitlocker(vol, secret=None):
         if os.path.exists(mapper):
             return mapper, None
         r = run(["cryptsetup", "open", "--type", "bitlk", "--readonly", "--key-file=-", vol.path, name],
-                input=secret, secret=secret, timeout=120)
+                input=secret, secret=secret, timeout=120, env=dict(os.environ, LC_ALL="C"))
         if r.ok and os.path.exists(mapper):
             return mapper, None
-        if "No key available" in r.stderr:
-            return None, ("Chiave di ripristino non corretta." if kind == "recovery"
-                          else "Password non corretta.")
-        LOG.info("cryptsetup non gestisce questo volume, provo dislocker")
+        # cryptsetup 2.7: password sbagliata -> codice 2 "No key available...";
+        # chiave di ripristino sbagliata -> codice 1 senza alcun messaggio
+        wrong = "No key available" in r.stderr or (r.returncode == 1 and not r.stderr.strip())
+        if wrong and kind == "recovery":
+            return None, "Chiave di ripristino non corretta."
+        if wrong and secret.isascii():
+            return None, "Password non corretta."
+        if not secret.isascii():
+            # cryptsetup 2.7.5 sbaglia l'impronta delle password non ASCII (bitlk.c: hash su passwordLen*2,
+            # con passwordLen in byte UTF-8). dislocker 0.7.3+git20240607 fa di ogni byte un carattere UTF-16
+            # (asciitoutf16): con i byte Latin-1 l'impronta e' giusta fino a U+00FF (lettere accentate,
+            # sterlina), oltre no (euro)
+            if max(map(ord, secret)) > 0xFF:
+                return None, ("Questa password contiene caratteri che qui non si possono usare (per esempio "
+                              "\u20ac), anche se e' giusta: usa la chiave di ripristino (48 cifre).")
+            secret = secret.encode("latin-1").decode("utf-8", "surrogateescape")   # argv in byte Latin-1
+        LOG.info("cryptsetup non apre il volume, provo dislocker")
     d = os.path.join(BITLK_DIR, vol.kname)
     os.makedirs(d, exist_ok=True)
     f = os.path.join(d, "dislocker-file")
@@ -826,6 +841,9 @@ def unlock_bitlocker(vol, secret=None):
         if not (r.ok and os.path.exists(f)):
             if secret is None:
                 return None, "La partizione e' protetta: serve la chiave di ripristino o la password."
+            if not secret.isascii():
+                return None, ("Sblocco non riuscito con questa password. Se e' giusta, usa la chiave di "
+                              "ripristino (48 cifre): con lettere accentate o simboli qui puo' non funzionare.")
             return None, "Sblocco non riuscito: chiave errata o tipo di cifratura non supportato."
     loop = _loop_for(f)
     if loop:

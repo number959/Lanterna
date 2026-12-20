@@ -1,6 +1,7 @@
 """Percorso dell'utente con STARNET Polaris: dalla vetrina su penna vuota all'avvio, solo con l'interfaccia."""
-import re, sys, time
+import os, re, sys, time
 from playwright.sync_api import sync_playwright
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 port = sys.argv[1]
 url = "http://127.0.0.1:%s/#k=0123456789abcdef0123456789abcdef" % port
 errori, ok, fail = [], 0, 0
@@ -61,7 +62,7 @@ with sync_playwright() as p:
     check("ricerca «polaris»: una tessera col marchio", pg.locator(".tessera").count() == 1 and pg.locator(".tessera .logo-mini").count() == 1)
     ids = pg.evaluate("[...document.querySelectorAll('clipPath')].map(c => c.id)")
     check("id dei tracciati di ritaglio unici", len(ids) == len(set(ids)), ids)
-    pg.screenshot(path="/home/claude/launcher/shots/polaris/p9-percorso-fine.png")
+    pg.screenshot(path=ROOT + "/launcher/shots/polaris/p9-percorso-fine.png")
     b.close()
 check("nessun errore JavaScript", not errori, errori)
 print("\nRISULTATO: %d ok, %d falliti" % (ok, fail))

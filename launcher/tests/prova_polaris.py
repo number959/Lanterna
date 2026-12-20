@@ -5,11 +5,12 @@ GitHub non raggiungibile, errore simulato con ripristino, interruzione a meta' c
 anomali. Uso: prova_polaris.py <cartella dei pacchetti di prova>
 """
 import hashlib, json, os, shutil, subprocess, sys, time
-sys.path.insert(0, "/home/claude/launcher/tests")
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, ROOT + "/launcher/tests")
 from api import call, wait_job
 
 PK = sys.argv[1]
-PEN = "/home/claude/launcher/tp2"
+PEN = ROOT + "/launcher/tp2"
 PORT, GH = 8812, 8899
 SCEN, GLOG = "/tmp/gh-scenario.json", "/tmp/gh-richieste.log"
 APP = os.path.join(PEN, "PortableApps", "STARNETPolaris")
@@ -33,14 +34,14 @@ def scenario(**kw):
 
 
 def server(*extra):
-    out = subprocess.run(["bash", "/home/claude/launcher/tests/avvia_server.sh", PEN, str(PORT),
+    out = subprocess.run(["bash", ROOT + "/launcher/tests/avvia_server.sh", PEN, str(PORT),
                           "--prova-github", "http://127.0.0.1:%d" % GH] + list(extra), capture_output=True, text=True).stdout
     assert out.startswith("URL"), out
     time.sleep(0.3)
 
 
 def stop():
-    subprocess.run(["pkill", "-f", "STARNET.exe --radice %s " % PEN])
+    subprocess.run(["pkill", "-f", "^mono .*STARNET.exe --radice %s " % PEN])   # solo il server: non la shell che chiama
     time.sleep(0.6)
 
 
@@ -91,7 +92,7 @@ def tmp_vuota():
 
 
 # ---------------------------------------------------------------------------------------------- preparazione
-subprocess.run(["python3", "-I", "/home/claude/launcher/tests/prepara_penna.py", PEN], check=True, capture_output=True)
+subprocess.run(["python3", "-I", ROOT + "/launcher/tests/prepara_penna.py", PEN], check=True, capture_output=True)
 # solo Polaris nel catalogo della penna di prova: i controlli non passano dalle 30 pagine di PortableApps.com
 _cat = os.path.join(PEN, "STARNET", "catalogo.json")
 _c = json.load(open(_cat, encoding="utf-8"))
@@ -99,7 +100,7 @@ _c["programmi"] = [p for p in _c["programmi"] if p["id"] == ID]
 json.dump(_c, open(_cat, "w", encoding="utf-8"), ensure_ascii=False)
 open(GLOG, "w").close()
 scenario()
-gh = subprocess.Popen(["python3", "-I", "/home/claude/launcher/tests/finto_github.py", str(GH), SCEN, GLOG])
+gh = subprocess.Popen(["python3", "-I", ROOT + "/launcher/tests/finto_github.py", str(GH), SCEN, GLOG])
 time.sleep(0.8)
 try:
     server()
@@ -152,7 +153,8 @@ try:
     check("4b penna invariata", foto(APP) == prima)
     scenario(versione="0.14.0", zip=PK + "/polaris-0.14.0.zip", sha="sbagliato", digest="manca")
     v, j = installa()
-    check("4c pacchetto diverso dall'impronta pubblicata: bloccato", v["stato"] == "errore" and "impronta SHA-256 pubblicata" in v["msg"], v)
+    check("4c pacchetto diverso dall'impronta pubblicata: bloccato, il messaggio dice file e server", v["stato"] == "errore" and
+          "Il file STARNET-Polaris-0.14.0-windows-amd64.zip scaricato da 127.0.0.1 non corrisponde all'impronta SHA-256" in v["msg"], v)
     check("4d penna invariata", foto(APP) == prima and tmp_vuota())
     scenario(versione="0.14.0", zip=PK + "/polaris-0.14.0.zip", sha="altro-nome")
     v, j = installa()

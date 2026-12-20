@@ -1,8 +1,9 @@
 """Compone il pacchetto da copiare sulla penna e lo comprime in STARNET-Launcher.zip."""
 import hashlib, os, shutil, zipfile, time
-B = "/home/claude/launcher"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+B = ROOT + "/launcher"
 PKG = B + "/pkg"
-OUT = "/home/claude/consegna/STARNET-Launcher.zip"
+OUT = ROOT + "/consegna/STARNET-Launcher.zip"
 shutil.copy(B + "/build/STARNET.exe", PKG + "/STARNET.exe")
 # LEGGIMI: UTF-8 con BOM e a capo Windows, per il Blocco note
 t = open(PKG + "/LEGGIMI.txt", encoding="utf-8-sig").read().replace("\r\n", "\n")

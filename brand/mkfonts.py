@@ -1,10 +1,12 @@
 """Istanze statiche dei caratteri di STARNET Polaris (Saira, Inter; SIL OFL 1.1) per SalvaDati."""
+import os
 import sys
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 
-SRC = "/home/claude/brand/fonts-src/"
-OUT = "/home/claude/brand/fonts/"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = ROOT + "/brand/fonts-src/"
+OUT = ROOT + "/brand/fonts/"
 
 def make(src, axes, family, style, fname, weight_class):
     f = TTFont(SRC + src)

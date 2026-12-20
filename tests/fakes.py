@@ -2,7 +2,8 @@
 import os
 import sys
 
-APP = os.environ.get("SD_APP", "/home/claude/app/salvadati")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+APP = os.environ.get("SD_APP", os.path.join(ROOT, "app", "salvadati"))
 if APP not in sys.path:
     sys.path.insert(0, APP)
 
@@ -71,6 +72,7 @@ class DemoModel(sd_model.Model):
         self.unlock_calls = []
         self.prepared = []
         self.released = []
+        self.release_results = []   # esiti da restituire prima di True (False = disco ancora in uso)
 
     def _refresh(self):
         snap = sd_model.Snapshot()
@@ -156,7 +158,7 @@ class DemoModel(sd_model.Model):
 
     def release_destination(self, vol):
         self.released.append(vol.kname)
-        return True
+        return self.release_results.pop(0) if self.release_results else True
 
     def release_all(self):
         pass

@@ -11,6 +11,7 @@ import tkinter as tk
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import fakes  # noqa: E402  (aggiunge l'app al percorso)
 import sd_copy  # noqa: E402
@@ -18,7 +19,7 @@ import sd_gui  # noqa: E402
 import sd_util  # noqa: E402
 
 sd_util.setup_logging(os.path.join(tempfile.gettempdir(), "sd-guitest.log"))
-MINIMAL_HIVE = os.environ.get("SD_HIVE", "/home/claude/testdata/minimal.hive")
+MINIMAL_HIVE = os.environ.get("SD_HIVE", os.path.join(ROOT, "testdata", "minimal.hive"))
 _FAKE = None
 
 
@@ -246,6 +247,20 @@ class TestGuiCopia(GuiCase):
         self.assertEqual(self.model.released, ["sdb1"])
         self.assertIn("Ora puoi scollegare", a.eject_msg.cget("text"))
 
+    def test_sgancio_con_disco_ancora_in_uso(self):
+        a = self.app
+        a.select_dest(next(c.vol for c in a.dcards if c.vol.kname == "sdb1"))
+        a.start_copy()
+        self.assertIn("Copia completata", self.finished_text())
+        self.model.release_results = [False]
+        a.eject()
+        self.assertIn("ancora in uso", a.eject_msg.cget("text"))
+        self.assertNotIn("disabled", a.btn_eject.state())
+        a.eject()
+        self.assertIn("Ora puoi scollegare", a.eject_msg.cget("text"))
+        self.assertIn("disabled", a.btn_eject.state())
+        self.assertEqual(self.model.released, ["sdb1", "sdb1"])
+
     def test_ripresa_proposta_e_usata(self):
         a = self.app
         a.start_copy()
@@ -387,6 +402,17 @@ class TestGuiBitLocker(GuiCase):
         d.do()
         self.wait(lambda: "non corretta" in str(d.err.cget("text")), 10)
         self.assertEqual(len(self.model.unlock_calls), 1)
+        d.close()
+
+    def test_finestra_sblocco_messaggio_lungo(self):
+        a = self.app
+        d = sd_gui.UnlockDialog(a, list(a.row_locked.values())[0])
+        d.win.update()
+        h = d.win.winfo_height()
+        d.done(None, "Password non corretta. " * 8)
+        d.win.update()
+        self.assertGreater(d.win.winfo_height(), h)
+        self.assertGreaterEqual(d.win.winfo_height(), d.win.winfo_reqheight())
         d.close()
 
 

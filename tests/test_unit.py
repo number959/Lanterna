@@ -15,7 +15,8 @@ import uuid
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-APP = os.environ.get("SD_APP", "/home/claude/app/salvadati")
+ROOT = os.path.dirname(HERE)
+APP = os.environ.get("SD_APP", os.path.join(ROOT, "app", "salvadati"))
 sys.path.insert(0, APP)
 sys.path.insert(0, HERE)
 
@@ -29,8 +30,8 @@ from sd_copy import MANIFEST, REPORT, CopyJob, backup_folder_name, find_previous
 from sd_tree import CopyItem, Part, scan_item, walk_part  # noqa: E402
 
 sd_util.setup_logging(os.path.join(tempfile.gettempdir(), "sd-unittest.log"))
-MINIMAL_HIVE = os.environ.get("SD_HIVE", "/home/claude/testdata/minimal.hive")
-BITLK = os.environ.get("SD_BITLK", "/home/claude/testdata/bitlk/bitlk-images")
+MINIMAL_HIVE = os.environ.get("SD_HIVE", os.path.join(ROOT, "testdata", "minimal.hive"))
+BITLK = os.environ.get("SD_BITLK", os.path.join(ROOT, "testdata", "bitlk", "bitlk-images"))
 GUID = "4b2c1d5e-8f3a-4c2b-9d1e-123456789abc"
 _FAKE = None
 
@@ -214,6 +215,155 @@ class TestBitLockerKey(unittest.TestCase):
         info2 = sd_disks.bitlocker_info(v2)
         self.assertFalse(info2["clear_key"])
         self.assertTrue(any("recovery" in p for p in info2["protections"]))
+
+
+class TestSbloccoBitLocker(unittest.TestCase):
+    """unlock_bitlocker con le risposte di cryptsetup 2.7.5 viste nella VM, con il sistema live in italiano."""
+    RP_SBAGLIATA = "404558-436711-420860-678557-638220-018909-039941-695321"
+
+    def unlock(self, secret, rc, msg_it, msg_c):
+        calls = []
+        self.cmds = []
+
+        def fake_run(cmd, **kw):
+            calls.append(cmd[0])
+            self.cmds.append(cmd)
+            if cmd[0] != "cryptsetup":
+                return sd_util.Result(1 if cmd[0] == "dislocker" else 0, "", "")
+            env = kw.get("env") or os.environ   # i messaggi di cryptsetup seguono la lingua dell'ambiente
+            lang = env.get("LC_ALL") or env.get("LC_MESSAGES") or env.get("LANG") or ""
+            return sd_util.Result(rc, "", msg_it if lang.startswith("it") else msg_c)
+        tmp = tempfile.mkdtemp()
+        try:
+            with mock.patch.dict(os.environ, {"LANG": "it_IT.UTF-8", "LANGUAGE": "it_IT:it"}), \
+                    mock.patch.object(sd_disks, "run", side_effect=fake_run), \
+                    mock.patch.object(sd_disks, "BITLK_DIR", tmp):
+                os.environ.pop("LC_ALL", None)
+                os.environ.pop("LC_MESSAGES", None)
+                res = sd_disks.unlock_bitlocker(mock.Mock(kname="sdz9", path="/dev/sdz9"), secret)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        return res, calls
+
+    def test_chiave_di_ripristino_sbagliata(self):
+        # chiave di formato valido ma sbagliata: codice 1 e nessun messaggio, in ogni lingua
+        res, calls = self.unlock(self.RP_SBAGLIATA, 1, "", "")
+        self.assertEqual(res, (None, "Chiave di ripristino non corretta."))
+        self.assertNotIn("dislocker", calls)
+
+    def test_password_sbagliata_con_sistema_in_italiano(self):
+        res, calls = self.unlock("sbagliata", 2, "Nessuna chiave disponibile con questa passphrase.",
+                                 "No key available with this passphrase.")
+        self.assertEqual(res, (None, "Password non corretta."))
+        self.assertNotIn("dislocker", calls)
+
+    def test_volume_non_gestito_da_cryptsetup_prova_dislocker(self):
+        res, calls = self.unlock(self.RP_SBAGLIATA, 1,
+                                 "Il dispositivo /dev/sdz9 non è un dispositivo BITLK valido.",
+                                 "Device /dev/sdz9 is not a valid BITLK device.")
+        self.assertIn("dislocker", calls)
+        self.assertEqual(res, (None, "Sblocco non riuscito: chiave errata o tipo di cifratura non supportato."))
+
+    def test_password_latin1_a_dislocker_in_latin1(self):
+        # cryptsetup 2.7.5 rifiuta anche la password giusta (impronta sbagliata): si prova dislocker
+        # passandogli i byte Latin-1, l'unica forma con cui calcola l'impronta giusta
+        res, calls = self.unlock("anaconda\u00a3", 2, "Nessuna chiave disponibile con questa passphrase.",
+                                 "No key available with this passphrase.")
+        dis = next(c for c in self.cmds if c[0] == "dislocker")
+        self.assertIn(b"-uanaconda\xa3", [os.fsencode(a) for a in dis])
+        self.assertIsNone(res[0])
+        self.assertTrue(res[1].startswith("Sblocco non riuscito con questa password."))
+        self.assertIn("chiave di ripristino", res[1])
+
+    def test_password_oltre_latin1(self):
+        # l'euro non entra in un byte: ne' cryptsetup 2.7.5 ne' dislocker 0.7.3 possono aprire
+        res, calls = self.unlock("anaconda\u20ac", 2, "Nessuna chiave disponibile con questa passphrase.",
+                                 "No key available with this passphrase.")
+        self.assertIsNone(res[0])
+        self.assertIn("anche se e' giusta", res[1])
+        self.assertIn("chiave di ripristino", res[1])
+        self.assertNotIn("dislocker", calls)
+
+    def test_password_latin1_aperta_da_dislocker(self):
+        tmp = tempfile.mkdtemp()
+        cmds = []
+
+        def fake_run(cmd, **kw):
+            cmds.append(cmd)
+            if cmd[0] == "cryptsetup":
+                return sd_util.Result(2, "", "No key available with this passphrase.")
+            if cmd[0] == "dislocker":
+                open(os.path.join(cmd[-1], "dislocker-file"), "w").close()
+                return sd_util.Result(0, "", "")
+            if cmd[:2] == ["losetup", "--find"]:
+                return sd_util.Result(0, "/dev/loop7\n", "")
+            return sd_util.Result(0, "", "")
+        try:
+            with mock.patch.object(sd_disks, "run", side_effect=fake_run), \
+                    mock.patch.object(sd_disks, "BITLK_DIR", tmp):
+                res = sd_disks.unlock_bitlocker(mock.Mock(kname="sdz9", path="/dev/sdz9"), "perch\u00e9")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        self.assertEqual(res, ("/dev/loop7", None))
+        dis = next(c for c in cmds if c[0] == "dislocker")
+        self.assertIn(b"-uperch\xe9", [os.fsencode(a) for a in dis])
+        self.assertIn("-r", dis)   # sola lettura
+
+
+class TestRegistro(unittest.TestCase):
+    """Il segreto non deve finire nel registro, neanche quando la quotatura della riga lo cambierebbe."""
+
+    def logged(self, secret):
+        with mock.patch.object(sd_util.LOG, "info") as info:
+            sd_util.run(["true", "-u" + secret], secret=secret)
+        return " ".join(str(a) for c in info.call_args_list for a in c.args)
+
+    def test_password_con_apostrofo(self):
+        self.assertNotIn("chi2024", self.logged("po'chi2024"))
+
+    def test_password_latin1_in_byte(self):
+        self.assertNotIn("anaconda", self.logged("anaconda\udca3"))
+
+
+class TestSgancio(unittest.TestCase):
+    """«Rimuovi il disco in sicurezza»: con il disco ancora in uso niente umount -l, la GUI deve dirlo."""
+
+    def setUp(self):
+        with mock.patch.object(sd_disks, "find_existing_unlocked", return_value={}):
+            self.m = sd_model.Model()
+        self.vol = mock.Mock(mnt="/run/salvadati/sdz1", key="sdz1", mount_dev=None)
+        self.m.dest_active = self.vol
+
+    def release(self, rc):
+        calls = []
+
+        def fake_run(cmd, **kw):
+            calls.append(cmd)
+            return sd_util.Result(rc, "", "umount: /run/salvadati/sdz1: target is busy." if rc else "")
+        with mock.patch.object(sd_disks, "run", side_effect=fake_run), \
+                mock.patch.object(sd_disks, "is_mounted", return_value=rc != 0):
+            return self.m.release_destination(self.vol), calls
+
+    def test_disco_ancora_in_uso(self):
+        ok, calls = self.release(32)
+        self.assertFalse(ok)
+        self.assertEqual(calls, [["umount", "/run/salvadati/sdz1"]])
+        self.assertIs(self.m.dest_active, self.vol)   # resta la destinazione: lo scanner non la tocca
+
+    def test_chiavetta_di_avvio_ancora_in_uso(self):
+        self.vol.mnt = sd_disks.LIVE_MEDIUM
+        ok, calls = self.release(32)
+        self.assertFalse(ok)
+        self.assertEqual(calls, [["mount", "-o", "remount,ro", sd_disks.LIVE_MEDIUM]])
+        self.assertEqual(self.vol.mnt, sd_disks.LIVE_MEDIUM)
+        self.assertIs(self.m.dest_active, self.vol)
+
+    def test_disco_libero(self):
+        ok, calls = self.release(0)
+        self.assertTrue(ok)
+        self.assertEqual(calls, [["umount", "/run/salvadati/sdz1"]])
+        self.assertIsNone(self.m.dest_active)
+        self.assertIsNone(self.vol.mnt)
 
 
 class TestDisks(unittest.TestCase):
@@ -641,6 +791,17 @@ class TestCopy(TmpCase):
         prev = find_previous(self.dst, "PC con: spazi")
         self.assertEqual([p[1] for p in prev], ["completata", "interrotta"])
 
+    def test_nuova_copia_nello_stesso_minuto(self):
+        self.make()
+        with mock.patch.object(sd_copy.time, "strftime", return_value="2026-12-13_1649"):
+            a = backup_folder_name("PC-RECEPTION", self.dst)
+            os.makedirs(os.path.join(self.dst, a))
+            b = backup_folder_name("PC-RECEPTION", self.dst)
+            os.makedirs(os.path.join(self.dst, b))
+            c = backup_folder_name("PC-RECEPTION", self.dst)
+        self.assertEqual((b, c), (a + "_2", a + "_3"))
+        self.assertEqual(find_previous(self.dst, "PC-RECEPTION")[0][0], b)
+
     def test_avanzamento_per_voce(self):
         a = tree(os.path.join(self.src, "A"), {"x.txt": b"1"})
         b = tree(os.path.join(self.src, "B"), {"y.txt": b"2"})
@@ -701,6 +862,17 @@ class TestModel(unittest.TestCase):
         self.assertEqual(m["pc"], "PC-RECEPTION")
         self.assertIn("Windows 11 Pro", m["windows"][0])
         self.assertIn("WD Elements", m["dest"])
+
+    def test_meta_solo_partizioni(self):
+        inst = load_install()
+        dati = CopyItem("p", "Intera partizione D:", [])
+        dati.volume = mock.Mock(disk=inst.vol.disk)
+        snap = mock.Mock(installs=[inst])
+        self.assertEqual(sd_model.plan_meta([dati], mock.Mock(), snap)["pc"], "PC-RECEPTION")
+        altro = mock.Mock(serial="")
+        altro.describe.return_value = "altro disco"
+        dati.volume = mock.Mock(disk=altro)
+        self.assertEqual(sd_model.plan_meta([dati], mock.Mock(), snap)["pc"], "PC")
 
 
 class TestChiavettaDiAvvio(unittest.TestCase):

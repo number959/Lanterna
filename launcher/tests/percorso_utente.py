@@ -1,6 +1,7 @@
 """Percorso completo nell'interfaccia: installa tutto dalla penna vuota, poi avvia e apre come farebbe l'utente."""
-import re, sys, time
+import os, re, sys, time
 from playwright.sync_api import sync_playwright
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 port = sys.argv[1]
 url = "http://127.0.0.1:%s/#k=0123456789abcdef0123456789abcdef" % port
 errori = []
@@ -19,7 +20,7 @@ with sync_playwright() as p:
         pg.click('.voce[data-vista="installa"]')
     pg.wait_for_selector("#ins-esito")
     time.sleep(6)
-    pg.screenshot(path="/home/claude/launcher/shots/20-installazione-in-corso.png")
+    pg.screenshot(path=ROOT + "/launcher/shots/20-installazione-in-corso.png")
     while True:
         e = pg.inner_text("#ins-esito")
         if re.search("installati|errori", e) and not pg.is_visible("#ins-annulla"): break
@@ -28,7 +29,11 @@ with sync_playwright() as p:
     print("esito:", pg.inner_text("#ins-esito"), "in %.0f s" % (time.time() - t0))
     stati = pg.eval_on_selector_all(".riga[data-id] .stato", "els => els.map(e => e.textContent)")
     print("stati:", {s: stati.count(s) for s in set(stati)})
-    pg.screenshot(path="/home/claude/launcher/shots/21-installazione-finita.png", full_page=False)
+    # dopo l'installazione restano selezionate solo le righe da rifare (Errore o Annullato)
+    sbagliate = pg.eval_on_selector_all(".riga[data-id]", "rs => rs.filter(r => r.querySelector('.spunta').checked !== "
+                                        "['Errore', 'Annullato'].includes(r.querySelector('.stato').textContent)).map(r => r.dataset.id)")
+    print("pulsante dopo l'installazione:", pg.inner_text("#ins-via"), "| selezione sbagliata:", sbagliate)
+    pg.screenshot(path=ROOT + "/launcher/shots/21-installazione-finita.png", full_page=False)
     pg.click(".voce[data-cat='']")
     time.sleep(1)
     n_pronte = pg.eval_on_selector_all(".tessera:not(.assente) .t-avvia", "els => els.length")
@@ -61,3 +66,4 @@ with sync_playwright() as p:
     print("dopo il controllo:", pg.inner_text("#ins-esito"), "| pulsante:", pg.inner_text("#ins-via"))
     b.close()
 print("errori della pagina:", errori)
+sys.exit(1 if errori or "Errore" in stati or sbagliate else 0)

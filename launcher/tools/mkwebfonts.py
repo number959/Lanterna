@@ -1,11 +1,13 @@
 """Caratteri dell'interfaccia (Inter e Saira, SIL OFL 1.1) come WOFF2 variabili e ridotti all'alfabeto latino."""
 import io
+import os
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 from fontTools import subset
 
-SRC = "/home/claude/brand/fonts-src/"
-OUT = "/home/claude/launcher/pkg/STARNET/ui/fonts/"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SRC = ROOT + "/brand/fonts-src/"
+OUT = ROOT + "/launcher/pkg/STARNET/ui/fonts/"
 UNI = (list(range(0x20, 0x7F)) + list(range(0xA0, 0x180)) + list(range(0x2010, 0x2028)) +
        list(range(0x2030, 0x203B)) + [0x20AC, 0x2122, 0x2190, 0x2191, 0x2192, 0x2193, 0x2212, 0x2026, 0x2713])
 

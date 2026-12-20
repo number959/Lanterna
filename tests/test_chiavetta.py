@@ -12,11 +12,12 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import fakes  # noqa: E402,F401  (aggiunge l'app al percorso)
 import sd_disks as D  # noqa: E402
 
-ISO = os.environ.get("SD_ISO", "/home/claude/build/live/SalvaDati-amd64.hybrid.iso")
+ISO = os.environ.get("SD_ISO", os.path.join(ROOT, "build", "live", "SalvaDati-amd64.hybrid.iso"))
 SIZE = 2 * 1024 ** 3
 
 
@@ -96,7 +97,8 @@ class TestChiavettaImmagine(unittest.TestCase):
         sh("partx", "-a", lo)
         r = sh("fsck.exfat", "-n", lo + "p4")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        size = int(open("/sys/class/block/%sp4/size" % os.path.basename(lo)).read())
+        with open("/sys/class/block/%sp4/size" % os.path.basename(lo)) as fh:
+            size = int(fh.read())
         self.assertGreater(size * 512, SIZE - self.iso_len - 4 * 1024 ** 2)
 
     def test_ripresa_dopo_formattazione_non_riuscita(self):

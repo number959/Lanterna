@@ -5,7 +5,10 @@ al momento della preparazione del pacchetto) e servono solo come riserva: il lau
 la pagina aggiornata del programma prima di scaricarlo.
 """
 import json
+import os
 import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 CATEGORIE = [
     # vetrina: i programmi della categoria si presentano in grande, in cima alla pagina
@@ -409,7 +412,7 @@ def main():
     out = sys.argv[1]
     pins = json.load(open(sys.argv[2], encoding="utf-8")) if len(sys.argv) > 2 else {}
     admin_auto = json.load(open(sys.argv[3], encoding="utf-8")) if len(sys.argv) > 3 else {}
-    sel = json.load(open("/home/claude/launcher/research/selezione.json", encoding="utf-8"))
+    sel = json.load(open(ROOT + "/launcher/research/selezione.json", encoding="utf-8"))
     lic = {x["appid"].replace("%2B", "+"): x["licenza"] for x in sel}
     cats = {c["id"] for c in CATEGORIE}
     ids = set()

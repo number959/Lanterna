@@ -1,13 +1,15 @@
 #!/bin/bash
 # Crea i dischi virtuali di prova per QEMU:
 #  disk1.img  disco del PC (GPT): EFI, MSR, Windows C: (NTFS, finto Windows 11), Ripristino, DATI D:
-#  disk2.img  secondo disco con due partizioni BitLocker (immagini di test di cryptsetup)
+#  disk2.img  secondo disco con tre partizioni BitLocker (immagini di test di cryptsetup; la terza ha
+#             la password non ASCII "anaconda£")
 #  dest.img   disco esterno USB exFAT "BACKUP"
 set -euo pipefail
-cd /home/claude/vm
+ROOT=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
+cd "$ROOT/vm"
 M=/tmp/ntfsmnt
 mkdir -p $M
-BL=/home/claude/testdata/bitlk/bitlk-images
+BL=$ROOT/testdata/bitlk/bitlk-images
 
 put() {  # put <disco> <n_partizione> <immagine>
     local start
@@ -75,10 +77,10 @@ sync
 umount $M
 
 # ---- partizione DATI (D:)
-truncate -s 400M dati.part
+truncate -s 1100M dati.part
 mkntfs -F -Q -L DATI dati.part >/dev/null
 ntfs-3g dati.part $M
-mkdir -p "$M/Archivio/2024" "$M/Foto" "$M/System Volume Information" '$RECYCLE.BIN'
+mkdir -p "$M/Archivio/2024" "$M/Foto" "$M/System Volume Information" "$M/\$RECYCLE.BIN"
 echo "fattura" > "$M/Archivio/2024/fattura 001.pdf"
 head -c 3000000 /dev/urandom > "$M/Foto/IMG_2024.jpg"
 echo "x" > "$M/System Volume Information/tracking.log"
@@ -93,25 +95,28 @@ truncate -s 300M rec.part
 mkntfs -F -Q -L Recovery rec.part >/dev/null
 
 # ---- disco 1 (GPT, come un PC Windows 11)
-truncate -s 2250M disk1.img
+truncate -s 2950M disk1.img
 sgdisk -o disk1.img >/dev/null
 sgdisk -n1:2048:+100M -t1:EF00 -c1:"EFI system partition" disk1.img >/dev/null
 sgdisk -n2:0:+16M -t2:0C01 -c2:"Microsoft reserved partition" disk1.img >/dev/null
 sgdisk -n3:0:+1400M -t3:0700 -c3:"Basic data partition" -u3:4b2c1d5e-8f3a-4c2b-9d1e-123456789abc disk1.img >/dev/null
 sgdisk -n4:0:+300M -t4:2700 disk1.img >/dev/null
-sgdisk -n5:0:+400M -t5:0700 -c5:"Basic data partition" -u5:11111111-2222-3333-4444-555555555555 disk1.img >/dev/null
+sgdisk -n5:0:+1100M -t5:0700 -c5:"Basic data partition" -u5:11111111-2222-3333-4444-555555555555 disk1.img >/dev/null
 put disk1.img 1 esp.part
 put disk1.img 3 win.part
 put disk1.img 4 rec.part
 put disk1.img 5 dati.part
 
 # ---- disco 2: BitLocker (chiave di ripristino) + BitLocker sospeso (chiave in chiaro)
-truncate -s 260M disk2.img
+#      + BitLocker con password non ASCII
+truncate -s 340M disk2.img
 sgdisk -o disk2.img >/dev/null
 sgdisk -n1:2048:+100M -t1:0700 disk2.img >/dev/null
 sgdisk -n2:0:+100M -t2:0700 disk2.img >/dev/null
-put disk2.img 1 $BL/bitlk-aes-xts-128.img
-put disk2.img 2 $BL/bitlk-aes-xts-128-clearkey-only.img
+sgdisk -n3:0:+101M -t3:0700 disk2.img >/dev/null
+put disk2.img 1 "$BL/bitlk-aes-xts-128.img"
+put disk2.img 2 "$BL/bitlk-aes-xts-128-clearkey-only.img"
+put disk2.img 3 "$BL/bitlk-aes-xts-128-unicode.img"
 
 # ---- disco esterno exFAT
 truncate -s 3G dest.part

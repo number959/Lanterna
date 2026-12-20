@@ -51,9 +51,13 @@ class _WriteErr(Exception):
         self.e = e
 
 
-def backup_folder_name(pc):
+def backup_folder_name(pc, dest_root=None):
     from sd_util import safe_name
-    return "%s%s_%s" % (FOLDER_PREFIX, safe_name(pc or "PC", 40).replace(" ", "_"), time.strftime("%Y-%m-%d_%H%M"))
+    name = "%s%s_%s" % (FOLDER_PREFIX, safe_name(pc or "PC", 40).replace(" ", "_"), time.strftime("%Y-%m-%d_%H%M"))
+    out, n = name, 2
+    while dest_root and os.path.lexists(os.path.join(dest_root, out)):   # nuova copia nello stesso minuto
+        out, n = "%s_%d" % (name, n), n + 1
+    return out
 
 
 def find_previous(dest_root, pc):
@@ -259,7 +263,7 @@ class CopyJob(threading.Thread):
             kind, src, rel = ev[0], ev[1], ev[2]
             if failed_dirs and any(rel.startswith(f + "/") for f in failed_dirs):
                 continue
-            display = part.win + ("\\" + rel.replace("/", "\\") if rel else "")
+            display = part.win.rstrip("\\") + "\\" + rel.replace("/", "\\") if rel else part.win
             if kind == "dir":
                 d = os.path.join(base, rel)
                 try:

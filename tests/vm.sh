@@ -6,8 +6,9 @@
 set -u
 MODE=${1:-uefi}
 DIRECT=${2:-}
-cd /home/claude/vm
-ISO=${ISO:-/home/claude/build/live/SalvaDati-amd64.hybrid.iso}
+ROOT=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
+cd "$ROOT/vm"
+ISO=${ISO:-$ROOT/build/live/SalvaDati-amd64.hybrid.iso}
 BOOT=${BOOT:-$ISO}
 BOOTRO=${BOOTRO:-on}
 DESTARGS=(-drive if=none,id=dst,file=dest.img,format=raw -device usb-storage,bus=xhci.0,drive=dst,serial=WDELEMENTS01)
@@ -33,12 +34,15 @@ if [ "$DIRECT" = kernel ]; then
   KARGS=(-kernel "$K" -initrd "$I" -append "boot=live noeject noprompt nomodeset systemd.gpt_auto=0 console=tty1 console=ttyS0,115200 systemd.debug_shell=ttyS0 ${APPEND:-}")
 fi
 MACH=q35
+BOOTIDX=,bootindex=0
+[ "$DIRECT" = kernel ] && BOOTIDX=   # -kernel usa gia' il bootindex 0
 [ "$MODE" = uefi-sb ] && MACH=q35,smm=on
-qemu-system-x86_64 -machine $MACH -accel tcg,thread=multi -cpu max -smp 2 -m 3072 \
+TZ=Europe/Rome qemu-system-x86_64 -machine $MACH -accel tcg,thread=multi -cpu max -smp 2 -m 3072 \
+  -rtc base=localtime \
   "${FW[@]}" "${KARGS[@]}" \
   -device VGA,edid=on,xres=$W,yres=$H \
   -device qemu-xhci,id=xhci -device usb-tablet,bus=xhci.0 -device usb-kbd,bus=xhci.0 \
-  -drive if=none,id=boot,file="$BOOT",format=raw,readonly=$BOOTRO -device usb-storage,bus=xhci.0,drive=boot,serial=BOOTSTICK,removable=on,bootindex=0 \
+  -drive if=none,id=boot,file="$BOOT",format=raw,readonly=$BOOTRO -device usb-storage,bus=xhci.0,drive=boot,serial=BOOTSTICK,removable=on$BOOTIDX \
   -drive if=none,id=sys,file=disk1.img,format=raw -device nvme,drive=sys,serial=SYS0001 \
   -drive if=none,id=bl,file=disk2.img,format=raw -device ide-hd,drive=bl,bus=ide.1,model=SEAGATE_ST1000LM \
   "${DESTARGS[@]}" \

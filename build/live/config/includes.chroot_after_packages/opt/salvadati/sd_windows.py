@@ -621,7 +621,7 @@ def build_root_item(inst):
 def build_partition_item(vol):
     name = ("%s: " % vol.letter if vol.letter else "") + ('"%s"' % vol.label if vol.label else vol.kname)
     return CopyItem("part|%s" % (vol.uuid or vol.kname), "Intera partizione %s" % name.strip(),
-                    [Part(vol.mnt, "Partizione %s" % safe_name(name.replace(":", "")),
+                    [Part(vol.mnt, "Partizione %s" % safe_name(name.replace(":", "").replace('"', "")),
                           win=("%s:\\" % vol.letter) if vol.letter else vol.path,
                           top_excludes=PARTITION_TOP_SKIP)],
                     checked=False, kind="partition", short="tutto il contenuto",

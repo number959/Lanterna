@@ -110,7 +110,7 @@ def main():
         print("destinazione non montabile: %s (%s)" % (msg, code))
         return 2
     meta = plan_meta(items, dest, snap)
-    job = CopyJob(build_plan(items), dest.mnt, backup_folder_name(meta["pc"]), meta, dest.fstype, verify=a.verifica,
+    job = CopyJob(build_plan(items), dest.mnt, backup_folder_name(meta["pc"], dest.mnt), meta, dest.fstype, verify=a.verifica,
                   markers=(".ventoyignore",) if dest.disk.boot_mode == "ventoy" else ())
     job.start()
     while not job.done_event.wait(2):
@@ -121,7 +121,8 @@ def main():
                                                      fmt_int(job.done_files), job.current[-60:]), flush=True)
     print("ESITO: %s %s" % (job.result, job.fatal_msg))
     print("cartella: %s" % job.backup_dir)
-    m.release_destination(dest)
+    if not m.release_destination(dest):
+        print("ATTENZIONE: il disco di destinazione e' ancora in uso: non scollegarlo.")
     return 0 if job.result in ("ok", "warn") else 1
 
 

@@ -366,7 +366,7 @@ class App:
         self.tree.heading("files", text="File", anchor="e")
         self.tree.heading("note", text="Note", anchor="w")
         self.tree.column("#0", width=self.px(360), minwidth=self.px(200), stretch=True)
-        self.tree.column("size", width=self.px(100), minwidth=self.px(70), stretch=False, anchor="e")
+        self.tree.column("size", width=self.px(120), minwidth=self.px(70), stretch=False, anchor="e")
         self.tree.column("files", width=self.px(66), minwidth=self.px(50), stretch=False, anchor="e")
         self.tree.column("note", width=self.px(220), minwidth=self.px(80), stretch=True)
         self.tree.tag_configure("group", font=self.f_bold)
@@ -1022,7 +1022,7 @@ class App:
         finally:
             self.root.configure(cursor="")
         meta = plan_meta(items, dest, self.snap)
-        folder = backup_folder_name(meta["pc"])
+        folder = backup_folder_name(meta["pc"], dest.mnt)
         prev = find_previous(dest.mnt, meta["pc"])
         if prev:
             name, esito, ts = prev[0]
@@ -1272,7 +1272,7 @@ class App:
 
     def eject(self):
         self.root.configure(cursor="watch")
-        self.eject_msg.configure(text="Chiusura del disco in corso...")
+        self.eject_msg.configure(text="Chiusura del disco in corso...", foreground="")
         self.root.update_idletasks()
         ok = self.model.release_destination(self.job_dest)
         self.root.configure(cursor="")
@@ -1280,8 +1280,8 @@ class App:
             self.eject_msg.configure(text="Ora puoi scollegare il disco %s." % self.job_dest.disk.name, foreground=OK)
             self.btn_eject.state(["disabled"])
         else:
-            self.eject_msg.configure(text="Il disco e' ancora in uso: chiudi eventuali terminali e riprova.",
-                                     foreground=BAD)
+            self.eject_msg.configure(text="Il disco e' ancora in uso: chiudi eventuali terminali e riprova,\n"
+                                          "oppure spegni il PC e poi scollegalo.", foreground=BAD)
 
     def new_copy(self):
         self.job = None
@@ -1652,17 +1652,21 @@ class UnlockDialog(Dialog):
             self.count.configure(text="%d cifre su 48" % digits)
         self.err.configure(text="")
 
+    def say(self, text, color=BAD):
+        self.err.configure(text=text, foreground=color)
+        self.center()   # un messaggio su piu' righe allarga la finestra invece di tagliare i pulsanti
+
     def do(self):
         secret = self.var.get().strip()
         if not secret:
-            self.err.configure(text="Scrivi la chiave di ripristino o la password.", foreground=BAD)
+            self.say("Scrivi la chiave di ripristino o la password.")
             return
         key, err = D.normalize_recovery_key(secret)
         if err:
-            self.err.configure(text=err, foreground=BAD)
+            self.say(err)
             return
         self.btn.state(["disabled"])
-        self.err.configure(text="Sblocco in corso...", foreground=MUTED)
+        self.say("Sblocco in corso...", MUTED)
         self.win.configure(cursor="watch")
 
         def work():
@@ -1681,7 +1685,7 @@ class UnlockDialog(Dialog):
             self.app.start_refresh()
         else:
             self.btn.state(["!disabled"])
-            self.err.configure(text=msg or "Sblocco non riuscito.", foreground=BAD)
+            self.say(msg or "Sblocco non riuscito.")
 
 
 def main(demo=False, model=None):

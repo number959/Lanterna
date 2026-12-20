@@ -648,10 +648,12 @@
       const n = contaMancanti();
       if (ci) { ci.textContent = n || ''; ci.className = 'conta' + (n ? ' segnale' : ''); }
     }
-    if (L && !attivo && eraAttivo && L.tipo === 'controllo') {
-      S.sel = new Set((L.voci || []).filter(x => ['mancante', 'aggiornabile', 'guasto'].includes(x.stato)).map(x => x.id));
+    if (L && !attivo && eraAttivo) {
+      // dopo un'installazione restano selezionati solo i programmi da rifare, non quelli appena installati
+      const da = L.tipo === 'controllo' ? ['mancante', 'aggiornabile', 'guasto'] : ['errore', 'annullato'];
+      S.sel = new Set((L.voci || []).filter(x => da.includes(x.stato)).map(x => x.id));
       $$('.riga[data-id] .spunta').forEach(c => { c.checked = S.sel.has(c.closest('.riga').dataset.id); });
-      if (S.vista === 'programmi' && S.dati) { eraAttivo = attivo; disegna(); return; }   // la vetrina mostra la nuova versione
+      if (L.tipo === 'controllo' && S.vista === 'programmi' && S.dati) { eraAttivo = attivo; disegna(); return; }   // la vetrina mostra la nuova versione
     }
     eraAttivo = attivo;
     if (S.vista !== 'installa' || !S.dati) return;

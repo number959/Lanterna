@@ -1,6 +1,7 @@
 """Prove di sicurezza del server locale del launcher."""
-import json, socket, sys, time
-sys.path.insert(0, "/home/claude/launcher/tests")
+import json, os, socket, sys, time
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, ROOT + "/launcher/tests")
 from api import call, T
 port = int(sys.argv[1])
 ok = fail = 0
@@ -72,6 +73,9 @@ for ip in ips:
         pass
     finally:
         s.close()
-check("server non raggiungibile dagli indirizzi di rete %s" % ips, ips and not esterno, esterno)
-print("\nRISULTATO: %d ok, %d falliti" % (ok, fail))
+if ips:
+    check("server non raggiungibile dagli indirizzi di rete %s" % ips, not esterno, esterno)
+else:
+    print("saltato server non raggiungibile dagli indirizzi di rete: hostname -I non restituisce indirizzi")
+print("\nRISULTATO: %d ok, %d falliti%s" % (ok, fail, "" if ips else ", 1 saltato"))
 sys.exit(1 if fail else 0)

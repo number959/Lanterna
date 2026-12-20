@@ -36,9 +36,8 @@ class Result:
 
 def run(cmd, input=None, timeout=120, secret=None, env=None):
     """Esegue un comando senza shell. 'secret' viene mascherato nel log."""
-    shown = " ".join(shlex.quote(str(c)) for c in cmd)
-    if secret:
-        shown = shown.replace(secret, "********")
+    # maschera prima di quotare: con un apostrofo la quotatura cambierebbe il testo del segreto
+    shown = " ".join(shlex.quote(str(c).replace(secret, "********") if secret else str(c)) for c in cmd)
     LOG.info("$ %s", shown)
     try:
         p = subprocess.run([str(c) for c in cmd], input=input, capture_output=True, text=True,

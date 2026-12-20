@@ -551,6 +551,7 @@ namespace Starnet
         {
             bool verified = !string.IsNullOrEmpty(sha256) || !string.IsNullOrEmpty(md5);
             Exception last = null;
+            string host = "";   // server che ha mandato il file (dopo gli eventuali rinvii), per i messaggi
             foreach (var u in Candidates(url, verified))
             {
                 for (int attempt = 0; attempt < 2; attempt++)
@@ -558,7 +559,7 @@ namespace Starnet
                     if (j.Cancel || App.Quitting) throw new OperationCanceledException();
                     try
                     {
-                        DownloadOnce(u, dest, it, j);
+                        host = DownloadOnce(u, dest, it, j);
                         last = null;
                         break;
                     }
@@ -578,13 +579,14 @@ namespace Starnet
                 if (last == null) break;
             }
             if (last != null) throw new UserError("Download non riuscito: " + Short(last));
+            string chi = "Il file " + Path.GetFileName(dest) + " scaricato da " + host;
             if (!string.IsNullOrEmpty(sha256))
             {
                 string h = Hash.OfFile(dest, Hash.Sha256());
                 if (!Hash.SameText(h, sha256.Trim()))
                 {
                     Fs.TryDelete(dest);
-                    throw new UserError("Il file scaricato non corrisponde all'impronta SHA-256 pubblicata: installazione bloccata per sicurezza.");
+                    throw new UserError(chi + " non corrisponde all'impronta SHA-256 prevista: installazione bloccata per sicurezza.");
                 }
             }
             else if (!string.IsNullOrEmpty(md5))
@@ -596,13 +598,13 @@ namespace Starnet
                     if (!Hash.SameText(h, md5.Trim()))
                     {
                         Fs.TryDelete(dest);
-                        throw new UserError("Il file scaricato non corrisponde all'impronta MD5 prevista: installazione bloccata per sicurezza.");
+                        throw new UserError(chi + " non corrisponde all'impronta MD5 prevista: installazione bloccata per sicurezza.");
                     }
                 }
             }
         }
 
-        static void DownloadOnce(string url, string dest, Item it, Job j)
+        static string DownloadOnce(string url, string dest, Item it, Job j)
         {
             var req = (HttpWebRequest)WebRequest.Create(url);
             req.UserAgent = UA;
@@ -612,8 +614,10 @@ namespace Starnet
             req.MaximumAutomaticRedirections = 8;
             string part = dest + ".part";
             long total, got = 0;
+            string host;
             using (var resp = (HttpWebResponse)req.GetResponse())
             {
+                host = resp.ResponseUri.Host;
                 total = resp.ContentLength;
                 using (var rs = resp.GetResponseStream())
                 using (var fs = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16))
@@ -634,6 +638,7 @@ namespace Starnet
             if (total > 0 && got != total) throw new IOException("download incompleto");
             if (File.Exists(dest)) File.Delete(dest);
             File.Move(part, dest);
+            return host;
         }
 
         // ------------------------------------------------------------------ estrazione e installazione

@@ -69,3 +69,4 @@ for p in cat["programmi"]:
 extra = [x for x in os.listdir(pa) if x not in [p["id"] for p in cat["programmi"]]]
 print("altro in PortableApps:", extra)
 print("PROBLEMI:", problemi)
+sys.exit(1 if problemi else 0)

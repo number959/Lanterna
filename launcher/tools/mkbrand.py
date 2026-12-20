@@ -6,8 +6,9 @@ C = open("/tmp/polaris_logo_consts.txt").read()
 def k(name):
     return re.search(name + r'="([^"]+)"', C).group(1)
 VB, FRAME, LEFT, RIGHT, FACET, SFACET = k("M5"), k("Yh"), k("A5"), k("Xh"), k("I5"), k("D5")
-UI = "/home/claude/launcher/pkg/STARNET/ui"
-BUILD = "/home/claude/launcher/build"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+UI = ROOT + "/launcher/pkg/STARNET/ui"
+BUILD = ROOT + "/launcher/build"
 
 def mark(white="#ffffff", cyan="#00b9fe", ids="m", extra_cls=True):
     c = (lambda n: ' class="%s"' % n) if extra_cls else (lambda n: "")

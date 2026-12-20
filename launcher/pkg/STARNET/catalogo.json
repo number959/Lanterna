@@ -264,9 +264,9 @@
    "url": "https://portableapps.com/apps/utilities/process-explorer-portable",
    "licenza": "Freeware (Personal and business use)",
    "riserva": {
-    "file": "ProcessExplorerPortable_17.21_online.paf.exe",
-    "sha256": "f905a5edde5450aa777dedc444c19459784464f5b63967deed8aba232c29b0ef",
-    "versione": "17.21",
+    "file": "ProcessExplorerPortable_17.22_online.paf.exe",
+    "sha256": "d7da237c33119a7ff7c21151de595f2ba7a5eb31a41e0c2320b172540bed7b82",
+    "versione": "17.22",
     "appid_pagina": "ProcessExplorerPortable"
    }
   },
@@ -662,9 +662,9 @@
    "url": "https://portableapps.com/apps/utilities/keepassxc-portable",
    "licenza": "Open Source (GPL)",
    "riserva": {
-    "file": "KeePassXCPortable_2.7.12.paf.exe",
-    "sha256": "c6b6307c01a35dc4756c25ecd2401da8206a12ad0b4d64882f10c2deeb5c93ca",
-    "versione": "2.7.12",
+    "file": "KeePassXCPortable_2.8.0.paf.exe",
+    "sha256": "a9450b28f4425066bf834800277bd45ed2577c50f490c5d44aef66ed57d4c15f",
+    "versione": "2.8.0",
     "appid_pagina": "KeePassXCPortable"
    }
   },
@@ -710,9 +710,9 @@
    "licenza": "Freeware (Personal and business use)",
    "admin": "richiesto",
    "riserva": {
-    "file": "TrellixStingerPortable_26.11.46.2_English_online.paf.exe",
-    "sha256": "53fbf474d1a9a95f0a44d6181b05cf58c9a70c9062c8f3590a58b87d625609bd",
-    "versione": "26.11.46.2",
+    "file": "TrellixStingerPortable_26.11.49.1_English_online.paf.exe",
+    "sha256": "894f9132bde66d8a3e40aca82c73d462d74fce8a2cdb0fc5ccfa94024a3090a9",
+    "versione": "26.11.49.1",
     "appid_pagina": "TrellixStingerPortable"
    }
   },
@@ -733,9 +733,9 @@
    "url": "https://portableapps.com/apps/development/notepadpp_portable",
    "licenza": "Open Source (GPL)",
    "riserva": {
-    "file": "NotepadPlusPlusPortable_8.9.9.paf.exe",
-    "sha256": "5af0f3d98262a012e4472ead2aa14f0b2305b256a3091f582dba1a4aef8156a6",
-    "versione": "8.9.9",
+    "file": "NotepadPlusPlusPortable_8.9.9.1.paf.exe",
+    "sha256": "b6c4383c728b49fefc9c480cc08d94744bb347367cd4f9194e84be6c07be45ca",
+    "versione": "8.9.9.1",
     "appid_pagina": "Notepad++Portable"
    }
   },
@@ -803,9 +803,9 @@
    "url": "https://portableapps.com/apps/internet/firefox_portable",
    "licenza": "Open Source (MPL under the Mozilla EULA)",
    "riserva": {
-    "file": "FirefoxPortable_160.0_Italian.paf.exe",
-    "sha256": "fdfaf70534572edc1e63ae54bb4d0ea7b4135432c8330c27a498d3c3eb9acb2a",
-    "versione": "160.0",
+    "file": "FirefoxPortable_162.0_Italian.paf.exe",
+    "sha256": "f6caba6ee9cfe96e8e3cbf230bb7e2724ba0edfc5e553561436deb12a31e7470",
+    "versione": "162.0",
     "appid_pagina": "FirefoxPortable"
    }
   }

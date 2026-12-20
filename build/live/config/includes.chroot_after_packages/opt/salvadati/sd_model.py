@@ -292,8 +292,9 @@ class Model:
                 os.sync()
             except OSError:
                 pass
-            ok = D.umount(vol)
-            if self.dest_active is not None and self.dest_active.key == vol.key:
+            # niente umount -l: con il disco ancora in uso la GUI deve dirlo, non "puoi scollegare"
+            ok = D.umount(vol, lazy_ok=False)
+            if ok and self.dest_active is not None and self.dest_active.key == vol.key:
                 self.dest_active = None
             return ok
 
@@ -334,7 +335,10 @@ def plan_meta(items, dest_vol, snap):
         v = getattr(it, "volume", None) or (inst.vol if inst is not None else None)
         if v is not None and v.disk not in disks:
             disks.append(v.disk)
-    pc = next((i.computer_name for i in installs if i.computer_name), "") or "PC"
+    pc = next((i.computer_name for i in installs if i.computer_name), "")
+    if not pc and snap is not None:   # solo partizioni: il nome del Windows che sta sullo stesso disco
+        pc = next((i.computer_name for i in snap.installs if i.computer_name and i.vol.disk in disks), "")
+    pc = pc or "PC"
     win = ["%s (partizione %s, %s)" % (i.label, i.vol.describe(), i.vol.disk.name) for i in installs]
     src = []
     for d in disks:

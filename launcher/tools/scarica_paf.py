@@ -6,6 +6,8 @@ os.makedirs(OUT, exist_ok=True)
 cat = json.load(open(CAT, encoding="utf-8"))
 res = {}
 for p in cat["programmi"]:
+    if p.get("fonte") == "github":
+        continue  # Polaris: lo scarica il launcher dalle release di GitHub
     url = "https://portableapps.com/apps/" + p["pagina"]
     s = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60).read().decode("utf-8", "replace")
     i = s.find("Download from PortableApps.com")

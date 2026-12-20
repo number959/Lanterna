@@ -1,11 +1,12 @@
 """Penna di prova per il launcher: programmi (copiati da una cartella), ISO finte, copie SalvaDati finte."""
 import os, shutil, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 dst = sys.argv[1]
 apps = sys.argv[2] if len(sys.argv) > 2 else ""
 if os.path.exists(dst):
     shutil.rmtree(dst)
 os.makedirs(dst)
-shutil.copytree("/home/claude/launcher/pkg/STARNET", os.path.join(dst, "STARNET"))
+shutil.copytree(ROOT + "/launcher/pkg/STARNET", os.path.join(dst, "STARNET"))
 pa = os.path.join(dst, "PortableApps")
 if apps:
     shutil.copytree(apps, pa)

@@ -1,0 +1,23 @@
+# Cartelle di lavoro pesanti delle prove: gli script le usano sotto la radice, ma non fanno parte dell'archivio
+/dl/
+/consegna/
+/vm/
+/launcher/tp2/
+/launcher/tp5/
+/launcher/shots/
+/testdata/bitlk/
+
+# Prodotti di live-build (cd build/live && lb build)
+/build/live/.build/
+/build/live/.lock
+/build/live/binary/
+/build/live/binary.*
+/build/live/cache/
+/build/live/chroot/
+/build/live/chroot.*
+/build/live/*.iso
+/build/live/*.contents
+/build/live/*.files
+/build/live/*.packages
+
+__pycache__/
