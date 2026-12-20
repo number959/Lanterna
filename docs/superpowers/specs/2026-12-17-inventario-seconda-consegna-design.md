@@ -122,7 +122,8 @@ stessa mappa. Il costo è contenuto:
 **5.1 Apertura.** All'avvio, se accanto a Polaris c'è la cartella `Inventario`, Polaris chiede «Su quale
 inventario lavori?». Le scelte:
 - le strutture trovate, ciascuna con nome, numero di PC e ultima attività, con la più recente già scelta:
-  basta «Continua»;
+  basta «Continua». Una struttura senza salvataggi (appena creata, o la radice della prima consegna) non ha la
+  data dell'ultima attività (7.2) [revisione, 20/12];
 - «Nuova struttura: [nome]»;
 - «Nessuno, solo diagnosi».
 
@@ -200,7 +201,8 @@ mandare una struttura basta la sua cartella»), invece di tutti gli Excel insiem
 - È un campo nuovo, in RFC 3339. Si aggiorna a ogni scrittura riuscita: l'OK del salvataggio, «Salva le
   modifiche» e l'OK di una scansione di rete.
 - Serve per ordinare l'elenco dal più recente e per scegliere già, nel dialogo, la struttura più recente.
-- Se manca, come nella prima consegna, per l'ordine vale `creato`.
+- Se manca, come nella prima consegna, vale `creato`: per l'ordine, per la struttura già scelta e per
+  «aggiornato il» nel Riepilogo dell'Excel (6.11) [revisione, 20/12].
 - L'elenco lo dà in due campi [revisione, 20/12]: `aggiornato`, che se manca vale `creato`, per l'ordine;
   `salvato`, vuoto se manca, per la data dell'«ultimo salvataggio» (7.2). Così una struttura appena creata, e
   la radice della prima consegna, non hanno un «ultimo salvataggio»; una struttura con le sole scansioni di
@@ -366,11 +368,20 @@ nuovo.
 Poi l'Excel si ricostruisce in sottofondo (6.13). La risposta arriva quando il PC è salvato, senza aspettare
 l'Excel.
 
-**Avviso dopo una scrittura riuscita** [revisione, 20/12]. Se il PC è scritto ma un passo successivo non
-riesce (`aggiornato` in `inventario.json`, o lo spostamento del documento vecchio in `Vecchi\Documenti\`), la
-risposta è un successo con un `avviso` che dice cosa manca, e l'Excel si ricostruisce lo stesso. Vale anche
-per «Salva le modifiche» (6.6) e per l'OK di una scansione (6.7). L'interfaccia mostra l'esito come avviso di
-attenzione, con icona e motivo: «PC salvato in «Clinica Rossi» come «Reception 1». <avviso>».
+**Avviso dopo una scrittura riuscita** [revisione, 20/12]. Se il file del PC è scritto ma un passo successivo
+non riesce, la risposta è un successo con un `avviso` che dice cosa manca, e l'Excel si ricostruisce lo
+stesso. I passi sono:
+- `nomi.json` («Nomi non salvati: …»); senza `nomi.json` scritto, il PC vecchio di «Sì, sostituiscilo» non
+  si sposta;
+- il documento in `Documenti\` («Documento del PC non scritto: …»);
+- con «Sì, sostituiscilo», lo spostamento in `Vecchi\` del file e poi del documento del PC vecchio: il primo
+  che non si sposta si ferma lì, e l'avviso dice quale è rimasto e dove spostarlo a mano;
+- `aggiornato` in `inventario.json` («Data di aggiornamento della struttura non scritta: …»).
+
+Gli avvisi di più passi si mettono in fila, con quello del motore che non riesce (6.10). «Salva le modifiche»
+(6.6) e l'OK di una scansione (6.7) danno l'avviso solo per `aggiornato`, dopo `nomi.json` o il file della
+scansione. L'interfaccia mostra l'esito come avviso di attenzione, con icona e motivo: «PC salvato in «Clinica
+Rossi» come «Reception 1». <avviso>».
 
 **OK senza risposta** [revisione, 20/12]. Se Polaris non risponde all'OK entro un minuto, il dialogo smette di
 aspettare e dice: «Polaris non ha risposto entro un minuto: il PC potrebbe essere salvato lo stesso. Il
@@ -396,9 +407,10 @@ fine analisi e quello alla creazione dell'inventario.
   modifiche».
 - «Salva le modifiche» manda solo le righe cambiate, scrive `nomi.json` e ricostruisce l'Excel. Se
   `aggiornato` non si scrive, la risposta è un successo con l'avviso (6.5) [revisione, 20/12].
-- Un errore di «Salva le modifiche» resta sotto la tabella finché restano le modifiche che l'hanno dato: se ne
-  va con «Annulla le modifiche», riscrivendo i valori salvati, cambiando struttura, o quando la rilettura
-  dello stato trova i nomi già scritti (errore arrivato dopo la scrittura) [revisione, 20/12].
+- Un errore di «Salva le modifiche» resta sotto la tabella fino alla prima modifica nella tabella, in
+  qualunque riga (il tecnico sta correggendo), a «Annulla le modifiche», al cambio di struttura o a un nuovo
+  «Salva le modifiche». Si vede solo con modifiche in sospeso: sparisce anche quando la rilettura dello stato
+  trova i nomi già scritti (errore arrivato dopo la scrittura) [revisione, 20/12].
 
 **Barra in basso.**
 - Non ha più campi.

@@ -117,7 +117,7 @@ type info struct {
 	Schema     int    `json:"schema"`
 	Struttura  string `json:"struttura"`
 	Creato     string `json:"creato"`
-	Aggiornato string `json:"aggiornato,omitempty"` // a ogni OK
+	Aggiornato string `json:"aggiornato,omitempty"` // a ogni scrittura riuscita: OK del PC, «Salva le modifiche», OK della scansione
 }
 
 type tuttiNomi struct {

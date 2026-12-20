@@ -403,9 +403,9 @@ func spostaInVecchi(dir, id string) error {
 	return nil
 }
 
-// segnaAggiornato scrive in inventario.json l'ora dell'ultimo OK; se non ci
-// riesce dà un Avviso, perché si chiama dopo la scrittura dell'OK. Va chiamata
-// con mu preso.
+// segnaAggiornato scrive in inventario.json l'ora dell'ultima scrittura (OK del
+// PC, nomi, scansione); se non ci riesce dà un Avviso, perché si chiama dopo
+// quella scrittura, che resta valida. Va chiamata con mu preso.
 func segnaAggiornato(dir, quando string) error {
 	inf, err := leggiInfo(dir)
 	if err == nil {
