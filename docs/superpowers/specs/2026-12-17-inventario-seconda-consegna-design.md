@@ -197,9 +197,14 @@ mandare una struttura basta la sua cartella»), invece di tutti gli Excel insiem
 ```
 
 **Campo `aggiornato`.**
-- È un campo nuovo, in RFC 3339, e si aggiorna a ogni OK.
-- Serve per ordinare l'elenco dal più recente.
-- Se manca, come nella prima consegna, vale `creato`.
+- È un campo nuovo, in RFC 3339. Si aggiorna a ogni scrittura riuscita: l'OK del salvataggio, «Salva le
+  modifiche» e l'OK di una scansione di rete.
+- Serve per ordinare l'elenco dal più recente e per scegliere già, nel dialogo, la struttura più recente.
+- Se manca, come nella prima consegna, per l'ordine vale `creato`.
+- L'elenco lo dà in due campi [revisione, 20/12]: `aggiornato`, che se manca vale `creato`, per l'ordine;
+  `salvato`, vuoto se manca, per la data dell'«ultimo salvataggio» (7.2). Così una struttura appena creata, e
+  la radice della prima consegna, non hanno un «ultimo salvataggio»; una struttura con le sole scansioni di
+  rete sì.
 
 **Cartella di una struttura nuova.** Il nome viene dal nome della struttura:
 - `< > : " / \ | ? *` e i caratteri di controllo diventano `-`;
@@ -207,10 +212,12 @@ mandare una struttura basta la sua cartella»), invece di tutti gli Excel insiem
 - spazi e punti in fondo si tolgono;
 - al massimo 40 caratteri;
 - se resta vuoto, la cartella si chiama «Struttura»;
-- se è un nome riservato, davanti si mette «Struttura ». I nomi riservati sono CON, PRN, AUX, NUL, COM1-9 e
-  LPT1-9, anche con un'estensione, più PC, Rete, Documenti, Foto e Vecchi;
+- se è un nome riservato, davanti si mette «Struttura ». I nomi riservati sono CON, PRN, AUX, NUL, COM1-9,
+  COM¹-³, LPT1-9, LPT¹-³, CONIN$ e CONOUT$, anche con un'estensione e con spazi prima del punto («CON .txt»),
+  come `isReservedName` di Go [revisione, 20/12], più PC, Rete, Documenti, Foto e Vecchi;
 - se esiste già qualcosa con lo stesso nome, senza distinguere maiuscole e minuscole, si aggiunge « (2)»,
-  « (3)» e così via.
+  « (3)» e così via. Vale anche quando la cartella darebbe al suo Excel il nome di quello della radice
+  [revisione, 20/12]: Excel non apre insieme due file con lo stesso nome.
 
 Il nome completo della struttura, fino a 80 caratteri, resta in `inventario.json`.
 
@@ -298,6 +305,9 @@ Vince la prima riga che corrisponde, in quest'ordine:
 | diverso | uguale | «C'è già un PC con lo stesso nome ma un altro numero di serie (<seriale>): è lo stesso?» + scelta |
 | in tutti gli altri casi | | «PC nuovo» |
 
+Se manca il nome del computer o il numero di serie da mettere tra parentesi (per esempio un seriale
+segnaposto, salvato vuoto), la frase si scrive senza parentesi [revisione, 20/12].
+
 **Più PC con lo stesso esito.** Vale quello salvato più di recente.
 
 **Il MAC.** Non conta per i doppioni: dock e adattatori USB lo condividono tra PC diversi.
@@ -356,6 +366,21 @@ nuovo.
 Poi l'Excel si ricostruisce in sottofondo (6.13). La risposta arriva quando il PC è salvato, senza aspettare
 l'Excel.
 
+**Avviso dopo una scrittura riuscita** [revisione, 20/12]. Se il PC è scritto ma un passo successivo non
+riesce (`aggiornato` in `inventario.json`, o lo spostamento del documento vecchio in `Vecchi\Documenti\`), la
+risposta è un successo con un `avviso` che dice cosa manca, e l'Excel si ricostruisce lo stesso. Vale anche
+per «Salva le modifiche» (6.6) e per l'OK di una scansione (6.7). L'interfaccia mostra l'esito come avviso di
+attenzione, con icona e motivo: «PC salvato in «Clinica Rossi» come «Reception 1». <avviso>».
+
+**OK senza risposta** [revisione, 20/12]. Se Polaris non risponde all'OK entro un minuto, il dialogo smette di
+aspettare e dice: «Polaris non ha risposto entro un minuto: il PC potrebbe essere salvato lo stesso. Il
+controllo si rilegge: se dice «Già salvato», il PC è nell'inventario e «OK, salva» aggiorna solo i suoi
+dati.». Poi:
+- il controllo si rilegge e «Annulla» ed Esc tornano attivi;
+- la barra rilegge lo stato e lo segue per 30 secondi, come dopo ogni OK, anche se l'OK non è riuscito;
+- un nuovo OK passa di nuovo dal controllo del server (6.4), che trova il PC se è stato scritto: «Già
+  salvato», e l'OK aggiorna solo i suoi dati. L'eccezione è in 11.
+
 **Fine del salvataggio automatico.** Spariscono i due salvataggi automatici della prima consegna: quello a
 fine analisi e quello alla creazione dell'inventario.
 
@@ -365,7 +390,11 @@ fine analisi e quello alla creazione dell'inventario.
 - Nella tabella della pagina restano modificabili Nome, Stanza e Utente. Le Note si cambiano dal dialogo.
 - La tabella non salva più da sola. Con modifiche in sospeso compaiono «Salva le modifiche» e «Annulla le
   modifiche».
-- «Salva le modifiche» manda solo le righe cambiate, scrive `nomi.json` e ricostruisce l'Excel.
+- «Salva le modifiche» manda solo le righe cambiate, scrive `nomi.json` e ricostruisce l'Excel. Se
+  `aggiornato` non si scrive, la risposta è un successo con l'avviso (6.5) [revisione, 20/12].
+- Un errore di «Salva le modifiche» resta sotto la tabella finché restano le modifiche che l'hanno dato: se ne
+  va con «Annulla le modifiche», riscrivendo i valori salvati, cambiando struttura, o quando la rilettura
+  dello stato trova i nomi già scritti (errore arrivato dopo la scrittura) [revisione, 20/12].
 
 **Barra in basso.**
 - Non ha più campi.
@@ -387,7 +416,8 @@ Casella e testo di autorizzazione sono quelli della pagina Infrastruttura.
 - Se il risultato non c'è più, la pagina dice «La scansione non c'è più: rifalla».
 
 **L'OK.** Scrive `Rete\<AAAAMMGG-hhmmss>-<nome computer>.json`, con
-`{schema, salvato, polaris, nomeComputer, inventory}`, e ricostruisce l'Excel.
+`{schema, salvato, polaris, nomeComputer, inventory}`, e ricostruisce l'Excel. Se poi `aggiornato` non si
+scrive, la risposta è un successo con l'avviso (6.5) [revisione, 20/12].
 
 **Somma delle scansioni.**
 - Per ogni sottorete, un dispositivo per MAC, se c'è e non è casuale; altrimenti per IP.
@@ -459,7 +489,9 @@ Dove va ogni cosa:
 
 PC della prima consegna:
 - Senza riassunto ma con l'analisi, ricevono il riassunto in memoria quando si costruisce l'Excel; il
-  documento mancante si scrive allora.
+  documento mancante si scrive allora, ma solo se il file del PC è ancora quello letto (stessa dimensione e
+  data) [revisione, 20/12]: un PC sostituito o riscritto mentre il motore lavorava non lascia un documento in
+  `Documenti\`.
 - Senza analisi, hanno le colonne a «—».
 
 Altre regole:
@@ -562,6 +594,8 @@ scansione della rete salvata: premi Scansiona la rete».
 **Costruzione.**
 - Avviene in sottofondo, una alla volta. Se arriva un altro OK durante la costruzione, alla fine se ne fa una
   sola in più.
+- Dopo una scrittura si ricostruisce l'Excel della struttura scritta, anche se nel frattempo se n'è scelta
+  un'altra; le richieste aspettano in fila, una per struttura [revisione, 20/12].
 - I file si leggono sotto il blocco del pacchetto, l'Excel si calcola fuori dal blocco e si scrive sotto il
   blocco.
 
@@ -590,6 +624,8 @@ si spostano in `Inventario\Vecchi\`. Non si cancella niente.
 - Il documento di un PC è `Documenti\<id>.html`, con lo stesso id del file del PC: non cambia se cambia il
   nome della postazione.
 - Si scrive all'OK.
+- Per un PC della prima consegna lo scrive la costruzione dell'Excel, solo se il file del PC è ancora quello
+  letto (6.10) [revisione, 20/12].
 - Se il PC viene sostituito, il documento vecchio va in `Vecchi\Documenti\` (6.5).
 
 ### 6.15 Prestazioni e concorrenza [scelta di Claude]
@@ -609,15 +645,23 @@ dell'asset. In questo modo:
 (`speedtest.tsx`):
 - è reso in un portale;
 - mette `inert` sul resto della pagina;
-- tiene il fuoco al suo interno;
-- si chiude con Esc.
+- tiene il fuoco al suo interno [revisione, 20/12]: Tab e Maiusc+Tab girano tra i controlli attivi; di un
+  gruppo di radio con una voce scelta conta solo quella, come nel browser; un fuoco perso (un campo che si
+  spegne, «Riprova» che sparisce) torna sul titolo, senza far scorrere il dialogo; se durante un invio è tutto
+  spento, Tab e Maiusc+Tab restano sul titolo, anche con il documento stampabile aperto sotto;
+- si chiude con Esc, ma non durante l'invio della scelta della struttura o del salvataggio [revisione, 20/12];
+- il clic sullo sfondo chiude il consenso e «Cambia struttura», non la scelta all'avvio né il salvataggio,
+  che si chiudono con i loro pulsanti o con Esc [revisione, 20/12];
+- il testo si seleziona con il mouse, per copiarlo.
 
 Lo usano la scelta della struttura, il salvataggio e il consenso stesso. Contorni del fuoco visibili e testi
 di aiuto completi, come nella barra di oggi.
 
 **7.2 Scelta della struttura.**
 - Pulsanti di opzione nativi.
-- Ogni voce: «Clinica Rossi — 12 PC — ultimo salvataggio 16/12 alle 18:40».
+- Ogni voce: «Clinica Rossi — 12 PC — ultimo salvataggio 16/12 alle 18:40». La data c'è solo con un
+  salvataggio vero (`salvato`, 6.1), anche senza PC: «Clinica Nuova — 0 PC» per una struttura appena creata
+  [revisione, 20/12].
 - Voce «Nuova struttura», con il campo del nome. Se non c'è nessuna struttura, è già scelta e ha il fuoco.
 - Voce «Nessuno, solo diagnosi».
 - Pulsante «Continua».
@@ -626,14 +670,21 @@ di aiuto completi, come nella barra di oggi.
 - il titolo;
 - la riga di stato, con l'errore e «Riprova» se la lettura è fallita;
 - la scelta «Sì, sostituiscilo» / «No, tienili tutti e due», quando serve;
-- i campi Nome (obbligatorio), Stanza, Utente e Note;
+- i campi Nome (obbligatorio), Stanza, Utente e Note, tutti di una riga [revisione, 20/12]: a capo,
+  tabulazioni, caratteri di controllo e U+FFFD, anche incollati, diventano spazi;
 - i pulsanti «Annulla» e «OK, salva».
 
-Dopo l'OK il dialogo si chiude e un avviso dice «PC salvato in «Clinica Rossi» come «Reception 1»».
+Durante l'invio «Annulla» è spento ed Esc non chiude [revisione, 20/12]; dopo un minuto senza risposta vale
+6.5.
+
+Dopo l'OK il dialogo si chiude e un avviso dice «PC salvato in «Clinica Rossi» come «Reception 1»». Con
+l'avviso del server (6.5) è un avviso di attenzione, con il motivo dopo la frase [revisione, 20/12].
 
 **7.4 Barra.** Si nasconde se non c'è una struttura scelta. Altrimenti mostra:
 - «Inventario «Clinica Rossi»»;
-- lo stato di questo PC: non ancora salvato, salvato come «…» alle hh:mm, lettura in corso, oppure errore;
+- lo stato di questo PC: non ancora salvato, salvato come «…» alle hh:mm, lettura in corso, oppure errore.
+  Il PC salvato con questa analisi resta della sua struttura: tornando a quella struttura, la barra lo mostra
+  di nuovo [revisione, 20/12];
 - lo stato dell'Excel: aggiornato alle hh:mm, aggiornamento in corso, aperto, oppure errore; con «Aggiorna
   Excel» quando serve;
 - il pulsante «Salva questo PC…».
@@ -649,14 +700,25 @@ Con una struttura scelta, la pagina mostra:
 - i pulsanti «Cambia struttura» e «Aggiorna Excel», con lo stato dell'Excel;
 - «PC salvati (N)», con la colonna nuova «Visto in rete» e i pulsanti per salvare le modifiche;
 - la sezione «Rete», con:
-  - i conteggi;
-  - «Scansiona la rete»: casella, avanzamento, poi il riepilogo con «OK, salva nell'inventario» e «Annulla»;
+  - i conteggi: «24 dispositivi da 2 scansioni; l'ultima il 20/12 alle 15:05 da AMB-01», dove l'ultima è la
+    più recente per ora vera, come per motore ed Excel. Il numero dei dispositivi c'è solo quando la mappa di
+    quelle scansioni è letta [revisione, 20/12]: dopo una scansione nuova sparisce finché la mappa nuova non
+    arriva; dopo «Salva le modifiche» o un OK del salvataggio, che non cambiano le scansioni, resta mentre la
+    mappa si rilegge. Per questo il server dà, oltre alla firma di tutta la struttura (`firma`, che fa
+    rileggere la mappa), quella delle sole scansioni (`firmaScansioni`), nello stato e nella risposta della
+    mappa;
+  - «Scansiona la rete»: casella, avanzamento, poi il riepilogo con «OK, salva nell'inventario» e «Annulla».
+    «Cambia struttura» resta spento dall'avvio della scansione fino al riepilogo [revisione, 20/12]. Dopo l'OK
+    un avviso dice «Scansione salvata nell'inventario»; con l'avviso del server (6.5) è di attenzione, con il
+    motivo;
   - la mappa.
 
 **7.6 Testi da correggere.** Non sono più veri e vanno cambiati:
 - nella pagina, «a fine analisi Polaris salva da solo…»;
 - nella guida, `core/src/guides/uso.ts:329`, «…solo se hai creato un inventario»: ora Polaris scrive solo
-  quando il tecnico conferma.
+  quando il tecnico conferma;
+- nelle domande frequenti, «Polaris modifica qualcosa sul PC o sulla rete?»: le scritture dell'inventario
+  partono solo da un comando del tecnico, anche dal dialogo d'avvio e dalla barra [revisione, 20/12].
 
 ## 8. Parti toccate (indicative)
 
@@ -779,6 +841,12 @@ Tutto anche da un utente senza diritti di amministratore.
   passa dal numero di serie al MAC. Con «Sì, sostituiscilo» il PC resta senza numero di serie finché una
   lettura buona non viene salvata, con un altro «Sì, sostituiscilo»; il file di prima, con il numero di
   serie, è in `Vecchi\PC\` (6.5: l'unione delle parti non lette vale solo per «Già salvato»).
+- Un nuovo OK dopo un OK senza risposta (6.5) [revisione, 20/12]: se il PC è stato scritto, il controllo lo
+  trova e dà «Già salvato», tranne per un PC senza chiave (né UUID, né numero di serie, né MAC validi) con lo
+  stesso nome di un PC già salvato. Lì il controllo chiede di nuovo «C'è già un PC con lo stesso nome…», di
+  solito con il PC appena scritto, e la risposta giusta è «Sì, sostituiscilo». Se i due PC hanno la stessa
+  data al secondo, o l'orologio di questo PC è indietro rispetto a quello che ha salvato l'altro, può
+  ricomparire il PC di prima: un altro «No, tienili tutti e due» crea un doppione.
 - Con LibreOffice aperto, Windows può lasciar sostituire il file: va chiuso prima di aggiornare.
 - Due finestre di Polaris sullo stesso PC non si bloccano a vicenda, come oggi.
 

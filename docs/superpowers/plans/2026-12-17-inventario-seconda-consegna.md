@@ -330,10 +330,11 @@ I tag JSON sono esattamente i nomi TypeScript del compito 5 (`macCasuale`, `rico
 
 ```go
 const Radice = "." // id della struttura della prima consegna, nella radice di Inventario
-type Struttura struct { // json: id, nome, cartella, pc, aggiornato, errore
+type Struttura struct { // json: id, nome, cartella, pc, aggiornato, salvato, errore
 	ID, Nome, Cartella string // Cartella: percorso completo
 	PC                 int    // file PC\*.json, contati senza aprirli
-	Aggiornato         string // RFC 3339; se manca vale creato
+	Aggiornato         string // RFC 3339, per l'ordine; se manca vale creato
+	Salvato            string // RFC 3339 dell'ultimo salvataggio vero; vuoto se aggiornato manca [revisione, 20/12]
 	Errore             string // inventario.json illeggibile: non si può scegliere
 }
 func Strutture(radice string) ([]Struttura, error)          // dalla più recente; radice assente → nil, nil
@@ -341,20 +342,21 @@ func NuovaStruttura(radice, nome string) (Struttura, error) // crea anche Invent
 func Trova(radice, id string) (Struttura, error)            // ErrSconosciuto se non c'è o ha Errore
 func NomeCartella(nome string) string                       // regole di 6.1, senza « (2)»
 // Leggi usa la cache. Stato cambia così:
-type Stato struct { // json: struttura, creato, aggiornato, cartella, errore, pc, scansioni, ultima, firma
+type Stato struct { // json: struttura, creato, aggiornato, cartella, errore, pc, scansioni, ultima, firma, firmaScansioni
 	Struttura, Creato, Aggiornato, Cartella, Errore string
 	PC        []Riga
 	Scansioni int              // file Rete\*.json
 	Ultima    *UltimaScansione // la più recente: {salvato, nomeComputer}; nil senza scansioni
 	Firma     string           // cambia quando cambia un file di PC\, Rete\ o nomi.json
+	FirmaScansioni string      // solo i file Rete\: non cambia salvando nomi o PC [revisione, 20/12]
 }
 type UltimaScansione struct{ Salvato, NomeComputer string }
 ```
 
 Regole (spec 6.1, 6.2, 6.15):
 - `info` ha il campo nuovo `aggiornato` (`omitempty`).
-- `NomeCartella`: `< > : " / \ | ? *` e caratteri di controllo → `-`; spazi ripetuti → uno; spazi ai lati e punti in fondo tolti; al massimo 40 caratteri (rune), poi di nuovo senza punti e spazi in fondo; vuoto → «Struttura»; CON, PRN, AUX, NUL, COM1-9, LPT1-9 (anche con estensione), PC, Rete, Documenti, Foto, Vecchi, senza maiuscole → «Struttura » davanti.
-- `NuovaStruttura`: nome controllato come oggi (`testo`, 80 caratteri, obbligatorio); doppione di una struttura in elenco (senza maiuscole e spazi in più) → `TestoNonValido("C'è già la struttura «X»: sceglila dall'elenco")`, con X il nome già salvato; cartella già esistente (anche non struttura), senza maiuscole → « (2)», « (3)»…; scrive solo la cartella e `inventario.json` `{schema, struttura, creato}`.
+- `NomeCartella`: `< > : " / \ | ? *` e caratteri di controllo → `-`; spazi ripetuti → uno; spazi ai lati e punti in fondo tolti; al massimo 40 caratteri (rune), poi di nuovo senza punti e spazi in fondo; vuoto → «Struttura»; CON, PRN, AUX, NUL, COM1-9, COM¹-³, LPT1-9, LPT¹-³, CONIN$, CONOUT$ (anche con estensione e con spazi prima del punto, come `isReservedName` di Go [revisione, 20/12]), PC, Rete, Documenti, Foto, Vecchi, senza maiuscole → «Struttura » davanti.
+- `NuovaStruttura`: nome controllato come oggi (`testo`, 80 caratteri, obbligatorio); doppione di una struttura in elenco (senza maiuscole e spazi in più) → `TestoNonValido("C'è già la struttura «X»: sceglila dall'elenco")`, con X il nome già salvato; cartella già esistente (anche non struttura), senza maiuscole, o che darebbe al suo Excel il nome di quello della radice [revisione, 20/12] → « (2)», « (3)»…; scrive solo la cartella e `inventario.json` `{schema, struttura, creato}`.
 - `Strutture`: legge `radice\inventario.json` (id `Radice`) e `radice\*\inventario.json`, un livello; ignora `.tmp-*`, `~$*`, `.~lock.*#`; ordina per `Aggiornato` decrescente.
 - `Trova`: cerca l'id nell'elenco; mai un percorso costruito da quello che arriva.
 - Cache (package): per ogni file `PC\*.json` e per `inventario.json`, valore decodificato tenuto finché non cambiano dimensione e data. Nella voce del PC: `filePC` senza `scan`, più l'**identità di rete** ricavata dall'analisi salvata (`scan.adapters[].mac` e `.ipv4`, più `asset` MAC), più il riassunto (dal file, o calcolato in memoria dal compito 10). Una variabile di pacchetto conta le decodifiche, per i test.
@@ -514,7 +516,7 @@ Regole (spec 6.10, 6.11, 6.13, 6.14):
 | `POST /api/inventario/excel` | `{}` | 202 `{"started": true}` |
 | `POST /api/inventario/rete/anteprima` | `{"sottorete": "192.168.1.0/24", "inizio": "<startedAt>"}` | 200 `Anteprima`; 410 «La scansione non c'è più: rifalla» |
 | `POST /api/inventario/rete/salva` | come sopra | 200 `StatoInventario`; 410 come sopra |
-| `GET /api/inventario/rete` | | 200 `{"scan", "opzioni", "postazioni", "dispositivi" (il numero), "reti", "firma"}` |
+| `GET /api/inventario/rete` | | 200 `{"scan", "opzioni", "postazioni", "dispositivi" (il numero), "reti", "firma", "firmaScansioni"}` [revisione, 20/12] |
 
 ```ts
 // StatoInventario (nomi JSON):
@@ -523,7 +525,8 @@ Regole (spec 6.10, 6.11, 6.13, 6.14):
   corrente: { analisi: string; lettura: 'ferma' | 'in corso' | 'pronta' | 'errore'; errore: string; nonLetti: string[];
               id: string; nome: string; salvato: string };       // id/nome/salvato: salvato in questa analisi
   excel: { stato: 'nessuno' | 'presente' | 'in corso' | 'aggiornato' | 'aperto' | 'errore'; file: string; quando: string; errore: string };
-  rete: { scansioni: number; ultima: { salvato: string; nomeComputer: string } | null; firma: string } }
+  rete: { scansioni: number; ultima: { salvato: string; nomeComputer: string } | null; firma: string; firmaScansioni: string };
+  avviso?: string }   // firmaScansioni e avviso [revisione, 20/12]; avviso solo nelle risposte di PUT nomi e POST rete/salva
 // Controllo:
 { analisi: string; lettura: …; errore: string; nonLetti: string[]; esito: '' | <esiti del compito 8>; altro: Riga | null;
   nomi: Nomi; utenteRilevato: string; nomeComputer: string }
@@ -594,7 +597,7 @@ ignorano quando `<html>` ha `pdoc-open`.
 
 **Interfacce:**
 - Consuma: le rotte e i JSON del compito 11.
-- Produce, in `api.ts`: i tipi `StrutturaInv`, `RigaInv`, `NomiInv`, `StatoInventario`, `ControlloInv`, `RichiestaSalva`, `EsitoSalva`, `AnteprimaRete`, `ReteInventario` (`{scan: Scan | null; opzioni: OpzioniMappa; postazioni: Record<string, VistoInRete>; dispositivi: number; reti: string[]; firma: string}`) e le funzioni `inventarioStato()`, `scegliStruttura(s)`, `controlloInventario()`, `rileggiPC()`, `salvaPC(r)`, `salvaNomi(modifiche)`, `aggiornaExcel()`, `anteprimaRete(sottorete, inizio)`, `salvaRete(sottorete, inizio)`, `reteInventario()`, tutte con percorsi `'api/inventario…'` ed errori presi dal campo `error` (`errorOf`).
+- Produce, in `api.ts`: i tipi `StrutturaInv`, `RigaInv`, `NomiInv`, `StatoInventario`, `ControlloInv`, `RichiestaSalva`, `EsitoSalva`, `AnteprimaRete`, `ReteInventario` (`{scan: Scan | null; opzioni: OpzioniMappa; postazioni: Record<string, VistoInRete>; dispositivi: number; reti: string[]; firma: string; firmaScansioni: string}` [revisione, 20/12]) e le funzioni `inventarioStato()`, `scegliStruttura(s)`, `controlloInventario()`, `rileggiPC()`, `salvaPC(r)`, `salvaNomi(modifiche)`, `aggiornaExcel()`, `anteprimaRete(sottorete, inizio)`, `salvaRete(sottorete, inizio)`, `reteInventario()`, tutte con percorsi `'api/inventario…'` ed errori presi dal campo `error` (`errorOf`).
 - Produce, in `inventario.tsx`:
 
 ```ts
