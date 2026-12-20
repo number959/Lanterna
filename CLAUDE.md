@@ -189,8 +189,9 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   in `windows/internal/asset`, `windows/internal/inventario`, `windows/internal/server/inventario.go` e
   `core/src/ui/inventario.tsx` (l'«Inventario della sottorete» è altro). Seconda consegna in corso: progetto e
   piano del 17/12/2026 in `docs/superpowers/` (`2026-12-17-inventario-seconda-consegna`); Giovanni ha approvato
-  il funzionamento e scelto una cartella per struttura. Il 20/12/2026 erano fatti e rivisti i compiti 1-6;
-  restano i 7-17. Il flusso sta nell'interfaccia di Polaris; la sua eccezione di privacy (nomi utente nei
+  il funzionamento e scelto una cartella per struttura. Il 20/12/2026 erano fatti tutti i compiti 1-17 (ultimo
+  commit 85604d9, CI verde su Linux e Windows); i compiti 1-6 sono rivisti, la revisione indipendente dei 7-17
+  è in corso. Il flusso sta nell'interfaccia di Polaris; la sua eccezione di privacy (nomi utente nei
   percorsi, seriali in una sezione `asset` separata) vale solo lì.
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la
   funzione non c'è. In che versione: da decidere con lui (`docs/PIANO.md:18` dà alla 0.14.0 altro).
