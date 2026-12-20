@@ -1,5 +1,5 @@
 import { m } from 'motion/react';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode, ReactPortal } from 'react';
 import { createPortal } from 'react-dom';
 import { spring } from './motion';
@@ -22,10 +22,18 @@ export function prossimoFuoco(n: number, attivo: number, indietro: boolean): num
   return attivo < 0 || attivo === n - 1 ? 0 : -1;
 }
 
+/** Le fermate di Tab: di un gruppo di radio con una voce scelta resta solo quella, come fa il browser. */
+export function fermateTab(items: HTMLElement[]): HTMLElement[] {
+  const radio = (e: HTMLElement) => e as HTMLInputElement;
+  const scelti = new Set(items.filter((e) => radio(e).type === 'radio' && radio(e).checked).map((e) => radio(e).name));
+  return items.filter((e) => radio(e).type !== 'radio' || radio(e).checked || !scelti.has(radio(e).name));
+}
+
 /**
  * Dialogo modale: portale in document.body, resto della pagina inerte (né il
  * mouse né la tastiera né i lettori di schermo lo raggiungono), fuoco sul
- * titolo all'apertura e di nuovo dove era alla chiusura, Tab che resta dentro,
+ * titolo all'apertura (o sul campo con autoFocus) e di nuovo dove era alla
+ * chiusura, Tab che resta dentro,
  * Esc e clic sullo sfondo che chiamano onChiudi.
  */
 export function Modale({ titolo, icona, onChiudi, children, className }: {
@@ -38,16 +46,17 @@ export function Modale({ titolo, icona, onChiudi, children, className }: {
   const box = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const id = useId();
+  // Preso al primo rendering: dopo, il fuoco può già essere su un campo con autoFocus del dialogo.
+  const [prev] = useState(() => document.activeElement as HTMLElement | null);
 
   useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
     const root = document.getElementById('root');
     if (aperti++ === 0) {
       giaFerma = document.documentElement.classList.contains('pdoc-open');
       root?.setAttribute('inert', '');
       document.documentElement.classList.add('pdoc-open');
     }
-    title.current?.focus();
+    if (!box.current?.contains(document.activeElement)) title.current?.focus();
     return () => {
       if (--aperti === 0) {
         root?.removeAttribute('inert');
@@ -55,7 +64,7 @@ export function Modale({ titolo, icona, onChiudi, children, className }: {
       }
       prev?.focus();
     };
-  }, []);
+  }, [prev]);
 
   const onKeyDown = (e: ReactKeyboardEvent) => {
     if (e.key === 'Escape') {
@@ -64,7 +73,7 @@ export function Modale({ titolo, icona, onChiudi, children, className }: {
       return;
     }
     if (e.key !== 'Tab' || !box.current) return;
-    const items = Array.from(box.current.querySelectorAll<HTMLElement>(FOCUSABLE));
+    const items = fermateTab(Array.from(box.current.querySelectorAll<HTMLElement>(FOCUSABLE)));
     const i = prossimoFuoco(items.length, items.indexOf(document.activeElement as HTMLElement), e.shiftKey);
     if (i >= 0) {
       e.preventDefault();

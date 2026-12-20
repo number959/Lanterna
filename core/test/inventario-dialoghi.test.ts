@@ -1,0 +1,222 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ControlloInv, RigaInv, StatoInventario, StrutturaInv } from '../src/ui/api';
+import { inventario, InventarioBarra } from '../src/ui/inventario';
+import { ContenutoSalva, ContenutoScelta, giornoOra, TITOLO_SCELTA, titoloSalva } from '../src/ui/inventario-dialoghi';
+
+// Dialoghi dell'inventario (scelta della struttura, salvataggio con l'OK) e
+// barra in basso: i testi esatti, le scelte già fatte e i pulsanti attivi.
+// Le date sono senza fuso: valgono come ora locale, in ogni fuso.
+
+const struttura = (nome: string, p: Partial<StrutturaInv> = {}): StrutturaInv => ({
+  id: nome,
+  nome,
+  cartella: `E:\\Polaris\\Inventario\\${nome}`,
+  pc: 12,
+  aggiornato: '2026-12-16T18:40:00',
+  errore: '',
+  ...p,
+});
+const clinica = struttura('Clinica Rossi');
+const riga = (p: Partial<RigaInv> = {}): RigaInv => ({
+  id: 'pc1',
+  nome: 'Reception 1',
+  stanza: 'Ingresso',
+  utente: '',
+  utenteRilevato: 'mario.rossi',
+  note: 'vicino alla porta',
+  nomeComputer: 'PC-VECCHIO',
+  produttore: 'HP',
+  modello: 'EliteDesk 800 G6',
+  seriale: 'ABC123',
+  salvato: '2026-12-14T08:00:00',
+  corrente: false,
+  ...p,
+});
+const stato = (p: Partial<StatoInventario> = {}): StatoInventario => ({
+  radice: 'E:\\Polaris\\Inventario',
+  esiste: true,
+  daScegliere: false,
+  strutture: [clinica],
+  scelta: clinica,
+  pc: [riga()],
+  errore: '',
+  corrente: { analisi: '2026-12-17T09:00:00Z', lettura: 'pronta', errore: '', nonLetti: [], id: '', nome: '', salvato: '' },
+  excel: { stato: 'presente', file: 'E:\\Polaris\\Inventario\\Clinica Rossi\\Inventario Clinica Rossi.xlsx', quando: '', errore: '' },
+  rete: { scansioni: 0, ultima: null, firma: 'f' },
+  ...p,
+});
+const controllo = (p: Partial<ControlloInv> = {}): ControlloInv => ({
+  analisi: '2026-12-17T09:00:00Z',
+  lettura: 'pronta',
+  errore: '',
+  nonLetti: [],
+  esito: 'nuovo',
+  altro: null,
+  nomi: { nome: 'PC-01', stanza: '', utente: '', note: '' },
+  utenteRilevato: 'mario.rossi',
+  nomeComputer: 'PC-01',
+  ...p,
+});
+
+const niente = async () => undefined;
+const scelta = (s: StatoInventario, conNessuno = true) => renderToStaticMarkup(createElement(ContenutoScelta, { stato: s, conNessuno, onScelta: niente }));
+const salva = (c: ControlloInv | null, s = stato()) =>
+  renderToStaticMarkup(createElement(ContenutoSalva, { stato: s, controllo: c, onRiprova: () => undefined, onSalva: niente, onAnnulla: () => undefined }));
+/** Il tag del pulsante «OK, salva». */
+const ok = (html: string) => html.match(/<button[^>]*>(?:(?!<\/button>).)*OK, salva<\/button>/)?.[0] ?? '';
+/** Il tag di apertura del radio con quel testo nell'etichetta. */
+const radio = (html: string, testo: string) => html.match(new RegExp(`<label[^>]*>(?:(?!</label>).)*?(<input[^>]*type="radio"[^>]*>)(?:(?!</label>).)*${testo}`))?.[1] ?? '';
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('scelta della struttura', () => {
+  it('titolo, voci con numero di PC e ultimo salvataggio, la più recente già scelta', () => {
+    const studio = struttura('Studio Bianchi', { pc: 1, aggiornato: '2026-12-17T09:30:00' });
+    const html = scelta(stato({ strutture: [clinica, studio], scelta: null, daScegliere: true }));
+    expect(TITOLO_SCELTA).toBe('Su quale inventario lavori?');
+    expect(html).toContain('Clinica Rossi — 12 PC — ultimo salvataggio 16/12 alle 18:40');
+    expect(html).toContain('Studio Bianchi — 1 PC — ultimo salvataggio 17/12 alle 09:30');
+    expect(radio(html, 'Studio Bianchi')).toContain('checked');
+    expect(radio(html, 'Clinica Rossi')).not.toContain('checked');
+    expect(html).toContain('Nuova struttura');
+    expect(html).toContain('Nome della struttura');
+    expect(html).toContain('Nessuno, solo diagnosi');
+    expect(html).toContain('>Continua<');
+  });
+
+  it('una struttura che non si apre è in elenco, disattivata, con il motivo', () => {
+    const rotta = struttura('Vecchia', { errore: 'inventario.json illeggibile', aggiornato: '2026-12-18T10:00:00' });
+    const html = scelta(stato({ strutture: [clinica, rotta], scelta: null }));
+    expect(html).toContain('Vecchia — non si apre: inventario.json illeggibile');
+    expect(radio(html, 'Vecchia')).toContain('disabled');
+    expect(radio(html, 'Clinica Rossi')).toContain('checked'); // la più recente tra quelle che si aprono
+  });
+
+  it('senza strutture è già scelta «Nuova struttura»; «Nessuno» solo quando serve', () => {
+    const html = scelta(stato({ strutture: [], scelta: null }), false);
+    expect(radio(html, 'Nuova struttura')).toContain('checked');
+    expect(html).not.toContain('Nessuno, solo diagnosi');
+  });
+});
+
+describe('salvataggio con l\'OK', () => {
+  it('titolo, campi e pulsanti; l\'utente rilevato come suggerimento', () => {
+    const html = salva(controllo());
+    expect(titoloSalva('Clinica Rossi')).toBe('Salvo questo PC in «Clinica Rossi»?');
+    for (const t of ['>Nome<', '>Stanza<', '>Utente<', '>Note<', 'Annulla', 'OK, salva']) expect(html).toContain(t);
+    expect(html).toContain('placeholder="rilevato: mario.rossi"');
+    expect(html).toMatch(/<input[^>]*required[^>]*value="PC-01"|<input[^>]*value="PC-01"[^>]*required/);
+    expect(html).toContain('PC nuovo');
+    expect(ok(html)).not.toContain('disabled');
+  });
+
+  it('riga di stato durante la lettura e dopo un errore, con «Riprova»; OK disattivato', () => {
+    const leggo = salva(controllo({ lettura: 'in corso', esito: '' }));
+    expect(leggo).toContain('Leggo numeri di serie, programmi e stampanti…');
+    expect(ok(leggo)).toContain('disabled=""');
+    const errore = salva(controllo({ lettura: 'errore', errore: 'WMI non risponde', esito: '' }));
+    expect(errore).toContain('Dati del PC non letti: WMI non risponde');
+    expect(errore).toContain('Riprova');
+    expect(ok(errore)).toContain('disabled=""');
+    const attesa = salva(null, stato({ corrente: { ...stato().corrente, lettura: 'in corso' } }));
+    expect(attesa).toContain('Leggo numeri di serie, programmi e stampanti…');
+    expect(ok(attesa)).toContain('disabled=""');
+  });
+
+  it('parti non lette: le elenca e offre «Riprova», ma l\'OK resta attivo', () => {
+    const html = salva(controllo({ nonLetti: ['numero di serie', 'programmi'] }));
+    expect(html).toContain('Non letti: numero di serie, programmi');
+    expect(html).toContain('Riprova');
+    expect(ok(html)).not.toContain('disabled');
+  });
+
+  it('già salvato: data e nome della postazione, campi con i nomi salvati', () => {
+    const html = salva(controllo({ esito: 'salvato', altro: riga(), nomi: { nome: 'Reception 1', stanza: 'Ingresso', utente: '', note: 'vicino alla porta' } }));
+    expect(html).toContain('Già salvato il 14/12 come «Reception 1»: aggiorno i dati');
+    expect(html).toContain('value="Ingresso"');
+    expect(ok(html)).not.toContain('disabled');
+  });
+
+  it('i tre doppioni: la frase, la scelta senza risposta segnata e l\'OK disattivato', () => {
+    const casi: [ControlloInv['esito'], string][] = [
+      ['stesso-seriale', "C'è già un PC con lo stesso numero di serie ma un altro nome (PC-VECCHIO): è lo stesso?"],
+      ['stesso-nome', "C'è già un PC con lo stesso nome (PC-VECCHIO): è lo stesso?"],
+      ['altro-seriale', "C'è già un PC con lo stesso nome ma un altro numero di serie (ABC123): è lo stesso?"],
+    ];
+    for (const [esito, frase] of casi) {
+      const html = salva(controllo({ esito, altro: riga() }));
+      expect(html.replace(/&#x27;/g, "'")).toContain(frase);
+      expect(radio(html, 'Sì, sostituiscilo')).not.toContain('checked');
+      expect(radio(html, 'No, tienili tutti e due')).not.toContain('checked');
+      expect(ok(html)).toContain('disabled=""');
+    }
+  });
+
+  it('senza nome l\'OK è disattivato', () => {
+    expect(ok(salva(controllo({ nomi: { nome: '', stanza: '', utente: '', note: '' } })))).toContain('disabled=""');
+  });
+});
+
+describe('barra in basso', () => {
+  /** Barra resa dopo una lettura dello stato dall'agente finto. */
+  async function barra(s: StatoInventario, inCorso = false) {
+    vi.stubGlobal('fetch', async (url: string) => ({ ok: true, status: 200, json: async () => (url === 'api/inventario' ? s : { scan: null, opzioni: {}, postazioni: {}, dispositivi: 0, reti: [], firma: 'f' }) }));
+    const inv = inventario();
+    await inv.ricarica();
+    return renderToStaticMarkup(createElement(InventarioBarra, { inv, inCorso, onSalva: () => undefined })).replace(/&#x27;/g, "'");
+  }
+  const excel = (e: Partial<StatoInventario['excel']>) => stato({ excel: { ...stato().excel, ...e } });
+
+  it('nascosta senza una struttura scelta', async () => {
+    expect(await barra(stato({ scelta: null }))).toBe('');
+  });
+
+  it('struttura, stato del PC e «Salva questo PC…»', async () => {
+    const html = await barra(stato());
+    expect(html).toContain('Inventario «Clinica Rossi»');
+    expect(html).toContain('Non ancora salvato');
+    expect(html).toMatch(/<button[^>]*>(?:(?!<\/button>).)*Salva questo PC…/);
+    expect(html.match(/<button[^>]*>(?:(?!<\/button>).)*Salva questo PC…/)![0]).not.toContain('disabled');
+    const salvato = await barra(stato({ corrente: { ...stato().corrente, id: 'pc1', nome: 'Reception 1', salvato: '2026-12-17T10:42:00' } }));
+    expect(salvato).toContain('Salvato come «Reception 1» alle 10:42');
+    expect(await barra(stato({ corrente: { ...stato().corrente, lettura: 'in corso' } }))).toContain('Lettura dei dati del PC in corso');
+    expect(await barra(stato({ corrente: { ...stato().corrente, lettura: 'errore', errore: 'WMI non risponde' } }))).toContain('Errore: WMI non risponde');
+  });
+
+  it('«Salva questo PC…» disattivato senza analisi o durante un\'analisi', async () => {
+    const tasto = (html: string) => html.match(/<button[^>]*>(?:(?!<\/button>).)*Salva questo PC…/)![0];
+    expect(tasto(await barra(stato({ corrente: { ...stato().corrente, analisi: '' } })))).toContain('disabled=""');
+    expect(tasto(await barra(stato(), true))).toContain('disabled=""');
+  });
+
+  it("i sei stati dell'Excel, con «Aggiorna Excel» quando serve", async () => {
+    const casi: [Partial<StatoInventario['excel']>, string, boolean][] = [
+      [{ stato: 'aggiornato', quando: '2026-12-17T10:43:00' }, 'Excel aggiornato alle 10:43', false],
+      [{ stato: 'in corso' }, "Aggiornamento dell'Excel in corso", false],
+      [{ stato: 'aperto', errore: 'file aperto' }, "L'Excel è aperto: chiudilo e premi Aggiorna Excel", true],
+      [{ stato: 'errore', errore: 'disco pieno' }, 'Excel non aggiornato: disco pieno', true],
+      [{ stato: 'nessuno', file: '' }, 'Excel non ancora creato', false],
+      [{ stato: 'presente' }, 'Excel: Inventario Clinica Rossi.xlsx', true],
+    ];
+    for (const [e, testo, aggiorna] of casi) {
+      const html = await barra(excel(e));
+      expect(html).toContain(testo);
+      expect(html.includes('>Aggiorna Excel<') || /Aggiorna Excel<\/button>/.test(html)).toBe(aggiorna);
+    }
+  });
+
+  it('stati con icona e testo, e classi ok, warn e crit', async () => {
+    expect(await barra(excel({ stato: 'aggiornato', quando: '2026-12-17T10:43:00' }))).toMatch(/class="invt-stato ok"[^>]*><svg/);
+    expect(await barra(excel({ stato: 'aperto' }))).toMatch(/class="invt-stato warn"[^>]*><svg/);
+    expect(await barra(excel({ stato: 'errore', errore: 'x' }))).toMatch(/class="invt-stato crit"[^>]*><svg/);
+  });
+});
+
+describe('date', () => {
+  it('giorno e ora locali, senza anno', () => {
+    expect(giornoOra('2026-01-05T07:03:00')).toBe('05/01 alle 07:03');
+    expect(giornoOra('')).toBe('');
+  });
+});

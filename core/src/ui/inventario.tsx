@@ -1,10 +1,14 @@
-import { ClipboardList } from 'lucide-react';
+import { ClipboardList, FileSpreadsheet, Save } from 'lucide-react';
 import { m } from 'motion/react';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
+import { HexLoader } from './anim';
 import { aggiornaExcel, inventarioStato, reteInventario, salvaNomi, salvaPC, scegliStruttura } from './api';
 import type { EsitoSalva, NomiInv, ReteInventario, RichiestaSalva, RigaInv, StatoInventario } from './api';
+import { SevIcon, useToast } from './components';
 import { readError } from './errors';
+import { ora } from './inventario-dialoghi';
+import type { SceltaStruttura } from './inventario-dialoghi';
 import { rise } from './motion';
 
 // Inventario tecnico: lo stato che condividono dialoghi, barra e pagina. I
@@ -14,8 +18,6 @@ import { rise } from './motion';
 
 /** Nomi che si cambiano dalla tabella (le note solo dal dialogo). */
 export type CampoTabella = 'nome' | 'stanza' | 'utente';
-/** Lunghezze massime, come le controlla l'agente. */
-export const LIMITI: Record<keyof NomiInv, number> = { nome: 40, stanza: 40, utente: 64, note: 500 };
 const OGNI = 2000;
 /** Dopo un'azione lo stato si rilegge per questo tempo (ms). */
 const DOPO_AZIONE = 30000;
@@ -111,7 +113,7 @@ export function inventario() {
     if (!s || s.corrente.lettura === 'in corso' || s.excel.stato === 'in corso' || Date.now() < fino) void ricarica();
   }
 
-  async function scegli(s: { id: string } | { nuova: string } | { nessuna: true }) {
+  async function scegli(s: SceltaStruttura) {
     agisci();
     const n = ++ultima;
     try {
@@ -210,9 +212,93 @@ function Intro({ titolo, children }: { titolo: ReactNode; children: ReactNode })
   );
 }
 
-/** Barra in fondo: la rifà il compito 14. */
-export function InventarioBarra(_p: { inv: Inventario }) {
-  return null;
+interface RigaStato {
+  cls: '' | ' ok' | ' warn' | ' crit';
+  icona: ReactNode;
+  testo: string;
+}
+
+function statoPC(c: StatoInventario['corrente']): RigaStato {
+  if (c.lettura === 'in corso') return { cls: '', icona: <HexLoader size={16} />, testo: 'Lettura dei dati del PC in corso' };
+  if (c.id) return { cls: ' ok', icona: <SevIcon sev="ok" />, testo: `Salvato come «${c.nome}» alle ${ora(c.salvato)}` };
+  if (c.lettura === 'errore') return { cls: ' crit', icona: <SevIcon sev="crit" />, testo: `Errore: ${c.errore}` };
+  return { cls: '', icona: <SevIcon sev="info" />, testo: 'Non ancora salvato' };
+}
+
+/** Stato dell'Excel e se serve «Aggiorna Excel». */
+function statoExcel(e: StatoInventario['excel']): RigaStato & { aggiorna: boolean } {
+  switch (e.stato) {
+    case 'aggiornato':
+      return { cls: ' ok', icona: <SevIcon sev="ok" />, testo: `Excel aggiornato alle ${ora(e.quando)}`, aggiorna: false };
+    case 'in corso':
+      return { cls: '', icona: <HexLoader size={16} />, testo: "Aggiornamento dell'Excel in corso", aggiorna: false };
+    case 'aperto':
+      return { cls: ' warn', icona: <SevIcon sev="warn" />, testo: "L'Excel è aperto: chiudilo e premi Aggiorna Excel", aggiorna: true };
+    case 'errore':
+      return { cls: ' crit', icona: <SevIcon sev="crit" />, testo: `Excel non aggiornato: ${e.errore}`, aggiorna: true };
+    case 'nessuno':
+      return { cls: '', icona: <SevIcon sev="info" />, testo: 'Excel non ancora creato', aggiorna: false };
+    default:
+      return { cls: '', icona: <SevIcon sev="info" />, testo: `Excel: ${e.file.split(/[\\/]/).pop()}`, aggiorna: true };
+  }
+}
+
+const Stato = ({ r }: { r: RigaStato }) => (
+  <p className={`invt-stato${r.cls}`} role="status">
+    {r.icona}
+    <span>{r.testo}</span>
+  </p>
+);
+
+/** Barra in fondo a ogni pagina, con una struttura scelta: stato di questo PC e dell'Excel, «Salva questo PC…». */
+export function InventarioBarra({ inv, inCorso, onSalva }: { inv: Inventario; inCorso: boolean; onSalva: () => void }) {
+  const { stato } = useIstantanea(inv);
+  const toast = useToast();
+  const ref = useRef<HTMLElement>(null);
+  const [aggiorno, setAggiorno] = useState(false);
+  const scelta = stato?.scelta;
+  const visibile = !!scelta;
+  // La pagina lascia in fondo lo spazio della barra (--invt-bar-h in styles.css).
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const ro = new ResizeObserver(() => root.style.setProperty('--invt-bar-h', `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty('--invt-bar-h');
+    };
+  }, [visibile]);
+  if (!stato || !scelta) return null;
+  const excel = statoExcel(stato.excel);
+  const aggiorna = async () => {
+    setAggiorno(true);
+    try {
+      await inv.excel();
+    } catch (e) {
+      toast(`Excel non aggiornato: ${readError(e)}`, 'error');
+    } finally {
+      setAggiorno(false);
+    }
+  };
+  return (
+    <section ref={ref} className="invt-bar" aria-label={`Inventario ${scelta.nome}`}>
+      <p className="invt-frase">
+        <b>{`Inventario «${scelta.nome}»`}</b>
+      </p>
+      <Stato r={statoPC(stato.corrente)} />
+      <Stato r={excel} />
+      {excel.aggiorna && (
+        <button className="btn small" onClick={aggiorna} disabled={aggiorno}>
+          <FileSpreadsheet size={15} aria-hidden /> Aggiorna Excel
+        </button>
+      )}
+      <button className="btn small primary" onClick={onSalva} disabled={!stato.corrente.analisi || inCorso}>
+        <Save size={15} aria-hidden /> Salva questo PC…
+      </button>
+    </section>
+  );
 }
 
 /** Pagina «Inventario tecnico»: la rifà il compito 15. */

@@ -2084,20 +2084,35 @@ html:has(.invt-bar) { scroll-padding-bottom: calc(var(--invt-bar-h, 0px) + 16px)
 body:has(.invt-bar) .toasts { bottom: calc(var(--invt-bar-h, 0px) + 16px); }
 .invt-frase { flex: 1 1 340px; min-width: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--text-2); }
 .invt-frase b { color: var(--text); font-weight: 650; }
-.invt-frase .field { flex: 0 1 24ch; min-width: 12ch; padding: 4px 10px; font: 600 17px/1.3 var(--display); font-stretch: 108%; }
-.invt-frase .invt-err { flex-basis: 100%; margin: 0; }
 .invt-stato { margin: 0; display: inline-flex; align-items: center; gap: 7px; min-width: 0; font-size: 14px; font-weight: 650; color: var(--text); }
 .invt-stato.ok { color: var(--ok); }
+.invt-stato.warn { color: var(--warn); }
 .invt-stato.crit { color: var(--crit); }
-.invt-campi { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 18px; }
-.invt-campo { flex: 1 1 190px; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 8px; }
-.invt-campo label { font-size: 13px; font-weight: 600; color: var(--text-2); }
-.invt-campo .field { width: 100%; padding: 6px 10px; }
-.invt-campo .invt-err { grid-column: 2; margin: 0; }
 .invt-err { display: block; margin-top: 4px; font-size: 12.5px; font-weight: 600; line-height: 1.4; color: var(--crit); white-space: normal; }
 /* Fuoco ben visibile; il segnaposto (l'utente rilevato) pieno, leggibile anche nel tema chiaro. */
-.invt-bar .field:focus, .invt-tab .field:focus, .invt-crea .field:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-.invt-bar .field::placeholder, .invt-tab .field::placeholder, .invt-crea .field::placeholder { opacity: 1; }
+.invt-bar .field:focus, .invt-tab .field:focus, .invt-crea .field:focus, .invt-dialogo .field:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.invt-bar .field::placeholder, .invt-tab .field::placeholder, .invt-crea .field::placeholder, .invt-dialogo .field::placeholder { opacity: 1; }
+/* Dialoghi dell'inventario (inventario-dialoghi.tsx): scelte come righe da cliccare, nomi in griglia. */
+.invt-dialogo { display: grid; gap: 12px; }
+.invt-dialogo .invt-stato { display: flex; align-items: flex-start; gap: 8px 10px; font-size: 14.5px; line-height: 1.45; }
+.invt-dialogo .invt-stato > span:not(.hex-loader) { flex: 1 1 auto; min-width: 0; }
+.invt-dialogo .invt-stato > svg, .invt-dialogo .invt-stato > .hex-loader { flex: none; margin-top: 2px; }
+.invt-dialogo .invt-stato > .btn { flex: none; margin-top: -3px; }
+.invt-dialogo .invt-err { margin: 0; }
+.invt-dialogo .speed-dialog-actions { margin-top: 2px; }
+.invt-scelte { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.invt-scelta { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-s); background: var(--surface-2); font-size: 14.5px; font-weight: 600; overflow-wrap: anywhere; cursor: pointer; }
+.invt-scelta input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent); cursor: pointer; }
+.invt-scelta:has(input:checked) { border-color: color-mix(in srgb, var(--accent) 60%, var(--line-strong)); }
+.invt-scelta:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.invt-scelta.rotta, .invt-scelta.rotta input { font-weight: 500; color: var(--text-2); cursor: not-allowed; }
+.invt-nuova { display: grid; gap: 5px; padding-left: 40px; }
+.invt-nuova label, .invt-nome label { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.invt-nomi { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 14px; }
+.invt-nome { display: grid; gap: 5px; min-width: 0; }
+.invt-nome.note { grid-column: 1 / -1; }
+.invt-nome .field { width: 100%; }
+.invt-nome textarea.field { min-height: 58px; resize: vertical; }
 /* Pagina */
 .invt-attesa { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; }
 .invt-crea { display: grid; gap: 7px; margin-top: 18px; max-width: 640px; }

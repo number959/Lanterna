@@ -36,10 +36,12 @@ import type { AgentInfo, Progress } from './api';
 import { BrandLogo, BrandSymbol } from './brand';
 import { DocumentPreview } from './document';
 import { GuideLinkContext, Segmented, ToastProvider, useToast } from './components';
+import { readError } from './errors';
 import { setFxPref, useFx } from './fx';
 import { useLocalState } from './hooks';
 import { InfraView } from './infra';
-import { InventarioBarra, InventarioView, useInventario } from './inventario';
+import { InventarioBarra, InventarioView, useInventario, useIstantanea } from './inventario';
+import { DialogoSalva, DialogoScelta } from './inventario-dialoghi';
 import { PcView } from './pc';
 import { useMonitor } from './monitor';
 import { installAudioUnlock, play, useSound } from './sound';
@@ -229,6 +231,8 @@ function Shell() {
   const { scrollY } = useScroll();
   const barOpacity = useTransform(scrollY, [0, 48], [0, 1]);
   const inv = useInventario(!!agent);
+  const invSnap = useIstantanea(inv);
+  const [salvaAperto, setSalvaAperto] = useState(false);
 
   // La schermata "collegamento all'agente" compare solo se la risposta tarda:
   // senza agente (demo) l'interfaccia parte subito senza lampi.
@@ -562,6 +566,19 @@ function Shell() {
     return worst === 'crit' || worst === 'warn' ? worst : undefined;
   };
   const scanning = busy || (agent === undefined && slow);
+  // Inventario tecnico: all'avvio si sceglie la struttura (l'analisi parte lo
+  // stesso); a ogni analisi nuova il dialogo di salvataggio si apre una volta,
+  // ma mai sopra l'analisi in corso.
+  const daScegliere = !!agent && !!invSnap.stato?.daScegliere;
+  const daMostrare = agent ? inv.daMostrare() : '';
+  useEffect(() => {
+    if (!daMostrare || scanning || daScegliere) return;
+    inv.segnaMostrato(daMostrare);
+    setSalvaAperto(true);
+  }, [daMostrare, scanning, daScegliere, inv]);
+  const soloDiagnosi = (scelto: boolean) => {
+    if (!scelto) inv.scegli({ nessuna: true }).catch((e) => toast(`Scelta non salvata: ${readError(e)}`, 'error'));
+  };
   const props: ViewProps | null =
     effective && analysis
       ? { scan: effective, analysis, go, focus, live, source, setInfra, mergeInfra, addBench, addSpace, addCerts, addCrashes, addProcs, addWin11List, addSurvey, setSurvey, addSpeed, patchPc, assessment, monitor, gwMacChange, rescan: busy ? undefined : scanNow }
@@ -832,9 +849,11 @@ function Shell() {
               </m.div>
             ) : null}
           </AnimatePresence>
-          {agent && <InventarioBarra inv={inv} />}
+          {agent && <InventarioBarra inv={inv} inCorso={scanning} onSalva={() => setSalvaAperto(true)} />}
         </main>
       </div>
+      {daScegliere && <DialogoScelta inv={inv} conNessuno onChiudi={soloDiagnosi} />}
+      {salvaAperto && !scanning && !daScegliere && <DialogoSalva inv={inv} onChiudi={() => setSalvaAperto(false)} />}
       <AnimatePresence>
         {docOpen && (effective ?? scan) && analysis && (
           <DocumentPreview key="doc" scan={effective ?? scan!} analysis={analysis} version={agent?.version} onClose={closeDoc} onSave={save} />
