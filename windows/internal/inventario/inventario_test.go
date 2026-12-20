@@ -49,14 +49,14 @@ func pcDiProva() *asset.Asset {
 // aperto crea un inventario con il PC di prova già salvato.
 func aperto(t *testing.T) string {
 	t.Helper()
-	dir := filepath.Join(t.TempDir(), "Inventario")
-	if err := Crea(dir, "Clinica Rossi"); err != nil {
+	s, err := NuovaStruttura(filepath.Join(t.TempDir(), "Inventario"), "Clinica Rossi")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := SalvaPC(dir, pcDiProva(), nil, "t"); err != nil {
+	if _, _, err := SalvaPC(s.Cartella, pcDiProva(), nil, "t"); err != nil {
 		t.Fatal(err)
 	}
-	return dir
+	return s.Cartella
 }
 
 // nessunTemp controlla che nella cartella restino solo i file dell'inventario.
@@ -76,28 +76,21 @@ func nessunTemp(t *testing.T, dir string) {
 	}
 }
 
-func TestCreaESalva(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "Inventario")
-	if st := Leggi(dir); st.Attivo || st.PC == nil || len(st.PC) != 0 || st.Cartella != dir || st.Errore != "" {
+func TestSalvaPC(t *testing.T) {
+	radice := filepath.Join(t.TempDir(), "Inventario")
+	dir := filepath.Join(radice, "Clinica Rossi")
+	if st := Leggi(dir); st.PC == nil || len(st.PC) != 0 || st.Cartella != dir || st.Errore != ErrNonAttivo.Error() {
 		t.Fatalf("prima di crearlo: %+v", st)
 	}
 	if _, _, err := SalvaPC(dir, pcDiProva(), nil, "t"); !errors.Is(err, ErrNonAttivo) {
 		t.Fatalf("salvataggio senza inventario: %v", err)
 	}
-	var tnv TestoNonValido
-	for _, s := range []string{"", "   ", strings.Repeat("a", 81), "Clinica\x07"} {
-		if err := Crea(dir, s); !errors.As(err, &tnv) {
-			t.Fatalf("struttura %q accettata: %v", s, err)
-		}
-	}
-	if err := Crea(dir, "  Clinica   Rossi "); err != nil {
+	if _, err := NuovaStruttura(radice, "  Clinica   Rossi "); err != nil {
 		t.Fatal(err)
 	}
-	if err := Crea(dir, "Altra"); !errors.Is(err, ErrAperto) {
-		t.Fatalf("seconda creazione: %v", err)
-	}
 	st := Leggi(dir)
-	if _, err := time.Parse(time.RFC3339, st.Creato); err != nil || !st.Attivo || st.Struttura != "Clinica Rossi" || st.Errore != "" {
+	if _, err := time.Parse(time.RFC3339, st.Creato); err != nil || st.Aggiornato != st.Creato || st.Struttura != "Clinica Rossi" ||
+		st.Errore != "" || st.Scansioni != 0 || st.Ultima != nil || st.Firma == "" {
 		t.Fatalf("dopo la creazione: %+v", st)
 	}
 
@@ -279,7 +272,7 @@ func TestNonScrivibile(t *testing.T) {
 	if err := os.WriteFile(file, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	err := Crea(filepath.Join(file, "Inventario"), "Clinica Rossi")
+	_, err := NuovaStruttura(filepath.Join(file, "Inventario"), "Clinica Rossi")
 	if err == nil || !strings.Contains(err.Error(), "copia la cartella di Polaris sulla penna o in Documenti") || strings.Contains(err.Error(), file) {
 		t.Fatalf("errore: %v", err)
 	}

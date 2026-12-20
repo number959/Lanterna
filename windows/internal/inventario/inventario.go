@@ -1,18 +1,25 @@
 // Package inventario tiene la cartella dell'inventario tecnico accanto a
-// Polaris.exe, cioè sulla penna:
+// Polaris.exe, cioè sulla penna. Ogni struttura (clinica, studio) ha la sua
+// cartella; l'inventario della prima consegna resta nella radice di
+// Inventario e compare come le altre strutture (Radice):
 //
-//	Inventario\inventario.json   struttura e data di creazione: se c'è, l'inventario è attivo
-//	Inventario\nomi.json         nome postazione, stanza, utente e note di ogni PC
-//	Inventario\PC\<id>.json      dati del PC (asset, con seriali e nome utente) e analisi (scan)
-//	Inventario\Inventario.xlsx   l'Excel; quello di prima diventa «Inventario (precedente).xlsx»
+//	<struttura>\inventario.json      nome della struttura, creazione e ultimo aggiornamento
+//	<struttura>\nomi.json            nome postazione, stanza, utente e note di ogni PC
+//	<struttura>\PC\<id>.json         dati del PC (asset, con seriali e nome utente), analisi (scan) e riassunto
+//	<struttura>\Rete\*.json          scansioni della rete confermate
+//	<struttura>\Documenti\<id>.html  documento stampabile di ogni PC
+//	<struttura>\Vecchi\              PC sostituiti e vecchi Excel
+//	<struttura>\Inventario <cartella>.xlsx  l'Excel
 //
-// I nomi dei file li decide questo pacchetto: dal client arrivano solo testi
-// controllati e identificativi che si cercano tra i file esistenti. Ogni
-// scrittura passa da un file temporaneo nella stessa cartella, poi rinominato.
+// I nomi dei file e delle cartelle li decide questo pacchetto: dal client
+// arrivano solo testi controllati e identificativi che si cercano tra i file
+// esistenti. Ogni scrittura passa da un file temporaneo nella stessa cartella,
+// poi rinominato.
 package inventario
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -34,17 +41,10 @@ import (
 const Schema = 1
 
 const (
-	fileInfo   = "inventario.json"
-	fileNomi   = "nomi.json"
-	cartellaPC = "PC"
-)
-
-// Stati del salvataggio di questo PC (Corrente.Stato).
-const (
-	StatoAssente = "assente"
-	StatoInCorso = "in corso"
-	StatoSalvato = "salvato"
-	StatoErrore  = "errore"
+	fileInfo     = "inventario.json"
+	fileNomi     = "nomi.json"
+	cartellaPC   = "PC"
+	cartellaRete = "Rete"
 )
 
 // Limiti dei testi del tecnico, in caratteri.
@@ -57,8 +57,7 @@ const (
 )
 
 var (
-	ErrAperto      = errors.New("c'è già un inventario aperto accanto a Polaris")
-	ErrNonAttivo   = errors.New("nessun inventario aperto: crealo dalla pagina Inventario tecnico")
+	ErrNonAttivo   = errors.New("nessun inventario scelto: scegli o crea una struttura dalla pagina Inventario tecnico")
 	ErrSconosciuto = errors.New("PC non trovato nell'inventario")
 )
 
@@ -68,23 +67,23 @@ type TestoNonValido string
 
 func (e TestoNonValido) Error() string { return string(e) }
 
-// Stato è la risposta di GET /api/inventario. Corrente lo aggiunge il server.
+// Stato è lo stato di una struttura.
 type Stato struct {
-	Attivo    bool     `json:"attivo"`
-	Struttura string   `json:"struttura"`
-	Creato    string   `json:"creato"`
-	Cartella  string   `json:"cartella"`
-	Errore    string   `json:"errore"`
-	Corrente  Corrente `json:"corrente"`
-	PC        []Riga   `json:"pc"`
+	Struttura  string           `json:"struttura"`
+	Creato     string           `json:"creato"`
+	Aggiornato string           `json:"aggiornato"` // se manca in inventario.json vale creato
+	Cartella   string           `json:"cartella"`
+	Errore     string           `json:"errore"`
+	PC         []Riga           `json:"pc"`
+	Scansioni  int              `json:"scansioni"` // file Rete\*.json
+	Ultima     *UltimaScansione `json:"ultima"`    // la scansione più recente; nil senza scansioni
+	Firma      string           `json:"firma"`     // cambia quando cambia un file di PC\, Rete\ o nomi.json
 }
 
-// Corrente è il salvataggio di questo PC.
-type Corrente struct {
-	Stato   string `json:"stato"` // assente, in corso, salvato, errore
-	Errore  string `json:"errore"`
-	ID      string `json:"id"`
-	Salvato string `json:"salvato"`
+// UltimaScansione è la scansione della rete salvata più di recente.
+type UltimaScansione struct {
+	Salvato      string `json:"salvato"`
+	NomeComputer string `json:"nomeComputer"`
 }
 
 // Riga è un PC salvato.
@@ -113,9 +112,10 @@ type Nomi struct {
 }
 
 type info struct {
-	Schema    int    `json:"schema"`
-	Struttura string `json:"struttura"`
-	Creato    string `json:"creato"`
+	Schema     int    `json:"schema"`
+	Struttura  string `json:"struttura"`
+	Creato     string `json:"creato"`
+	Aggiornato string `json:"aggiornato,omitempty"` // a ogni OK
 }
 
 type tuttiNomi struct {
@@ -125,24 +125,33 @@ type tuttiNomi struct {
 
 // filePC è il file di un PC. Per leggerlo basta pc: scan non serve.
 type filePC struct {
-	Schema  int             `json:"schema"`
-	ID      string          `json:"id"`
-	Chiave  string          `json:"chiave"`
-	Salvato string          `json:"salvato"`
-	Polaris string          `json:"polaris"`
-	Asset   *asset.Asset    `json:"asset"`
-	Scan    json.RawMessage `json:"scan,omitempty"`
+	Schema    int             `json:"schema"`
+	ID        string          `json:"id"`
+	Chiave    string          `json:"chiave"`
+	Salvato   string          `json:"salvato"`
+	Polaris   string          `json:"polaris"`
+	Asset     *asset.Asset    `json:"asset"`
+	Riassunto *Riassunto      `json:"riassunto,omitempty"`
+	Scan      json.RawMessage `json:"scan,omitempty"`
 }
 
+// pc è un PC salvato come lo tiene la cache: il file senza l'analisi, più
+// l'identità di rete ricavata dall'analisi.
 type pc struct {
-	ID      string       `json:"-"`
-	Salvato string       `json:"salvato"`
-	Asset   *asset.Asset `json:"asset"`
+	ID        string
+	Salvato   string
+	Chiave    string
+	Polaris   string
+	Asset     *asset.Asset
+	Riassunto *Riassunto // dal file, o calcolato in memoria per l'Excel
+	HaScan    bool       // il file ha l'analisi
+	MAC       []string   // MAC delle schede e dell'asset, minuscoli con i due punti
+	IPv4      []string   // IPv4 delle schede, in CIDR
 }
 
-// mu mette in fila letture e scritture della cartella: il server la usa da
-// più richieste insieme, e su Windows un file aperto in lettura non si può
-// sostituire.
+// mu mette in fila letture e scritture delle cartelle e protegge la cache: il
+// server le usa da più richieste insieme, e su Windows un file aperto in
+// lettura non si può sostituire.
 var mu sync.Mutex
 
 var reID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,100}$`)
@@ -160,30 +169,10 @@ func Dir() string {
 	return filepath.Join(filepath.Dir(exe), "Inventario")
 }
 
-// Attivo dice se nella cartella c'è un inventario aperto.
-func Attivo(dir string) bool {
+// attivo dice se la cartella è una struttura (ha inventario.json).
+func attivo(dir string) bool {
 	_, err := os.Stat(filepath.Join(dir, fileInfo))
 	return err == nil
-}
-
-// Crea apre un inventario nuovo con il nome della struttura.
-func Crea(dir, struttura string) error {
-	s, err := testo(struttura, "Nome della struttura", maxStruttura, true)
-	if err != nil {
-		return err
-	}
-	if s == "" {
-		return TestoNonValido("indica il nome della struttura, per esempio Clinica Rossi")
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	if Attivo(dir) {
-		return ErrAperto
-	}
-	if err := os.MkdirAll(filepath.Join(dir, cartellaPC), 0o755); err != nil {
-		return nonScrivibile(err)
-	}
-	return scriviJSON(filepath.Join(dir, fileInfo), info{Schema: Schema, Struttura: s, Creato: adesso()})
 }
 
 // SalvaPC salva nel file di questo PC i suoi dati e l'ultima analisi (scan,
@@ -204,7 +193,7 @@ func SalvaPC(dir string, a *asset.Asset, scan json.RawMessage, versione string) 
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if !Attivo(dir) {
+	if !attivo(dir) {
 		return "", "", ErrNonAttivo
 	}
 	// nomi.json che non si legge non ferma il salvataggio del PC: il PC resta
@@ -237,14 +226,14 @@ func ImpostaNomi(dir, id string, v Nomi) error {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if !Attivo(dir) {
+	if !attivo(dir) {
 		return ErrNonAttivo
 	}
-	ids, err := elencaID(dir)
+	files, err := elenca(dir, cartellaPC, idValido)
 	if err != nil {
 		return err
 	}
-	if !slices.Contains(ids, id) {
+	if !slices.ContainsFunc(files, func(f file) bool { return f.nome == id }) {
 		return ErrSconosciuto
 	}
 	n, err := leggiNomi(dir)
@@ -319,34 +308,40 @@ func idPC(nome, chiave string) string {
 	return s[:min(len(s), 100)]
 }
 
-// Leggi dà lo stato dell'inventario.
+// Leggi dà lo stato della struttura nella cartella dir. Legge dalla cache:
+// si rileggono solo i file cambiati.
 func Leggi(dir string) Stato {
 	st := Stato{Cartella: dir, PC: []Riga{}}
 	mu.Lock()
 	defer mu.Unlock()
-	b, err := os.ReadFile(filepath.Join(dir, fileInfo))
+	errore := func(err error) {
+		if err != nil && st.Errore == "" {
+			st.Errore = err.Error()
+		}
+	}
+	inf, err := leggiInfo(dir)
 	if errors.Is(err, fs.ErrNotExist) {
-		return st
+		err = ErrNonAttivo
 	}
-	st.Attivo = true
-	var inf info
-	if err == nil {
-		err = json.Unmarshal(b, &inf)
-	}
-	if err != nil {
-		st.Errore = fmt.Sprintf("inventario.json non si legge (%v)", senzaPercorso(err))
-	}
-	st.Struttura, st.Creato = inf.Struttura, inf.Creato
-	pcs, n, err := leggiTutti(dir)
-	if err != nil && st.Errore == "" {
-		st.Errore = err.Error()
-	}
+	errore(err)
+	st.Struttura, st.Creato, st.Aggiornato = inf.Struttura, inf.Creato, cmp.Or(inf.Aggiornato, inf.Creato)
+	n, errNomi := leggiNomi(dir)
+	files, err := elenca(dir, cartellaPC, idValido)
+	errore(err)
+	pcs, err := leggiPCs(files)
+	errore(cmp.Or(errNomi, err))
 	for _, p := range pcs {
 		v := nomiDi(p, n)
 		st.PC = append(st.PC, Riga{ID: p.ID, Nome: v.Nome, Stanza: v.Stanza, Utente: v.Utente, UtenteRilevato: p.Asset.Utente,
 			Note: v.Note, NomeComputer: p.Asset.NomeComputer, Produttore: p.Asset.Produttore, Modello: p.Asset.Modello,
 			Seriale: p.Asset.Seriale, Salvato: p.Salvato})
 	}
+	rete, err := elenca(dir, cartellaRete, nomeRete)
+	errore(err)
+	st.Scansioni = len(rete)
+	st.Ultima, err = ultima(rete)
+	errore(err)
+	st.Firma = firma(dir, files, rete)
 	return st
 }
 
@@ -362,51 +357,30 @@ func nomiDi(p pc, n tuttiNomi) Nomi {
 // Un file che non si legge si salta, e l'errore lo dice.
 func leggiTutti(dir string) ([]pc, tuttiNomi, error) {
 	n, errNomi := leggiNomi(dir)
-	ids, err := elencaID(dir)
+	files, err := elenca(dir, cartellaPC, idValido)
 	if err != nil {
 		return nil, n, err
 	}
+	pcs, err := leggiPCs(files)
+	return pcs, n, cmp.Or(errNomi, err)
+}
+
+// leggiPCs legge i file dei PC, dalla cache. Un file che non si legge si
+// salta, e l'errore lo dice.
+func leggiPCs(files []file) ([]pc, error) {
 	var out []pc
-	for _, id := range ids {
-		var p pc
-		b, e := os.ReadFile(filepath.Join(dir, cartellaPC, id+".json"))
-		if e == nil {
-			e = json.Unmarshal(b, &p)
-		}
+	var err error
+	for _, f := range files {
+		p, e := leggiPC(f)
 		if e != nil {
 			if err == nil {
-				err = fmt.Errorf("il file PC\\%s.json non si legge (%v): spostalo fuori dalla cartella Inventario e riprova", id, senzaPercorso(e))
+				err = fmt.Errorf("il file PC\\%s.json non si legge (%v): spostalo fuori dalla cartella Inventario e riprova", f.nome, senzaPercorso(e))
 			}
 			continue
 		}
-		if p.Asset == nil {
-			p.Asset = &asset.Asset{}
-		}
-		p.ID = id
 		out = append(out, p)
 	}
-	if errNomi != nil {
-		err = errNomi
-	}
-	return out, n, err
-}
-
-// elencaID dà gli identificativi dei PC salvati, dai nomi dei file.
-func elencaID(dir string) ([]string, error) {
-	voci, err := os.ReadDir(filepath.Join(dir, cartellaPC))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("la cartella PC dell'inventario non si legge (%v)", senzaPercorso(err))
-	}
-	var ids []string
-	for _, v := range voci {
-		if id, ok := strings.CutSuffix(v.Name(), ".json"); ok && v.Type().IsRegular() && reID.MatchString(id) {
-			ids = append(ids, id)
-		}
-	}
-	return ids, nil
+	return out, err
 }
 
 // leggiNomi legge nomi.json (vuoto se non c'è ancora). Se non si legge non
@@ -415,8 +389,7 @@ func leggiNomi(dir string) (tuttiNomi, error) {
 	n := tuttiNomi{Schema: Schema}
 	b, err := os.ReadFile(filepath.Join(dir, fileNomi))
 	if err == nil {
-		// Un editor di testo può aggiungere il BOM, che json non accetta.
-		err = json.Unmarshal(bytes.TrimPrefix(b, []byte("\xef\xbb\xbf")), &n)
+		err = json.Unmarshal(bytes.TrimPrefix(b, bom), &n)
 	}
 	if n.PC == nil {
 		n.PC = map[string]Nomi{}
@@ -429,7 +402,8 @@ func leggiNomi(dir string) (tuttiNomi, error) {
 
 func adesso() string { return time.Now().Format(time.RFC3339) }
 
-// scriviJSON scrive v nel file in modo atomico.
+// scriviJSON scrive v nel file in modo atomico e toglie il file dalla cache.
+// Va chiamata con mu preso.
 func scriviJSON(path string, v any) error {
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -441,6 +415,8 @@ func scriviJSON(path string, v any) error {
 			os.Remove(tmp)
 		}
 	}
+	dimentica(path)
+	scritture++
 	if err != nil {
 		return nonScrivibile(err)
 	}

@@ -40,7 +40,7 @@ var (
 func Excel(dir string) (string, error) {
 	mu.Lock()
 	defer mu.Unlock()
-	if !Attivo(dir) {
+	if !attivo(dir) {
 		return "", ErrNonAttivo
 	}
 	pcs, n, err := leggiTutti(dir)
