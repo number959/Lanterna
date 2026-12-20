@@ -77,6 +77,9 @@ type Stato struct {
 	Scansioni  int              `json:"scansioni"` // file Rete\*.json
 	Ultima     *UltimaScansione `json:"ultima"`    // la scansione più recente; nil senza scansioni
 	Firma      string           `json:"firma"`     // cambia quando cambia un file di PC\, Rete\ o nomi.json
+	// FirmaScansioni cambia solo quando cambiano i file Rete\: il numero dei
+	// dispositivi della mappa vale finché resta uguale.
+	FirmaScansioni string `json:"firmaScansioni"`
 }
 
 // UltimaScansione è la scansione della rete salvata più di recente.
@@ -268,7 +271,7 @@ func Leggi(dir string) Stato {
 	st.Scansioni = len(rete)
 	st.Ultima, err = ultima(rete)
 	errore(err)
-	st.Firma = firma(dir, files, rete)
+	st.Firma, st.FirmaScansioni = firma(dir, files, rete)
 	return st
 }
 

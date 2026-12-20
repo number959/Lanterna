@@ -49,10 +49,10 @@ const stato = (p: Partial<StatoInventario> = {}): StatoInventario => ({
   errore: '',
   corrente: { analisi: '2026-12-17T09:00:00Z', lettura: 'pronta', errore: '', nonLetti: [], id: '', nome: '', salvato: '' },
   excel: { stato: 'presente', file: 'E:\\Polaris\\Inventario\\Clinica Rossi\\Inventario Clinica Rossi.xlsx', quando: '2026-12-16T18:41:00+01:00', errore: '' },
-  rete: { scansioni: 1, ultima: { salvato: '2026-12-17T10:15:00+01:00', nomeComputer: 'PC-01' }, firma: 'f1' },
+  rete: { scansioni: 1, ultima: { salvato: '2026-12-17T10:15:00+01:00', nomeComputer: 'PC-01' }, firma: 'f1', firmaScansioni: 's1' },
   ...p,
 });
-const rete = (firma: string) => ({ scan: null, opzioni: { inventario: true }, postazioni: {}, dispositivi: 3, reti: ['192.168.1.0/24'], firma });
+const rete = (firma: string, firmaScansioni: string) => ({ scan: null, opzioni: { inventario: true }, postazioni: {}, dispositivi: 3, reti: ['192.168.1.0/24'], firma, firmaScansioni });
 
 /** Risposta senza flussi: non dipende dai timer finti. */
 const risposta = (status: number, body: unknown) => ({ ok: status < 400, status, json: async () => clone(body) });
@@ -79,7 +79,7 @@ function agenteFinto(iniziale: StatoInventario) {
     const metodo = init?.method ?? 'GET';
     const corpo = init?.body ? JSON.parse(String(init.body)) : undefined;
     const fissa = a.risposte[`${metodo} ${url}`];
-    const r = fissa ? risposta(fissa.status, fissa.body) : url === 'api/inventario/rete' ? risposta(200, rete(a.stato.rete.firma)) : risposta(200, a.stato);
+    const r = fissa ? risposta(fissa.status, fissa.body) : url === 'api/inventario/rete' ? risposta(200, rete(a.stato.rete.firma, a.stato.rete.firmaScansioni)) : risposta(200, a.stato);
     return new Promise((res) => {
       const c: Chiamata = { metodo, url, corpo, consegna: () => res(r) };
       a.chiamate.push(c);
@@ -385,7 +385,7 @@ describe("stato dell'inventario", () => {
     const inv = inventario();
     await inv.ricarica();
     await giro();
-    a.stato = stato({ rete: { scansioni: 2, ultima: { salvato: '2026-12-17T10:15:00', nomeComputer: 'PC-01' }, firma: 'f2' } });
+    a.stato = stato({ rete: { scansioni: 2, ultima: { salvato: '2026-12-17T10:15:00', nomeComputer: 'PC-01' }, firma: 'f2', firmaScansioni: 's2' } });
     const n = a.chiamate.length;
     await inv.salvaScansione('192.168.1.0/24', '2026-12-17T10:14:00Z');
     await giro();
@@ -566,17 +566,17 @@ describe('pagina', () => {
   });
 
   it('sezione Rete: casella con il testo di Infrastruttura, «Scansiona la rete» e mappa vuota', async () => {
-    const html = await pagina(stato({ rete: { scansioni: 0, ultima: null, firma: 'f0' } }));
+    const html = await pagina(stato({ rete: { scansioni: 0, ultima: null, firma: 'f0', firmaScansioni: 's0' } }));
     expect(html).toContain(TESTO_AUTORIZZAZIONE);
     expect(bottone(html, 'Scansiona la rete')).toContain('disabled=""'); // senza la casella spuntata
     expect(html).toContain('Nessuna scansione della rete salvata: premi «Scansiona la rete».');
   });
 
   it('sezione Rete: conteggi e «Visto in rete» delle postazioni', async () => {
-    const html = await pagina(stato({ rete: { scansioni: 2, ultima: { salvato: '2026-12-17T10:15:00', nomeComputer: 'PC-01' }, firma: 'f1' } }), (a) => {
+    const html = await pagina(stato({ rete: { scansioni: 2, ultima: { salvato: '2026-12-17T10:15:00', nomeComputer: 'PC-01' }, firma: 'f1', firmaScansioni: 's1' } }), (a) => {
       a.risposte['GET api/inventario/rete'] = {
         status: 200,
-        body: { ...rete('f1'), dispositivi: 43, postazioni: { pc1: { stato: 'visto', ip: '192.168.1.23', mac: 'aa:bb:cc:00:11:22', come: 'MAC' } } },
+        body: { ...rete('f1', 's1'), dispositivi: 43, postazioni: { pc1: { stato: 'visto', ip: '192.168.1.23', mac: 'aa:bb:cc:00:11:22', come: 'MAC' } } },
       };
     });
     expect(html).toContain("43 dispositivi da 2 scansioni; l'ultima il 17/12 alle 10:15 da PC-01");
@@ -588,7 +588,7 @@ describe('pagina', () => {
   const ultimaD3 = { salvato: '2026-12-17T10:15:00', nomeComputer: 'PC-01' };
 
   it('sezione Rete: finché la mappa delle scansioni contate non è letta, i conteggi non dicono quanti dispositivi', async () => {
-    const a = agenteFinto(stato({ rete: { scansioni: 2, ultima: ultimaD3, firma: 'f1' } }));
+    const a = agenteFinto(stato({ rete: { scansioni: 2, ultima: ultimaD3, firma: 'f1', firmaScansioni: 's1' } }));
     const inv = inventario();
     a.trattieni = true;
     const p = inv.ricarica();
@@ -600,7 +600,7 @@ describe('pagina', () => {
     await giro();
     expect(rigaConteggi(rendiPaginaInv(inv))).toBe("3 dispositivi da 2 scansioni; l'ultima il 17/12 alle 10:15 da PC-01");
     // Una scansione in più: il numero della mappa di prima non vale per tre scansioni.
-    a.stato = stato({ rete: { scansioni: 3, ultima: ultimaD3, firma: 'f2' } });
+    a.stato = stato({ rete: { scansioni: 3, ultima: ultimaD3, firma: 'f2', firmaScansioni: 's2' } });
     const q = inv.ricarica();
     a.chiamate[2].consegna();
     await q;
@@ -610,8 +610,43 @@ describe('pagina', () => {
     expect(rigaConteggi(rendiPaginaInv(inv))).toBe("3 dispositivi da 3 scansioni; l'ultima il 17/12 alle 10:15 da PC-01");
   });
 
+  it('sezione Rete: dopo un salvataggio di nomi o PC il numero dei dispositivi resta, con le stesse scansioni (F5)', async () => {
+    // La firma della struttura cambia a ogni scrittura; quella delle scansioni solo con i file delle scansioni.
+    const a = agenteFinto(stato({ rete: { scansioni: 2, ultima: ultimaD3, firma: 'f1', firmaScansioni: 's1' } }));
+    const inv = inventario();
+    await inv.ricarica();
+    await giro();
+    const conteggi = () => rigaConteggi(rendiPaginaInv(inv));
+    expect(conteggi()).toBe("3 dispositivi da 2 scansioni; l'ultima il 17/12 alle 10:15 da PC-01");
+    // «Salva le modifiche»: firma nuova, stesse scansioni. La mappa si rilegge, ma il numero di prima vale ancora.
+    a.trattieni = true;
+    a.stato = stato({ rete: { scansioni: 2, ultima: ultimaD3, firma: 'f2', firmaScansioni: 's1' } });
+    inv.modifica('pc1', 'nome', 'Reception 1');
+    const p = inv.salvaModifiche();
+    await giro();
+    const n = a.chiamate.length;
+    a.chiamate[n - 1].consegna(); // la risposta del PUT
+    await p;
+    await giro();
+    expect(a.chiamate.slice(n - 1).map((c) => `${c.metodo} ${c.url}`)).toEqual(['PUT api/inventario/nomi', 'GET api/inventario/rete']);
+    expect(conteggi()).toBe("3 dispositivi da 2 scansioni; l'ultima il 17/12 alle 10:15 da PC-01");
+    // Una scansione in più: finché la sua mappa non arriva il numero non si dà (D3).
+    a.stato = stato({ rete: { scansioni: 3, ultima: ultimaD3, firma: 'f3', firmaScansioni: 's2' } });
+    const q = inv.ricarica();
+    a.chiamate[n + 1].consegna();
+    await q;
+    await giro();
+    expect(conteggi()).toBe("3 scansioni; l'ultima il 17/12 alle 10:15 da PC-01");
+    a.chiamate[n].consegna(); // la mappa chiesta prima, con le scansioni di prima: non vale più
+    await giro();
+    expect(conteggi()).toBe("3 scansioni; l'ultima il 17/12 alle 10:15 da PC-01");
+    a.chiamate[n + 2].consegna();
+    await giro();
+    expect(conteggi()).toBe("3 dispositivi da 3 scansioni; l'ultima il 17/12 alle 10:15 da PC-01");
+  });
+
   it('sezione Rete: con la mappa non letta i conteggi dicono solo le scansioni, sopra il motivo', async () => {
-    const html = await pagina(stato({ rete: { scansioni: 2, ultima: ultimaD3, firma: 'f1' } }), (a) => {
+    const html = await pagina(stato({ rete: { scansioni: 2, ultima: ultimaD3, firma: 'f1', firmaScansioni: 's1' } }), (a) => {
       a.risposte['GET api/inventario/rete'] = { status: 422, body: { error: 'il file Rete\\X.json non si legge' } };
     });
     expect(rigaConteggi(html)).toBe("2 scansioni; l'ultima il 17/12 alle 10:15 da PC-01");

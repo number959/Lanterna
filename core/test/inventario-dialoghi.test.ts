@@ -53,7 +53,7 @@ const stato = (p: Partial<StatoInventario> = {}): StatoInventario => ({
   errore: '',
   corrente: { analisi: '2026-12-17T09:00:00Z', lettura: 'pronta', errore: '', nonLetti: [], id: '', nome: '', salvato: '' },
   excel: { stato: 'presente', file: 'E:\\Polaris\\Inventario\\Clinica Rossi\\Inventario Clinica Rossi.xlsx', quando: '', errore: '' },
-  rete: { scansioni: 0, ultima: null, firma: 'f' },
+  rete: { scansioni: 0, ultima: null, firma: 'f', firmaScansioni: 's' },
   ...p,
 });
 const controllo = (p: Partial<ControlloInv> = {}): ControlloInv => ({
@@ -237,7 +237,7 @@ describe('salvataggio con l\'OK', () => {
 describe('barra in basso', () => {
   /** Barra resa dopo una lettura dello stato dall'agente finto. */
   async function barra(s: StatoInventario, inCorso = false) {
-    vi.stubGlobal('fetch', async (url: string) => ({ ok: true, status: 200, json: async () => (url === 'api/inventario' ? s : { scan: null, opzioni: {}, postazioni: {}, dispositivi: 0, reti: [], firma: 'f' }) }));
+    vi.stubGlobal('fetch', async (url: string) => ({ ok: true, status: 200, json: async () => (url === 'api/inventario' ? s : { scan: null, opzioni: {}, postazioni: {}, dispositivi: 0, reti: [], firma: 'f', firmaScansioni: 's' }) }));
     const inv = inventario();
     await inv.ricarica();
     return renderToStaticMarkup(createElement(InventarioBarra, { inv, inCorso, onSalva: () => undefined })).replace(/&#x27;/g, "'");

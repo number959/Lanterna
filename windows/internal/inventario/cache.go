@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -219,21 +220,22 @@ func ultima(rete []file) (*UltimaScansione, error) {
 
 // firma riassume nomi, dimensioni e date dei file dei PC, delle scansioni e
 // di nomi.json, più le scritture di questo processo: cambia quando cambia uno
-// di loro.
-func firma(dir string, pcs, rete []file) string {
-	h := fnv.New64a()
-	scrivi := func(tipo, nome string, fi fs.FileInfo) {
-		fmt.Fprintf(h, "%s|%s|%d|%d\n", tipo, nome, fi.Size(), fi.ModTime().UnixNano())
+// di loro. scansioni riassume solo i file Rete\, da cui dipende il numero dei
+// dispositivi: non cambia salvando nomi o PC.
+func firma(dir string, pcs, rete []file) (tutto, scansioni string) {
+	h, hr := fnv.New64a(), fnv.New64a()
+	scrivi := func(w io.Writer, tipo, nome string, fi fs.FileInfo) {
+		fmt.Fprintf(w, "%s|%s|%d|%d\n", tipo, nome, fi.Size(), fi.ModTime().UnixNano())
 	}
 	for _, f := range pcs {
-		scrivi("pc", f.nome, f.info)
+		scrivi(h, "pc", f.nome, f.info)
 	}
 	for _, f := range rete {
-		scrivi("rete", f.nome, f.info)
+		scrivi(io.MultiWriter(h, hr), "rete", f.nome, f.info)
 	}
 	if fi, err := os.Stat(filepath.Join(dir, fileNomi)); err == nil {
-		scrivi("nomi", "", fi)
+		scrivi(h, "nomi", "", fi)
 	}
 	fmt.Fprintf(h, "scritture|%d\n", scritture)
-	return strconv.FormatUint(h.Sum64(), 16)
+	return strconv.FormatUint(h.Sum64(), 16), strconv.FormatUint(hr.Sum64(), 16)
 }

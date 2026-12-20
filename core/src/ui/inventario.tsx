@@ -637,7 +637,8 @@ function Rete({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; stato: 
   const attesa = sc.attesa?.struttura === struttura ? sc.attesa : null;
   const { scansioni, ultima } = stato.rete;
   // Il numero dei dispositivi vale solo per la mappa di queste scansioni: mentre si legge, o se non si legge, non si dà.
-  const dispositivi = snap.rete && snap.rete.firma === stato.rete.firma ? snap.rete.dispositivi : null;
+  // Conta la firma delle scansioni, non quella della struttura che cambia anche salvando nomi o PC.
+  const dispositivi = snap.rete && snap.rete.firmaScansioni === stato.rete.firmaScansioni ? snap.rete.dispositivi : null;
   const fase = sc.fase;
   const pct = fase && fase.total ? Math.min(1, fase.done / fase.total) : 0;
   const ok = async () => {

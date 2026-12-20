@@ -113,9 +113,10 @@ type statoExcel struct {
 }
 
 type statoRete struct {
-	Scansioni int                         `json:"scansioni"`
-	Ultima    *inventario.UltimaScansione `json:"ultima"`
-	Firma     string                      `json:"firma"`
+	Scansioni      int                         `json:"scansioni"`
+	Ultima         *inventario.UltimaScansione `json:"ultima"`
+	Firma          string                      `json:"firma"`
+	FirmaScansioni string                      `json:"firmaScansioni"`
 }
 
 // statoInventario è la risposta di GET /api/inventario.
@@ -352,7 +353,7 @@ func (s *Server) statoInventario() statoInventario {
 	st.Scelta = &x
 	l := inventario.Leggi(x.Cartella)
 	st.PC, st.Errore = l.PC, cmp.Or(st.Errore, l.Errore)
-	st.Rete = statoRete{Scansioni: l.Scansioni, Ultima: l.Ultima, Firma: l.Firma}
+	st.Rete = statoRete{Scansioni: l.Scansioni, Ultima: l.Ultima, Firma: l.Firma, FirmaScansioni: l.FirmaScansioni}
 	for i := range st.PC {
 		st.PC[i].Corrente = st.Corrente.ID != "" && st.PC[i].ID == st.Corrente.ID
 	}
@@ -670,7 +671,8 @@ func (s *Server) inventarioRoutes(mux *http.ServeMux) {
 		if err != nil {
 			return err
 		}
-		firma := inventario.Leggi(scelta.Cartella).Firma
+		l := inventario.Leggi(scelta.Cartella)
+		firma := l.Firma
 		j.mu.Lock()
 		es := j.esitoRete
 		if j.firmaRete != firma {
@@ -688,7 +690,7 @@ func (s *Server) inventarioRoutes(mux *http.ServeMux) {
 			j.mu.Unlock()
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"scan": es.Scan, "opzioni": es.Opzioni, "postazioni": es.Postazioni,
-			"dispositivi": len(es.Dispositivi), "reti": es.Reti, "firma": firma})
+			"dispositivi": len(es.Dispositivi), "reti": es.Reti, "firma": firma, "firmaScansioni": l.FirmaScansioni})
 		return nil
 	})
 }

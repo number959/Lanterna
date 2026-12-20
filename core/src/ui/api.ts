@@ -733,7 +733,8 @@ export interface StatoInventario {
   /** Questo PC: analisi di adesso, lettura e, dopo l'OK, il PC salvato. */
   corrente: { analisi: string; lettura: LetturaInv; errore: string; nonLetti: string[]; id: string; nome: string; salvato: string };
   excel: { stato: 'nessuno' | 'presente' | 'in corso' | 'aggiornato' | 'aperto' | 'errore'; file: string; quando: string; errore: string };
-  rete: { scansioni: number; ultima: { salvato: string; nomeComputer: string } | null; firma: string };
+  /** firma cambia a ogni scrittura nella struttura; firmaScansioni solo con i file delle scansioni. */
+  rete: { scansioni: number; ultima: { salvato: string; nomeComputer: string } | null; firma: string; firmaScansioni: string };
   /** Solo nella risposta di «Salva le modifiche» e dell'OK della scansione: dati scritti, inventario.json no. */
   avviso?: string;
 }
@@ -780,6 +781,8 @@ export interface ReteInventario {
   dispositivi: number;
   reti: string[];
   firma: string;
+  /** Delle scansioni da cui viene dispositivi. */
+  firmaScansioni: string;
 }
 
 async function chiedi<T>(url: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {

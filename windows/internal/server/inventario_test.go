@@ -1073,9 +1073,10 @@ func TestInventarioRete(t *testing.T) {
 	}
 	dir := scegli(t, h, `{"nuova":"Clinica Rossi"}`).Scelta.Cartella
 	var mappa struct {
-		Scan        json.RawMessage `json:"scan"`
-		Dispositivi int             `json:"dispositivi"`
-		Firma       string          `json:"firma"`
+		Scan           json.RawMessage `json:"scan"`
+		Dispositivi    int             `json:"dispositivi"`
+		Firma          string          `json:"firma"`
+		FirmaScansioni string          `json:"firmaScansioni"`
 	}
 	r := do(t, h, "GET", "/api/inventario/rete", nil)
 	if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &mappa) != nil || string(mappa.Scan) != "null" || mappa.Dispositivi != 0 {
@@ -1122,7 +1123,7 @@ func TestInventarioRete(t *testing.T) {
 	mappa.Scan = nil
 	r = do(t, h, "GET", "/api/inventario/rete", nil)
 	if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &mappa) != nil || string(mappa.Scan) == "null" || len(mappa.Scan) == 0 ||
-		mappa.Dispositivi == 0 || mappa.Firma != st.Rete.Firma {
+		mappa.Dispositivi == 0 || mappa.Firma != st.Rete.Firma || mappa.FirmaScansioni == "" || mappa.FirmaScansioni != st.Rete.FirmaScansioni {
 		t.Fatalf("mappa: %d %s", r.Code, r.Body)
 	}
 	s.WaitInventario()

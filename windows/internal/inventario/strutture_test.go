@@ -277,12 +277,16 @@ func TestCache(t *testing.T) {
 	if terzo.Firma == secondo.Firma || terzo.PC[0].Modello != "OptiPlex 7090 Micro" {
 		t.Fatalf("dopo il cambiamento: %q %+v", terzo.Firma, terzo.PC)
 	}
+	// La firma delle scansioni cambia solo con i file Rete\ (F5).
+	if primo.FirmaScansioni == "" || terzo.FirmaScansioni != primo.FirmaScansioni {
+		t.Fatalf("firma delle scansioni: %q %q", primo.FirmaScansioni, terzo.FirmaScansioni)
+	}
 
 	// Una scrittura del pacchetto toglie il file dalla cache.
 	if err := ImpostaNomi(dir, map[string]Nomi{idProva: Nomi{Nome: "Reception 1"}}); err != nil {
 		t.Fatal(err)
 	}
-	if quarto := Leggi(dir); quarto.Firma == terzo.Firma || quarto.PC[0].Nome != "Reception 1" {
+	if quarto := Leggi(dir); quarto.Firma == terzo.Firma || quarto.FirmaScansioni != terzo.FirmaScansioni || quarto.PC[0].Nome != "Reception 1" {
 		t.Fatalf("dopo i nomi: %+v", quarto)
 	}
 }
@@ -324,7 +328,7 @@ func TestLeggiScansioni(t *testing.T) {
 	scrivi(t, filepath.Join(dir, "Rete", "~$blocco.json"), `x`)
 	st := Leggi(dir)
 	if st.Scansioni != 2 || st.Ultima == nil || *st.Ultima != (UltimaScansione{Salvato: "2026-12-18T09:00:00+01:00", NomeComputer: "PC-02"}) ||
-		st.Firma == prima.Firma || st.Errore != "" {
+		st.Firma == prima.Firma || st.FirmaScansioni == prima.FirmaScansioni || st.Errore != "" {
 		t.Fatalf("scansioni: %+v", st)
 	}
 	scrivi(t, filepath.Join(dir, "Rete", "20261219-090000-PC-03.json"), `{`)
