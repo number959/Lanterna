@@ -377,9 +377,13 @@ aspettare e dice: «Polaris non ha risposto entro un minuto: il PC potrebbe esse
 controllo si rilegge: se dice «Già salvato», il PC è nell'inventario e «OK, salva» aggiorna solo i suoi
 dati.». Poi:
 - il controllo si rilegge e «Annulla» ed Esc tornano attivi;
-- la barra rilegge lo stato e lo segue per 30 secondi, come dopo ogni OK, anche se l'OK non è riuscito;
-- un nuovo OK passa di nuovo dal controllo del server (6.4), che trova il PC se è stato scritto: «Già
-  salvato», e l'OK aggiorna solo i suoi dati. L'eccezione è in 11.
+- la barra rilegge lo stato e lo segue per 30 secondi, come dopo ogni OK, anche se l'OK non è riuscito. Se
+  in quei 30 secondi trova il PC salvato con questa analisi (il server ha scritto dopo il minuto), il dialogo
+  rilegge il controllo, che dice «Già salvato»;
+- un nuovo OK passa di nuovo dal controllo del server (6.4), che trova il PC se è stato scritto. Se il
+  dialogo diceva ancora «PC nuovo» (scrittura arrivata più tardi: 11), il server rifiuta l'OK con «nel
+  frattempo l'inventario è cambiato…», il controllo si rilegge e dice «Già salvato»; da lì l'OK aggiorna solo
+  i dati di quel PC. L'eccezione è in 11.
 
 **Fine del salvataggio automatico.** Spariscono i due salvataggi automatici della prima consegna: quello a
 fine analisi e quello alla creazione dell'inventario.
@@ -847,6 +851,10 @@ Tutto anche da un utente senza diritti di amministratore.
   solito con il PC appena scritto, e la risposta giusta è «Sì, sostituiscilo». Se i due PC hanno la stessa
   data al secondo, o l'orologio di questo PC è indietro rispetto a quello che ha salvato l'altro, può
   ricomparire il PC di prima: un altro «No, tienili tutti e due» crea un doppione.
+- Un PC scritto più di 30 secondi dopo il minuto senza risposta (un OK che dura più di un minuto e mezzo)
+  non lo vedono né la barra né il dialogo finché lo stato non si rilegge per un'altra azione: il dialogo può
+  dire ancora «PC nuovo» e la barra «Non ancora salvato». Il nuovo OK, o il dialogo riaperto, trovano il PC
+  come in 6.5, con l'eccezione del punto sopra [revisione, 20/12].
 - Con LibreOffice aperto, Windows può lasciar sostituire il file: va chiuso prima di aggiornare.
 - Due finestre di Polaris sullo stesso PC non si bloccano a vicenda, come oggi.
 

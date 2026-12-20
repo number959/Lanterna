@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ControlloInv, RigaInv, StatoInventario, StrutturaInv } from '../src/ui/api';
 import { inventario, InventarioBarra } from '../src/ui/inventario';
 import type { Inventario } from '../src/ui/inventario';
-import { ContenutoSalva, ContenutoScelta, DialogoSalva, DialogoScelta, esitoScrittura, giornoOra, senzaControllo, TITOLO_SCELTA, titoloSalva } from '../src/ui/inventario-dialoghi';
+import { chiaveControllo, ContenutoSalva, ContenutoScelta, DialogoSalva, DialogoScelta, esitoScrittura, giornoOra, senzaControllo, TITOLO_SCELTA, titoloSalva } from '../src/ui/inventario-dialoghi';
 
 // Il Modale vero va in un portale, che qui non c'è: questo scrive solo se il clic sullo sfondo chiude.
 vi.mock('../src/ui/modale', async () => {
@@ -222,6 +222,40 @@ describe('salvataggio con l\'OK', () => {
     const html = salva(controllo({ esito: 'altro-seriale', altro: riga({ seriale: '' }) })).replace(/&#x27;/g, "'");
     expect(html).toContain("C'è già un PC con lo stesso nome ma un altro numero di serie: è lo stesso?");
     expect(html).not.toContain('()');
+  });
+
+  it('il controllo si rilegge quando lo stato trova il PC salvato, anche dopo un OK senza risposta (F3)', async () => {
+    // L'agente lento scrive 5 secondi dopo il minuto: la barra lo trova rileggendo lo stato, e il dialogo deve
+    // rileggere il controllo (che dirà «Già salvato»), invece di restare su «PC nuovo» con il PC già scritto.
+    vi.useFakeTimers();
+    const s = stato();
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      url === 'api/inventario/salva'
+        ? new Promise((_ok, rifiuta) => init?.signal?.addEventListener('abort', () => rifiuta(new DOMException('The operation was aborted.', 'AbortError'))))
+        : Promise.resolve({ ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(s)) }),
+    );
+    try {
+      const inv = inventario();
+      await inv.ricarica();
+      const prima = chiaveControllo(inv.leggi().stato?.corrente);
+      const nomi = { nome: 'PC-01', stanza: '', utente: '', note: '' };
+      const esito = inv.salva({ analisi: s.corrente.analisi, esito: 'nuovo', altro: '', sostituisci: false, nomi }).then(String, (e: unknown) => String(e));
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(await esito).toContain('Polaris non ha risposto entro un minuto');
+      expect(chiaveControllo(inv.leggi().stato?.corrente)).toBe(prima); // al minuto il server non ha ancora scritto
+      s.corrente = { ...s.corrente, id: 'pc3', nome: 'PC-01', salvato: '2026-12-17T09:01:05' };
+      await vi.advanceTimersByTimeAsync(5_000);
+      inv.tick();
+      await vi.advanceTimersByTimeAsync(0);
+      const dopo = inv.leggi().stato?.corrente;
+      expect(dopo?.id).toBe('pc3');
+      expect(chiaveControllo(dopo)).not.toBe(prima);
+      // Lo stesso PC salvato di nuovo (per esempio con un altro nome) fa rileggere anche lui; le parti non lette no.
+      expect(chiaveControllo({ ...dopo!, nome: 'PC-02', salvato: '2026-12-17T09:03:00' })).not.toBe(chiaveControllo(dopo));
+      expect(chiaveControllo({ ...dopo!, nonLetti: ['stampanti'] })).toBe(chiaveControllo(dopo));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("dopo una scrittura riuscita l'avviso del server dà un messaggio di attenzione, con il suo testo (F2)", () => {

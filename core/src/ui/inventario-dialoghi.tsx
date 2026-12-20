@@ -338,6 +338,13 @@ export function ContenutoSalva({ stato, controllo, errore: erroreControllo = '',
 }
 
 /**
+ * Quando cambia, il dialogo di salvataggio rilegge il controllo: lettura o analisi nuove, o un PC salvato con
+ * questa analisi. Anche quello scritto dopo un OK rimasto senza risposta, che la barra trova rileggendo lo stato:
+ * il dialogo non resta su «PC nuovo» con il PC già scritto.
+ */
+export const chiaveControllo = (c?: StatoInventario['corrente']) => (c ? `${c.lettura}\n${c.analisi}\n${c.salvato}` : '');
+
+/**
  * Dialogo di salvataggio: legge il controllo dall'agente, lo rilegge con «Riprova» e dopo un
  * rifiuto. Durante l'invio non si chiude (Esc e «Annulla» spento): un salvataggio partito non
  * si ferma, e il tecnico deve vederne l'esito.
@@ -349,8 +356,7 @@ export function DialogoSalva({ inv, onChiudi }: { inv: Inventario; onChiudi: () 
   const [controllo, setControllo] = useState<ControlloInv | null>(null);
   const [errore, setErrore] = useState('');
   const [giro, setGiro] = useState(0);
-  const lettura = stato?.corrente.lettura;
-  const analisi = stato?.corrente.analisi;
+  const chiave = chiaveControllo(stato?.corrente);
 
   useEffect(() => {
     let vivo = true;
@@ -373,7 +379,7 @@ export function DialogoSalva({ inv, onChiudi }: { inv: Inventario; onChiudi: () 
       vivo = false;
       clearTimeout(t);
     };
-  }, [lettura, analisi, giro]);
+  }, [chiave, giro]);
 
   if (!stato?.scelta) return null;
   const struttura = stato.scelta.nome;
