@@ -22,11 +22,16 @@ export function prossimoFuoco(n: number, attivo: number, indietro: boolean): num
   return attivo < 0 || attivo === n - 1 ? 0 : -1;
 }
 
-/** Le fermate di Tab: di un gruppo di radio con una voce scelta resta solo quella, come fa il browser. */
-export function fermateTab(items: HTMLElement[]): HTMLElement[] {
+/**
+ * Le fermate di Tab: di un gruppo di radio con una voce scelta resta solo quella, come fa il browser.
+ * Senza fermate (tutto disattivato durante l'invio) resta il titolo: altrimenti il browser porterebbe
+ * il fuoco fuori dal dialogo, per esempio nel documento stampabile aperto sotto.
+ */
+export function fermateTab(items: HTMLElement[], titolo?: HTMLElement | null): HTMLElement[] {
   const radio = (e: HTMLElement) => e as HTMLInputElement;
   const scelti = new Set(items.filter((e) => radio(e).type === 'radio' && radio(e).checked).map((e) => radio(e).name));
-  return items.filter((e) => radio(e).type !== 'radio' || radio(e).checked || !scelti.has(radio(e).name));
+  const fermate = items.filter((e) => radio(e).type !== 'radio' || radio(e).checked || !scelti.has(radio(e).name));
+  return fermate.length || !titolo ? fermate : [titolo];
 }
 
 /**
@@ -106,11 +111,11 @@ export function Modale({ titolo, icona, onChiudi, children, className, clicFuori
       return;
     }
     if (e.key !== 'Tab' || !box.current) return;
-    const items = fermateTab(Array.from(box.current.querySelectorAll<HTMLElement>(FOCUSABLE)));
+    const items = fermateTab(Array.from(box.current.querySelectorAll<HTMLElement>(FOCUSABLE)), title.current);
     const i = prossimoFuoco(items.length, posizioneFuoco(items, document.activeElement, e.shiftKey), e.shiftKey);
     if (i >= 0) {
       e.preventDefault();
-      items[i].focus();
+      items[i].focus({ preventScroll: items[i] === title.current }); // il titolo, come in perso
     }
   };
 

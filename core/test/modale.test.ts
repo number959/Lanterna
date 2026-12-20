@@ -60,4 +60,17 @@ describe('posizioneFuoco', () => {
     expect(posizioneFuoco(items, nome, false)).toBe(1);
     expect(posizioneFuoco(items, elFuoco('text'), false)).toBe(-1); // fuori dall'elenco
   });
+
+  it('tutto disattivato (l\'invio in corso): Tab e Maiusc+Tab restano sul titolo, non escono dal dialogo (F4)', () => {
+    // Senza fermate il browser porterebbe il fuoco fuori, per esempio nel documento stampabile aperto sotto.
+    const [titolo, riquadro] = [elFuoco('h2'), elFuoco('div')];
+    const items = fermateTab([], titolo);
+    expect(items).toEqual([titolo]);
+    for (const indietro of [false, true]) {
+      expect(tabDa(items, titolo, indietro)).toBe(0);
+      expect(tabDa(items, riquadro, indietro)).toBe(0); // dopo un clic sul testo il fuoco è sul riquadro
+    }
+    const ok = elFuoco('submit');
+    expect(fermateTab([ok], titolo)).toEqual([ok]); // con una fermata il titolo non conta
+  });
 });
