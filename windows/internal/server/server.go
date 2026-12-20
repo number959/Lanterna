@@ -84,6 +84,7 @@ import (
 	"lanterna/internal/cpuclock"
 	"lanterna/internal/defender"
 	"lanterna/internal/infra"
+	"lanterna/internal/inventario"
 	"lanterna/internal/l2disc"
 	"lanterna/internal/netdisc"
 	"lanterna/internal/scan"
@@ -172,9 +173,12 @@ type Server struct {
 
 	// Inventario tecnico (vedi inventario.go): InventarioDir è la cartella
 	// Inventario accanto a Polaris.exe, Asset legge i dati del PC con seriali
-	// e nome utente (vuoti o nil = non disponibile).
+	// e nome utente (vuoti o nil = non disponibile). Motore dà il motore di
+	// analisi, caricato una volta al primo uso (nil o errore: niente
+	// riassunto, documento e mappa).
 	InventarioDir string
 	Asset         func(ctx context.Context) (*asset.Asset, error)
+	Motore        func() (inventario.Motore, error)
 	invTec        inventarioJob
 
 	// Survey misura il Wi-Fi in un punto per la mappa per stanza (nil = non
@@ -361,7 +365,7 @@ func (s *Server) startScan() error {
 		s.running = false
 		if result != nil {
 			s.last, _ = json.Marshal(result)
-			s.salvaInventario() // in sottofondo, solo se l'inventario è aperto
+			s.analisiFinita(result.Agent.StartedAt) // la lettura dei dati del PC parte in sottofondo
 			s.methods = map[string]string{}
 			s.gateway, s.gwHTTPS = "", false
 			if result.Gateway != nil {

@@ -439,6 +439,13 @@ func startServer(port int) (*server.Server, string, error) {
 		},
 		InventarioDir: inventario.Dir(),
 		Asset:         asset.Collect,
+		Motore: sync.OnceValues(func() (inventario.Motore, error) {
+			e, err := engine.Load(nil)
+			if err != nil {
+				return nil, err // niente nil tipizzato nell'interfaccia
+			}
+			return e, nil
+		}),
 	}
 	httpSrv := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = httpSrv.Serve(ln) }()
