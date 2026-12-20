@@ -14,6 +14,7 @@ import {
   scegliStruttura,
 } from '../src/ui/api';
 import type { RigaInv, StatoInventario } from '../src/ui/api';
+import { readError } from '../src/ui/errors';
 import { TESTO_AUTORIZZAZIONE } from '../src/ui/infra';
 import { inventario, InventarioView, testoAnteprima, testoConteggi, vistoInRete } from '../src/ui/inventario';
 import type { Inventario } from '../src/ui/inventario';
@@ -140,6 +141,24 @@ describe("chiamate all'agente", () => {
     await expect(salvaPC({ analisi: 'a', esito: 'nuovo', altro: '', sostituisci: false, nomi })).rejects.toThrow("nel frattempo è finita un'altra analisi");
     await expect(salvaRete('s', 'i')).rejects.toThrow("La scansione non c'è più: rifalla");
     await expect(inventarioStato()).rejects.toThrow('HTTP 500');
+  });
+
+  it("l'OK senza risposta si ferma dopo un minuto e dice che il PC potrebbe essere salvato (F3)", async () => {
+    vi.useFakeTimers();
+    // Agente che non risponde: la richiesta finisce solo se la pagina la interrompe.
+    vi.stubGlobal('fetch', (_url: string, init?: RequestInit) =>
+      new Promise((_ok, rifiuta) => init?.signal?.addEventListener('abort', () => rifiuta(new DOMException('The operation was aborted.', 'AbortError')))),
+    );
+    let errore: unknown = null;
+    salvaPC({ analisi: 'a', esito: 'nuovo', altro: '', sostituisci: false, nomi: { nome: 'X', stanza: '', utente: '', note: '' } }).catch((e: unknown) => {
+      errore = e;
+    });
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(errore).toBeNull();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(readError(errore)).toBe(
+      'Polaris non ha risposto entro un minuto: il PC potrebbe essere salvato lo stesso. Il controllo si rilegge: se dice «Già salvato», il PC è nell\'inventario e «OK, salva» aggiorna solo i suoi dati.',
+    );
   });
 });
 
@@ -461,6 +480,32 @@ describe("stato dell'inventario", () => {
     await giro();
     expect(es.nome).toBe('Reception 1');
     expect(a.chiamate.slice(n).map((c) => `${c.metodo} ${c.url}`)).toEqual(['POST api/inventario/salva', 'GET api/inventario']);
+  });
+
+  it('salva: anche un OK non riuscito rilegge lo stato, e lo segue per 30 secondi da allora (F3)', async () => {
+    // Dopo un minuto senza risposta il server può aver scritto lo stesso: la barra lo deve vedere.
+    vi.useFakeTimers();
+    const a = agenteFinto(stato());
+    a.risposte['POST api/inventario/salva'] = { status: 409, body: { error: "nel frattempo l'inventario è cambiato: controlla di nuovo prima di salvare" } };
+    const inv = inventario();
+    await inv.ricarica();
+    await giro();
+    const n = a.chiamate.length;
+    const chiamate = () => a.chiamate.slice(n).map((c) => `${c.metodo} ${c.url}`);
+    a.trattieni = true;
+    const nomi = { nome: 'Reception 1', stanza: '', utente: '', note: '' };
+    const esito = expect(inv.salva({ analisi: '2026-12-17T09:00:00Z', esito: 'nuovo', altro: '', sostituisci: false, nomi })).rejects.toThrow("nel frattempo l'inventario è cambiato");
+    await giro();
+    vi.advanceTimersByTime(45_000); // risposta lenta: i 30 secondi aperti dall'OK sono già passati
+    a.trattieni = false;
+    a.chiamate.at(-1)!.consegna();
+    await esito;
+    await giro();
+    expect(chiamate()).toEqual(['POST api/inventario/salva', 'GET api/inventario']);
+    vi.advanceTimersByTime(29_000);
+    inv.tick();
+    await giro();
+    expect(chiamate()).toEqual(['POST api/inventario/salva', 'GET api/inventario', 'GET api/inventario']);
   });
 });
 

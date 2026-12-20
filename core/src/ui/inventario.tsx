@@ -135,9 +135,13 @@ export function inventario() {
 
   async function salva(r: RichiestaSalva): Promise<EsitoSalva> {
     agisci();
-    const es = await salvaPC(r);
-    void ricarica();
-    return es;
+    try {
+      return await salvaPC(r);
+    } finally {
+      // Anche dopo un minuto senza risposta: il server può aver scritto lo stesso, la barra lo deve vedere.
+      agisci();
+      void ricarica();
+    }
   }
 
   function modifica(id: string, campo: CampoTabella, valore: string) {

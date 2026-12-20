@@ -312,6 +312,56 @@ func TestSalvaCambiato(t *testing.T) {
 	}
 }
 
+// Lo stesso OK mandato due volte, per esempio di nuovo dopo il minuto senza
+// risposta della pagina con il server che aveva scritto lo stesso, non crea
+// doppioni: la seconda volta il controllo dà un altro esito e Salva rifiuta,
+// o riscrive il file del PC già salvato (F3).
+func TestSalvaRipetuto(t *testing.T) {
+	pcT := func(seriale string) *asset.Asset { return &asset.Asset{NomeComputer: "PC-01", Seriale: seriale} }
+	for _, c := range []struct {
+		caso         string
+		salvato, pc  *asset.Asset // salvato: già nella struttura prima dell'OK, o nil
+		sostituisci  bool
+		esito        string
+		file, vecchi int // file dei PC e PC sostituiti dopo i due OK
+	}{
+		{"nuovo", nil, pcT("CZC1"), false, EsitoNuovo, 1, 0},
+		{"nuovo senza seriale", nil, pcT(""), false, EsitoNuovo, 1, 0},
+		{"già salvato", pcT("CZC1"), pcT("CZC1"), false, EsitoSalvato, 1, 0},
+		{"altro seriale, tienili tutti e due", pcT("CZC1"), pcT("CZC2"), false, EsitoAltroSeriale, 2, 0},
+		{"altro seriale, sostituiscilo", pcT("CZC1"), pcT("CZC2"), true, EsitoAltroSeriale, 1, 1},
+		{"stesso nome, tienili tutti e due", pcT(""), pcT(""), false, EsitoStessoNome, 2, 0},
+		{"stesso nome, sostituiscilo", pcT(""), pcT(""), true, EsitoStessoNome, 1, 1},
+	} {
+		dir := nuova(t)
+		if c.salvato != nil { // salvato un altro giorno: tra due PC con lo stesso esito vince il più recente
+			b, _ := json.Marshal(filePC{Schema: Schema, ID: "PC-01", Salvato: "2026-12-13T10:00:00+01:00", Asset: c.salvato})
+			scrivi(t, filepath.Join(dir, "PC", "PC-01.json"), string(b))
+		}
+		ctl, err := Controlla(dir, c.pc)
+		if err != nil || ctl.Esito != c.esito {
+			t.Fatalf("%s: esito %q %v", c.caso, ctl.Esito, err)
+		}
+		r := Salvataggio{Asset: c.pc, Versione: "t", Esito: ctl.Esito, Altro: idDi(ctl.Altro), Sostituisci: c.sostituisci, Nomi: Nomi{Nome: "Reception 1"}}
+		primo, err := Salva(dir, r)
+		if err != nil {
+			t.Fatalf("%s: primo OK: %v", c.caso, err)
+		}
+		secondo, err := Salva(dir, r)
+		switch {
+		case c.esito == EsitoSalvato && (err != nil || secondo.ID != primo.ID):
+			t.Errorf("%s: secondo OK: %+v %v", c.caso, secondo, err)
+		case c.esito != EsitoSalvato && !errors.Is(err, ErrCambiato):
+			t.Errorf("%s: secondo OK accettato: %+v %v", c.caso, secondo, err)
+		}
+		files, _ := elenca(dir, cartellaPC, idValido)
+		vecchi, _ := os.ReadDir(filepath.Join(dir, "Vecchi", "PC"))
+		if len(files) != c.file || len(vecchi) != c.vecchi {
+			t.Errorf("%s: %d file dei PC e %d sostituiti, attesi %d e %d", c.caso, len(files), len(vecchi), c.file, c.vecchi)
+		}
+	}
+}
+
 func TestSalvaMotoreRotto(t *testing.T) {
 	for _, m := range []Motore{motoreFinto{err: errors.New("goja: eccezione")}, nil} {
 		dir := nuova(t)

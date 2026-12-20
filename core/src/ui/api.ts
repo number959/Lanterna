@@ -782,10 +782,11 @@ export interface ReteInventario {
   firma: string;
 }
 
-async function chiedi<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
+async function chiedi<T>(url: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
   const r = await fetch(url, {
     method,
     cache: 'no-store',
+    signal,
     ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   });
   if (!r.ok) throw await errorOf(r);
@@ -798,8 +799,23 @@ export const scegliStruttura = (s: { id: string } | { nuova: string } | { nessun
 export const controlloInventario = () => chiedi<ControlloInv>('api/inventario/controllo');
 /** Rilegge i dati di questo PC (dopo un errore o con parti non lette). */
 export const rileggiPC = () => chiedi<{ started: boolean }>('api/inventario/lettura', 'POST', {});
-/** L'OK: salva questo PC nella struttura scelta. */
-export const salvaPC = (r: RichiestaSalva) => chiedi<EsitoSalva>('api/inventario/salva', 'POST', r);
+/**
+ * L'OK: salva questo PC nella struttura scelta. Senza risposta entro un minuto la richiesta si
+ * interrompe, così il dialogo si sblocca; il server può aver scritto lo stesso, e il suo controllo
+ * dei doppioni respinge lo stesso OK ripetuto.
+ */
+export async function salvaPC(r: RichiestaSalva): Promise<EsitoSalva> {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 60_000);
+  try {
+    return await chiedi<EsitoSalva>('api/inventario/salva', 'POST', r, ctl.signal);
+  } catch (e) {
+    if (!ctl.signal.aborted) throw e;
+    throw new Error('Polaris non ha risposto entro un minuto: il PC potrebbe essere salvato lo stesso. Il controllo si rilegge: se dice «Già salvato», il PC è nell\'inventario e «OK, salva» aggiorna solo i suoi dati.');
+  } finally {
+    clearTimeout(t);
+  }
+}
 /** Nomi cambiati nella tabella, con tutti e quattro i nomi di ogni riga. */
 export const salvaNomi = (modifiche: (NomiInv & { id: string })[]) => chiedi<StatoInventario>('api/inventario/nomi', 'PUT', { modifiche });
 /** Ricostruisce l'Excel in sottofondo. */
