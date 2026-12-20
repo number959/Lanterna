@@ -1,7 +1,9 @@
 # STARNET Polaris (repository Lanterna)
 
 Questo file passa il lavoro a Claude Code, che lo legge da solo. Descrive il progetto al 13/12/2026: comandi,
-test e dati di GitHub citati qui sono stati verificati quel giorno.
+test e dati di GitHub citati qui sono stati verificati quel giorno. Lo stato dell'inventario tecnico è del
+20/12/2026: da quel giorno lo sviluppo si fa sul PC di Giovanni, non più in cloud
+(`docs/superpowers/plans/2026-12-20-passaggio-al-pc.md`).
 
 **Dove si trova:** repository pubblico `number959/Lanterna`, branch `ccr-9707df92-anhlv0` (il predefinito).
 Repository e modulo Go (`lanterna`) tengono il vecchio nome LANterna.
@@ -183,10 +185,13 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   esce dal pacchetto), uscita dall'Italia.
 - **Inventario tecnico:** spec e mockup (12-13/12/2026) in `docs/superpowers/specs/`, versione 3.
   Giovanni l'ha approvata il 13/12/2026 con una modifica: il nome utente si legge in automatico.
-  Istruzioni per la prima consegna: `docs/superpowers/plans/2026-12-13-inventario-prima-consegna.md`.
-  Oggi non c'è codice (l'«Inventario della sottorete» è altro). Il flusso sta nell'interfaccia
-  di Polaris; la sua eccezione di privacy (nomi utente nei percorsi, seriali in una sezione `asset` separata)
-  vale solo lì.
+  Prima consegna fatta: istruzioni in `docs/superpowers/plans/2026-12-13-inventario-prima-consegna.md`, codice
+  in `windows/internal/asset`, `windows/internal/inventario`, `windows/internal/server/inventario.go` e
+  `core/src/ui/inventario.tsx` (l'«Inventario della sottorete» è altro). Seconda consegna in corso: progetto e
+  piano del 17/12/2026 in `docs/superpowers/` (`2026-12-17-inventario-seconda-consegna`); Giovanni ha approvato
+  il funzionamento e scelto una cartella per struttura. Il 20/12/2026 erano fatti e rivisti i compiti 1-6;
+  restano i 7-17. Il flusso sta nell'interfaccia di Polaris; la sua eccezione di privacy (nomi utente nei
+  percorsi, seriali in una sezione `asset` separata) vale solo lì.
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la
   funzione non c'è. In che versione: da decidere con lui (`docs/PIANO.md:18` dà alla 0.14.0 altro).
 - **Mai provato** (`docs/VERIFICHE.md` §5, «Da sapere» delle note): hardware e reti vere, un Windows in
