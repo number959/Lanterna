@@ -1,0 +1,331 @@
+﻿STARNET Vega per Windows
+========================
+
+Copia le cartelle di un PC su una penna USB o un disco esterno, controlla che
+la copia sia buona e, se qualche file non si lascia copiare, lo segna, va
+avanti e alla fine spiega cosa fare.
+
+In più, nella scheda "Programmi", dice quali programmi portatili conviene
+tenere sulla penna, a che cosa servono, e avvia quelli che ci sono già.
+E dalla scheda "MEGA" manda una copia già fatta su un account MEGA.
+
+Programma portatile: non si installa. Metti Vega.exe sulla penna (o sul
+disco esterno), collegala al PC e fai doppio clic su Vega.exe.
+Non serve avviare il PC dalla penna. Per copiare non serve Internet: serve
+solo per caricare una copia su MEGA.
+
+Vega è il nuovo nome di SalvaDati per Windows: se lo usavi già, leggi
+"DA SALVADATI A VEGA" più sotto.
+
+
+COME SI USA
+-----------
+1. COSA COPIARE. L'albero mostra gli utenti del PC e, sotto, tutti i dischi
+   cartella per cartella. La spunta piena prende la cartella intera, il
+   trattino solo una parte. All'apertura è già scelto il profilo dell'utente
+   che sta usando il PC (Desktop, Documenti, Download, Immagini...), senza
+   AppData. Accanto a ogni cartella: quanti file e quanto spazio.
+2. DOVE. La penna da cui è partito Vega è già scelta. Le altre unità
+   collegate compaiono da sole. Il disco di Windows non si può usare.
+3. AVVIA LA COPIA. Prima conta i file, poi copia, poi controlla.
+
+Sulla penna nasce una cartella  SalvaDati_<nome PC>_<data>_<ora>  con dentro
+la stessa struttura del PC:
+
+   SalvaDati_PC-RECEPTION_2026-11-22_2310\
+      C\Users\mario\Desktop\...
+      C\Users\mario\Documents\...
+      D\Dati\...
+      Rapporto_SalvaDati.html      il rapporto, da aprire o stampare
+      Rapporto_SalvaDati.txt       lo stesso rapporto in testo
+      Verifica_SalvaDati.sha256    le impronte dei file (verifica completa)
+      Elenco_problemi.csv          solo se qualcosa è rimasto fuori (Excel)
+      Caricamento_MEGA.txt         dopo un caricamento su MEGA: com'è andato
+
+Il disco del PC viene soltanto letto: Vega non modifica e non cancella nulla
+sul computer. Si conservano le date di modifica e gli attributi (sola
+lettura, nascosto).
+
+
+LA VERIFICA
+-----------
+- Controllo dei conti (sempre): ogni file visto sul PC deve risultare copiato,
+  già presente, escluso di proposito oppure "non copiato", con il motivo.
+  Il rapporto mostra la somma: se i conti non tornano, lo dice.
+- Verifica completa (accesa all'inizio): mentre legge ogni file dal PC ne
+  calcola l'impronta SHA-256; a fine copia rilegge il file dalla penna,
+  senza passare dalla memoria di Windows, e confronta. Se non coincide lo
+  ricopia una volta; se è ancora diverso elimina la copia difettosa e lo
+  segnala.
+- Verifica rapida: controlla presenza e dimensione. È più veloce ma non si
+  accorge di un contenuto rovinato: usala solo quando hai fretta.
+La scelta resta salvata in Vega.ini, accanto al programma.
+
+
+SE QUALCOSA NON SI COPIA
+------------------------
+Vega non si ferma: segna il file e prosegue. Un file "in uso" viene tentato
+tre volte prima di essere segnato. Alla fine i problemi sono raggruppati per
+causa, ognuno con i passi per risolverlo:
+  file aperti da un programma - accesso negato - file cifrati con EFS -
+  spazio esaurito - file oltre 4 GB su FAT32 - errori di lettura del disco -
+  errori di scrittura o unità scollegata - file di OneDrive non scaricati -
+  file bloccati dall'antivirus - file modificati durante la copia.
+Sistemata la causa, "Riprova i file non copiati" copia solo quelli mancanti.
+Se chiudi il programma, alla riapertura scegli la stessa unità e
+"Aggiorna la copia esistente": copia solo i file nuovi, cambiati o mancanti.
+
+La copia si ferma da sola solo se non può più andare avanti: la destinazione
+è stata scollegata, oppure rifiuta 40 scritture di fila.
+
+Cartelle degli altri utenti: serve "Riavvia come amministratore" (in alto).
+File di OneDrive "solo online": non sono sul PC ma nel cloud; di norma
+vengono saltati e contati a parte. C'è l'opzione per farli scaricare e
+copiare.
+Non vengono copiati, e sono elencati come "esclusi di proposito": il registro
+dell'utente (NTUSER.DAT), i file di memoria di Windows, il Cestino e i file
+di blocco temporanei di Office (~$...).
+
+
+MANDARE UNA COPIA SU MEGA
+-------------------------
+La scheda "MEGA" carica su un account MEGA una copia già fatta sulla penna:
+quella appena finita, una di giorni prima, o una fatta avviando il PC dalla
+penna. Serve Internet.
+
+1. ACCEDI con email e password dell'account. Se l'account ha la verifica in
+   due passaggi, Vega chiede anche il codice a 6 cifre. A volte MEGA fa fare
+   al PC un breve calcolo prima di far entrare: è normale, dura da pochi
+   secondi a un minuto sui PC lenti.
+2. SCEGLI LA COPIA e conferma.
+3. Vega fa, nell'ordine:
+   - l'analisi: guarda che cosa c'è già su MEGA e se lo spazio basta. In
+     questa fase non cambia nulla;
+   - una prova di andata e ritorno: manda un file piccolo, lo riprende e lo
+     confronta. Se non torna identico si ferma senza caricare nulla;
+   - il caricamento, tre file alla volta;
+   - il controllo: ogni file deve risultare su MEGA con la sua dimensione, e
+     alcuni vengono riscaricati e confrontati con l'originale.
+   Il risultato resta nel file Caricamento_MEGA.txt, nella cartella della
+   copia.
+
+Su MEGA la copia va in
+
+   Cloud Drive > STARNET Vega > nome della cartella della copia
+
+con la stessa struttura che ha sulla penna. Il resto dell'account non viene
+toccato.
+
+Da sapere:
+- Su MEGA Vega non cancella nulla (toglie solo il suo file di prova). Se un
+  file c'è già con un contenuto diverso, la versione di prima resta,
+  rinominata con "(precedente <data>)".
+- I file già presenti non vengono rispediti. Se il caricamento si interrompe
+  (rete caduta, PC spento, "Interrompi"), "Riprendi" carica solo quello che
+  manca. Per riconoscerli Vega tiene nella cartella della copia il file
+  Caricamento_MEGA.stato; se manca, li riconosce da nome e dimensione.
+- Se la rete cade, Vega aspetta e riprova da solo per dieci minuti, poi si
+  ferma e lo dice.
+- Un file il cui contenuto non corrisponde più alle impronte della copia
+  (Verifica_SalvaDati.sha256) non viene caricato: vuol dire che sulla penna
+  si è rovinato. Lo trovi nell'elenco dei problemi.
+- I file viaggiano e restano cifrati con la chiave dell'account, come quelli
+  caricati dai programmi di MEGA. Su MEGA portano la data del caricamento:
+  la data originale resta nella copia sulla penna.
+- Tanti file piccoli sono lenti: MEGA li conferma uno per uno, pochi file al
+  secondo. Una copia con decine di migliaia di file richiede ore.
+- Per riavere i file: mega.nz oppure un programma di MEGA, con lo stesso
+  account.
+- Mentre è in corso una copia non si può caricare, e viceversa.
+
+Sicurezza:
+- Email e password vanno solo a MEGA, in collegamento cifrato. Vega non le
+  scrive né sulla penna né sul PC e, quando lo chiudi, esce da MEGA: la
+  sessione viene chiusa anche sul servizio. Se il programma viene chiuso di
+  forza la sessione resta aperta: si chiude dal sito di MEGA, nelle
+  impostazioni dell'account, dall'elenco delle sessioni.
+- Usa un account MEGA dedicato alle copie, con la verifica in due passaggi:
+  la password viene scritta su PC che non sono tuoi.
+- Se Vega si apre nel browser (succede quando sul PC manca WebView2), il
+  browser può proporre di salvare la password: rispondi di no.
+- Copie con dati di pazienti o di altre persone vanno caricate solo su un
+  account che l'organizzazione è autorizzata a usare per quei dati.
+- Vega parla con MEGA attraverso go-mega, una libreria libera (la stessa di
+  rclone), non con un programma ufficiale di MEGA. Se MEGA cambia il
+  servizio, il caricamento può smettere di funzionare finché Vega non viene
+  aggiornato: la prova di andata e ritorno serve ad accorgersene prima di
+  caricare.
+- Evita accessi ripetuti a raffica: MEGA può bloccare temporaneamente
+  l'account. Per questo, dopo un accesso sbagliato, Vega fa aspettare
+  qualche secondo prima del successivo.
+- Proxy: Vega usa quello impostato in Windows. Non sa leggere la
+  configurazione automatica (script PAC): in quel caso prova a collegarsi
+  direttamente.
+- Sui PC protetti da un antivirus o da un sistema di controllo aziendale, i
+  caricamenti verso MEGA possono far scattare un allarme o venire bloccati:
+  MEGA è usato anche da chi porta via dati di nascosto. Non è un guasto di
+  Vega: va autorizzato da chi gestisce la sicurezza di quella rete.
+
+
+I PROGRAMMI PORTATILI
+---------------------
+La scheda "Programmi" elenca 64 programmi portatili (16 segnati
+"essenziale") divisi per uso: diagnosi del PC, recupero dati, sistema e
+pulizia, file e dischi, penne e dispositivi USB, rete, assistenza remota,
+sicurezza, documenti e immagini, Internet e multimedia. Per ognuno dice a
+che cosa serve e quando torna utile. Quelli già presenti sulla penna hanno
+il pulsante "Apri". Vega non scarica nulla da solo: ti porta alla pagina
+giusta e poi riconosce quello che hai messo sulla penna.
+
+I programmi arrivano da due posti.
+
+A) DALLO STORE DI PORTABLEAPPS (46 programmi). Li scarica e li aggiorna la
+Piattaforma ufficiale PortableApps (gratuita); PortableApps.com non consente
+ai programmi di altri di usare i suoi server, quindi si passa da lei:
+1. Scheda Programmi > "Apri la pagina di download": si apre il sito
+   ufficiale nel browser. Scarica la Piattaforma.
+2. Avvia il file scaricato e, quando chiede dove, scegli l'installazione
+   portatile e la tua penna. Sulla penna compaiono Start.exe e la cartella
+   PortableApps.
+3. Torna in Vega e premi "Apri PortableApps". Nella Piattaforma:
+   Applicazioni > Scarica altre Applicazioni > Per Titolo, e metti la spunta
+   ai programmi dell'elenco. "Che cosa manca", in Vega, te li elenca in
+   ordine alfabetico e li copia negli appunti.
+Aggiornamenti: nella Piattaforma, Applicazioni > Controlla Aggiornamenti.
+Lo fa da sola a ogni apertura se in Opzioni > Aggiorna è scelto
+"All'avvio della piattaforma".
+(I nomi delle voci sono quelli della Piattaforma 30 in italiano.)
+
+B) DAL SITO DEL PRODUTTORE (18 programmi, con la dicitura "dal sito di...").
+PortableApps non li ha: PhotoRec e TestDisk, Disk2vhd, H2testw, i programmi
+NirSoft, Wireshark, RustDesk e altri. Per ognuno:
+1. Premi "Sito ufficiale": si apre nel browser la pagina di download.
+2. Scarica. Se è uno ZIP, estrailo.
+3. Trascina la cartella estratta, o il file .exe, dentro la cartella
+   PortableApps della penna ("Apri la cartella" te la mostra; se non c'è
+   ancora, la crea). Non serve rinominare nulla.
+Due fanno eccezione, e lo dice la riga sotto il loro nome: HxD e Wireshark
+arrivano con un programma che chiede dove metterli; indica una cartella
+dentro PortableApps.
+Vega li riconosce dal nome del programma, anche se la cartella ha un altro
+nome o se lo ZIP è stato estratto "dentro" una cartella, e accanto al nome
+scrive la versione che legge dal file. Non si aggiornano da soli: per
+aggiornarli si rifà lo stesso giro e si confronta la versione con quella
+sul sito. Se restano due copie dello stesso programma, Vega apre la più
+recente e te lo dice. Questi programmi non hanno bisogno della Piattaforma.
+Al primo avvio Windows può mostrare un avviso di sicurezza, perché il file
+arriva da Internet: controlla che il nome del programma e dell'autore
+siano quelli giusti e conferma.
+
+Come amministratore. Alcuni strumenti (PhotoRec, TestDisk, Disk2vhd, Snappy
+Driver Installer Origin, DriverStore Explorer, BlueScreenView, Microsoft
+Safety Scanner) hanno bisogno dei permessi di amministratore: quando premi
+"Apri" Windows chiede conferma. Se rispondi di no, non parte nulla.
+Se è Vega a essere aperto come amministratore, tutti i programmi avviati da
+lì partono come amministratore: va bene per gli strumenti di diagnosi;
+browser e posta è meglio aprirli da PortableApps.
+
+Che cosa riconosce. Tutto quello che sta nella cartella PortableApps della
+penna: anche i programmi fuori elenco e quelli messi a mano (un file .exe, o
+una cartella con dentro il suo .exe), che compaiono in "Altri programmi
+sulla penna". Quelli appena aggiunti compaiono da soli dopo pochi secondi.
+
+Licenze. I programmi dell'elenco sono open source o gratuiti, ma "gratuito"
+non vuol dire sempre libero per l'uso in azienda: la licenza è sulla pagina
+ufficiale di ogni programma. Se un pacchetto PortableApps installato
+dichiara che la sua licenza non copre l'uso commerciale, Vega lo segnala
+con "licenza: non per uso in azienda".
+
+L'elenco è di novembre 2026. Per lo store fanno fede i nomi e la
+disponibilità decisi da PortableApps, per gli altri la pagina del
+produttore.
+
+
+PER ANDARE VELOCE
+-----------------
+Vega copia quattro file piccoli alla volta (due se il disco del PC è
+meccanico) e i file grandi uno alla volta, leggendo in anticipo dal PC
+mentre scrive sulla penna. Il resto lo decide l'unità:
+- Porta USB 3 (di solito blu) direttamente sul PC, senza hub.
+- Un SSD esterno o un disco USB 3 è molte volte più veloce di una penna
+  economica, soprattutto con tanti file piccoli.
+- exFAT o NTFS, non FAT32.
+- Windows, dalla versione 1809 di Windows 10, tiene le unità esterne in
+  "Rimozione rapida", cioè senza memoria di scrittura. Per scrivere più in
+  fretta: Gestione dispositivi > Unità disco > la tua unità > Proprietà >
+  Criteri > "Prestazioni migliori". Poi però stacca sempre l'unità con
+  "Rimozione sicura dell'hardware".
+Per copiare su USB non ci sono protocolli da attivare in Windows: quelli
+veloci (USB 3, UASP) dipendono dalla porta e dall'unità e Windows li usa da
+solo quando ci sono.
+
+
+PRIMA DI STACCARE LA PENNA
+--------------------------
+Chiudi Vega e usa "Rimozione sicura dell'hardware" di Windows.
+
+
+REQUISITI E AVVISI DI WINDOWS
+-----------------------------
+- Windows 10 o 11 a 64 bit.
+- La finestra usa Microsoft Edge WebView2, già presente su Windows 11 e sui
+  Windows 10 aggiornati. Se manca, Vega si apre nel browser.
+- Il programma non ha firma digitale. Se Windows mostra "PC protetto":
+  "Ulteriori informazioni" > "Esegui comunque". Per evitarlo, prima di
+  estrarre lo zip: tasto destro sullo zip > Proprietà > spunta "Sblocca".
+- Se l'antivirus lo blocca è per lo stesso motivo: consentilo dall'antivirus.
+- Vega si collega a Internet solo per caricare una copia su MEGA, quando
+  glielo chiedi dalla scheda MEGA, e solo con i server di MEGA. Per tutto il
+  resto non si collega: le pagine di PortableApps e dei produttori le apre
+  nel browser del PC, quando premi il pulsante. L'interfaccia parla solo con
+  il PC stesso (indirizzo 127.0.0.1) e non è raggiungibile dalla rete.
+- Su un PC lento: Opzioni avanzate > "Riduci le animazioni". Se in Windows
+  sono già spenti gli effetti di animazione, Vega lo rispetta da solo.
+- Sul PC non resta nulla: alla chiusura Vega toglie i suoi file temporanei.
+
+
+DA SALVADATI A VEGA
+-------------------
+Vega è il programma che fino alla versione 1.3 si chiamava SalvaDati per
+Windows. Fa le stesse cose: è cambiato il nome.
+
+Per passare a Vega copia Vega.exe sulla penna, accanto a SalvaDati.exe, e
+aprilo una volta; poi SalvaDati.exe e SalvaDati.ini si possono cancellare.
+- Impostazioni. Al primo avvio Vega riprende quelle di SalvaDati.ini e le
+  salva in Vega.ini.
+- Copie già fatte. Vega le elenca, le aggiorna e le carica su MEGA come
+  prima.
+- Nomi delle copie. Le cartelle continuano a chiamarsi
+  SalvaDati_<nome PC>_<data>_<ora> e i file dentro Rapporto_SalvaDati e
+  Verifica_SalvaDati: è il formato che leggono anche il launcher STARNET e
+  la versione avviabile (SalvaDati.iso), che non hanno cambiato nome. Così
+  il launcher elenca insieme le copie fatte con Vega e quelle fatte
+  avviando il PC dalla penna, e Vega le riconosce tutte.
+- MEGA. Le copie nuove vanno in Cloud Drive > STARNET Vega. Una copia già
+  caricata con SalvaDati sta in Cloud Drive > SalvaDati: caricandola di
+  nuovo con lo stesso account Vega continua lì, senza rispedire quello che
+  c'è già. Per tenerle tutte insieme basta spostare, dal sito di MEGA, la
+  cartella della copia dentro STARNET Vega: Vega la ritrova.
+
+
+INSIEME AL LAUNCHER STARNET
+---------------------------
+Vega.exe può stare sulla stessa penna del launcher STARNET e di
+SalvaDati.iso, la versione avviabile. Le copie fatte con Vega hanno lo
+stesso nome di cartella e lo stesso rapporto di quelle fatte avviando il PC
+dalla penna, così il launcher le elenca nella sezione "Copie SalvaDati" con
+il loro esito.
+I programmi stanno nella stessa cartella PortableApps che usa il launcher.
+Attenzione: il launcher scarica i programmi da solo dai server di
+PortableApps, cosa che le loro regole non consentono ai programmi di altri.
+Per scaricare e aggiornare usa la Piattaforma, come spiegato sopra.
+
+
+COMPONENTI DI TERZI
+-------------------
+Go, golang.org/x/sys e golang.org/x/crypto (licenza BSD), go-webview2 (MIT)
+e go-winloader (ISC) di John Chadwick, WebView2Loader di Microsoft, go-mega
+di Sarath Lakshman e altri (MIT) con le poche modifiche elencate nei
+sorgenti, caratteri Inter e Saira (SIL Open Font License 1.1).
+Il marchio STARNET appartiene al suo titolare. MEGA è un marchio di Mega
+Limited: Vega non è un prodotto di MEGA e non è approvato da MEGA.

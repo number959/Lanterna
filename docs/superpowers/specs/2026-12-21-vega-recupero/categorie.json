@@ -1,0 +1,372 @@
+[
+  {
+    "chiave": "diagnosi",
+    "titolo": "Diagnosi del PC",
+    "sottotitolo": "Capire com'è fatto il computer e se disco, memoria, batteria e temperature sono a posto.",
+    "prova": {
+      "key": {
+        "intestazione": {
+          "va": "0xc3c200",
+          "offset_file": "0x83b600"
+        },
+        "testo": {
+          "va": "0x86d7e5",
+          "offset_file": "0x46cde5"
+        }
+      },
+      "sub": {
+        "intestazione": {
+          "va": "0xc3c220",
+          "offset_file": "0x83b620"
+        },
+        "testo": {
+          "va": "0x8934c2",
+          "offset_file": "0x492ac2"
+        }
+      },
+      "title": {
+        "intestazione": {
+          "va": "0xc3c210",
+          "offset_file": "0x83b610"
+        },
+        "testo": {
+          "va": "0x872834",
+          "offset_file": "0x471e34"
+        }
+      }
+    }
+  },
+  {
+    "chiave": "recupero",
+    "titolo": "Recupero dati",
+    "sottotitolo": "Recuperare file e partizioni persi, fare l'immagine di un disco intero.",
+    "prova": {
+      "key": {
+        "intestazione": {
+          "va": "0xc3c230",
+          "offset_file": "0x83b630"
+        },
+        "testo": {
+          "va": "0x86d7ed",
+          "offset_file": "0x46cded"
+        }
+      },
+      "sub": {
+        "intestazione": {
+          "va": "0xc3c250",
+          "offset_file": "0x83b650"
+        },
+        "testo": {
+          "va": "0x89003c",
+          "offset_file": "0x48f63c"
+        }
+      },
+      "title": {
+        "intestazione": {
+          "va": "0xc3c240",
+          "offset_file": "0x83b640"
+        },
+        "testo": {
+          "va": "0x871138",
+          "offset_file": "0x470738"
+        }
+      }
+    }
+  },
+  {
+    "chiave": "sistema",
+    "titolo": "Sistema e pulizia",
+    "sottotitolo": "Vedere che cosa gira su Windows, sistemare i driver, togliere quello che non serve.",
+    "prova": {
+      "key": {
+        "intestazione": {
+          "va": "0xc3c260",
+          "offset_file": "0x83b660"
+        },
+        "testo": {
+          "va": "0x86c6f8",
+          "offset_file": "0x46bcf8"
+        }
+      },
+      "sub": {
+        "intestazione": {
+          "va": "0xc3c280",
+          "offset_file": "0x83b680"
+        },
+        "testo": {
+          "va": "0x89252d",
+          "offset_file": "0x491b2d"
+        }
+      },
+      "title": {
+        "intestazione": {
+          "va": "0xc3c270",
+          "offset_file": "0x83b670"
+        },
+        "testo": {
+          "va": "0x874215",
+          "offset_file": "0x473815"
+        }
+      }
+    }
+  },
+  {
+    "chiave": "file",
+    "titolo": "File e dischi",
+    "sottotitolo": "Cercare, confrontare, comprimere, capire che cosa occupa spazio.",
+    "prova": {
+      "key": {
+        "intestazione": {
+          "va": "0xc3c290",
+          "offset_file": "0x83b690"
+        },
+        "testo": {
+          "va": "0x86a591",
+          "offset_file": "0x469b91"
+        }
+      },
+      "sub": {
+        "intestazione": {
+          "va": "0xc3c2b0",
+          "offset_file": "0x83b6b0"
+        },
+        "testo": {
+          "va": "0x88e479",
+          "offset_file": "0x48da79"
+        }
+      },
+      "title": {
+        "intestazione": {
+          "va": "0xc3c2a0",
+          "offset_file": "0x83b6a0"
+        },
+        "testo": {
+          "va": "0x871145",
+          "offset_file": "0x470745"
+        }
+      }
+    }
+  },
+  {
+    "chiave": "usb",
+    "titolo": "Penne e dispositivi USB",
+    "sottotitolo": "Preparare penne avviabili, provarle, vedere che cosa è stato collegato al PC.",
+    "prova": {
+      "key": {
+        "intestazione": {
+          "va": "0xc3c2c0",
+          "offset_file": "0x83b6c0"
+        },
+        "testo": {
+          "va": "0x86a285",
+          "offset_file": "0x469885"
+        }
+      },
+      "sub": {
+        "intestazione": {
+          "va": "0xc3c2e0",
+          "offset_file": "0x83b6e0"
+        },
+        "testo": {
+          "va": "0x89159d",
+          "offset_file": "0x490b9d"
+        }
+      },
+      "title": {
+        "intestazione": {
+          "va": "0xc3c2d0",
+          "offset_file": "0x83b6d0"
+        },
+        "testo": {
+          "va": "0x878f1b",
+          "offset_file": "0x47851b"
+        }
+      }
+    }
+  },
+  {
+    "chiave": "rete",
+    "titolo": "Rete",
+    "sottotitolo": "Collegarsi agli apparati, trovare dispositivi, capire dove si perde la linea.",
+    "prova": {
+      "key": {
+        "intestazione": {
+          "va": "0xc3c2f0",
+          "offset_file": "0x83b6f0"
+        },
+        "testo": {
+          "va": "0x86a595",
+          "offset_file": "0x469b95"
+        }
+      },
+      "sub": {
+        "intestazione": {
+          "va": "0xc3c310",
+          "offset_file": "0x83b710"
+        },
+        "testo": {
+          "va": "0x89111a",
+          "offset_file": "0x49071a"
+        }
+      },
+      "title": {
+        "intestazione": {
+          "va": "0xc3c300",
+          "offset_file": "0x83b700"
+        },
+        "testo": {
+          "va": "0x86a599",
+          "offset_file": "0x469b99"
+        }
+      }
+    }
+  },
+  {
+    "chiave": "remoto",
+    "titolo": "Assistenza remota",
+    "sottotitolo": "Collegarsi a un altro PC o farsi mostrare lo schermo di chi chiede aiuto.",
+    "prova": {
+      "key": {
+        "intestazione": {
+          "va": "0xc3c320",
+          "offset_file": "0x83b720"
+        },
+        "testo": {
+          "va": "0x86b7b0",
+          "offset_file": "0x46adb0"
+        }
+      },
+      "sub": {
+        "intestazione": {
+          "va": "0xc3c340",
+          "offset_file": "0x83b740"
+        },
+        "testo": {
+          "va": "0x8906a6",
+          "offset_file": "0x48fca6"
+        }
+      },
+      "title": {
+        "intestazione": {
+          "va": "0xc3c330",
+          "offset_file": "0x83b730"
+        },
+        "testo": {
+          "va": "0x874226",
+          "offset_file": "0x473826"
+        }
+      }
+    }
+  },
+  {
+    "chiave": "sicurezza",
+    "titolo": "Sicurezza",
+    "sottotitolo": "Password, dati cifrati, secondo controllo antivirus.",
+    "prova": {
+      "key": {
+        "intestazione": {
+          "va": "0xc3c350",
+          "offset_file": "0x83b750"
+        },
+        "testo": {
+          "va": "0x86e435",
+          "offset_file": "0x46da35"
+        }
+      },
+      "sub": {
+        "intestazione": {
+          "va": "0xc3c370",
+          "offset_file": "0x83b770"
+        },
+        "testo": {
+          "va": "0x88addd",
+          "offset_file": "0x48a3dd"
+        }
+      },
+      "title": {
+        "intestazione": {
+          "va": "0xc3c360",
+          "offset_file": "0x83b760"
+        },
+        "testo": {
+          "va": "0x86e43e",
+          "offset_file": "0x46da3e"
+        }
+      }
+    }
+  },
+  {
+    "chiave": "documenti",
+    "titolo": "Documenti e immagini",
+    "sottotitolo": "Aprire, scansionare e sistemare documenti, immagini e schemi su PC che non hanno i programmi.",
+    "prova": {
+      "key": {
+        "intestazione": {
+          "va": "0xc3c380",
+          "offset_file": "0x83b780"
+        },
+        "testo": {
+          "va": "0x86e447",
+          "offset_file": "0x46da47"
+        }
+      },
+      "sub": {
+        "intestazione": {
+          "va": "0xc3c3a0",
+          "offset_file": "0x83b7a0"
+        },
+        "testo": {
+          "va": "0x893c38",
+          "offset_file": "0x493238"
+        }
+      },
+      "title": {
+        "intestazione": {
+          "va": "0xc3c390",
+          "offset_file": "0x83b790"
+        },
+        "testo": {
+          "va": "0x876ac4",
+          "offset_file": "0x4760c4"
+        }
+      }
+    }
+  },
+  {
+    "chiave": "internet",
+    "titolo": "Internet e multimedia",
+    "sottotitolo": "Browser e posta «puliti», audio e video.",
+    "prova": {
+      "key": {
+        "intestazione": {
+          "va": "0xc3c3b0",
+          "offset_file": "0x83b7b0"
+        },
+        "testo": {
+          "va": "0x86d7f5",
+          "offset_file": "0x46cdf5"
+        }
+      },
+      "sub": {
+        "intestazione": {
+          "va": "0xc3c3d0",
+          "offset_file": "0x83b7d0"
+        },
+        "testo": {
+          "va": "0x88639f",
+          "offset_file": "0x48599f"
+        }
+      },
+      "title": {
+        "intestazione": {
+          "va": "0xc3c3c0",
+          "offset_file": "0x83b7c0"
+        },
+        "testo": {
+          "va": "0x87767c",
+          "offset_file": "0x476c7c"
+        }
+      }
+    }
+  }
+]
