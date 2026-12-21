@@ -51,16 +51,8 @@ func Conta(ctx context.Context, dir string) Conteggio {
 			}
 			return nil
 		}
-		fi, err := d.Info()
-		if err != nil || sistema.Collegamento(fi) {
-			return nil
-		}
-		if sistema.Attributi(fi)&sistema.AttrSoloOnline != 0 {
-			c.SoloOnline++
-			c.ByteSoloOnline += fi.Size()
-		} else {
-			c.File++
-			c.Byte += fi.Size()
+		if fi, err := d.Info(); err == nil && !sistema.Collegamento(fi) {
+			c.aggiungi(fi)
 		}
 		return nil
 	})
@@ -68,6 +60,17 @@ func Conta(ctx context.Context, dir string) Conteggio {
 		c.Errore = messaggio(err)
 	}
 	return c
+}
+
+// aggiungi conta un file.
+func (c *Conteggio) aggiungi(fi fs.FileInfo) {
+	if sistema.Attributi(fi)&sistema.AttrSoloOnline != 0 {
+		c.SoloOnline++
+		c.ByteSoloOnline += fi.Size()
+	} else {
+		c.File++
+		c.Byte += fi.Size()
+	}
 }
 
 // messaggio è il testo da mostrare: senza il percorso, che il conteggio ha già.

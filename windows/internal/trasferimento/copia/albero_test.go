@@ -16,6 +16,7 @@ func TestFigli(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	scrivi(t, filepath.Join(dir, "A", "sotto.txt"), "sotto")
 	if err := os.WriteFile(filepath.Join(dir, "file.txt"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -29,12 +30,12 @@ func TestFigli(t *testing.T) {
 	} else {
 		t.Log("link simbolici non permessi qui: provo senza")
 	}
-	nodi, err := Figli(dir)
+	e, err := Figli(dir)
 	if err != nil {
 		t.Fatal("Figli: ", err)
 	}
 	var got []string
-	for _, n := range nodi {
+	for _, n := range e.Nodi {
 		got = append(got, n.Nome+" "+n.Tipo)
 		if n.Percorso != filepath.Join(dir, n.Nome) {
 			t.Errorf("percorso sbagliato per %s", n.Nome)
@@ -42,6 +43,13 @@ func TestFigli(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Figli = %q, voluto %q", got, want)
+	}
+	// I file sciolti sono quelli che stanno direttamente lì: non quelli nelle sottocartelle, e i link non si contano.
+	if c := e.Sciolti; c.Percorso != dir || c.File != 1 || c.Byte != 1 || c.SoloOnline != 0 {
+		t.Errorf("file sciolti: %d, %d byte, %d solo online; voluto 1 da 1 byte", c.File, c.Byte, c.SoloOnline)
+	}
+	if e, err := Figli(filepath.Join(dir, "b")); err != nil || e.Nodi == nil || len(e.Nodi) != 0 || e.Sciolti.File != 0 {
+		t.Errorf("cartella vuota: %+v, %v; volute una lista vuota (non null) e nessun file", e, err)
 	}
 	if _, err := Figli(filepath.Join(dir, "non c'è")); err == nil {
 		t.Error("Figli di una cartella che non c'è: nessun errore")

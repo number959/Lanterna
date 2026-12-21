@@ -16,6 +16,13 @@ type Nodo struct {
 	Tipo     string `json:"tipo"` // "cartella", "collegamento" (elencato, non seguito), "sistema" (esclusa)
 }
 
+// Elenco è il contenuto di una cartella: le sottocartelle e il conto dei file sciolti, cioè quelli che stanno
+// direttamente lì.
+type Elenco struct {
+	Nodi    []Nodo    `json:"nodi"`
+	Sciolti Conteggio `json:"sciolti"`
+}
+
 // Utente è un profilo di questo PC.
 type Utente struct {
 	Nome      string `json:"nome"`
@@ -47,15 +54,15 @@ func radiceDiUnita(dir string) bool {
 	return filepath.Dir(d) == d
 }
 
-// Figli elenca le sottocartelle di dir, per nome senza maiuscole. Collegamenti e giunzioni si elencano ma non si
-// seguono; nella radice di un'unità le cartelle di sistema sono segnate come tali.
-func Figli(dir string) ([]Nodo, error) {
+// Figli elenca le sottocartelle di dir, per nome senza maiuscole, e conta i file sciolti. Collegamenti e giunzioni si
+// elencano ma non si seguono; nella radice di un'unità le cartelle di sistema sono segnate come tali.
+func Figli(dir string) (Elenco, error) {
 	voci, err := os.ReadDir(dir)
 	if err != nil {
-		return nil, err
+		return Elenco{}, err
 	}
 	radice := radiceDiUnita(dir)
-	var nodi []Nodo
+	nodi, sciolti := []Nodo{}, Conteggio{Percorso: dir}
 	for _, v := range voci {
 		fi, err := v.Info()
 		if err != nil {
@@ -72,6 +79,7 @@ func Figli(dir string) ([]Nodo, error) {
 			}
 			tipo = "collegamento"
 		case !fi.IsDir():
+			sciolti.aggiungi(fi)
 			continue
 		case CartellaDiSistema(v.Name(), radice):
 			tipo = "sistema"
@@ -79,7 +87,7 @@ func Figli(dir string) ([]Nodo, error) {
 		nodi = append(nodi, Nodo{Percorso: p, Nome: v.Name(), Tipo: tipo})
 	}
 	sort.SliceStable(nodi, func(i, j int) bool { return strings.ToLower(nodi[i].Nome) < strings.ToLower(nodi[j].Nome) })
-	return nodi, nil
+	return Elenco{Nodi: nodi, Sciolti: sciolti}, nil
 }
 
 // Dischi sono le radici del gruppo «Tutti i dischi»: unità fisse, rimovibili, di rete e RAM, con i nomi del

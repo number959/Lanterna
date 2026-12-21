@@ -51,6 +51,8 @@
 //	                    Active Directory, lettura SNMP in sola lettura;
 //	                    GET avanzamento ed esito, DELETE interrompe
 //	                    (vedi discover.go)
+//	/api/trasferimento/… trasferimento dei dati: servono la chiave della pagina
+//	                    e il suo cookie (vedi trasferimento.go)
 //
 // Ascolta solo su 127.0.0.1 e rifiuta richieste con Host diverso (difesa dal
 // DNS rebinding) e POST provenienti da altre origini (difesa dal CSRF). Le
@@ -180,6 +182,13 @@ type Server struct {
 	Asset         func(ctx context.Context) (*asset.Asset, error)
 	Motore        func() (inventario.Motore, error)
 	invTec        inventarioJob
+
+	// Trasferimento dati (vedi trasferimento.go). Chiave è quella che la
+	// finestra riceve nell'indirizzo; vuota, o con Trasferimento nil, le sue
+	// API sono spente.
+	Chiave        string
+	Trasferimento *TrasferimentoDip
+	trasf         trasfJob
 
 	// Survey misura il Wi-Fi in un punto per la mappa per stanza (nil = non
 	// disponibile). Non si sovrappone a un'analisi o a un inventario.
@@ -1459,6 +1468,10 @@ func (s *Server) Handler() http.Handler {
 	if s.Web != nil {
 		files := http.FileServer(http.FS(s.Web))
 		mux.Handle("GET /", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/" && r.URL.Query().Has("k") {
+				s.scambiaChiave(w, r)
+				return
+			}
 			w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 			files.ServeHTTP(w, r)
 		}))
@@ -1467,6 +1480,7 @@ func (s *Server) Handler() http.Handler {
 	s.discoverRoutes(mux)
 	s.win11Routes(mux)
 	s.inventarioRoutes(mux)
+	s.trasferimentoRoutes(mux)
 	return guard(mux)
 }
 
