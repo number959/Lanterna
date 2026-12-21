@@ -1,0 +1,239 @@
+package sistema
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"io"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"golang.org/x/sys/windows"
+)
+
+func TestUnitaWindows(t *testing.T) {
+	unita := ElencoUnita()
+	var sistema *Unita
+	for i := range unita {
+		if unita[i].Sistema {
+			sistema = &unita[i]
+		}
+	}
+	if sistema == nil || sistema.FS == "" || sistema.Totale <= 0 ||
+		!strings.EqualFold(sistema.Radice, os.Getenv("SystemDrive")+`\`) {
+		t.Fatalf("disco di sistema non trovato: %+v", unita)
+	}
+	t.Logf("unità: %+v", unita)
+
+	dir := t.TempDir()
+	u, err := InfoUnita(dir)
+	if err != nil || !strings.EqualFold(u.Radice, filepath.VolumeName(dir)+`\`) || u.FS == "" || u.Totale <= 0 {
+		t.Errorf("InfoUnita sulla cartella temporanea (volume %s): %+v (%v)", filepath.VolumeName(dir), u, err)
+	}
+
+	meccanico, err := Meccanico(sistema.Radice)
+	if err != nil {
+		t.Errorf("Meccanico sul disco di sistema: %v", err)
+	}
+	t.Logf("disco di sistema meccanico: %v", meccanico)
+}
+
+func TestLetturaWindows(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "in uso.bin")
+	dati := append(bytes.Repeat([]byte("Polaris "), 1<<20), "coda non allineata"...) // 8 MiB e qualcosa
+	altro, err := os.OpenFile(p, os.O_CREATE|os.O_RDWR, 0o666)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer altro.Close() // resta aperto in scrittura per tutto il test
+	if _, err := altro.Write(dati); err != nil {
+		t.Fatal(err)
+	}
+	if err := altro.Sync(); err != nil {
+		t.Fatal(err)
+	}
+
+	f, err := ApriLettura(p, Modo{Backup: true})
+	if err != nil {
+		t.Fatalf("ApriLettura di un file aperto in scrittura: %v", err)
+	}
+	letti, err := io.ReadAll(f)
+	f.Close()
+	if err != nil || !bytes.Equal(letti, dati) {
+		t.Errorf("letti %d byte su %d (%v)", len(letti), len(dati), err)
+	}
+
+	h := sha256.New()
+	diretto, err := RileggiSenzaCache(p, h)
+	if voluta := sha256.Sum256(dati); err != nil || !diretto || !bytes.Equal(h.Sum(nil), voluta[:]) {
+		t.Errorf("RileggiSenzaCache: diretto %v, impronta %x (%v)", diretto, h.Sum(nil), err)
+	}
+
+	fine := Sveglia()
+	fine()
+	fine() // la seconda volta non fa niente
+
+	if Amministratore() && !PrivilegioBackup() {
+		t.Error("amministratore senza SeBackupPrivilege attivo")
+	}
+}
+
+func TestDateAttributiWindows(t *testing.T) {
+	dir := t.TempDir()
+	creazione := time.Date(2001, 2, 3, 4, 5, 6, 700, time.UTC)
+	modifica := time.Date(2011, 12, 13, 14, 15, 16, 0, time.UTC)
+
+	p := filepath.Join(dir, "a.txt")
+	f, err := os.Create(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.WriteString("x")
+	err = ImpostaDate(f, creazione, modifica)
+	f.Close()
+	if fi, _ := os.Stat(p); err != nil || !Creazione(fi).Equal(creazione) || !fi.ModTime().Equal(modifica) {
+		t.Errorf("ImpostaDate: creazione %v, modifica %v (%v)", Creazione(fi), fi.ModTime(), err)
+	}
+	// Creazione zero: resta quella di prima.
+	f, err = os.OpenFile(p, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = ImpostaDate(f, time.Time{}, modifica.Add(time.Hour))
+	f.Close()
+	if fi, _ := os.Stat(p); err != nil || !Creazione(fi).Equal(creazione) || !fi.ModTime().Equal(modifica.Add(time.Hour)) {
+		t.Errorf("ImpostaDate senza creazione: creazione %v, modifica %v (%v)", Creazione(fi), fi.ModTime(), err)
+	}
+
+	cartella := filepath.Join(dir, "cartella")
+	if err := os.Mkdir(cartella, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	err = ImpostaDateCartella(cartella, creazione, modifica)
+	if fi, _ := os.Stat(cartella); err != nil || !Creazione(fi).Equal(creazione) || !fi.ModTime().Equal(modifica) {
+		t.Errorf("ImpostaDateCartella: creazione %v, modifica %v (%v)", Creazione(fi), fi.ModTime(), err)
+	}
+
+	if err := ImpostaAttributi(p, AttrSolaLettura|AttrNascosto); err != nil {
+		t.Fatal(err)
+	}
+	if fi, _ := os.Stat(p); Attributi(fi)&(AttrSolaLettura|AttrNascosto) != AttrSolaLettura|AttrNascosto {
+		t.Errorf("attributi %#x, voluti sola lettura e nascosto", Attributi(fi))
+	}
+	if err := ImpostaAttributi(p, 0); err != nil {
+		t.Fatal(err)
+	}
+	if fi, _ := os.Stat(p); Attributi(fi)&(AttrSolaLettura|AttrNascosto) != 0 {
+		t.Errorf("attributi %#x dopo averli tolti", Attributi(fi))
+	}
+}
+
+// infoFinta è un fs.FileInfo con modo e attributi scelti dal test.
+type infoFinta struct {
+	modo fs.FileMode
+	attr uint32
+}
+
+func (i infoFinta) Name() string       { return "segnaposto" }
+func (i infoFinta) Size() int64        { return 0 }
+func (i infoFinta) Mode() fs.FileMode  { return i.modo }
+func (i infoFinta) ModTime() time.Time { return time.Time{} }
+func (i infoFinta) IsDir() bool        { return i.modo.IsDir() }
+func (i infoFinta) Sys() any           { return &syscall.Win32FileAttributeData{FileAttributes: i.attr} }
+
+func TestCollegamentoWindows(t *testing.T) {
+	dir := t.TempDir()
+	cartella := filepath.Join(dir, "cartella")
+	file := filepath.Join(dir, "file.txt")
+	giunzione := filepath.Join(dir, "giunzione")
+	link := filepath.Join(dir, "link")
+	if err := os.Mkdir(cartella, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("x"), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("cmd", "/c", "mklink", "/J", giunzione, cartella).CombinedOutput(); err != nil {
+		t.Fatalf("mklink /J: %v %s", err, out)
+	}
+	casi := map[string]bool{giunzione: true, cartella: false, file: false}
+	if err := os.Symlink(cartella, link); err != nil {
+		t.Logf("link simbolico non provato: serve l'amministratore o la modalità sviluppatore (%v)", err)
+	} else {
+		casi[link] = true
+	}
+	for p, voluto := range casi {
+		if fi, err := os.Lstat(p); err != nil || Collegamento(fi) != voluto {
+			t.Errorf("Collegamento(%s) diverso da %v (%v)", filepath.Base(p), voluto, err)
+		}
+	}
+	if Collegamento(infoFinta{modo: fs.ModeIrregular, attr: 0x400000}) {
+		t.Error("il segnaposto di OneDrive risulta un collegamento")
+	}
+}
+
+func TestZonaWindows(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "scaricato.exe")
+	if err := os.WriteFile(p, []byte("x"), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	if z := LeggiZona(p); z != 0 {
+		t.Errorf("file senza contrassegno: zona %d", z)
+	}
+	if err := ScriviZona(p, 3); err != nil {
+		t.Fatal(err)
+	}
+	if z := LeggiZona(p); z != 3 {
+		t.Errorf("zona %d, voluta 3", z)
+	}
+}
+
+func TestCartellaNotaWindows(t *testing.T) {
+	p, err := CartellaNota("Documents")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st, err := os.Stat(p); err != nil || !st.IsDir() {
+		t.Error("la cartella Documenti non esiste") // senza stamparla: contiene il nome dell'utente
+	}
+	if _, err := CartellaNota("Nessuna"); err == nil {
+		t.Error("cartella nota inventata accettata")
+	}
+}
+
+func TestProcessoWindows(t *testing.T) {
+	avvio := AvvioProcesso()
+	if avvio.IsZero() || !ProcessoVivo(os.Getpid(), avvio) {
+		t.Fatalf("questo processo non risulta vivo (avvio %v)", avvio)
+	}
+	if ProcessoVivo(os.Getpid(), avvio.Add(time.Hour)) {
+		t.Error("con l'ora di avvio sbagliata risulta vivo")
+	}
+
+	figlio := exec.Command("ping", "-n", "30", "127.0.0.1")
+	if err := figlio.Start(); err != nil {
+		t.Fatal(err)
+	}
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(figlio.Process.Pid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	nato, err := creazioneProcesso(h)
+	windows.CloseHandle(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ProcessoVivo(figlio.Process.Pid, nato) {
+		t.Error("un altro processo vivo non risulta vivo")
+	}
+	figlio.Process.Kill()
+	figlio.Wait()
+	if ProcessoVivo(figlio.Process.Pid, nato) {
+		t.Error("un processo finito risulta vivo")
+	}
+}

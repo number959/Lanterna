@@ -1058,8 +1058,9 @@ jobs:
         working-directory: sorgenti/windows
         run: |
           # Letture native (registro eventi, dispositivi, servizi, volumi, firme digitali,
-          # processi e connessioni, avvio automatico, Windows 11, dati del PC per l'inventario) con dati veri.
-          go test ./internal/winevt/ ./internal/pcinfo/ ./internal/sign/ ./internal/procs/ ./internal/autoruns/ ./internal/win11/ ./internal/asset/ -run 'Windows$' -count=1 -v
+          # processi e connessioni, avvio automatico, Windows 11, dati del PC per l'inventario,
+          # chiamate a Windows del trasferimento dati) con dati veri.
+          go test ./internal/winevt/ ./internal/pcinfo/ ./internal/sign/ ./internal/procs/ ./internal/autoruns/ ./internal/win11/ ./internal/asset/ ./internal/trasferimento/... -run 'Windows$' -count=1 -v
           if ($LASTEXITCODE -ne 0) { throw "prove native non riuscite" }
           # La modalità test letta da Polaris deve coincidere con quella di bcdedit (qui siamo amministratori).
           $bcd = (bcdedit /enum '{current}' | Select-String -Pattern '^testsigning\s+(\w+)').Matches.Groups[1].Value
