@@ -170,8 +170,8 @@ func TestCopiaSemplice(t *testing.T) {
 	}
 	want := Avanzamento{Fase: "copia", File: 50, FileTotali: 50, Byte: totale, ByteTotali: totale,
 		Corrente: ultimo.Corrente, Velocita: totale / 10}
-	if ultimo != want || !strings.HasPrefix(ultimo.Corrente, src) {
-		t.Errorf("ultimo avanzamento %+v, voglio %+v", ultimo, want)
+	if ultimo != want || !strings.HasPrefix(ultimo.Corrente, src) || res.Velocita != want.Velocita {
+		t.Errorf("ultimo avanzamento %+v, velocità %d, voglio %+v", ultimo, res.Velocita, want)
 	}
 	if !res.Inizio.Equal(inizio) || !res.Fine.Equal(inizio.Add(10*time.Second)) {
 		t.Errorf("inizio %v e fine %v", res.Inizio, res.Fine)

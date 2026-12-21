@@ -38,7 +38,8 @@ type Avanzamento struct {
 // «modificato» sono copiati e hanno anche il problema, che è un avviso.
 type Risultato struct {
 	Copiati, ByteCopiati int64
-	Riletti              int64
+	Velocita             int64 // byte al secondo della copia, media
+	Riletti, ByteRiletti int64
 	Diretta              bool // rilettura senza cache riuscita su tutti i file
 	CartelleCreate       int64
 	DateNonConservate    int64
@@ -110,6 +111,7 @@ func Copia(ctx context.Context, p *Piano, r Richiesta, amb Ambiente, avanza func
 	}
 	m.fase("copia", tutti, m.res.Inizio)
 	m.corsie(tutti, m.uno)
+	m.res.Velocita = m.av.Velocita
 	m.res.Interrotta = m.nonTentati() > 0 && ctx.Err() != nil
 	if !m.fermo.Load() {
 		m.controllo()
@@ -186,6 +188,7 @@ func (m *motore) fase(nome string, elenco []int, inizio time.Time) {
 		m.av.ByteTotali += m.p.File[i].Byte
 	}
 	m.inizio, m.letti = inizio, 0
+	m.avanza(m.av) // la pagina vede subito la fase nuova
 }
 
 // segnala passa l'avanzamento alla pagina; si chiama con m.mu.
@@ -646,6 +649,7 @@ func (m *motore) riletta(i int, diretta bool, pr *Problema) {
 	defer m.mu.Unlock()
 	if pr == nil {
 		m.res.Riletti++
+		m.res.ByteRiletti += m.stato[i].byte
 		m.indiretta = m.indiretta || !diretta
 	}
 	m.av.File++
