@@ -3,6 +3,7 @@ package sistema
 import (
 	"bytes"
 	"crypto/sha256"
+	"errors"
 	"io"
 	"io/fs"
 	"os"
@@ -37,10 +38,15 @@ func TestUnitaWindows(t *testing.T) {
 	}
 
 	meccanico, err := Meccanico(sistema.Radice)
-	if err != nil {
+	switch {
+	case err == nil:
+		t.Logf("disco di sistema meccanico: %v", meccanico)
+	case errors.Is(err, windows.ERROR_GEN_FAILURE):
+		// Il disco virtuale della CI non risponde alla domanda: per la copia vale «non si sa» (2 file insieme).
+		t.Logf("il disco di sistema non dice se è meccanico: %v", err)
+	default:
 		t.Errorf("Meccanico sul disco di sistema: %v", err)
 	}
-	t.Logf("disco di sistema meccanico: %v", meccanico)
 }
 
 func TestLetturaWindows(t *testing.T) {
