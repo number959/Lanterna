@@ -163,6 +163,14 @@ var stepDefs = []Step{
 // dichiara il risultato parziale).
 const procsTimeout = 30 * time.Second
 
+// wifiTimeout limita la fase «wifi»: le funzioni Wi-Fi di Windows non si
+// possono interrompere. Il 21/12/2026, al primo rapporto su un PC con
+// Windows 11 e la posizione spenta, la lettura è rimasta ferma 6 minuti,
+// probabilmente sulla richiesta di Windows del permesso di posizione, che
+// compare una volta sola. Di solito la lettura, nuova scansione compresa,
+// dura circa 5 secondi. È una variabile solo per i test.
+var wifiTimeout = 20 * time.Second
+
 // AutorunsTimeout è il tempo massimo della fase «autoruns» (attività
 // pianificate e WMI con PowerShell, firme di servizi e driver), lo stesso
 // di «polaris-cli autoruns» (cmd/lanterna). A freddo
@@ -281,7 +289,22 @@ func (c *Collector) Run(ctx context.Context, progress Progress) *scan.Scan {
 	}
 
 	run("wifi", func() error {
-		w, err := c.Platform.Wifi(ctx, c.Opt.Rescan)
+		type lettura struct {
+			w   *scan.WifiData
+			err error
+		}
+		ch := make(chan lettura, 1) // con buffer: una risposta tardiva non resta appesa
+		go func() {
+			w, err := c.Platform.Wifi(ctx, c.Opt.Rescan)
+			ch <- lettura{w, err}
+		}()
+		var l lettura
+		select {
+		case l = <-ch:
+		case <-time.After(wifiTimeout):
+			return fmt.Errorf("Windows non ha risposto entro %d secondi: se è comparsa una richiesta di Windows sulla posizione, rispondi e ripeti l'analisi", int(wifiTimeout/time.Second))
+		}
+		w, err := l.w, l.err
 		if err != nil {
 			return err
 		}

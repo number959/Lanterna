@@ -394,13 +394,53 @@ func (*noWifiPlatform) Wifi(context.Context, bool) (*scan.WifiData, error) {
 	return &scan.WifiData{Source: "test", Networks: []scan.Bss{}, Error: scan.NoWifiAdapter}, nil
 }
 
+// Una lettura del Wi-Fi ferma dentro Windows (il 21/12/2026 il primo
+// rapporto sul PC di Giovanni è rimasto così 6 minuti) non deve fermare
+// l'analisi: le fasi dopo vanno avanti e resta il motivo.
+func TestWifiStuckDoesNotBlockScan(t *testing.T) {
+	old := wifiTimeout
+	wifiTimeout = 50 * time.Millisecond
+	defer func() { wifiTimeout = old }()
+	n := &fakeNet{hops: 3, mtu: 1500, silent: map[string]bool{}, rtt: func(string) time.Duration { return time.Millisecond }}
+	p := &stuckWifiPlatform{fakePlatform{n: n, adapters: homeAdapters}, make(chan struct{})}
+	defer close(p.release)
+	c := &Collector{Platform: p, Net: fakeNetwork(false), Opt: fastOpts()}
+	done := make(chan *scan.Scan, 1)
+	go func() { done <- c.Run(context.Background(), nil) }()
+	var s *scan.Scan
+	select {
+	case s = <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("l'analisi è rimasta ferma sulla lettura del Wi-Fi")
+	}
+	if s.Wifi != nil || s.LAN == nil {
+		t.Fatalf("Wi-Fi %+v, rete locale %+v", s.Wifi, s.LAN)
+	}
+	for _, e := range s.Errors {
+		if e.Probe == "Reti Wi-Fi e segnale" && strings.Contains(e.Message, "posizione") {
+			return
+		}
+	}
+	t.Fatalf("manca il motivo della misura non riuscita: %+v", s.Errors)
+}
+
+type stuckWifiPlatform struct {
+	fakePlatform
+	release chan struct{}
+}
+
+func (p *stuckWifiPlatform) Wifi(context.Context, bool) (*scan.WifiData, error) {
+	<-p.release
+	return nil, errors.New("risposta tardiva")
+}
+
 // Le fasi in fila dopo quelle parallele (la più lunga è "autoruns") devono
 // stare nel tempo massimo di un'analisi del server (2 minuti, server.go,
 // Start) con margine: se una cresce, l'analisi finirebbe tagliata.
 func TestPhaseBudget(t *testing.T) {
 	const serverScanLimit = 2 * time.Minute
 	const pcLimit = 45 * time.Second // PowerShell di "pc" fermato a 40 s, più le letture native
-	parallel := max(AutorunsTimeout, pcLimit)
+	parallel := max(AutorunsTimeout, pcLimit, wifiTimeout)
 	total := parallel + time.Second /* lan */ + DefaultOptions.LoadSample + procsTimeout
 	if margin := serverScanLimit - total; margin < 20*time.Second {
 		t.Fatalf("fasi in %v su %v: margine %v, troppo poco", total, serverScanLimit, margin)
