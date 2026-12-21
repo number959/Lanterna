@@ -23,7 +23,11 @@ func TestLavoroWindows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	chiudi := sync.OnceFunc(func() { windows.CloseHandle(h) })
+	chiudi := sync.OnceFunc(func() {
+		if err := windows.CloseHandle(h); err != nil {
+			t.Errorf("l'handle del file tenuto in esclusiva era già chiuso: %v", err)
+		}
+	})
 	defer chiudi()
 
 	l := Avvia(r, amb)

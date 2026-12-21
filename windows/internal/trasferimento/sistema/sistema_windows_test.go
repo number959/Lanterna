@@ -89,6 +89,43 @@ func TestLetturaWindows(t *testing.T) {
 	}
 }
 
+// Un file che un altro programma tiene in esclusiva non si apre, nemmeno con il privilegio di backup: così la copia lo
+// riconosce come «in uso». I messaggi dicono solo il codice di Windows: il percorso contiene il nome dell'utente.
+func TestInUsoWindows(t *testing.T) {
+	t.Logf("privilegio di backup: %v", PrivilegioBackup())
+	for _, c := range []struct {
+		nome    string
+		accesso uint32
+	}{{"lettura", windows.GENERIC_READ}, {"lettura e scrittura", windows.GENERIC_READ | windows.GENERIC_WRITE}} {
+		p := filepath.Join(t.TempDir(), "posta.pst")
+		if err := os.WriteFile(p, []byte("posta"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		nome, err := windows.UTF16PtrFromString(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		h, err := windows.CreateFile(nome, c.accesso, 0, nil, windows.OPEN_EXISTING, 0, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, backup := range []bool{false, true} {
+			f, err := ApriLettura(p, Modo{Backup: backup})
+			if err == nil {
+				f.Close()
+			}
+			var codice syscall.Errno
+			errors.As(err, &codice)
+			if codice != windows.ERROR_SHARING_VIOLATION {
+				t.Errorf("tenuto in %s, aperto con Backup %v: codice %d, voluto 32", c.nome, backup, codice)
+			}
+		}
+		if err := windows.CloseHandle(h); err != nil {
+			t.Errorf("l'handle del file tenuto in %s era già chiuso: %v", c.nome, err)
+		}
+	}
+}
+
 func TestDateAttributiWindows(t *testing.T) {
 	dir := t.TempDir()
 	creazione := time.Date(2001, 2, 3, 4, 5, 6, 700, time.UTC)
