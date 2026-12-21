@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"lanterna/internal/trasferimento/sistema"
@@ -35,13 +36,15 @@ type Ambiente struct {
 // AmbienteVero è il PC su cui gira Polaris.
 func AmbienteVero(versione string) Ambiente {
 	pc, _ := os.Hostname()
+	utente := os.Getenv("USERNAME")
+	if u, err := sistema.UtenteSessione(); err == nil {
+		utente = u[strings.LastIndex(u, `\`)+1:]
+	}
 	amministratore := sistema.Amministratore()
 	return Ambiente{
-		PC:       pc,
-		Versione: versione,
-		// shortcut: l'utente del processo e non quello della sessione, come faceva il vecchio Vega; cambia solo se
-		// Polaris gira come un altro amministratore. Da passare a UtenteSessione quando ci sarà (compito 16).
-		Utente:         os.Getenv("USERNAME"),
+		PC:             pc,
+		Versione:       versione,
+		Utente:         utente,
 		Amministratore: amministratore,
 		Backup:         amministratore && sistema.PrivilegioBackup(),
 		Ora:            time.Now,
@@ -67,11 +70,13 @@ var chiaviNote = []string{"Desktop", "Documents", "Downloads", "Pictures", "Musi
 
 // cartelleNote dice dove sono le cartelle note di un utente. Per l'utente attuale lo chiede a Windows (possono
 // essere altrove, per esempio in OneDrive); per gli altri prende le sottocartelle del profilo con il nome predefinito.
+// Windows risponde solo per l'account con cui gira Polaris: se è un altro, anche l'utente attuale è fra gli «altri».
 func cartelleNote(u Utente) map[string]string {
 	m := map[string]string{}
+	mio := u.Attuale && sistema.AltroProfilo() == ""
 	for _, k := range chiaviNote {
 		p := filepath.Join(u.Percorso, k)
-		if u.Attuale {
+		if mio {
 			if vera, err := sistema.CartellaNota(k); err == nil {
 				p = vera
 			}

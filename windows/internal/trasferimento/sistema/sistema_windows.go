@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 
 	"lanterna/internal/winapi"
 )
@@ -27,6 +29,7 @@ var (
 	kernel32                    = windows.NewLazySystemDLL("kernel32.dll")
 	procGetDiskFreeSpaceW       = kernel32.NewProc("GetDiskFreeSpaceW")
 	procSetThreadExecutionState = kernel32.NewProc("SetThreadExecutionState")
+	procWTSQuerySessionInfo     = windows.NewLazySystemDLL("wtsapi32.dll").NewProc("WTSQuerySessionInformationW")
 )
 
 const (
@@ -458,6 +461,81 @@ func Riavvia(argomenti []string) error {
 		return ErrRifiutato
 	}
 	return err
+}
+
+// UtenteSessione è l'utente collegato a Windows nella sessione di Polaris, "DOMINIO\utente".
+func UtenteSessione() (string, error) {
+	nome, err := infoSessione(5) // WTSUserName
+	if err != nil {
+		return "", err
+	}
+	if nome == "" {
+		return "", errors.New("nessun utente è collegato in questa sessione di Windows")
+	}
+	dominio, err := infoSessione(7) // WTSDomainName
+	return dominio + `\` + nome, err
+}
+
+func infoSessione(classe uintptr) (string, error) {
+	var testo *uint16
+	var n uint32
+	// 0 = questo PC; ^0 = WTS_CURRENT_SESSION
+	if ok, _, err := procWTSQuerySessionInfo.Call(0, uintptr(^uint32(0)), classe, uintptr(unsafe.Pointer(&testo)),
+		uintptr(unsafe.Pointer(&n))); ok == 0 {
+		return "", err
+	}
+	defer windows.WTSFreeMemory(uintptr(unsafe.Pointer(testo)))
+	return windows.UTF16PtrToString(testo), nil
+}
+
+// UtenteProcesso è l'utente con cui gira Polaris, "DOMINIO\utente". Risponde Windows da solo, senza cercare un
+// controller di dominio.
+func UtenteProcesso() (string, error) {
+	buf := make([]uint16, 1024)
+	n := uint32(len(buf))
+	if err := windows.GetUserNameEx(windows.NameSamCompatible, &buf[0], &n); err != nil {
+		return "", err
+	}
+	return windows.UTF16ToString(buf), nil
+}
+
+// AltroProfilo è la cartella del profilo dell'utente collegato a Windows quando Polaris gira con un altro account, per
+// esempio quello dell'amministratore chiesto da Windows a un utente normale. Altrimenti, o se non si trova, è "".
+func AltroProfilo() string {
+	collegato, errS := UtenteSessione()
+	mio, errP := UtenteProcesso()
+	if errS != nil || errP != nil || strings.EqualFold(collegato, mio) {
+		return ""
+	}
+	return profiloDi(collegato)
+}
+
+func profiloDi(utente string) string {
+	sid, _, _, err := windows.LookupSID("", utente)
+	if err != nil {
+		return ""
+	}
+	return PercorsoProfilo(sid.String())
+}
+
+// ProfileList ha una chiave, con il SID per nome, per ogni utente che ha un profilo su questo PC.
+const ProfileList = `SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList`
+
+// PercorsoProfilo legge ProfileImagePath (di solito «%SystemDrive%\Users\nome») e lo espande; "" se non c'è.
+func PercorsoProfilo(sid string) string {
+	k, err := registry.OpenKey(registry.LOCAL_MACHINE, ProfileList+`\`+sid, registry.QUERY_VALUE)
+	if err != nil {
+		return ""
+	}
+	defer k.Close()
+	p, _, err := k.GetStringValue("ProfileImagePath")
+	if err != nil || p == "" {
+		return ""
+	}
+	if e, err := registry.ExpandString(p); err == nil {
+		p = e
+	}
+	return filepath.Clean(p)
 }
 
 func creazioneProcesso(h windows.Handle) (time.Time, error) {

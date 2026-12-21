@@ -197,14 +197,14 @@ func main() {
 	if p := winapi.SystemProxy(); p != nil && !probe.EnvProxySet() {
 		probe.HTTPProxy = p
 	}
-	args := os.Args[1:]
+	pagina, args := paginaIniziale(os.Args[1:])
 	if len(args) > 0 {
 		attachConsole()
 	}
 	var err error
 	switch {
 	case len(args) == 0:
-		err = runWindow()
+		err = runWindow(pagina)
 	case args[0] == "report":
 		err = runReport(args[1:])
 	case args[0] == "serve":
@@ -369,7 +369,9 @@ func progressLines(steps []collect.Step, shown map[string]bool) []string {
 	return out
 }
 
-func startServer(port int) (*server.Server, string, error) {
+// startServer dà il server già in ascolto e l'indirizzo della pagina, senza la chiave. finestra dice se la pagina sta
+// nella finestra di Polaris, che può riaprirsi come amministratore.
+func startServer(port int, finestra bool) (*server.Server, string, error) {
 	if !assets.Ready() {
 		return nil, "", errors.New("questa build non include l'interfaccia web (usa scripts/build-windows.sh)")
 	}
@@ -446,7 +448,12 @@ func startServer(port int) (*server.Server, string, error) {
 			}
 			return e, nil
 		}),
+		Chiave: nuovaChiave(),
 	}
+	srv.Trasferimento = dipTrasferimento(finestra, func() {
+		srv.ChiudiTrasferimento(attesaChiusura)
+		os.Exit(0)
+	})
 	httpSrv := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = httpSrv.Serve(ln) }()
 	return srv, "http://" + ln.Addr().String() + "/", nil
@@ -1019,10 +1026,11 @@ func runServe(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	_, url, err := startServer(*port)
+	srv, url, err := startServer(*port, false)
 	if err != nil {
 		return err
 	}
+	url = indirizzoFinestra(url, srv.Chiave, "")
 	fmt.Printf("STARNET Polaris è in ascolto su %s (Ctrl+C per terminare)\n", url)
 	if *open {
 		go gui.Fallback(url)
@@ -1030,15 +1038,20 @@ func runServe(args []string) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
 	<-ctx.Done()
+	srv.ChiudiTrasferimento(attesaChiusura)
 	return nil
 }
 
-func runWindow() error {
-	srv, url, err := startServer(0)
+func runWindow(pagina string) error {
+	srv, url, err := startServer(0, true)
 	if err != nil {
 		return err
 	}
-	srv.Start() // l'analisi parte subito, mentre la finestra si apre
+	defer srv.ChiudiTrasferimento(attesaChiusura)
+	if pagina == "" {
+		srv.Start() // l'analisi parte subito, mentre la finestra si apre
+	}
+	url = indirizzoFinestra(url, srv.Chiave, pagina)
 	if err := gui.Run(url); errors.Is(err, gui.ErrNoWebView2) {
 		gui.Fallback(url)
 		return nil

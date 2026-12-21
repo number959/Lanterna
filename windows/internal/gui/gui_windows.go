@@ -10,6 +10,8 @@ import (
 	webview2 "github.com/jchv/go-webview2"
 	"github.com/jchv/go-webview2/webviewloader"
 	"golang.org/x/sys/windows"
+
+	"lanterna/internal/trasferimento/sistema"
 )
 
 // RuntimeVersion restituisce la versione di WebView2 installata ("" se manca).
@@ -29,8 +31,15 @@ func Run(url string) error {
 		}
 	}
 	// Dati del motore WebView2 fuori dalla cartella del programma, che deve
-	// restare portatile (anche su chiavetta in sola lettura).
-	data := filepath.Join(os.Getenv("LOCALAPPDATA"), "STARNET Polaris", "WebView2")
+	// restare portatile (anche su chiavetta in sola lettura). I processi di
+	// WebView2 girano sempre con l'utente collegato a Windows: se Polaris è
+	// aperto con un altro account (amministratore), nella cartella di quello
+	// non potrebbero scrivere e la finestra non si aprirebbe.
+	local := os.Getenv("LOCALAPPDATA")
+	if p := sistema.AltroProfilo(); p != "" {
+		local = filepath.Join(p, "AppData", "Local")
+	}
+	data := filepath.Join(local, "STARNET Polaris", "WebView2")
 	width, height := windowSize()
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		AutoFocus: true,

@@ -1,0 +1,72 @@
+package main
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"strings"
+	"sync"
+	"time"
+
+	"lanterna/internal/server"
+	"lanterna/internal/space"
+	"lanterna/internal/trasferimento/copia"
+	"lanterna/internal/trasferimento/sistema"
+)
+
+const (
+	paginaTrasferimento = "trasferimento"
+	// attesaChiusura è il tempo che Polaris dà a una copia per fermarsi bene e scrivere il rapporto.
+	attesaChiusura = 10 * time.Second
+)
+
+// nuovaChiave dà la chiave della pagina: 32 byte casuali in esadecimale.
+func nuovaChiave() string {
+	b := make([]byte, 32)
+	rand.Read(b) // non fallisce mai (Go 1.24)
+	return hex.EncodeToString(b)
+}
+
+// indirizzoFinestra è l'indirizzo da aprire: il server sposta la chiave in un cookie e la toglie.
+func indirizzoFinestra(base, chiave, pagina string) string {
+	u := base + "?k=" + chiave
+	if pagina != "" {
+		u += "&pagina=" + pagina
+	}
+	return u
+}
+
+// paginaIniziale toglie dagli argomenti «--pagina=…», che Polaris passa a se stesso quando si riapre come
+// amministratore. Una pagina che non conosce apre la finestra normale.
+func paginaIniziale(args []string) (pagina string, resto []string) {
+	if len(args) == 0 {
+		return "", args
+	}
+	p, ok := strings.CutPrefix(args[0], "--pagina=")
+	switch {
+	case !ok:
+		return "", args
+	case p != paginaTrasferimento:
+		return "", args[1:]
+	}
+	return p, args[1:]
+}
+
+// dipTrasferimento collega il server alle funzioni del PC. Solo la finestra di Polaris si può riaprire come
+// amministratore; esci la chiude.
+func dipTrasferimento(finestra bool, esci func()) *server.TrasferimentoDip {
+	d := &server.TrasferimentoDip{
+		// La pagina lo chiede ogni secondo e non cambia finché Polaris è aperto.
+		Ambiente:     sync.OnceValue(func() copia.Ambiente { return copia.AmbienteVero(version) }),
+		Unita:        sistema.ElencoUnita,
+		Utenti:       copia.Utenti,
+		Figli:        copia.Figli,
+		Conta:        copia.Conta,
+		CartellaDati: copia.CartellaDati(),
+		Apri:         space.Open,
+		Esci:         esci,
+	}
+	if finestra {
+		d.Riavvia = func() error { return sistema.Riavvia([]string{"--pagina=" + paginaTrasferimento}) }
+	}
+	return d
+}

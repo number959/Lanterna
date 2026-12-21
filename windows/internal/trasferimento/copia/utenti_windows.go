@@ -11,12 +11,14 @@ import (
 	"strings"
 
 	"golang.org/x/sys/windows/registry"
+
+	"lanterna/internal/trasferimento/sistema"
 )
 
-// Utenti sono i profili degli utenti di questo PC (chiavi S-1-5-21 di ProfileList). I SID restano qui dentro.
+// Utenti sono i profili degli utenti di questo PC (chiavi S-1-5-21 di ProfileList). I SID restano qui dentro. L'utente
+// attuale è quello collegato a Windows, anche se Polaris gira con un altro account.
 func Utenti() []Utente {
-	k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList`,
-		registry.ENUMERATE_SUB_KEYS)
+	k, err := registry.OpenKey(registry.LOCAL_MACHINE, sistema.ProfileList, registry.ENUMERATE_SUB_KEYS)
 	if err != nil {
 		return nil
 	}
@@ -25,14 +27,17 @@ func Utenti() []Utente {
 	if err != nil {
 		return nil
 	}
-	casa, _ := os.UserHomeDir()
+	casa := sistema.AltroProfilo()
+	if casa == "" {
+		casa, _ = os.UserHomeDir()
+	}
 	visti := map[string]bool{} // un profilo rovinato lascia anche la chiave «.bak», con lo stesso percorso
 	var utenti []Utente
 	for _, s := range sid {
 		if !strings.HasPrefix(s, "S-1-5-21-") {
 			continue
 		}
-		p := percorsoProfilo(k, s)
+		p := sistema.PercorsoProfilo(s)
 		if p == "" || visti[strings.ToLower(p)] {
 			continue
 		}
@@ -50,21 +55,4 @@ func Utenti() []Utente {
 	}
 	sort.Slice(utenti, func(i, j int) bool { return strings.ToLower(utenti[i].Nome) < strings.ToLower(utenti[j].Nome) })
 	return utenti
-}
-
-// percorsoProfilo legge ProfileImagePath (di solito «%SystemDrive%\Users\nome») e lo espande.
-func percorsoProfilo(k registry.Key, sid string) string {
-	sk, err := registry.OpenKey(k, sid, registry.QUERY_VALUE)
-	if err != nil {
-		return ""
-	}
-	defer sk.Close()
-	p, _, err := sk.GetStringValue("ProfileImagePath")
-	if err != nil || p == "" {
-		return ""
-	}
-	if e, err := registry.ExpandString(p); err == nil {
-		p = e
-	}
-	return filepath.Clean(p)
 }

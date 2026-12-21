@@ -30,6 +30,9 @@ func LeggiZona(string) int                           { return 0 }
 func ScriviZona(string, int) error                   { return nil }
 func Amministratore() bool                           { return false }
 func Riavvia([]string) error                         { return ErrNonDisponibile }
+func UtenteSessione() (string, error)                { return "", ErrNonDisponibile }
+func UtenteProcesso() (string, error)                { return "", ErrNonDisponibile }
+func AltroProfilo() string                           { return "" }
 func AvvioProcesso() time.Time                       { return avvio }
 
 func RileggiSenzaCache(p string, h hash.Hash) (diretto bool, err error) {

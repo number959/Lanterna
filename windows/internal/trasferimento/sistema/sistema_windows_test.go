@@ -126,6 +126,31 @@ func TestInUsoWindows(t *testing.T) {
 	}
 }
 
+// Nella CI l'utente collegato e quello del processo sono lo stesso. I valori non si stampano: la CI li cerca nell'output.
+func TestUtenteWindows(t *testing.T) {
+	var sessione uint32
+	if err := windows.ProcessIdToSessionId(uint32(os.Getpid()), &sessione); err != nil {
+		t.Fatal(err)
+	}
+	p, err := UtenteProcesso()
+	if err != nil || strings.Count(p, `\`) != 1 {
+		t.Fatalf("utente del processo non trovato o senza dominio (%v)", err)
+	}
+	s, err := UtenteSessione()
+	switch {
+	case sessione == 0: // servizi di Windows: nessuno è collegato
+		t.Logf("sessione 0, utente collegato: %v", err)
+	case err != nil || !strings.EqualFold(s, p):
+		t.Errorf("sessione %d: l'utente collegato non è quello del processo (%v)", sessione, err)
+	}
+	if AltroProfilo() != "" {
+		t.Error("AltroProfilo dà una cartella anche se l'utente è lo stesso")
+	}
+	if casa, err := os.UserHomeDir(); err != nil || !strings.EqualFold(profiloDi(p), casa) {
+		t.Error("il profilo dell'utente del processo non è quello di os.UserHomeDir")
+	}
+}
+
 func TestDateAttributiWindows(t *testing.T) {
 	dir := t.TempDir()
 	creazione := time.Date(2001, 2, 3, 4, 5, 6, 700, time.UTC)
