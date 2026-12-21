@@ -19,7 +19,8 @@ func TestLavoroWindows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := windows.CreateFile(nome, windows.GENERIC_READ, 0, nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_NORMAL, 0)
+	// Anche in scrittura, come Outlook con i .pst: un file tenuto in sola lettura, da amministratore si copia (TestInUsoWindows).
+	h, err := windows.CreateFile(nome, windows.GENERIC_READ|windows.GENERIC_WRITE, 0, nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_NORMAL, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

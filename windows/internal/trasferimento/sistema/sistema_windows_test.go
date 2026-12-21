@@ -89,8 +89,10 @@ func TestLetturaWindows(t *testing.T) {
 	}
 }
 
-// Un file che un altro programma tiene in esclusiva non si apre, nemmeno con il privilegio di backup: così la copia lo
-// riconosce come «in uso». I messaggi dicono solo il codice di Windows: il percorso contiene il nome dell'utente.
+// Un file che un altro programma tiene in esclusiva per scriverci non si apre, nemmeno con il privilegio di backup: così
+// la copia lo riconosce come «in uso». Se lo tiene in sola lettura, con quel privilegio Windows può lasciarlo aprire
+// (Windows Server 2025 lo fa): la copia lo legge, e il contenuto non cambia perché nessuno può scriverci. I messaggi
+// dicono solo il codice di Windows: il percorso contiene il nome dell'utente.
 func TestInUsoWindows(t *testing.T) {
 	t.Logf("privilegio di backup: %v", PrivilegioBackup())
 	for _, c := range []struct {
@@ -116,7 +118,7 @@ func TestInUsoWindows(t *testing.T) {
 			}
 			var codice syscall.Errno
 			errors.As(err, &codice)
-			if codice != windows.ERROR_SHARING_VIOLATION {
+			if aperto := err == nil && backup && c.accesso == windows.GENERIC_READ; !aperto && codice != windows.ERROR_SHARING_VIOLATION {
 				t.Errorf("tenuto in %s, aperto con Backup %v: codice %d, voluto 32", c.nome, backup, codice)
 			}
 		}
