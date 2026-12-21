@@ -1,6 +1,7 @@
 # STARNET Polaris: trasferimento dei dati (il vecchio Vega dentro Polaris)
 
-Progetto del 21/12/2026. Stato: **da approvare da Giovanni**. Codice non ancora scritto.
+Progetto del 21/12/2026. Stato: **approvato da Giovanni il 21/12/2026**, comprese le scelte segnate «scelta di
+Claude». Codice non ancora scritto.
 
 ## 1. In breve
 
@@ -42,8 +43,8 @@ sotto «§N di motore.md» vuol dire il capitolo N di quel rapporto.
 | 21/12 | Una chiave segreta protegge le richieste della pagina al server di Polaris (§10) | Claude, comunicata a Giovanni |
 | 21/12 | Velocità: un motore di copia di Polaris, con più file in parallelo. rustyfiles è un programma per sfogliare i file e non si può usare dentro Polaris | Claude, comunicata a Giovanni |
 
-Le altre scelte, segnate «(scelta di Claude)» nel testo, non sono state chieste a Giovanni: le vede leggendo questo
-progetto e può cambiarle.
+Le altre scelte, segnate «(scelta di Claude)» nel testo, non sono state chieste a Giovanni una per una: le ha
+approvate con il progetto il 21/12/2026.
 
 ## 4. Obiettivi, non obiettivi, anti-obiettivi
 
