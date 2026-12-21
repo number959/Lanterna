@@ -1,0 +1,6 @@
+/* Pagina «Trasferimento dati». */
+.trasf-testa { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; }
+.trasf-titolo { flex: 1 1 240px; min-width: 0; }
+.trasf-titolo p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.trasf-ammin { display: inline-flex; align-items: center; gap: 7px; margin: 0; font-size: 14px; font-weight: 650; color: var(--ok); }
+.trasf-attesa { display: flex; align-items: center; gap: 10px; }

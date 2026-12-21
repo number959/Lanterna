@@ -51,7 +51,7 @@ import type { SpeedTargetRef } from './speedtest';
 import { cascade, ease, rise, spring, stagger } from './motion';
 import { PlanApps, PlanSteps, planWinNote, toolFor } from './plansteps';
 
-export type View = 'overview' | 'pc' | 'wifi' | 'lan' | 'internet' | 'router' | 'infra' | 'plan' | 'monitor' | 'guide' | 'inventario';
+export type View = 'overview' | 'pc' | 'wifi' | 'lan' | 'internet' | 'router' | 'infra' | 'plan' | 'monitor' | 'guide' | 'inventario' | 'trasferimento';
 
 /** Risposte dell'autovalutazione: restano sul PC, l'App le unisce al rapporto. */
 export interface AssessmentState {

@@ -1,6 +1,7 @@
 import type { CertData, CertTarget, CpuBench, DefenderInfo, DiskBench, Inventory, RamTest, ReachData, ReachTarget, Scan, SpaceReport, SpeedServer, SpeedTest, SurveySample, Threat } from '../engine';
 import type { ADSubnets, CrashData, L2Discovery, OpzioniMappa, ProcessesData, SnmpResult, Win11CPUCheck } from '../engine';
 import type { Anteprima, VistoInRete } from '../engine/inventario';
+import type { Albero, Conteggio, Elenco, Impostazioni, InfoTrasferimento, RichiestaCopia, UnitaECopie } from './trasferimento/tipi';
 
 // Comunicazione con l'agente locale (Polaris.exe serve / finestra).
 // L'interfaccia è servita dallo stesso agente, quindi i percorsi sono relativi.
@@ -793,7 +794,7 @@ async function chiedi<T>(url: string, method = 'GET', body?: unknown, signal?: A
     ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   });
   if (!r.ok) throw await errorOf(r);
-  return (await r.json()) as T;
+  return (r.status === 204 ? undefined : await r.json()) as T;
 }
 
 export const inventarioStato = () => chiedi<StatoInventario>('api/inventario');
@@ -847,3 +848,26 @@ export function isScan(x: unknown): x is Scan {
   const s = x as Scan;
   return !!s && typeof s === 'object' && typeof s.schema === 'number' && !!s.agent && Array.isArray(s.adapters) && Array.isArray(s.errors);
 }
+
+// ---- Trasferimento dati: scrive solo quando parte una copia, e solo sull'unità scelta.
+
+export const trasferimentoInfo = () => chiedi<InfoTrasferimento>('api/trasferimento');
+export const trasferimentoUnita = () => chiedi<UnitaECopie>('api/trasferimento/unita');
+export const alberoCopia = () => chiedi<Albero>('api/trasferimento/copia/albero');
+export const figliCopia = (percorso: string) => chiedi<Elenco>(`api/trasferimento/copia/albero?percorso=${encodeURIComponent(percorso)}`);
+/** Conta file e spazio di al massimo 50 cartelle; interrotta la richiesta, l'agente smette di contare. */
+export const misureCopia = (percorsi: string[], signal?: AbortSignal) => chiedi<{ misure: Conteggio[] }>('api/trasferimento/copia/misure', 'POST', { percorsi }, signal);
+/** Nome ripulito e percorso che avrebbe una copia nuova. */
+export const nomeCopia = (unita: string, nome: string) => chiedi<{ nome: string; percorso: string }>('api/trasferimento/copia/nome', 'POST', { unita, nome });
+export const leggiImpostazioni = () => chiedi<Impostazioni>('api/trasferimento/impostazioni');
+export const salvaImpostazioni = (i: Impostazioni) => chiedi<Impostazioni>('api/trasferimento/impostazioni', 'PUT', i);
+export const avviaCopia = (r: RichiestaCopia) => chiedi<{ started: boolean }>('api/trasferimento/copia', 'POST', r);
+/** Copia solo i file rimasti fuori dall'ultima copia. */
+export const riprovaCopia = () => chiedi<{ started: boolean }>('api/trasferimento/copia/riprova', 'POST', {});
+/** Risponde agli avvisi che il lavoro ha mostrato prima di copiare. */
+export const confermaLavoro = (continua: boolean) => chiedi<object>('api/trasferimento/lavoro/conferma', 'POST', { continua });
+export const fermaLavoro = () => chiedi<{ stopping: boolean }>('api/trasferimento/lavoro', 'DELETE');
+/** Apre in Windows la cartella o il rapporto di una copia. */
+export const apriCopia = (cosa: 'copia' | 'rapporto', percorso: string) => chiedi<void>('api/trasferimento/apri', 'POST', { cosa, percorso });
+/** Windows chiede il permesso: la risposta arriva dopo la scelta dell'utente, poi questa finestra si chiude. */
+export const riavviaAmministratore = () => chiedi<{ riavvio: boolean }>('api/trasferimento/amministratore', 'POST', {});

@@ -1,5 +1,6 @@
 import {
   Activity,
+  ArrowLeftRight,
   BookOpen,
   Building2,
   ClipboardList,
@@ -62,6 +63,7 @@ import type { SpeedTargetRef } from './speedtest';
 import type { SpaceTarget } from './space';
 import { useTheme } from './theme';
 import type { ThemePref } from './theme';
+import { TrasferimentoView } from './trasferimento/pagina';
 import { GuideView } from './guides';
 import { InternetView, LanView, MonitorView, Overview, PlanView, RouterView, WifiView } from './views';
 import type { AssessmentState, GatewayMacChange, View, ViewProps } from './views';
@@ -85,6 +87,7 @@ const NAV: { id: View; label: string; short: string; icon: LucideIcon; match?: (
   { id: 'monitor', label: 'Monitor', short: 'Monitor', icon: Activity },
   { id: 'guide', label: 'Guida', short: 'Guida', icon: BookOpen },
   { id: 'inventario', label: 'Inventario tecnico', short: 'Inventario', icon: ClipboardList },
+  { id: 'trasferimento', label: 'Trasferimento dati', short: 'Trasferimento', icon: ArrowLeftRight },
 ];
 /** Tasto della sezione: 1-9, poi 0 per la decima; dall'undicesima nessuno. */
 const keyOf = (i: number) => (i < 9 ? String(i + 1) : i === 9 ? '0' : undefined);
@@ -214,7 +217,10 @@ function Shell() {
   const [agent, setAgent] = useState<AgentInfo | null | undefined>(undefined);
   const [scan, setScan] = useState<Scan | null>(null);
   const [source, setSource] = useState<Source>('demo');
-  const [view, setView] = useState<View>('overview');
+  // Riaperto come amministratore, Polaris va dritto al trasferimento e non analizza da solo (windows/cmd/lanterna, paginaIniziale).
+  const [diretta] = useState(() => new URLSearchParams(location.search).get('pagina') === 'trasferimento');
+  const daAnalizzare = useRef(diretta);
+  const [view, setView] = useState<View>(diretta ? 'trasferimento' : 'overview');
   const [focus, setFocus] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -262,10 +268,13 @@ function Shell() {
       const s = await runScan(setProgress);
       const from = originRef.current;
       show((prev) => carryOver(prev, from, s), 'agent');
-      viewRef.current = 'overview';
-      focusRef.current = undefined;
-      setView('overview');
-      setFocus(undefined);
+      // Chi prepara o segue una copia resta dov'è.
+      if (viewRef.current !== 'trasferimento') {
+        viewRef.current = 'overview';
+        focusRef.current = undefined;
+        setView('overview');
+        setFocus(undefined);
+      }
       toast('Analisi completata', 'ok', 'complete');
       // Con una struttura scelta a fine analisi l'agente legge i dati del PC: lo stato lo segue.
       void inv.ricarica();
@@ -289,7 +298,7 @@ function Shell() {
       try {
         const s = await lastScan();
         if (s) show(s, 'agent');
-        else await scanNow();
+        else if (!diretta) await scanNow();
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
       }
@@ -297,6 +306,16 @@ function Shell() {
     // Solo all'avvio: la scelta della demo si cambia poi con il selettore.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scanNow]);
+
+  useEffect(() => {
+    if (diretta) history.replaceState(null, '', location.pathname);
+  }, [diretta]);
+  // Aperto sul trasferimento, Polaris fa l'analisi alla prima sezione che ne ha bisogno.
+  useEffect(() => {
+    if (!daAnalizzare.current || !agent || view === 'trasferimento' || view === 'inventario') return;
+    daAnalizzare.current = false;
+    if (!scan && !busy) void scanNow();
+  }, [agent, view, scan, busy, scanNow]);
 
   // Autovalutazione: le risposte restano sul PC, separate per contesto (demo o rete aziendale).
   const assessKey = scan ? `polaris.assessment.${source === 'demo' ? `demo-${scan.agent.host ?? ''}` : scan.agent.domain || scan.agent.host || 'pc'}` : 'polaris.assessment.none';
@@ -569,13 +588,14 @@ function Shell() {
   // Inventario tecnico: all'avvio si sceglie la struttura (l'analisi parte lo
   // stesso); a ogni analisi nuova il dialogo di salvataggio si apre una volta,
   // ma mai sopra l'analisi in corso.
-  const daScegliere = !!agent && !!invSnap.stato?.daScegliere;
+  // Sul trasferimento i due dialoghi aspettano che si cambi sezione.
+  const daScegliere = !!agent && view !== 'trasferimento' && !!invSnap.stato?.daScegliere;
   const daMostrare = agent ? inv.daMostrare() : '';
   useEffect(() => {
-    if (!daMostrare || scanning || daScegliere) return;
+    if (!daMostrare || scanning || daScegliere || view === 'trasferimento') return;
     inv.segnaMostrato(daMostrare);
     setSalvaAperto(true);
-  }, [daMostrare, scanning, daScegliere, inv]);
+  }, [daMostrare, scanning, daScegliere, view, inv]);
   const soloDiagnosi = (scelto: boolean) => {
     if (!scelto) inv.scegli({ nessuna: true }).catch((e) => toast(`Scelta non salvata: ${readError(e)}`, 'error'));
   };
@@ -790,7 +810,7 @@ function Shell() {
                 </div>
               </Collapse>
             )}
-            {source === 'demo' && agent === null && view !== 'monitor' && (
+            {source === 'demo' && agent === null && view !== 'monitor' && view !== 'trasferimento' && (
               <Collapse key="demo">
                 <div className="notice">
                   <Info size={18} aria-hidden />
@@ -820,7 +840,12 @@ function Shell() {
               if (!focusRef.current) window.scrollTo({ top: 0 });
             }}
           >
-            {scanning ? (
+            {view === 'trasferimento' && agent !== undefined ? (
+              // Prima dell'analisi in corso: una copia si prepara e si segue anche mentre Polaris analizza.
+              <m.div key="trasferimento" variants={page} initial="hidden" animate="show" exit="exit">
+                <TrasferimentoView agente={!!agent} />
+              </m.div>
+            ) : scanning ? (
               <m.div
                 key="scan"
                 initial={{ opacity: 0, scale: 0.97 }}
