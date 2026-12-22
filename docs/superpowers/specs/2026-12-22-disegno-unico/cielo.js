@@ -115,7 +115,7 @@ const STELLE = new Nuvola(), VIA = new Nuvola();
 
 export class Cielo {
   constructor(F) {
-    Object.assign(this, { F, mondi: [0, 1, 2, 3].map((i) => new Mondo(F.n, i)), aperta: -1, sopra: -1, pag: null, casa: new Figura('panoramica'), ora: null, via: null, passaggio: null, h: 1, gira: 0, corre: 0, scan: null, scintille: [], scritte: [], nomiQui: [], onRiscritta: () => {} });
+    Object.assign(this, { F, mondi: [0, 1, 2, 3].map((i) => new Mondo(F.n, i)), aperta: -1, sopra: -1, pag: null, casa: new Figura('panoramica'), ora: null, via: null, passaggio: null, h: 1, gira: 0, corre: 0, scan: null, velo: null, scintille: [], scritte: [], nomiQui: [], onRiscritta: () => {} });
     F.fisse = [VIA, STELLE];
   }
   get figura() {
@@ -133,6 +133,12 @@ export class Cielo {
     this.scan = null;
     if (!prima) this.h = pag === 'panoramica' ? 1 : 0;
     this.mondi.forEach((q) => this.riscrivi(q));
+  }
+  /** La stella appena arrivata dall'apertura è intera: le punte dicono come stanno una alla volta, sulle quattro note di STARNET. */
+  svela() {
+    this.velo = 0;
+    this.casa.m = [0, 0, 0, 0];
+    this.casa.t = [0.2, 0.2, 0.2, 0.2];
   }
   riscrivi(q) {
     q.pag = this.pag;
@@ -187,7 +193,14 @@ export class Cielo {
     if (vivo.fermo) this.corre = 0;
     this.sfondo(dt);
     this.quieto = mix(1, 0.45, Math.max(...mondi.map((q) => q.k)));
-    this.casa.cura(chiedi('panoramica'), dt, (i) => this.pag === 'panoramica' && this.scoppia(i));
+    let info = chiedi('panoramica');
+    if (this.velo !== null) {
+      const prima = this.velo;
+      this.velo += dt;
+      info = info.map((q, i) => { const t = 0.62 + 0.31 * i; if (prima < t && this.velo >= t) this.casa.lampo[i] = 1; return this.velo < t ? { ...q, tono: 'ok' } : q; });
+      if (this.velo > 3) this.velo = null;
+    }
+    this.casa.cura(info, dt, (i) => this.pag === 'panoramica' && this.velo === null && this.scoppia(i));
     this.ora?.cura(chiedi(this.ora.id), dt, (i) => this.scoppia(i));
     // Il raggio che riscrive la pagina parte dalla stella polare e fa il giro.
     if (this.scan !== null) this.raggio(dt);
@@ -323,7 +336,7 @@ export class Cielo {
     if (!this.punti || !f?.t) return;
     const grande = F.lato || F.w > 640;
     mondi.forEach((q, i) => {
-      const p = F.dove(...this.punti[i]), chiusa = 1 - Math.max(q.k, q.fila), righe = vivo.cliente || !info[i].breve ? [info[i].nome] : [info[i].nome, info[i].breve];
+      const p = F.dove(...this.punti[i]), chiusa = (1 - Math.max(q.k, q.fila)) * (this.velo === null ? 1 : cl((this.velo - 0.7 - 0.31 * i) * 2.5)), righe = vivo.cliente || !info[i].breve ? [info[i].nome] : [info[i].nome, info[i].breve];
       if (!p || !info[i].nome) return;
       const r = (grande ? 24 : 16) + (grande ? 22 : 9) * f.m[i] * (q.fila > 0.5 ? 0.5 : 1);
       // Se di fianco non ci sta, il nome va sopra o sotto.

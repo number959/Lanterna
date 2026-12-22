@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { battute, costellazione, NOTE, sala, type Battuta } from '../src/ui/apertura/colonna';
+import { battute, NOTE, stellaPolare, type Battuta } from '../src/ui/apertura/colonna';
 import { ELEMENTI } from '../src/ui/apertura/modelli';
-import { CHIUSO, copioneFisso, copioneVero, LARGO, prosegui, type Copione } from '../src/ui/apertura/regia';
+import { APRE, BATTITO, CHIUSO, copioneFisso, copioneVero, GIRO, INIZI, LARGO, passi, PASSO, prosegui, quandoPasso, type Copione } from '../src/ui/apertura/regia';
+import { sala } from '../src/ui/strumenti';
+import { finto } from './audiofinto';
 
 // La colonna sonora dell'apertura: qui si prova che segua il film e che non lasci suoni accesi. Come suona si misura nel
 // browser (docs/VERIFICHE.md §20).
@@ -43,80 +45,62 @@ describe('battute del film', () => {
   });
 });
 
-// Contesto audio finto: tiene il conto delle sorgenti accese e spente.
-class Parametro {
-  value = 0;
-  tempi: number[] = [];
-  private segna(v: number, t: number) {
-    expect(Number.isFinite(v) && Number.isFinite(t)).toBe(true);
-    this.tempi.push(t);
-    return this;
-  }
-  setValueAtTime = (v: number, t: number) => this.segna(v, t);
-  linearRampToValueAtTime = (v: number, t: number) => this.segna(v, t);
-  exponentialRampToValueAtTime = (v: number, t: number) => {
-    expect(v).toBeGreaterThan(0); // a zero la rampa esponenziale è un errore
-    return this.segna(v, t);
-  };
-  verso?: number;
-  setTargetAtTime = (v: number, t: number, k: number) => {
-    expect(k).toBeGreaterThan(0);
-    this.verso = v;
-    return this.segna(v, t);
-  };
-  cancelScheduledValues = () => this;
-  cancelAndHoldAtTime = () => this;
-}
-function finto() {
-  const sorgenti: { da?: number; a?: number }[] = [], guadagni: { gain: Parametro; staccato?: boolean }[] = [];
-  const nodo = (o: object = {}) => ({
-    gain: new Parametro(), frequency: new Parametro(), detune: new Parametro(), Q: new Parametro(), pan: new Parametro(), threshold: new Parametro(), ratio: new Parametro(),
-    knee: new Parametro(), attack: new Parametro(), release: new Parametro(), delayTime: new Parametro(), type: '', buffer: null, loop: false, connect: (n: unknown) => n, disconnect: () => undefined, ...o,
+describe('a tempo di musica', () => {
+  it('gli stacchi cadono sui battiti', () => {
+    for (const t of [...INIZI, LARGO, copioneFisso().unione]) expect((t - INIZI[0]) / BATTITO).toBeCloseTo(Math.round((t - INIZI[0]) / BATTITO), 6);
   });
-  const sorgente = () => {
-    const s: { da?: number; a?: number } = {};
-    sorgenti.push(s);
-    return nodo({ start: (t: number) => (s.da = t), stop: (t: number) => (s.a = t) });
-  };
-  const ctx = {
-    state: 'running', currentTime: 100, sampleRate: 8000, destination: nodo(), resume: () => Promise.resolve(),
-    createGain: () => {
-      const g = nodo() as ReturnType<typeof nodo> & { staccato?: boolean };
-      g.disconnect = () => void (g.staccato = true);
-      guadagni.push(g);
-      return g;
-    }, createBiquadFilter: nodo, createStereoPanner: nodo, createDynamicsCompressor: nodo, createConvolver: nodo, createDelay: nodo,
-    createOscillator: sorgente, createBufferSource: sorgente,
-    createBuffer: (_: number, n: number) => ({ getChannelData: () => new Float32Array(n) }),
-  };
-  return { ctx: ctx as unknown as BaseAudioContext & { currentTime: number; state: string }, sorgenti, guadagni };
-}
 
-describe('costellazione', () => {
-  it('ogni battuta fa partire qualcosa, mai nel passato, e a film finito non resta acceso niente', () => {
-    const { ctx, sorgenti } = finto(), suona = costellazione(sala(ctx, ctx.destination));
+  it('finita l’analisi, l’unione aspetta il battito dopo', () => {
+    for (let t = LARGO; t < LARGO + 9; t += 0.137) {
+      const { unione } = prosegui(copioneVero(), t, [], true);
+      expect((unione - INIZI[0]) / BATTITO).toBeCloseTo(Math.round((unione - INIZI[0]) / BATTITO), 6);
+      expect(unione - t).toBeGreaterThanOrEqual(0.349);
+      expect(unione - t).toBeLessThan(0.35 + BATTITO + 0.001 + Math.max(0, LARGO + BATTITO - t));
+    }
+  });
+
+  it('un passo per elemento, nove in tre battiti, anche se il PC va a scatti; dall’unione in poi nessuno', () => {
+    const c = prosegui(copioneVero(), LARGO + 5, [], true), tutti = passi(c, 0, 99);
+    expect(tutti).toEqual(tutti.map((_, i) => i));
+    expect(quandoPasso(tutti[tutti.length - 1])).toBeCloseTo(c.unione - PASSO, 6);
+    for (const scatto of [1 / 144, 1 / 60, 0.1]) {
+      const v: number[] = [];
+      for (let t = 0; t < 20; t += scatto) v.push(...passi(c, t, t + scatto));
+      expect(v).toEqual(tutti);
+    }
+    expect([...GIRO].sort((a, b) => a - b)).toEqual(ELEMENTI.map((_, i) => i));
+    expect(PASSO * GIRO.length).toBeCloseTo(3 * BATTITO, 9);
+  });
+});
+
+describe('stella polare', () => {
+  it('ogni battuta e ogni passo fanno partire qualcosa, mai nel passato, e a film finito non resta acceso niente', () => {
+    const { ctx, sorgenti } = finto(), suona = stellaPolare(sala(ctx, ctx.destination)), c = copioneVero();
     const orologio = ctx as { currentTime: number };
-    for (const b of [...film(copioneFisso(), 1 / 60, LARGO + 0.1), { che: 'misurato', n: 3 }, { che: 'unione' }, { che: 'chiusa' }] as Battuta[]) {
+    const prova = (nome: string, f: () => void) => {
       orologio.currentTime += 0.5;
       const prima = sorgenti.length;
-      suona(b);
-      expect(sorgenti.length, breve(b)).toBeGreaterThan(prima);
-      for (const s of sorgenti.slice(prima)) expect(s.da).toBeGreaterThanOrEqual(orologio.currentTime);
-    }
+      f();
+      expect(sorgenti.length, nome).toBeGreaterThan(prima);
+      for (const s of sorgenti.slice(prima)) expect(s.da, nome).toBeGreaterThanOrEqual(orologio.currentTime);
+    };
+    for (const b of [...film(copioneFisso(), 1 / 60, LARGO + 0.1), { che: 'misurato', n: 3 }] as Battuta[]) prova(breve(b), () => suona.batti(b));
+    for (const k of passi(c, 0, LARGO + 16 * BATTITO)) prova(`passo ${k}`, () => suona.passo(k, c, ctx.currentTime + 0.1));
+    for (const b of [{ che: 'unione' }, { che: 'chiusa' }] as Battuta[]) prova(breve(b), () => suona.batti(b));
     for (const s of sorgenti) expect(s.a).toBeGreaterThan(s.da!);
   });
 
-  it('se l’audio si sblocca a metà film, il fondo parte lo stesso', () => {
-    const { ctx, sorgenti } = finto(), suona = costellazione(sala(ctx, ctx.destination));
-    suona({ che: 'largo' });
-    expect(sorgenti.some((s) => s.da !== undefined && s.a === undefined)).toBe(true); // il fondo, che dura finché dura l'analisi
-    suona({ che: 'chiusa' });
+  it('se l’audio si sblocca a metà film, il vento parte lo stesso', () => {
+    const { ctx, sorgenti } = finto(), suona = stellaPolare(sala(ctx, ctx.destination));
+    suona.batti({ che: 'largo' });
+    expect(sorgenti.some((s) => s.da !== undefined && s.a === undefined)).toBe(true); // il vento, che dura finché dura l'analisi
+    suona.batti({ che: 'chiusa' });
     for (const s of sorgenti) expect(s.a).toBeDefined();
   });
 
-  it('gli elementi hanno note diverse, che insieme fanno l’accordo finale', () => {
-    expect(NOTE).toHaveLength(ELEMENTI.length);
+  it('gli elementi hanno note diverse, e le quattro punte fanno il segno di STARNET', () => {
     expect(new Set(NOTE).size).toBe(ELEMENTI.length);
+    expect(GIRO.filter((_, i) => i > 0 && i % 2 === 0).map((n) => NOTE[n])).toEqual([440, 587.33, 659.26, 880]);
   });
 });
 
@@ -125,6 +109,9 @@ describe('musica dentro l’app', () => {
   /** Il volume generale della musica: il primo nodo che crea. */
   const uscita = () => f.guadagni.find((g) => g.gain.value > 0.3 && g.gain.value < 0.6)!;
   const accese = () => f.sorgenti.filter((s) => s.da !== undefined && s.a === undefined);
+  const film0 = copioneFisso();
+  /** Il film che passa per l'istante `t`. */
+  const avanza = (m: { avanza(c: Copione, da: number, a: number): void }, t: number) => m.avanza(film0, t - 0.01, t + 0.01);
   const carica = async () => ({ suoni: await import('../src/ui/sound'), ...(await import('../src/ui/apertura/musica')) });
 
   beforeEach(() => {
@@ -147,7 +134,7 @@ describe('musica dentro l’app', () => {
     const { suoni, musica } = await carica();
     suoni.setSound(false);
     const m = musica();
-    m.batti([{ che: 'apre' }]);
+    avanza(m, APRE);
     expect(creati).toBe(0);
     m.fine();
   });
@@ -159,7 +146,7 @@ describe('musica dentro l’app', () => {
       throw new Error('rotto');
     };
     const m = musica();
-    m.batti([{ che: 'apre' }]);
+    avanza(m, APRE);
     m.livello(0);
     m.fine();
     expect(accese()).toHaveLength(0);
@@ -168,16 +155,16 @@ describe('musica dentro l’app', () => {
   it('finché il browser aspetta un clic salta le battute, poi riprende da quella dopo', async () => {
     const { musica } = await carica(), m = musica();
     f.ctx.state = 'suspended';
-    m.batti([{ che: 'apre' }]);
+    avanza(m, APRE);
     expect(f.sorgenti).toHaveLength(0);
     f.ctx.state = 'running';
-    m.batti([{ che: 'ripresa', n: 0 }]);
+    avanza(m, INIZI[0]);
     expect(f.sorgenti.length).toBeGreaterThan(0);
   });
 
   it('spenti a metà film tace e non lascia niente acceso; riaccesi riprende', async () => {
     const { suoni, musica } = await carica(), m = musica(), prima = uscita();
-    m.batti([{ che: 'apre' }]);
+    avanza(m, APRE);
     expect(accese().length).toBeGreaterThan(0);
     suoni.setSound(false);
     expect(prima.gain.verso).toBe(0);
@@ -185,10 +172,10 @@ describe('musica dentro l’app', () => {
     vi.runAllTimers();
     expect(prima.staccato).toBe(true);
     const n = f.sorgenti.length;
-    m.batti([{ che: 'largo' }]);
+    avanza(m, LARGO);
     expect(f.sorgenti).toHaveLength(n);
     suoni.setSound(true);
-    m.batti([{ che: 'unione' }]);
+    avanza(m, film0.unione);
     expect(f.sorgenti.length).toBeGreaterThan(n);
   });
 
@@ -204,7 +191,7 @@ describe('musica dentro l’app', () => {
 
   it('saltato il film sfuma; finito il film lascia la coda dell’ultimo accordo, che si può ancora zittire', async () => {
     const { musica } = await carica(), salta = musica(), g = uscita();
-    salta.batti([{ che: 'apre' }]);
+    avanza(salta, APRE);
     salta.fine();
     expect(g.gain.verso).toBe(0);
     expect(accese()).toHaveLength(0);
@@ -212,7 +199,8 @@ describe('musica dentro l’app', () => {
     f = finto();
     vi.resetModules();
     const dopo = await carica(), m = dopo.musica(), h = uscita();
-    m.batti([{ che: 'apre' }, { che: 'chiusa' }]);
+    avanza(m, APRE);
+    avanza(m, film0.unione + CHIUSO);
     m.fine();
     vi.advanceTimersByTime(3000);
     expect(h.gain.verso).toBeUndefined(); // la coda suona ancora
@@ -221,16 +209,46 @@ describe('musica dentro l’app', () => {
   });
 
   it('i suoni riaccesi a film finito o saltato non fanno ripartire la musica', async () => {
-    for (const v of [[{ che: 'apre' }, { che: 'chiusa' }], [{ che: 'apre' }]] as Battuta[][]) {
+    for (const v of [[APRE, film0.unione + CHIUSO], [APRE]]) {
       vi.resetModules();
       f = finto();
       const { suoni, musica } = await carica(), m = musica();
-      m.batti(v);
+      v.forEach((t) => avanza(m, t));
       m.fine();
       const n = f.guadagni.length;
       suoni.setSound(false);
       suoni.setSound(true);
       expect(f.guadagni).toHaveLength(n); // anche mentre suona la coda
     }
+  });
+
+  it('nell’attesa il ritmo è scritto in anticipo, una volta sola e a distanze uguali, anche con i fotogrammi che ballano', async () => {
+    const { musica } = await carica(), m = musica(), c = copioneVero(), orologio = f.ctx as { currentTime: number };
+    let t = LARGO + 0.05;
+    m.avanza(c, t - 0.01, t);
+    const n = f.sorgenti.length;
+    for (let i = 0; i < 260; i++) {
+      const dt = i % 7 ? 0.0167 : 0.031;
+      // L'orologio dell'audio avanza a scatti di dieci millesimi.
+      orologio.currentTime = 100 + Math.floor((t - LARGO) * 100) / 100;
+      m.avanza(c, t, (t += dt));
+    }
+    const inizi = [...new Set(f.sorgenti.slice(n).map((s) => +s.da!.toFixed(4)))].sort((a, b) => a - b).filter((x, i, v) => !i || x - v[i - 1] > 0.05);
+    expect(inizi.length).toBeGreaterThan(18);
+    for (let i = 1; i < inizi.length; i++) expect(Math.abs(inizi[i] - inizi[i - 1] - PASSO)).toBeLessThan(0.006);
+  });
+
+  it('dopo una pausa del film il ritmo riparte da dov’era, mai nel passato', async () => {
+    const { musica } = await carica(), m = musica(), c = copioneVero(), orologio = f.ctx as { currentTime: number };
+    m.avanza(c, LARGO, LARGO + 0.02);
+    orologio.currentTime += 30; // la scelta della struttura è rimasta aperta mezzo minuto
+    const n = f.sorgenti.length;
+    for (let i = 1; i < 40; i++) {
+      orologio.currentTime += 0.02;
+      m.avanza(c, LARGO + i * 0.02, LARGO + (i + 1) * 0.02);
+    }
+    const dopo = f.sorgenti.slice(n);
+    expect(dopo.length).toBeGreaterThan(0);
+    for (const s of dopo) expect(s.da).toBeGreaterThan(130);
   });
 });

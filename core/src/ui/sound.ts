@@ -1,88 +1,13 @@
 import { useSyncExternalStore } from 'react';
+import { sala, type Sala } from './strumenti';
+import { SUONI, type Come, type Cue } from './suoni';
 
-// Suoni dell'interfaccia, sintetizzati al momento con Web Audio: nessun file
-// audio da scaricare o da licenziare. Sono brevi, a volume basso, e si
-// spengono con l'interruttore nella barra in alto (la scelta resta su questo
-// PC). Nella finestra di Polaris partono da subito (gui_windows.go); un
-// browser li lascia partire solo dopo il primo clic o tasto premuto nella
-// pagina: prima di allora restano muti, senza recuperi in ritardo.
-
-export type Cue = 'tap' | 'open' | 'success' | 'complete' | 'warn' | 'error' | 'alert';
-
-/** Una nota: frequenza (Hz), inizio e durata (s), forma d'onda, volume relativo. */
-export interface Note {
-  f: number;
-  t: number;
-  d: number;
-  type?: OscillatorType;
-  g?: number;
-}
-
-// Note della scala di Do (Hz).
-const C5 = 523.25;
-const E5 = 659.25;
-const G5 = 783.99;
-const B5 = 987.77;
-const C6 = 1046.5;
-
-export const CUES: Record<Cue, Note[]> = {
-  // Navigazione: un tocco appena percettibile.
-  tap: [{ f: 1318.5, t: 0, d: 0.035, g: 0.35 }],
-  // Si apre qualcosa: una quinta che sale.
-  open: [
-    { f: E5, t: 0, d: 0.08, g: 0.6 },
-    { f: B5, t: 0.055, d: 0.13, g: 0.6 },
-  ],
-  // Operazione riuscita.
-  success: [
-    { f: G5, t: 0, d: 0.1, type: 'triangle', g: 0.8 },
-    { f: C6, t: 0.08, d: 0.22, type: 'triangle', g: 0.8 },
-  ],
-  // Analisi, test o verifiche concluse: arpeggio con un riflesso finale.
-  complete: [
-    { f: C5, t: 0, d: 0.12, type: 'triangle', g: 0.7 },
-    { f: E5, t: 0.09, d: 0.12, type: 'triangle', g: 0.7 },
-    { f: G5, t: 0.18, d: 0.14, type: 'triangle', g: 0.7 },
-    { f: C6, t: 0.27, d: 0.42, type: 'triangle', g: 0.8 },
-    { f: C6 * 2, t: 0.27, d: 0.3, g: 0.12 },
-  ],
-  // Qualcosa da controllare: due note che scendono.
-  warn: [
-    { f: 587.33, t: 0, d: 0.13, type: 'triangle', g: 0.8 },
-    { f: 466.16, t: 0.12, d: 0.24, type: 'triangle', g: 0.8 },
-  ],
-  // Errore: più grave e scuro.
-  error: [
-    { f: 392, t: 0, d: 0.15, type: 'triangle', g: 0.9 },
-    { f: 277.18, t: 0.14, d: 0.32, type: 'triangle', g: 0.9 },
-    { f: 138.59, t: 0.14, d: 0.32, g: 0.4 },
-  ],
-  // Interruzione della connessione durante il monitor: richiamo ripetuto.
-  alert: [0, 0.17, 0.34, 0.51].map((t, i) => ({ f: i % 2 ? 660 : 880, t, d: 0.13, type: 'square' as const, g: 0.22 })),
-};
+// Quando suonano i suoni dell'interfaccia (come sono fatti: suoni.ts). Si spengono con l'interruttore e la scelta resta su
+// questo PC. Nella finestra di Polaris partono da subito (gui_windows.go); un browser li lascia partire solo dopo il primo
+// clic o tasto premuto nella pagina: prima di allora restano muti, senza recuperi in ritardo.
 
 /** Volume generale: basso, perché i suoni accompagnano e non devono disturbare. */
-export const VOLUME = 0.14;
-
-/** Programma le note di un suono a partire dall'istante t0 del contesto audio. */
-export function schedule(ctx: BaseAudioContext, out: AudioNode, cue: Cue, t0: number): void {
-  for (const n of CUES[cue]) {
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    const start = t0 + n.t;
-    const peak = n.g ?? 1;
-    o.type = n.type ?? 'sine';
-    o.frequency.setValueAtTime(n.f, start);
-    // Attacco breve e coda esponenziale: niente "clic" all'inizio e alla fine.
-    g.gain.setValueAtTime(0.0001, start);
-    g.gain.exponentialRampToValueAtTime(peak, start + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, start + n.d);
-    o.connect(g);
-    g.connect(out);
-    o.start(start);
-    o.stop(start + n.d + 0.02);
-  }
-}
+export const VOLUME = 0.4;
 
 // ---- Stato: acceso o spento, ricordato su questo PC
 
@@ -137,8 +62,8 @@ export function useSound(): [boolean, (on: boolean) => void] {
 type AudioCtor = new () => AudioContext;
 
 let ctx: AudioContext | null = null;
-let master: GainNode | null = null;
-const last: Partial<Record<Cue, number>> = {};
+let stanza: Sala | null | undefined;
+const last: Record<string, number> = {};
 
 /** Il contesto audio, uno per tutta la pagina: lo usa anche la musica dell'apertura. */
 export function audio(): AudioContext | null {
@@ -148,9 +73,6 @@ export function audio(): AudioContext | null {
   if (!Ctor) return null;
   try {
     ctx = new Ctor();
-    master = ctx.createGain();
-    master.gain.value = VOLUME;
-    master.connect(ctx.destination);
   } catch {
     ctx = null;
   }
@@ -165,24 +87,29 @@ export function unlockAudio(): Promise<void> {
 }
 
 /**
- * Suona un segnale, se i suoni sono accesi e il browser li consente. Lo
- * stesso segnale ripetuto entro 120 ms suona una volta sola (per esempio
- * due messaggi che arrivano insieme).
+ * Suona un segnale, se i suoni sono accesi e il browser li consente. Lo stesso segnale ripetuto entro 120 ms suona una volta
+ * sola (per esempio due messaggi che arrivano insieme); le quattro stelle sono quattro segnali diversi.
  */
-export function play(cue: Cue): void {
+export function play(cue: Cue, come: Come = {}): void {
   if (!enabled) return;
   const c = audio();
-  if (!c || !master) return;
-  if (c.state !== 'running') {
-    // Ancora sospeso (nessun clic finora): il suono si salta, così non si
-    // accumulano suoni che partirebbero tutti insieme più tardi.
-    return;
+  // Ancora sospeso (nessun clic finora): il suono si salta, così non si accumulano suoni che partirebbero tutti insieme.
+  if (c?.state !== 'running' || stanza === null) return;
+  const chiave = cue + (come.i ?? ''), now = c.currentTime;
+  if (now - (last[chiave] ?? -1) < 0.12) return;
+  last[chiave] = now;
+  try {
+    if (!stanza) {
+      const master = c.createGain();
+      master.gain.value = VOLUME;
+      master.connect(c.destination);
+      stanza = sala(c, master);
+    }
+    SUONI[cue](stanza, come);
+  } catch (e) {
+    stanza = null; // un difetto dell'audio non deve fermare l'app: da qui in poi resta muta
+    console.error(e);
   }
-  const now = c.currentTime;
-  const prev = last[cue];
-  if (prev !== undefined && now - prev < 0.12) return;
-  last[cue] = now;
-  schedule(c, master, cue, now + 0.005);
 }
 
 /** Sblocca l'audio al primo gesto nella pagina (pulsanti, tasti, tocchi). */

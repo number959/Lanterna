@@ -1,6 +1,7 @@
 # Un solo disegno per Polaris: anteprima e sorgenti
 
-Stato: **da approvare**. Non è codice di Polaris: sono disegni che si toccano, con dati finti. La pagina pronta è
+Stato: disegno **approvato** da Giovanni il 22/12/2026 («Ok, per i suoni ispirati a Interstellar/ starfield»); i suoni sono da
+ascoltare. Non è codice di Polaris: sono disegni che si toccano, con dati finti. La pagina pronta è
 https://claude.ai/artifact/GFh1VWGUF8XkdTGRZr3Hof.
 
 Come ci si è arrivati, il 22/12/2026, con le parole di Giovanni:
@@ -31,6 +32,18 @@ Come ci si è arrivati, il 22/12/2026, con le parole di Giovanni:
 - Sempre nello stesso posto: menu, frase, quattro righe, comandi della pagina, tempo.
 - Le 32 idee sono dentro le stelle: la tabella `IDEE` in `testi.mjs` dice dove è finita ognuna.
 
+## I suoni
+
+Dallo stile di Interstellar e Starfield vengono l'organo in cattedrale, l'orologio, gli archi e il vento. Le note sono scritte da capo:
+nessun tema e nessuna registrazione loro. Tutto è sintetizzato al momento dal codice vero di Polaris (`core/src/ui/strumenti.ts`,
+`suoni.ts`, `apertura/colonna.ts`).
+
+- L'apertura è il film di Polaris, a tempo di musica. Qui non finisce con il marchio che va in un angolo: la rete diventa la stella
+  STARNET, la stella scende al suo posto nella Panoramica e da lì in poi è l'interfaccia. L'analisi finta dura quattro giri della stella.
+- Le quattro stelle di ogni pagina sono le quattro note di STARNET. Quella che sta male è stonata: il guasto si sente.
+- Volare in una stella, tornare indietro, girare pagina, rifare l'analisi, riparare, trascinare il tempo: ogni gesto ha il suo suono.
+- «Suoni» nel menu li spegne tutti; «Rivedi l'apertura» fa ripartire il film.
+
 ## File
 
 | File | Contenuto |
@@ -40,6 +53,8 @@ Come ci si è arrivati, il 22/12/2026, con le parole di Giovanni:
 | `pagina.js`, `stile.css` | Stato, parole, righe, tempo, menu, tastiera |
 | `cielo.js` | La scena: stella polare, costellazioni, salute delle stelle, volo dentro una stella, cielo che gira, raggio |
 | `disegni.js` | Quello che c'è dentro ogni stella |
+| `apertura.js` | Il film di Polaris che finisce nella stella della pagina |
+| `senza-react.js` | Toglie React dai suoni di Polaris, che la pagina non usa |
 | `luce.js`, `lib.js` | Il motore dei puntini di luce (WebGL 2) e gli attrezzi |
 | `vivo.js`, `simula.mjs`, `valori.mjs` | Il Wi-Fi in diretta: sei situazioni finte, giudizi, frase |
 | `monta.mjs` | `node monta.mjs <cartella>`: scrive la pagina e la copia per le prove |
@@ -50,6 +65,6 @@ Come ci si è arrivati, il 22/12/2026, con le parole di Giovanni:
 
 In Chromium, da 360×640 a 1920×1000, tutte le pagine e tutte le stelle: nomi mai uno sull'altro né sul testo, righe mai sui
 comandi, tocchi sulle stelle e sui nomi, stella polare, tastiera, movimento ridotto, pagina senza WebGL, piano d'azione fino in
-fondo. Un millisecondo di conti a fotogramma, circa 5.000 puntini in movimento. Non provato: telefono vero, WebView2, suono, fluidità
+fondo, apertura vista fino in fondo, saltata e rivista. I suoni sono misurati, non ascoltati. Un millisecondo di conti a fotogramma, circa 5.000 puntini in movimento. Non provato: telefono vero, WebView2, fluidità
 su una scheda grafica vera. Non disegnato: tema chiaro, e le tabelle e gli elenchi che le pagine hanno oggi (l'idea: stanno
 nelle parole della stella a cui appartengono).

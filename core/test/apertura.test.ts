@@ -91,7 +91,7 @@ describe('copione', () => {
     const lato = H * 0.34;
     expect(f.stella * H * f.quadro).toBeCloseTo((PUNTA / 824) * lato, 1);
     expect(uscita(c, c.unione + ESCE)).toBe(0);
-    expect(uscita(c, c.unione + FINE)).toBe(1);
+    expect(uscita(c, c.unione + FINE)).toBeCloseTo(1, 6);
   });
 
   it('nessun fotogramma con numeri rotti, in finestre larghe e strette', () => {

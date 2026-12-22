@@ -1,9 +1,11 @@
+import { adesso, archi, campana, feltro, nota, organo, orologio, soffio, type Sala } from '../strumenti';
 import { ELEMENTI } from './modelli';
-import { APRE, CHIUSO, INIZI, LARGO, MONTAGGIO, type Copione } from './regia';
+import { APRE, BATTITO, CHIUSO, GIRO, INIZI, LARGO, PASSO, quandoPasso, type Copione } from './regia';
 
-// La colonna sonora dell'apertura, sintetizzata al momento con Web Audio come gli altri suoni (sound.ts): nessun file da
-// scaricare o da licenziare. Non è un brano che parte e va: ogni suono nasce da quello che si vede in quel momento, così
-// resta a tempo anche quando il film rallenta, si ferma o aspetta l'analisi.
+// La colonna sonora dell'apertura: «Stella polare». Un organo in una cattedrale vuota, un orologio, gli archi in fondo: lo
+// stile è quello di Interstellar e Starfield, la musica è scritta da capo per questo film e non riprende nessun loro tema.
+// Non è un brano che parte e va: ogni suono nasce da quello che si vede in quel momento, così resta a tempo anche quando il
+// film rallenta, si ferma o aspetta l'analisi.
 
 /** tace = il film si interrompe: non resta niente di acceso. */
 export type Battuta = { che: 'apre' | 'largo' | 'unione' | 'chiusa' | 'tace' } | { che: 'ripresa' | 'misurato'; n: number };
@@ -22,189 +24,137 @@ export function battute(c: Copione, da: number, a: number): Battuta[] {
   return v.filter(([t]) => t > da && t <= a).sort((x, y) => x[0] - y[0]).map(([, b]) => b);
 }
 
-/** Dove suona: il canale asciutto, quello che va nel riverbero, e un rumore già pronto. */
-export interface Sala {
-  ctx: BaseAudioContext;
-  secco: AudioNode;
-  eco: AudioNode;
-  rumore: AudioBuffer;
-}
+/** Una nota per elemento, nell'ordine di ELEMENTI. Le quattro punte della stella sono il segno di STARNET: La, Re, Mi, La. */
+export const NOTE = [293.66, 493.88, 739.99, 369.99, 554.37, 587.33, 440, 659.26, 880];
 
-/** Una stanza grande e buia: rumore che si spegne, sempre più cupo. */
-function coda(ctx: BaseAudioContext, sec: number): AudioBuffer {
-  const n = Math.floor(sec * ctx.sampleRate), b = ctx.createBuffer(2, n, ctx.sampleRate);
-  for (let k = 0; k < 2; k++) {
-    const d = b.getChannelData(k);
-    let y = 0;
-    for (let i = 0; i < n; i++) {
-      const q = i / n;
-      y += (Math.random() * 2 - 1 - y) * (0.72 - 0.64 * Math.sqrt(q));
-      d[i] = y * (1 - q) ** 2.4 * Math.min(1, i / 240);
-    }
-  }
-  return b;
-}
+const RE = 73.42, SOL = 49, FA = 46.25, SI = 61.74, LA = 55, MI = 41.2;
+/** Il montaggio, un battito per riga: basso, accordo e le tre note del battito, solo tra quelle già accese. */
+const MONTAGGIO: [number, number[], number[]][] = [
+  [RE, [146.83, 220], [0, 0, 0]],
+  [RE, [146.83, 220], [0, 0, 0]],
+  [SOL, [196, 246.94, 293.66], [1, 0, 1]],
+  [FA, [220, 293.66], [2, 0, 1]],
+  [SI, [185, 246.94, 293.66], [3, 1, 0]],
+  [LA, [220, 277.18, 329.63], [4, 3, 1]],
+  [SOL, [196, 246.94, 293.66], [5, 1, 3]],
+  [FA, [220, 293.66, 369.99], [6, 5, 2]],
+  [MI, [196, 246.94, 329.63], [7, 1, 5]],
+  [LA, [220, 293.66, 329.63], [8, 7, 4]],
+  [LA, [220, 277.18, 329.63], [8, 7, 6]],
+];
+/** L'attesa: il giro della stella è sempre lo stesso, sotto cambia solo il basso. Un basso per giro, da capo ogni otto. */
+const ATTESA = [RE, RE, SOL, SOL, MI, MI, SI, LA];
 
-export function sala(ctx: BaseAudioContext, uscita: AudioNode): Sala {
-  const lim = ctx.createDynamicsCompressor(), secco = ctx.createGain(), eco = ctx.createGain(), riverbero = ctx.createConvolver();
-  lim.threshold.value = -12;
-  lim.knee.value = 8;
-  lim.ratio.value = 12;
-  lim.attack.value = 0.003;
-  lim.release.value = 0.2;
-  riverbero.buffer = coda(ctx, 3.6);
-  secco.connect(lim);
-  eco.connect(riverbero).connect(lim);
-  lim.connect(uscita);
-  const rumore = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 2), ctx.sampleRate), d = rumore.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  return { ctx, secco, eco, rumore };
-}
-
-const adesso = (s: Sala) => s.ctx.currentTime + 0.01;
-
-function manda(s: Sala, da: AudioNode, lato: [number, number], eco: number, t: number, fine: number) {
-  const p = s.ctx.createStereoPanner(), g = s.ctx.createGain();
-  p.pan.setValueAtTime(lato[0], t);
-  p.pan.linearRampToValueAtTime(lato[1], fine);
-  g.gain.value = eco;
-  da.connect(p);
-  p.connect(s.secco);
-  p.connect(g).connect(s.eco);
-}
-
-/** Nota: frequenza (o da… a…), attacco, tenuta, coda in secondi, volume, lato da -1 a 1, quanta stanza. */
-export function nota(s: Sala, o: { f: number | [number, number]; t: number; su?: number; tieni?: number; giu: number; v: number; tipo?: OscillatorType; lato?: number; eco?: number; taglio?: number }) {
-  const { ctx } = s, su = o.su ?? 0.006, cala = o.t + su + (o.tieni ?? 0), fine = cala + o.giu;
-  const osc = ctx.createOscillator(), g = ctx.createGain(), [f0, f1] = typeof o.f === 'number' ? [o.f, o.f] : o.f;
-  osc.type = o.tipo ?? 'sine';
-  osc.frequency.setValueAtTime(f0, o.t);
-  if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(f1, o.tieni ? cala : fine);
-  g.gain.setValueAtTime(0, o.t);
-  g.gain.linearRampToValueAtTime(o.v, o.t + su);
-  g.gain.setTargetAtTime(0, cala, o.giu / 7);
-  let u: AudioNode = osc;
-  if (o.taglio) {
-    const q = ctx.createBiquadFilter();
-    q.type = 'lowpass';
-    q.frequency.value = o.taglio;
-    u = osc.connect(q);
-  }
-  u.connect(g);
-  manda(s, g, [o.lato ?? 0, o.lato ?? 0], o.eco ?? 0.3, o.t, fine);
-  osc.start(o.t);
-  osc.stop(fine);
-}
-
-/** Campana di vetro: le parziali alte si spengono prima. */
-export function campana(s: Sala, f: number, t: number, v: number, giu: number, lato = 0, eco = 0.5) {
-  for (const [r, a, d] of [[1, 1, 1], [2, 0.42, 0.62], [3.003, 0.2, 0.42], [4.21, 0.11, 0.26], [6.8, 0.045, 0.14]]) nota(s, { f: f * r, t, giu: giu * d, v: v * a, lato, eco });
-}
-
-/** Soffio di rumore che scorre da una frequenza all'altra; `picco` = a che punto è più forte. */
-export function soffio(s: Sala, o: { t: number; dura: number; da: number; a: number; v: number; q?: number; picco?: number; tipo?: BiquadFilterType; lato?: [number, number]; eco?: number }) {
-  const { ctx } = s, src = ctx.createBufferSource(), q = ctx.createBiquadFilter(), g = ctx.createGain(), fine = o.t + o.dura, cima = o.t + o.dura * (o.picco ?? 0.5);
-  src.buffer = s.rumore;
-  src.loop = true;
-  q.type = o.tipo ?? 'bandpass';
-  q.Q.value = o.q ?? 1;
-  q.frequency.setValueAtTime(o.da, o.t);
-  q.frequency.exponentialRampToValueAtTime(o.a, fine);
-  g.gain.setValueAtTime(0, o.t);
-  g.gain.linearRampToValueAtTime(o.v, cima);
-  g.gain.linearRampToValueAtTime(0, fine);
-  src.connect(q).connect(g);
-  manda(s, g, o.lato ?? [0, 0], o.eco ?? 0.3, o.t, fine);
-  src.start(o.t);
-  src.stop(fine + 0.02);
-}
-
-/** Una nota per elemento, nell'ordine di ELEMENTI: una pila di quinte su Re. Insieme fanno l'accordo finale. */
-export const NOTE = [146.83, 220, 164.81, 246.94, 369.99, 293.66, 440, 554.37, 659.26];
-
-/** Costellazione: ogni elemento della rete accende la sua nota; all'unione tornano tutte insieme e la stella ha quattro punte. */
-export function costellazione(s: Sala): (b: Battuta) => void {
-  const { ctx } = s;
-  let fondo: { filtro: BiquadFilterNode; g: GainNode; ferma: (t: number) => void } | null = null;
-  // Il fondo dura finché dura l'analisi: non ha una fine scritta.
+export function stellaPolare(s: Sala) {
+  const { ctx } = s, lato = (n: number) => ELEMENTI[n].posto[0] * 0.6;
+  // Il vento nelle canne: si accende con il film e resta finché dura l'analisi.
+  let vento: { g: GainNode; ferma: (t: number) => void } | null = null;
   const accendi = (t: number) => {
-    if (fondo) return fondo;
-    const g = ctx.createGain(), filtro = ctx.createBiquadFilter(), onda = ctx.createOscillator(), quanto = ctx.createGain(), accese = [onda];
-    filtro.type = 'lowpass';
-    filtro.Q.value = 1.2;
-    filtro.frequency.setValueAtTime(90, t);
-    filtro.frequency.linearRampToValueAtTime(300, t + 2.2);
-    onda.frequency.value = 0.13;
-    quanto.gain.value = 70;
-    onda.connect(quanto).connect(filtro.frequency);
-    for (const [f, v, tipo] of [[73.42, 0.3, 'sawtooth'], [73.71, 0.13, 'sawtooth'], [110.1, 0.2, 'sawtooth'], [146.6, 0.14, 'triangle']] as const) {
-      const o = ctx.createOscillator(), a = ctx.createGain();
-      o.type = tipo;
-      o.frequency.value = f;
-      a.gain.value = v;
-      o.connect(a).connect(filtro);
-      accese.push(o);
-    }
-    filtro.connect(g);
+    if (vento) return vento;
+    const g = ctx.createGain(), q = ctx.createBiquadFilter(), src = ctx.createBufferSource(), o = ctx.createOscillator(), a = ctx.createGain();
+    src.buffer = s.rumore;
+    src.loop = true;
+    q.type = 'bandpass';
+    q.frequency.value = 420;
+    q.Q.value = 0.5;
+    o.frequency.value = 0.11;
+    a.gain.value = 160;
+    o.connect(a).connect(q.frequency);
+    src.connect(q).connect(g);
+    g.connect(s.eco);
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.2, t + 1.8);
-    manda(s, g, [0, 0], 0.35, t, t + 1);
-    accese.forEach((o) => o.start(t));
-    return (fondo = { filtro, g, ferma: (fine) => accese.forEach((o) => o.stop(fine)) });
+    g.gain.linearRampToValueAtTime(0.05, t + 1.5);
+    src.start(t);
+    o.start(t);
+    return (vento = { g, ferma: (fine) => (src.stop(fine), o.stop(fine)) });
   };
   const spegni = (t: number, k: number, dopo: number) => {
-    fondo?.g.gain.setTargetAtTime(0, t, k);
-    fondo?.ferma(t + dopo);
-    fondo = null;
+    vento?.g.gain.setTargetAtTime(0, t, k);
+    vento?.ferma(t + dopo);
+    vento = null;
   };
-  const lato = (n: number) => ELEMENTI[n].posto[0] * 0.6;
+  /** Il pedale: la canna da sedici piedi, più una voce che si sente anche dagli altoparlanti piccoli. */
+  const pedale = (f: number, t: number, tieni: number, v: number, forza = 0.2) => {
+    nota(s, { f, t, su: 0.12, tieni, giu: 0.5, v: v * 0.55, eco: 0.25 });
+    organo(s, { f: f * 2, t, tieni, v: v * 0.4, forza, su: 0.09, giu: 0.4, eco: 0.6 });
+  };
 
-  // Il gesto di ogni elemento, oltre alla sua nota.
-  const gesti: ((t: number, d: number, l: number) => void)[] = [
-    (t) => soffio(s, { t, dura: 1.1, da: 160, a: 420, v: 0.07, q: 0.7, tipo: 'lowpass', eco: 0.2 }), // la ventola che parte
-    (t, d, l) => [0, 1, 2, 3, 5, 6, 7, 9].forEach((k, i) => nota(s, { f: [1760, 2637, 1975.5, 3520][i % 4], t: t + 0.05 + (k * d) / 11, giu: 0.07, v: 0.035, lato: l + (i % 2 ? 0.35 : -0.35), eco: 0.5 })), // i pacchetti
-    (t, _, l) => nota(s, { f: [96, 52], t, giu: 0.5, v: 0.4, lato: l * 0.5, eco: 0.35 }), // il muro
-    (t, _, l) => [1, 2, 3].forEach((k) => campana(s, 246.94 * 2, t + k * 0.14, 0.05 / k, 0.8, k % 2 ? -l : l, 0.7)), // rimbalza
-    (t, _, l) => [0, 1, 2].forEach((k) => nota(s, { f: [370, 740], t: t + k * 0.17, su: 0.06, giu: 0.3, v: 0.05, lato: l, eco: 0.7 })), // le onde che escono
-    (t) => [587.33, 739.99, 880].forEach((f, k) => campana(s, f, t + k * 0.15, 0.075, 0.9, (k - 1) * 0.6, 0.6)), // tre dispositivi rispondono
-    (t, d, l) => nota(s, { f: 443.5, t, su: 0.05, tieni: d * 0.5, giu: 1.2, v: 0.07, tipo: 'triangle', lato: l, eco: 0.8 }), // il battimento del traliccio
-    (t, _, l) => [1108.7, 1318.5, 1760, 2217.5].forEach((f, k) => campana(s, f, t + 0.06 + k * 0.055, 0.04, 0.5, l + k * 0.25, 0.6)), // il nome diventa numero
-    (t) => [329.63, 493.88, 739.99, 987.77].forEach((f, k) => nota(s, { f, t: t + k * 0.05, su: 0.5, tieni: 0.3, giu: 1.8, v: 0.05, tipo: 'triangle', lato: k * 0.5 - 0.75, eco: 0.9 })), // il mondo fuori
-  ];
-
-  return (b) => {
-    const t = adesso(s);
-    if (b.che === 'tace') return spegni(t, 0.08, 0.6);
-    const f = b.che === 'chiusa' ? fondo : accendi(t);
-    if (b.che === 'apre') {
-      soffio(s, { t, dura: 1.35, da: 170, a: 2600, v: 0.15, q: 0.8, picco: 0.7, lato: [-0.7, 0.7], eco: 0.5 });
-      nota(s, { f: [55, 36.7], t, su: 0.9, giu: 1.4, v: 0.3, eco: 0.1 });
-    } else if (b.che === 'ripresa') {
-      const d = MONTAGGIO[b.n].dura, l = lato(b.n);
-      soffio(s, { t, dura: d * 0.85, da: 700, a: 6800, v: 0.045, q: 3, lato: [-0.5, 0.5], eco: 0.4 }); // la lama
-      campana(s, NOTE[b.n], t, 0.2, 2.6, l, 0.55);
-      gesti[b.n](t, d, l);
-    } else if (b.che === 'largo') {
-      f!.filtro.frequency.setTargetAtTime(620, t, 0.9);
-      soffio(s, { t, dura: 2.4, da: 500, a: 1800, v: 0.05, q: 0.6, picco: 0.4, lato: [0.5, -0.5], eco: 0.8 });
-    } else if (b.che === 'misurato') {
-      campana(s, NOTE[b.n] * 2, t + b.n * 0.03, 0.13, 2.2, lato(b.n), 0.8);
-    } else if (b.che === 'unione') {
-      f!.filtro.frequency.cancelScheduledValues(t);
-      f!.filtro.frequency.setTargetAtTime(2100, t, 1.1);
-      f!.g.gain.setTargetAtTime(0.3, t, 0.8);
-      soffio(s, { t, dura: CHIUSO, da: 260, a: 8200, v: 0.15, q: 1.1, picco: 0.96, lato: [-0.3, 0.3], eco: 0.35 });
-      nota(s, { f: [146.83, 293.66], t, su: CHIUSO * 0.9, tieni: CHIUSO * 0.08, giu: 0.12, v: 0.06, tipo: 'sawtooth', taglio: 1400, eco: 0.3 });
-      // Le note partono rade e arrivano una sull'altra, come gli elementi che volano nella stella.
-      const ordine = NOTE.map((q, n) => ({ q, n })).sort((x, y) => x.q - y.q);
-      [...ordine, ...ordine].forEach(({ q, n }, i) => campana(s, i < 9 ? q : q * 2, t + (CHIUSO - 0.1) * (1 - (1 - i / 18) ** 1.7), 0.05 + i * 0.006, 0.9, lato(n), 0.5));
-    } else {
-      nota(s, { f: [82, 36.7], t, giu: 2.4, v: 0.62, eco: 0.12 });
-      soffio(s, { t, dura: 0.45, da: 1500, a: 90, v: 0.3, picco: 0.02, tipo: 'lowpass', eco: 0.3 });
-      NOTE.forEach((q, n) => campana(s, q, t + n * 0.012, 0.115, 4.4, lato(n), 0.75));
-      // Il segno di STARNET: quattro note, le quattro punte della stella.
-      [440, 587.33, 659.26, 880].forEach((q, i) => campana(s, q, t + 0.18 + i * 0.13, 0.17, 2.2, [0, 0.5, 0, -0.5][i], 0.6));
-      spegni(t, 0.5, 4);
-    }
+  return {
+    /** Un passo del giro: una nota, e a ogni battito l'orologio. */
+    passo(k: number, c: Copione, t: number) {
+      const b = Math.floor(k / 3), riga = MONTAGGIO[b];
+      if (k % 3 === 0) orologio(s, t, riga ? 0.12 + b * 0.012 : 0.26, b % 2 === 1, 0.2);
+      if (riga) {
+        const e = riga[2][k % 3], q = b / 10;
+        organo(s, { f: NOTE[e], t, tieni: PASSO * 0.72, v: (k % 3 ? 0.044 : 0.07) * (1 + 0.7 * q), forza: 0.15 + 0.5 * q, lato: lato(e), eco: 0.5 });
+        return;
+      }
+      const giro = k - MONTAGGIO.length * 3, e = GIRO[giro % 9], fatto = !c.misurati || c.misurati[e] <= quandoPasso(k), finiti = c.misurati ? c.misurati.filter((x) => x <= quandoPasso(k)).length / 9 : 1;
+      // Finché un elemento non è misurato la sua canna suona col solo flauto; poi si aprono i registri.
+      organo(s, { f: NOTE[e], t, tieni: PASSO * (fatto ? 0.8 : 0.6), v: (giro % 3 ? 0.05 : 0.068) * (fatto ? 1.1 : 0.7), forza: fatto ? 0.45 + 0.2 * finiti : 0, lato: lato(e) });
+      if (giro % 9 === 0) {
+        const f = ATTESA[(giro / 9) % 8], d = PASSO * 9;
+        pedale(f, t, d * 0.94, 0.07 + 0.05 * finiti, 0.2 + 0.2 * finiti);
+        archi(s, { f: [f * 4, f * 6, f * 9], t, su: d * 0.6, tieni: d * 0.35, giu: d * 0.8, v: 0.02 + 0.05 * finiti, taglio: 700 + 700 * finiti });
+      }
+    },
+    batti(b: Battuta) {
+      const t = adesso(s);
+      if (b.che === 'tace') return spegni(t, 0.08, 0.6);
+      if (b.che !== 'chiusa') accendi(t);
+      if (b.che === 'apre') {
+        // L'aria che entra nello strumento, un attimo prima della prima nota.
+        soffio(s, { t, dura: 0.9, da: 240, a: 1500, v: 0.1, q: 0.8, picco: 0.3, lato: [-0.6, 0.6], eco: 0.8 });
+        archi(s, { f: [73.42, 110, 146.83], t, su: 1.5, tieni: 1.2, giu: 2.4, v: 0.05, taglio: 600 });
+      } else if (b.che === 'ripresa') {
+        const primo = b.n ? b.n + 1 : 0, quanti = b.n && b.n < 8 ? 1 : 2, l = lato(b.n);
+        for (let i = 0; i < quanti; i++) {
+          const [f, accordo] = MONTAGGIO[primo + i], q = (primo + i) / 10, ti = t + i * BATTITO;
+          pedale(f, ti, BATTITO * 0.9, 0.045 + 0.085 * q, 0.2 + 0.3 * q);
+          accordo.forEach((x, j) => organo(s, { f: x, t: ti + j * 0.008, tieni: BATTITO * 0.86, v: 0.012 + 0.024 * q, forza: 0.1 + 0.45 * q, lato: (j - 1) * 0.4, eco: 0.45 }));
+        }
+        // Lo stacco: la meccanica del tasto e la lama di luce che passa.
+        soffio(s, { t, dura: 0.05, da: 900, a: 500, v: 0.12, picco: 0.05, q: 1.2, lato: [l, l], eco: 0.5 });
+        soffio(s, { t, dura: BATTITO * quanti * 0.85, da: 700, a: 5200, v: 0.022, q: 2.5, lato: [-0.5, 0.5], eco: 0.6 });
+        if (b.n === 8) archi(s, { f: [110, 164.81, 220, 329.63], t, su: BATTITO * 2, tieni: 0, giu: 1.4, v: 0.1, taglio: 1700 });
+      } else if (b.che === 'largo') {
+        // Lo spazio: tutto si allontana e resta l'orologio.
+        nota(s, { f: [73.42, 36.71], t, su: 0.02, giu: 3.2, v: 0.16, eco: 0.4 });
+        soffio(s, { t, dura: 3.4, da: 900, a: 260, v: 0.05, q: 0.5, picco: 0.12, lato: [0.6, -0.6], eco: 0.9 });
+      } else if (b.che === 'misurato') {
+        // La telemetria: due segnali brevi, poi la canna di quell'elemento si apre.
+        const l = lato(b.n), q = t + b.n * 0.04;
+        [1760, 2349.3].forEach((f, i) => nota(s, { f, t: q + i * 0.075, su: 0.004, tieni: 0.035, giu: 0.03, v: 0.022, lato: l, eco: 0.35 }));
+        campana(s, NOTE[b.n] * 2, q + 0.15, 0.045, 2.4, l, 0.9);
+      } else if (b.che === 'unione') {
+        const D = CHIUSO - 0.12;
+        pedale(LA, t, D, 0.14, 0.55);
+        archi(s, { f: [110, 164.81, 220, 293.66, 329.63], t, su: D * 0.92, tieni: 0, giu: 0.16, v: 0.24, taglio: 2600 });
+        [220, 293.66, 329.63].forEach((f, i) => organo(s, { f, t, tieni: BATTITO * 3 - 0.05, v: 0.035, forza: 0.6, su: BATTITO * 2.4, lato: (i - 1) * 0.5 }));
+        [220, 277.18, 329.63, 440].forEach((f, i) => organo(s, { f, t: t + BATTITO * 3, tieni: BATTITO - 0.14, v: 0.055, forza: 0.8, lato: (i - 1.5) * 0.4, giu: 0.1 }));
+        soffio(s, { t, dura: D, da: 200, a: 5200, v: 0.13, q: 0.8, picco: 0.96, lato: [-0.4, 0.4], eco: 0.5 });
+        // Il giro della stella tre volte, sempre più in fretta e più in alto: gli elementi che volano al loro posto.
+        for (let i = 0; i < 27; i++) {
+          const e = GIRO[i % 9], f = NOTE[e] * 2 ** Math.floor(i / 9 / 1.5), q = D * (1 - (1 - i / 27) ** 1.45), poi = D * (1 - (1 - (i + 1) / 27) ** 1.45);
+          organo(s, { f, t: t + q, tieni: (poi - q) * 0.75, giu: 0.09, v: 0.035 + i * 0.0022, forza: 0.35 + i * 0.022, lato: lato(e) });
+        }
+      } else {
+        // Tutto l'organo in Re, e la luce che resta.
+        nota(s, { f: [80, 36.71], t, giu: 2.8, v: 0.3, eco: 0.2 });
+        soffio(s, { t, dura: 0.5, da: 900, a: 80, v: 0.2, picco: 0.02, tipo: 'lowpass', eco: 0.5 });
+        pedale(RE, t, 1.9, 0.16, 0.9);
+        [146.83, 220, 293.66, 369.99, 440, 587.33].forEach((f, i) => organo(s, { f, t: t + i * 0.006, tieni: 1.75 - i * 0.05, v: 0.088 - i * 0.002, forza: 0.95, lato: (i % 2 ? 1 : -1) * 0.12 * i, giu: 0.5, eco: 0.95 }));
+        archi(s, { f: [146.83, 220, 293.66, 440], t, su: 0.5, tieni: 1.4, giu: 3, v: 0.14, taglio: 1900 });
+        // Il segno di STARNET: quattro note, le quattro punte della stella. L'ultima resta accesa, come la Polare.
+        [440, 587.33, 659.26, 880].forEach((f, i) => {
+          const q = t + BATTITO * (1 + i / 2);
+          feltro(s, f, q, 0.2, [0, 0.4, 0, -0.4][i], 0.8);
+          campana(s, f * 2, q, 0.035, 2.6, [0, 0.5, 0, -0.5][i], 0.9);
+          organo(s, { f, t: q, tieni: i < 3 ? BATTITO * 0.45 : 2.2, v: 0.055, forza: 0.1, giu: i < 3 ? 0.3 : 2.2, su: 0.05, eco: 0.95 });
+        });
+        [6, 7, 8].forEach((i, j) => orologio(s, t + BATTITO * i, 0.05 / (1 + j), i % 2 === 1, 0.2));
+        spegni(t, 0.6, 4);
+      }
+    },
   };
 }

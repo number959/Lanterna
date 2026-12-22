@@ -14,6 +14,15 @@ export const RAGGIO = 11;
 export const CENTRO: [number, number] = [627.2, 513.5];
 export const PUNTA = 215;
 
+/**
+ * Un battito della musica: gli stacchi cadono sui battiti, come al montaggio di un film. Ogni battito ha tre passi; in tre
+ * battiti il giro della stella è completo, un passo per elemento.
+ */
+export const BATTITO = 0.62;
+export const PASSO = BATTITO / 3;
+/** Il giro: dal centro, poi in senso orario fino alla punta in alto (indici di ELEMENTI). */
+export const GIRO = [0, 3, 6, 1, 5, 2, 7, 4, 8];
+
 /** Quando la facciata comincia ad aprirsi e in quanto tempo. */
 export const APRE = 0.9;
 export const APERTURA = 1.15;
@@ -35,15 +44,15 @@ interface Ripresa {
 
 /** Una ripresa per elemento, nello stesso ordine di ELEMENTI. */
 export const MONTAGGIO: Ripresa[] = [
-  { dura: 1.4, giro: [-34, -20], alza: [20, 13], lontano: [6.4, 3.9], guarda: [0.55, 0.62], fuoco: 1.35, apertura: 7 },
-  { dura: 0.75, giro: [-30, -19], alza: [17, 13], lontano: [2.75, 2.35], guarda: [0.2, 0.2], fuoco: 1.5, apertura: 9, x: [-0.35, 0.1] },
-  { dura: 0.6, giro: [-52, -44], alza: [5, 7], lontano: [4.4, 4.0], guarda: [1.05, 1.1], fuoco: 1.2, apertura: 9, x: [0.5, 0.1] },
-  { dura: 0.62, giro: [152, 140], alza: [17, 13], lontano: [3.9, 3.5], guarda: [0.75, 0.8], fuoco: 1.35, apertura: 12 },
-  { dura: 0.62, giro: [20, 34], alza: [-27, -22], lontano: [4.6, 4.1], guarda: [1.95, 2.0], fuoco: 1.25, apertura: 8 },
-  { dura: 0.66, giro: [30, 18], alza: [19, 15], lontano: [4.3, 3.9], guarda: [0.5, 0.52], fuoco: 1.35, apertura: 10 },
-  { dura: 0.62, giro: [24, 34], alza: [-14, -11], lontano: [6.6, 6.2], guarda: [3.6, 3.9], fuoco: 0.95, apertura: 5 },
-  { dura: 0.6, giro: [-46, -37], alza: [3, 6], lontano: [4.6, 4.2], guarda: [1.35, 1.4], fuoco: 1.2, apertura: 8, x: [0.5, 0.2] },
-  { dura: 1.15, giro: [-14, 4], alza: [-3, 2], lontano: [12.4, 10.6], guarda: [4.0, 4.0], fuoco: 1.35, apertura: 3 },
+  { dura: 2 * BATTITO, giro: [-34, -20], alza: [20, 13], lontano: [6.4, 3.9], guarda: [0.55, 0.62], fuoco: 1.35, apertura: 7 },
+  { dura: BATTITO, giro: [-30, -19], alza: [17, 13], lontano: [2.75, 2.35], guarda: [0.2, 0.2], fuoco: 1.5, apertura: 9, x: [-0.35, 0.1] },
+  { dura: BATTITO, giro: [-52, -44], alza: [5, 7], lontano: [4.4, 4.0], guarda: [1.05, 1.1], fuoco: 1.2, apertura: 9, x: [0.5, 0.1] },
+  { dura: BATTITO, giro: [152, 140], alza: [17, 13], lontano: [3.9, 3.5], guarda: [0.75, 0.8], fuoco: 1.35, apertura: 12 },
+  { dura: BATTITO, giro: [20, 34], alza: [-27, -22], lontano: [4.6, 4.1], guarda: [1.95, 2.0], fuoco: 1.25, apertura: 8 },
+  { dura: BATTITO, giro: [30, 18], alza: [19, 15], lontano: [4.3, 3.9], guarda: [0.5, 0.52], fuoco: 1.35, apertura: 10 },
+  { dura: BATTITO, giro: [24, 34], alza: [-14, -11], lontano: [6.6, 6.2], guarda: [3.6, 3.9], fuoco: 0.95, apertura: 5 },
+  { dura: BATTITO, giro: [-46, -37], alza: [3, 6], lontano: [4.6, 4.2], guarda: [1.35, 1.4], fuoco: 1.2, apertura: 8, x: [0.5, 0.2] },
+  { dura: 2 * BATTITO, giro: [-14, 4], alza: [-3, 2], lontano: [12.4, 10.6], guarda: [4.0, 4.0], fuoco: 1.35, apertura: 3 },
 ];
 
 /** Inizio di ogni ripresa: la prima si intravede già mentre la facciata si apre. */
@@ -52,17 +61,28 @@ export const INIZI = MONTAGGIO.map((_, i) => APRE + 0.25 + MONTAGGIO.slice(0, i)
 export const LARGO = INIZI[INIZI.length - 1] + MONTAGGIO[MONTAGGIO.length - 1].dura;
 
 /** Dopo l'unione, in secondi. */
-export const SALITA = 1.25;
-const DECOLLO = 0.95;
-const STRINGE: [number, number] = [1.78, 2.2];
-const RICHIUDE: [number, number] = [1.95, 2.32];
-export const CHIUSO = RICHIUDE[1];
+export const SALITA = 1.34;
+const DECOLLO = 1.02;
+const STRINGE: [number, number] = [1.9, 2.35];
+export const CHIUSO = 4 * BATTITO;
+const RICHIUDE: [number, number] = [2.08, CHIUSO];
 /** Il marchio resta fermo un attimo, poi va al suo posto nella finestra. */
 export const ESCE = CHIUSO + 0.28;
 export const FINE = ESCE + 0.62;
 
 /** Il primo momento in cui gli elementi si possono unire, se l'analisi è già finita. */
-export const PRIMA_UNIONE = LARGO + 0.45;
+export const PRIMA_UNIONE = LARGO + BATTITO;
+
+/** Il primo battito della musica da `t` in poi. */
+const aTempo = (t: number) => INIZI[0] + Math.ceil((t - INIZI[0]) / BATTITO - 1e-6) * BATTITO;
+
+/** I passi della musica dopo `da` e fino ad `a` compreso. Dall'unione in poi non ce ne sono più. */
+export function passi(c: Copione, da: number, a: number): number[] {
+  const v: number[] = [];
+  for (let k = Math.max(0, Math.floor((da - INIZI[0]) / PASSO)); quandoPasso(k) <= a && quandoPasso(k) < c.unione - 1e-6; k++) if (quandoPasso(k) > da) v.push(k);
+  return v;
+}
+export const quandoPasso = (k: number) => INIZI[0] + k * PASSO;
 
 const chiudi = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const tra = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -88,7 +108,7 @@ export const copioneVero = (): Copione => ({ unione: Infinity, misurati: ELEMENT
 export function prosegui(c: Copione, t: number, sondeFinite: string[], finita: boolean): Copione {
   if (c.unione < Infinity || !c.misurati) return c;
   const misurati = c.misurati.map((q, i) => (q < Infinity ? q : finita || ELEMENTI[i].sonde.every((s) => sondeFinite.indexOf(s) >= 0) ? t : q));
-  return { misurati, unione: finita ? Math.max(t + 0.35, PRIMA_UNIONE) : Infinity };
+  return { misurati, unione: finita ? Math.max(PRIMA_UNIONE, aTempo(t + 0.35)) : Infinity };
 }
 
 /** Elemento inquadrato durante il montaggio, -1 fuori. */
@@ -139,11 +159,13 @@ export function fotogramma(c: Copione, t: number, W: number, H: number): Fotogra
   const i = inScena(t);
   const elementi = new Float32Array(18 * 4);
   const largo = dolce((t - LARGO) / 0.7);
+  // Nel campo largo la luce fa il giro della stella a tempo di musica: un passo, un elemento.
+  const passo = Math.floor((t - LARGO) / PASSO + 1e-6), acceso = t >= LARGO && u < 0 ? GIRO[passo % 9] : -1, lampo = 1.1 * Math.exp(-6 * (t - LARGO - passo * PASSO));
   ELEMENTI.forEach((e, n) => {
     const k = (t - INIZI[n] - (n ? 0.02 : 0.3)) / (MONTAGGIO[n].dura * (n ? 0.8 : 0.62));
     const fatto = c.misurati ? 0.34 + 0.66 * dolce((t - c.misurati[n]) / 0.6) : 1;
     elementi[n * 4] = k <= 0 ? -1 : tra(-0.02, e.alto * 1.06 + 0.1, tra(chiudi(k), dolce(k), 0.6));
-    elementi[n * 4 + 1] = k <= 0 ? 0 : tra(1, fatto, largo);
+    elementi[n * 4 + 1] = k <= 0 ? 0 : tra(1, fatto, largo) * (n === acceso ? 1 + lampo : 1);
     elementi[n * 4 + 2] = 0.03 + e.alto * 0.022;
     elementi[n * 4 + 3] = 1 - chiudi((k - 0.92) / 0.15);
     if (n > 0) {

@@ -1,5 +1,4 @@
 // Polaris, un solo disegno: la stella STARNET ferma al centro, e attorno una costellazione per pagina.
-import { nota } from './lib.js';
 import { haLuce, Scena, tinta } from './luce.js';
 import { campione, SITUAZIONI } from './simula.mjs';
 import { CALDO, leggi, meno, racconta, scala } from './valori.mjs';
@@ -7,6 +6,8 @@ import { dBm, Vivo } from './vivo.js';
 import { CASA, Cielo } from './cielo.js';
 import { icona } from './figure.mjs';
 import { IDEE, RAGGIO, PAGINE } from './testi.mjs';
+import { apertura } from './apertura.js';
+import { installAudioUnlock, play, setSound, soundOn } from '../../../../core/src/ui/sound';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const fermo = matchMedia('(prefers-reduced-motion: reduce)'), largo = matchMedia('(min-width: 1000px)');
@@ -247,6 +248,7 @@ function scriviComandi() {
 lista.addEventListener('click', (e) => {
   const c = PAG[pag].comandi[e.target.closest('button')?.value];
   if (!c) return;
+  play(c[1] === RAGGIO ? 'raggio' : 'tap');
   if (c[1] !== RAGGIO) {
     metti(esito, c[1]);
     clearTimeout(zitto);
@@ -355,6 +357,7 @@ function sposta(m) {
   if (m === momento) return;
   momento = m;
   detta = null;
+  play('tacca');
   scrivi();
   ferma();
 }
@@ -374,7 +377,12 @@ $('.quando').addEventListener('click', () => sposta(ADESSO));
 const cv = $('.scena'), luce = haLuce(), F = luce && new Scena(cv), V = new Vivo();
 const cielo = luce ? new Cielo(F) : { aperta: -1, mondi: [], vai() {}, rifai() {} };
 document.documentElement.classList.toggle('senza-luce', !luce);
-cielo.onRiscritta = (i) => scriviRiga(i, true);
+cielo.onRiscritta = (i) => {
+  scriviRiga(i, true);
+  if (cielo.scan !== null && cielo.scan !== undefined) play('tocco', come(i));
+};
+/** La nota di una stella: più sta male, più è stonata. */
+const come = (i, id = pag) => ({ i, male: { attenzione: 0.6, problema: 1 }[stelle(id)[i].tono] ?? 0 });
 const vivo = { V, fermo: false };
 function disegna(dt) {
   if (!F) return;
@@ -408,6 +416,8 @@ function apri(i) {
   if (cielo.aperta === i || i < 0) i = -1;
   else if (pag === 'panoramica') return vai(stelle(pag)[i].va, i);
   else if (stelle(pag)[i].vuota) return;
+  if (i >= 0) play('stella', come(i));
+  else if (cielo.aperta >= 0) play('chiudi');
   cielo.aperta = i;
   $('.aiuto').hidden = true;
   if (i >= 0) scriviDentro(i);
@@ -422,7 +432,10 @@ function vai(id, punta) {
   chiudiMenu();
   if (id === pag) return apri(-1);
   const stesso = PAG[id].tempo && PAG[pag].tempo?.[1] === PAG[id].tempo[1] && punta !== undefined;
-  const indietro = id === 'panoramica' ? PAG.panoramica.insiemi.findIndex(([, ids]) => ids.includes(pag)) : -1;
+  const indietro = id === 'panoramica' ? PAG.panoramica.insiemi.findIndex(([, ids]) => ids.includes(pag)) : -1, dopo = PAGINE.findIndex((p) => p.id === id) > PAGINE.findIndex((p) => p.id === pag);
+  if (punta !== undefined) play('stella', come(punta));
+  else if (id === 'panoramica') play('casa');
+  else play('gira', { verso: dopo ? 1 : -1 });
   pag = id;
   if (!stesso) momento = ADESSO;
   detta = null;
@@ -450,7 +463,9 @@ $('.indietro').addEventListener('click', () => apri(-1));
 $('.al-piano').addEventListener('click', () => vai('piano'));
 /** Una cosa fatta: la stella guarisce, e lo sanno tutte le pagine. */
 function sistemata(chiave) {
+  play('guarita', { i: Math.max(0, stelle(pag).findIndex((l) => l.chiave === chiave)) });
   fatti.add(chiave);
+  if (!daFare().length) setTimeout(() => play('complete'), 1100);
   if (chiave === 'wifi') { quale = 0; riparti(61); segnaSituazione(); }
   versione++;
   scriviMenu();
@@ -504,6 +519,7 @@ function chiudiMenu(fuoco) {
 }
 barra.addEventListener('click', () => {
   const su = app.classList.toggle('col-menu');
+  play('tap');
   barra.setAttribute('aria-expanded', su);
   if (su) $('[aria-current]', menu)?.focus({ preventScroll: true });
 });
@@ -511,6 +527,7 @@ $('.chi').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   tecnico = b.value === 'tecnico';
+  play('scatto', { verso: tecnico ? 1 : -1 });
   for (const q of $('.chi').children) q.setAttribute('aria-pressed', q === b);
   app.classList.toggle('cliente', !tecnico);
   vivo.cliente = !tecnico;
@@ -518,7 +535,11 @@ $('.chi').addEventListener('click', (e) => {
   ferma();
 });
 const rossa = $('.rossa');
-rossa.addEventListener('click', () => rossa.setAttribute('aria-checked', document.documentElement.classList.toggle('di-notte')));
+const leva = (b, su) => (b.setAttribute('aria-checked', su), play('scatto', { verso: su ? 1 : -1 }));
+rossa.addEventListener('click', () => leva(rossa, document.documentElement.classList.toggle('di-notte')));
+const suoni = $('.suoni');
+suoni.setAttribute('aria-checked', soundOn());
+suoni.addEventListener('click', () => { setSound(!soundOn()); suoni.setAttribute('aria-checked', soundOn()); });
 const situazioni = $('.situazioni');
 situazioni.innerHTML = SITUAZIONI.map(([n], i) => `<button type="button" value="${i}">${n}</button>`).join('');
 const segnaSituazione = () => { for (const q of situazioni.children) q.setAttribute('aria-pressed', +q.value === quale); };
@@ -528,6 +549,7 @@ situazioni.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   quale = +b.value;
+  play('tap');
   fatti.delete('wifi');
   riparti(1);
   segnaSituazione();
@@ -535,18 +557,18 @@ situazioni.addEventListener('click', (e) => {
 });
 $('.sensore').addEventListener('click', (e) => {
   sensore = !sensore;
-  e.currentTarget.setAttribute('aria-checked', sensore);
+  leva(e.currentTarget, sensore);
   riparti(da);
   cambia();
 });
 // Il filo che canta: ogni risposta è una nota, più acuta se arriva prima.
 const voce = $('.ascolta');
 let battito = 0;
-voce.addEventListener('click', () => { ascolta = !ascolta; voce.setAttribute('aria-checked', ascolta); battito = 0; if (ascolta) nota(523, 0.4, 0.08); });
+voce.addEventListener('click', () => { ascolta = !ascolta; leva(voce, ascolta); battito = 0; });
 const suona = () => { if (pag !== 'monitor' && ascolta) voce.click(); };
 function canta() {
   const ms = [44, 34, 24, 3][battito % 4], buco = battito % 4 === 3 && battito % 44 > 36;
-  nota(buco ? 82 : 1180 / (1 + ms / 22), buco ? 0.9 : 0.55, buco ? 0.1 : 0.05, buco ? 'sawtooth' : 'triangle');
+  play('risposta', { ms: buco ? undefined : ms });
   battito++;
 }
 
@@ -601,4 +623,31 @@ scrivi(true);
 ferma();
 document.fonts?.ready.then(() => { scrivi(); ferma(); });
 requestAnimationFrame(giro);
-window.polaris = { passo: disegna, vai, apri, sposta, sistemata, cielo, F, stato: () => ({ pag, aperta: cielo.aperta, momento, fatti: [...fatti] }) };
+installAudioUnlock();
+
+// ---- L'apertura: finisce nella stella di questa pagina -------------------------------------------------------------------
+const film = $('.apertura'), dietro = [app, $('.idee')];
+let apre = null;
+if (luce && !fermo.matches) {
+  dietro.forEach((el) => (el.inert = true));
+  apre = apertura(film, {
+    dove: () => {
+      const r = cv.getBoundingClientRect(), a = F.dove(...cielo.centro), b = F.dove(cielo.centro[0], cielo.centro[1] + 0.96, cielo.centro[2]);
+      return { x: r.left + a[0], y: r.top + a[1], r: a[1] - b[1] };
+    },
+    arrivata: (intera) => {
+      dietro.forEach((el) => (el.inert = false));
+      if (intera) cielo.svela();
+    },
+  });
+}
+$('.rivedi').hidden = !apre;
+$('.rivedi').addEventListener('click', () => {
+  chiudiMenu();
+  scrollTo({ top: 0, behavior: 'auto' });
+  if (pag !== 'panoramica') vai('panoramica');
+  else apri(-1);
+  dietro.forEach((el) => (el.inert = true));
+  apre.rivedi();
+});
+window.polaris = { apre, salta: () => apre?.salta(), passo: disegna, vai, apri, sposta, sistemata, cielo, F, stato: () => ({ pag, aperta: cielo.aperta, momento, fatti: [...fatti] }) };

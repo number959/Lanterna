@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 const qui = new URL('.', import.meta.url).pathname, dove = `${process.argv[2]}/`, core = new URL('../../../../core/', import.meta.url).pathname;
-const js = execFileSync(core + 'node_modules/.bin/esbuild', [qui + 'pagina.js', '--bundle', '--minify', '--format=iife', '--target=es2020', '--charset=utf8'], { maxBuffer: 1e8 }).toString();
+const js = execFileSync(core + 'node_modules/.bin/esbuild', [qui + 'pagina.js', '--bundle', '--minify', `--alias:react=${qui}senza-react.js`, '--format=iife', '--target=es2020', '--charset=utf8'], { maxBuffer: 1e8 }).toString();
 const riga = (i) => `<section class="riga" data-i="${i}">
 <button type="button" class="capo" aria-expanded="false"><i class="segno"></i><span class="nome"></span><span class="detto"><b></b><small></small></span></button>
 <button type="button" class="tasto fatto" hidden>Fatto</button>
@@ -10,7 +10,7 @@ const riga = (i) => `<section class="riga" data-i="${i}">
 </section>`;
 const html = `<title>Polaris, un solo disegno</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="claude:search" content="Anteprima dell’interfaccia di STARNET Polaris con un disegno unico: la stella STARNET resta ferma come la stella polare e ogni pagina è una costellazione di quattro stelle che le gira attorno. Dove c’è un guasto la stella si gonfia e i fili si strappano. Si tocca una stella per volarci dentro e vedere i valori in diretta, con dati finti. Dentro ci sono le 32 idee e il Wi-Fi in diretta.">
+<meta name="claude:search" content="Anteprima dell’interfaccia di STARNET Polaris con un disegno unico: la stella STARNET resta ferma come la stella polare e ogni pagina è una costellazione di quattro stelle che le gira attorno. Dove c’è un guasto la stella si gonfia e i fili si strappano. Si tocca una stella per volarci dentro e vedere i valori in diretta, con dati finti. Dentro ci sono le 32 idee e il Wi-Fi in diretta. Si apre con un film dal logo alla stella, con musica d’organo e orologio, e ogni gesto ha il suo suono.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Saira:wght@250..800&display=swap">
@@ -20,7 +20,11 @@ ${readFileSync(qui + 'stile.css', 'utf8')}</style>
 <div class="app" data-inizio="panoramica">
 <nav class="menu" id="menu" aria-label="Pagine di Polaris">
 <div class="voci"></div>
+<div class="leve">
+<button type="button" class="leva suoni" role="switch" aria-checked="true"><i aria-hidden="true"></i>Suoni</button>
 <button type="button" class="leva rossa" role="switch" aria-checked="false"><i aria-hidden="true"></i>Luce rossa</button>
+<button type="button" class="tasto rivedi" hidden>Rivedi l’apertura</button>
+</div>
 </nav>
 <div class="palco">
 <canvas class="scena" role="img" aria-label="Una costellazione con quattro stelle, una per risposta. Le stesse cose sono scritte accanto."></canvas>
@@ -57,6 +61,12 @@ ${[0, 1, 2, 3].map(riga).join('\n')}
 </section>
 </main>
 <button type="button" class="barra" aria-expanded="false" aria-controls="menu"><span class="linee" aria-hidden="true"></span><span class="dove"><span class="voce">Apri il menu. Pagina: </span><b></b><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 11.5 9 6.5l5 5"/></svg></span></button>
+</div>
+<div class="apertura" hidden>
+<canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas>
+<p class="detto" role="status"></p>
+<button type="button" class="via">Apri</button>
+<button type="button" class="fuori">Salta</button>
 </div>
 <section class="idee">
 <h2>Dove sono finite le 32 idee</h2>

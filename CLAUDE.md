@@ -212,10 +212,11 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   (compito 15) e un account MEGA vero, dove accede solo Giovanni. Provato e non provato: `docs/VERIFICHE.md` §19. I punti cambiati nel progetto approvato sono segnati «[revisione, 22/12]»
   e Giovanni non li ha ancora letti.
 - **Apertura cinematografica** (chiesta da Giovanni il 21/12/2026): `core/src/ui/apertura/`, `docs/VERIFICHE.md` §20. Provata
-  il 22/12/2026 sul PC di Giovanni, nella finestra vera, con la musica («Costellazione», una di tre: deve ancora sceglierla e ascoltarla).
-- **Interfaccia nuova:** Giovanni vuole un solo disegno per tutta Polaris. Quello proposto il 22/12/2026 (la stella STARNET ferma e una
-  costellazione per pagina) è in `docs/superpowers/specs/2026-12-22-disegno-unico/`: anteprima da toccare, non codice di Polaris. Non si
-  costruisce finché non lo approva.
+  il 22/12/2026 sul PC di Giovanni, nella finestra vera, con la prima musica. Quella di oggi è «Stella polare»
+  (organo e orologio: Giovanni ha chiesto suoni ispirati a Interstellar e Starfield, scritti da capo), non ancora sentita nella finestra vera.
+- **Interfaccia nuova:** un solo disegno per tutta Polaris, la stella STARNET ferma e una costellazione per pagina. Approvato da Giovanni il
+  22/12/2026 («Ok, per i suoni ispirati a Interstellar/ starfield»). Anteprima da toccare e sorgenti in
+  `docs/superpowers/specs/2026-12-22-disegno-unico/`; dentro Polaris non c'è ancora.
 - **Difetto trovato il 22/12/2026, non corretto:** nella finestra `localStorage` riparte vuoto a ogni avvio (la porta cambia): si perdono
   tema, spunte del piano, mappa del Wi-Fi. Da decidere con Giovanni (`docs/VERIFICHE.md` §20).
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la

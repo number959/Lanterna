@@ -8,6 +8,8 @@ const { chromium } = require('playwright');
   p.on('console', (m) => m.type() === 'error' && errori.push(m.text()));
   await p.goto('file://' + process.env.CARTELLA + '/anteprima.html');
   await p.waitForTimeout(600);
+  await p.evaluate(() => polaris.salta());
+  await p.waitForTimeout(400);
   let n = 0;
   for (const c of casi) {
     const [, pag, stella, momento, sit, cliente, scorri] = c.match(/^([a-z]+)(?::(\d))?(?:@(\d+))?(?:\+(\d))?(!)?(?:~(\d+))?$/);

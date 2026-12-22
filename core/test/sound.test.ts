@@ -1,96 +1,49 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CUES, schedule } from '../src/ui/sound';
-import type { Cue } from '../src/ui/sound';
+import { sala } from '../src/ui/strumenti';
+import { notaRisposta, SEGNO, SUONI, type Come, type Cue } from '../src/ui/suoni';
+import { finto } from './audiofinto';
 
-// Contesto audio finto: registra oscillatori, frequenze e inviluppi.
-class FakeParam {
-  events: [string, number, number][] = [];
-  value = 0;
-  setValueAtTime(v: number, t: number) {
-    this.events.push(['set', v, t]);
-  }
-  exponentialRampToValueAtTime(v: number, t: number) {
-    this.events.push(['exp', v, t]);
-  }
-}
-class FakeNode {
-  gain = new FakeParam();
-  frequency = new FakeParam();
-  type = '';
-  started?: number;
-  stopped?: number;
-  connected: unknown[] = [];
-  connect(n: unknown) {
-    this.connected.push(n);
-    return n;
-  }
-  start(t: number) {
-    this.started = t;
-  }
-  stop(t: number) {
-    this.stopped = t;
-  }
-}
-class FakeCtx {
-  state: 'suspended' | 'running' = 'suspended';
-  currentTime = 10;
-  destination = new FakeNode();
-  oscillators: FakeNode[] = [];
-  gains: FakeNode[] = [];
-  createOscillator() {
-    const o = new FakeNode();
-    this.oscillators.push(o);
-    return o;
-  }
-  createGain() {
-    const g = new FakeNode();
-    this.gains.push(g);
-    return g;
-  }
-  resume() {
-    this.state = 'running';
-    return Promise.resolve();
-  }
+const TUTTI = Object.keys(SUONI) as Cue[];
+/** Suona un segnale e dice che sorgenti ha acceso, con i tempi contati da adesso. */
+function prova(cue: Cue, o: Come = {}) {
+  const { ctx, sorgenti } = finto();
+  SUONI[cue](sala(ctx, ctx.destination), o);
+  return sorgenti.map((s) => ({ da: s.da! - ctx.currentTime, a: s.a! - ctx.currentTime }));
 }
 
-describe('suoni dell\'interfaccia', () => {
-  it('segnali brevi, udibili e senza volumi eccessivi', () => {
-    for (const [cue, notes] of Object.entries(CUES)) {
-      expect(notes.length, cue).toBeGreaterThan(0);
-      const end = Math.max(...notes.map((n) => n.t + n.d));
-      expect(end, `${cue} dura troppo`).toBeLessThanOrEqual(0.8);
-      for (const n of notes) {
-        expect(n.f, cue).toBeGreaterThanOrEqual(100);
-        expect(n.f, cue).toBeLessThanOrEqual(3000);
-        expect(n.d, cue).toBeGreaterThan(0);
-        expect(n.t, cue).toBeGreaterThanOrEqual(0);
-        expect(n.g ?? 1, cue).toBeLessThanOrEqual(1);
+describe('suoni dell’interfaccia', () => {
+  it('ogni suono parte subito, mai nel passato, e si spegne da solo', () => {
+    for (const cue of TUTTI) for (const o of [{}, { i: 3, male: 1, verso: -1, ms: 24 }]) {
+      const v = prova(cue, o);
+      expect(v.length, cue).toBeGreaterThan(0);
+      expect(Math.min(...v.map((s) => s.da)), cue).toBeLessThan(0.06);
+      for (const s of v) {
+        expect(s.da, cue).toBeGreaterThanOrEqual(0);
+        expect(s.a, cue).toBeGreaterThan(s.da);
+        expect(s.a, `${cue} dura troppo`).toBeLessThan(4.5);
       }
     }
   });
 
-  it('programma ogni nota con attacco e coda morbidi', () => {
-    const ctx = new FakeCtx();
-    const out = new FakeNode();
-    schedule(ctx as unknown as BaseAudioContext, out as unknown as AudioNode, 'complete', 2);
-    expect(ctx.oscillators).toHaveLength(CUES.complete.length);
-    CUES.complete.forEach((n, i) => {
-      const o = ctx.oscillators[i];
-      const g = ctx.gains[i];
-      expect(o.frequency.events[0]).toEqual(['set', n.f, 2 + n.t]);
-      expect(o.started).toBeCloseTo(2 + n.t);
-      expect(o.stopped!).toBeGreaterThan(2 + n.t + n.d);
-      // Parte quasi da zero, sale al picco e torna quasi a zero: niente clic.
-      expect(g.gain.events[0][1]).toBeLessThan(0.001);
-      expect(g.gain.events.at(-1)![1]).toBeLessThan(0.001);
-      expect(g.connected).toContain(out);
-    });
+  it('un tocco, una tacca e un interruttore sono brevi: si ripetono spesso', () => {
+    for (const cue of ['tap', 'tacca', 'scatto'] as Cue[]) expect(Math.max(...prova(cue).map((s) => s.a)), cue).toBeLessThan(0.25);
+  });
+
+  it('una stella malata non suona come una sana', () => {
+    for (const cue of ['stella', 'tocco'] as Cue[]) for (let i = 0; i < 4; i++) expect(prova(cue, { i, male: 1 }).length).not.toBe(prova(cue, { i, male: 0 }).length);
+    expect(SEGNO).toHaveLength(4);
+  });
+
+  it('più pronta la risposta, più acuta la nota', () => {
+    const v = [1, 5, 12, 24, 44, 90, 200].map(notaRisposta);
+    expect(v).toEqual([...v].sort((a, b) => b - a));
+    expect(new Set(v).size).toBeGreaterThan(5);
   });
 });
 
 describe('interruttore e riproduzione', () => {
   let store: Record<string, string>;
-  let created: FakeCtx[];
+  let created: ReturnType<typeof finto>[];
 
   beforeEach(() => {
     vi.resetModules();
@@ -102,15 +55,13 @@ describe('interruttore e riproduzione', () => {
         store[k] = v;
       },
     });
-    vi.stubGlobal(
-      'AudioContext',
-      class extends FakeCtx {
-        constructor() {
-          super();
-          created.push(this);
-        }
-      },
-    );
+    vi.stubGlobal('AudioContext', function () {
+      const f = finto();
+      f.ctx.state = 'suspended';
+      f.ctx.resume = () => ((f.ctx.state = 'running'), Promise.resolve());
+      created.push(f);
+      return f.ctx;
+    });
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -154,23 +105,30 @@ describe('interruttore e riproduzione', () => {
   });
 
   it('muti fino al primo gesto, poi suonano; lo stesso segnale non si accavalla', async () => {
-    const s = await import('../src/ui/sound');
+    const s = await import('../src/ui/sound'), accesi = () => created[0].sorgenti.length, quanti = prova('success').length;
     s.play('success');
     expect(created).toHaveLength(1);
-    const ctx = created[0];
-    expect(ctx.oscillators).toHaveLength(0); // contesto ancora sospeso: nessun recupero più tardi
+    expect(accesi()).toBe(0); // contesto ancora sospeso: nessun recupero più tardi
 
     await s.unlockAudio();
-    expect(ctx.state).toBe('running');
+    expect(created[0].ctx.state).toBe('running');
     s.play('success');
-    expect(ctx.oscillators).toHaveLength(CUES.success.length);
+    expect(accesi()).toBe(quanti);
     s.play('success'); // stesso istante: ignorato
-    expect(ctx.oscillators).toHaveLength(CUES.success.length);
+    expect(accesi()).toBe(quanti);
     s.play('error'); // un altro segnale suona
-    expect(ctx.oscillators).toHaveLength(CUES.success.length + CUES.error.length);
-    ctx.currentTime += 0.5;
+    expect(accesi()).toBe(quanti + prova('error').length);
+    created[0].ctx.currentTime += 0.5;
     s.play('success');
-    expect(ctx.oscillators).toHaveLength(2 * CUES.success.length + CUES.error.length);
+    expect(accesi()).toBe(2 * quanti + prova('error').length);
+  });
+
+  it('le quattro stelle toccate dal raggio suonano tutte, anche se quasi insieme', async () => {
+    const s = await import('../src/ui/sound');
+    s.play('tap');
+    await s.unlockAudio();
+    for (let i = 0; i < 4; i++) s.play('tocco', { i });
+    expect(created[0].sorgenti).toHaveLength(4 * prova('tocco', { i: 0 }).length);
   });
 
   it('riacceso, conferma con un tocco', async () => {
@@ -180,14 +138,26 @@ describe('interruttore e riproduzione', () => {
     expect(store['polaris.sound']).toBe('on');
     await Promise.resolve();
     await Promise.resolve();
-    const ctx = created[0];
-    expect(ctx.oscillators.map((o) => o.frequency.events[0][1])).toEqual(CUES.tap.map((n) => n.f));
+    expect(created[0].sorgenti).toHaveLength(prova('tap').length);
+  });
+
+  it('se l’audio si rompe, l’app va avanti muta', async () => {
+    const s = await import('../src/ui/sound'), errore = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    s.play('tap');
+    await s.unlockAudio();
+    created[0].ctx.createConvolver = () => {
+      throw new Error('rotto');
+    };
+    expect(() => s.play('tap')).not.toThrow();
+    expect(() => s.play('success')).not.toThrow();
+    expect(errore).toHaveBeenCalledTimes(1);
+    errore.mockRestore();
   });
 
   it('senza Web Audio non succede nulla', async () => {
     vi.stubGlobal('AudioContext', undefined);
     const s = await import('../src/ui/sound');
-    expect(() => s.play('alert' as Cue)).not.toThrow();
+    expect(() => s.play('alert')).not.toThrow();
     await expect(s.unlockAudio()).resolves.toBeUndefined();
   });
 });

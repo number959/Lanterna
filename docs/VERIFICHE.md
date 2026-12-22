@@ -2053,9 +2053,13 @@ alla volta gli elementi della rete e li unisce nella stella (22/12/2026).
   Natural Earth (pubblico dominio), ridotte a una griglia di 2 gradi.
 - `rete.ts`: la ripresa in WebGL. `facciata.ts`: le due metà col marchio, nelle versioni della guida per il tema chiaro e scuro.
 - `apertura.tsx`: quando parte, quando finisce, didascalie con la misura in corso, «Salta», altoparlante.
-- `colonna.ts` e `musica.ts`: la musica, chiesta da Giovanni lo stesso giorno. Sintetizzata al momento, nessun file audio: una nota per
-  elemento a ogni stacco, la stessa un'ottava sopra quando finiscono le sue misure, tutte insieme all'unione, quattro note per le quattro
-  punte della stella. È una delle tre tracce proposte a Giovanni; le altre due non sono nel programma.
+- `colonna.ts` e `musica.ts`: la musica. Dal 22/12/2026 sera è «Stella polare», al posto di «Costellazione»: Giovanni ha chiesto suoni
+  ispirati a Interstellar e Starfield. Dallo stile vengono l'organo in cattedrale, l'orologio, gli archi e il vento; melodia e armonia sono
+  scritte da capo e non riprendono nessun loro tema. Sintetizzata al momento, nessun file audio (gli strumenti sono in `strumenti.ts`).
+  Gli stacchi del film cadono sui battiti (0,62 secondi). Nell'attesa nove note girano attorno alla stella, una per elemento, e l'elemento
+  che suona si illumina; quando le sue misure finiscono la sua canna apre i registri. Le quattro punte sono le quattro note di STARNET.
+- `suoni.ts`: i suoni dell'interfaccia, rifatti con gli stessi strumenti e nella stessa tonalità. Quelli della stella (volo, ritorno, cielo
+  che gira, raggio, guarigione) aspettano il disegno nuovo; per ora si sentono nella sua anteprima.
 
 **Regole.**
 - Copre solo l'analisi dell'avvio, una volta per finestra: non quando la pagina si ricarica né quando Polaris si riapre come
@@ -2064,7 +2068,8 @@ alla volta gli elementi della rete e li unisce nella stella (22/12/2026).
 - Con «riduci movimento», grafica leggera o senza WebGL accelerato dalla scheda grafica si va dritti all'interfaccia: il disegno fatto dal
   processore falserebbe la misura del carico. Se i fotogrammi rallentano, prima diminuiscono puntini e risoluzione, poi l'apertura si chiude.
 - La scelta della struttura dell'inventario si apre sul campo largo e tiene ferma la ripresa finché non si è scelto.
-- La musica segue il film, non un orologio suo: se il film rallenta, aspetta o si ferma, aspetta anche lei. Con la scelta della struttura
+- La musica segue il film, non un orologio suo: se il film rallenta, aspetta o si ferma, aspetta anche lei. L'unione aspetta il battito dopo la
+  fine dell'analisi (al massimo 0,62 secondi). Con la scelta della struttura
   aperta si abbassa, a finestra nascosta tace, con «Salta» sfuma. Rispetta l'interruttore dei suoni, che resta com'è all'avvio dopo.
 - Nella finestra parte senza clic. I dati di WebView2 stanno in `STARNET Polaris\Finestra`: due finestre sulla stessa cartella devono avere
   gli stessi argomenti, e con la vecchia cartella Polaris non si aprirebbe se è già aperta una versione fino alla 0.13.1.
@@ -2078,7 +2083,13 @@ alla volta gli elementi della rete e li unisce nella stella (22/12/2026).
   analisi non riuscita, niente WebGL, movimento ridotto, pagina ricaricata, scelta della struttura.
 - Musica: `core/test/colonna.test.ts` (ordine delle battute, niente perso a scatti, nessun suono nel passato, niente acceso alla fine,
   spegnimento e riaccensione a metà film) e, nello stesso Chromium, il livello misurato all'uscita ogni 25 millesimi. Con 12 secondi di
-  analisi: montaggio attorno a −25 dBFS (picco −12), attesa −30, unione e chiusura −20 (picco −10), coda che sparisce in 6 secondi.
+  analisi: montaggio attorno a −25 dBFS (picco −12), attesa −30, unione e chiusura −20 (picco −10), coda che sparisce in 6 secondi. Questi numeri
+  sono di «Costellazione».
+- «Stella polare» (22/12/2026), suonata fuori linea in Chromium con 16 secondi di analisi: inizio −21 dBFS, montaggio −16, campo largo −21,
+  attesa −17, unione −14, chiusura −12, picco −2,6; nell'app 7 dB meno. L'orologio sta da 6 a 12 dB sopra il resto nella sua banda. In fondo resta
+  una nota sola, il La della punta in alto. Costa circa un settimo di un core. Prove nuove: gli stacchi e l'unione cadono sui battiti, un passo per
+  elemento senza perderne né ripeterne anche a scatti, ritmo regolare entro 6 millesimi con i fotogrammi che ballano, ripresa a tempo dopo
+  una pausa. Non ancora sentita nella finestra vera.
   Provati «Salta», analisi non riuscita, suoni spenti e riaccesi a metà, Invio sull'altoparlante, browser che aspetta un clic. Diciassette
   errori messi apposta nel codice: le prove li prendono tutti.
 - Sul PC di Giovanni (22/12/2026), nella finestra vera con la scheda grafica Intel, a 1304×841 e con l'analisi vera: circa 60 fotogrammi al

@@ -1,9 +1,9 @@
 const { chromium } = require('playwright');
-// CARTELLA=<dove ha scritto monta.mjs> node prova.js <misure|tasti|comandi|piano|idee|ridotto|senza>
+// CARTELLA=<dove ha scritto monta.mjs> node prova.js <misure|tasti|tocchi|film|comandi|piano|idee|ridotto|costo|senza>
 (async () => {
   const parte = process.argv[2], ID = ['panoramica', 'computer', 'wifi', 'rete', 'internet', 'router', 'infra', 'piano', 'monitor', 'guida', 'inventario', 'trasferimento'];
   const b = await chromium.launch({ args: parte === 'senza' ? ['--disable-gpu', '--disable-3d-apis'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const apri = async (w, h, o = {}) => { const p = await (await b.newContext({ viewport: { width: w, height: h }, ...o })).newPage(); p.on('pageerror', (e) => console.log('ERRORE', String(e.stack || e).slice(0, 300))); p.on('console', (m) => m.type() === 'error' && console.log('CONSOLE', m.text())); await p.goto('file://' + process.env.CARTELLA + '/anteprima.html'); await p.waitForTimeout(900); return p; };
+  const apri = async (w, h, { film, ...o } = {}) => { const p = await (await b.newContext({ viewport: { width: w, height: h }, ...o })).newPage(); p.on('pageerror', (e) => console.log('ERRORE', String(e.stack || e).slice(0, 300))); p.on('console', (m) => m.type() === 'error' && console.log('CONSOLE', m.text())); await p.goto('file://' + process.env.CARTELLA + '/anteprima.html'); await p.waitForTimeout(500); if (!film) await p.evaluate(() => polaris.salta()); await p.waitForTimeout(500); return p; };
   let guai = 0;
   const vero = (cosa, si, extra = '') => { if (!si) { guai++; console.log('NO ', cosa, extra); } };
   if (parte === 'misure') for (const [w, h] of process.argv[3] ? [process.argv[3].split('x').map(Number)] : [[360, 640], [390, 844], [768, 1024], [1000, 640], [1240, 720], [1320, 880], [1920, 1000]]) {
@@ -26,6 +26,8 @@ const { chromium } = require('playwright');
           const c = R(document.querySelector('.comandi')), b = document.querySelector('.righe'), u = R(b);
           if (u.bottom > c.top + 1) out.push(`${dove}: righe sui comandi di ${Math.round(u.bottom - c.top)}`);
           if (c.bottom > innerHeight) out.push(`${dove}: comandi fuori`);
+          const t = R(document.querySelector('.tempo'));
+          for (const b of document.querySelectorAll('.comandi button, .comandi .esito')) { const q = R(b); if (t.width && q.width && q.right > t.left && q.left < t.right && q.bottom > t.top && q.top < t.bottom) out.push(`${dove}: «${b.textContent}» sul tempo di ${Math.round(q.right - t.left)}`); }
           if (dove === 'chiusa' && b.scrollHeight > b.clientHeight + 1) out.push(`${dove}: righe da scorrere di ${b.scrollHeight - b.clientHeight}`);
           if (dove !== 'chiusa' && b.clientHeight < 200) out.push(`${dove}: solo ${b.clientHeight} px di testo`);
         };
@@ -68,6 +70,31 @@ const { chromium } = require('playwright');
     const r = await p.evaluate(() => { const b = document.querySelector('.scena').getBoundingClientRect(), t = innerWidth >= 1000 ? polaris.cielo.testo + 60 : 20; return [b.left + t, b.top + b.height * 0.62]; });
     await p.mouse.click(...r); await p.waitForTimeout(1500); s = await stato(); vero(`${w} fuori si chiude`, s.aperta === -1, JSON.stringify(s));
     s = await tocca('polo'); vero(`${w} la stella polare riporta a casa`, s.pag === 'panoramica', JSON.stringify(s));
+    await p.close();
+  }
+  if (parte === 'film') for (const [w, h] of [[390, 760], [1320, 880]]) {
+    const p = await apri(w, h, { film: true }), q = () => p.evaluate(() => ({ ...polaris.apre.stato(), nascosta: document.querySelector('.apertura').hidden, inerte: document.querySelector('.app').inert, velo: polaris.cielo.velo }));
+    vero(`${w} all'inizio aspetta`, !(await q()).va && (await q()).inerte);
+    await p.click('.via');
+    await p.waitForTimeout(700);
+    vero(`${w} un tocco e parte`, (await q()).t > 0);
+    // Il film va avanti a colpi, senza aspettare la scheda grafica.
+    await p.evaluate(() => { while (polaris.apre.stato().va) polaris.apre.passo(0.1); });
+    await p.waitForFunction(() => document.querySelector('.apertura').hidden, null, { timeout: 60000, polling: 100 }).catch(() => {});
+    let s = await q();
+    vero(`${w} arriva in fondo`, s.nascosta && !s.inerte && s.scesa, JSON.stringify(s));
+    if (w < 1000) await p.click('.barra');
+    await p.click('.rivedi');
+    await p.waitForTimeout(700);
+    s = await q();
+    vero(`${w} si rivede`, !s.nascosta && s.inerte && s.t > 0, JSON.stringify(s));
+    await p.click('.fuori');
+    await p.waitForTimeout(500);
+    s = await q();
+    vero(`${w} si salta`, s.nascosta && !s.inerte && !s.va, JSON.stringify(s));
+    if (w < 1000) await p.click('.barra');
+    await p.click('.suoni');
+    vero(`${w} i suoni si spengono`, (await p.getAttribute('.suoni', 'aria-checked')) === 'false');
     await p.close();
   }
   if (parte === 'comandi') {

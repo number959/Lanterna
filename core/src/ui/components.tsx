@@ -18,7 +18,7 @@ import type { Finding, Severity } from '../engine';
 import { guidesForMetric } from '../guides';
 import { ease, rise, spring, stagger } from './motion';
 import { play } from './sound';
-import type { Cue } from './sound';
+import type { Cue } from './suoni';
 
 /** Apre una guida da qualunque punto dell'interfaccia (lo fornisce la shell). */
 export const GuideLinkContext = createContext<((id: string) => void) | null>(null);

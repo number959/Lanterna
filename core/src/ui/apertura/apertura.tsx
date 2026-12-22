@@ -4,7 +4,6 @@ import type { ProgressStep } from '../api';
 import { readFxPref, sospendiMisura } from '../fx';
 import { useSound } from '../sound';
 import './apertura.css';
-import { battute } from './colonna';
 import { disegnaDavanti, type Posto } from './facciata';
 import { ELEMENTI } from './modelli';
 import { musica, type Musica } from './musica';
@@ -138,7 +137,7 @@ export function Apertura({ stato, passi, onFase }: { stato: StatoApertura; passi
       prima = ora;
       t += Math.min(dt, 100) / 1000; // dopo una pausa (finestra ridotta a icona) il film riprende da dov'era
       copione = prosegui(copione, t, vivo.current.passi.filter(finito).map((p) => p.id), vivo.current.stato === 'pronta');
-      suona.batti(battute(copione, da, t));
+      suona.avanza(copione, da, t);
 
       const W = window.innerWidth, H = window.innerHeight, d = Math.min(2, window.devicePixelRatio || 1), u = t - copione.unione;
       tempi.push(dt);
