@@ -1,0 +1,190 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CASA, Cielo, type StellaScena } from '../src/ui/cielo/cielo';
+import { disegna, type Disegno, type Stato } from '../src/ui/cielo/disegni';
+import { FIGURE, icona, type PaginaId } from '../src/ui/cielo/figure';
+import { dadi } from '../src/ui/cielo/lib';
+import { haLuce, Nuvola, Scena } from '../src/ui/cielo/luce';
+
+// Il cielo si prova senza schermo: figure, disegni e gesti sono conti. Come si vede si guarda nel browser (core/prove/cielo.cjs).
+
+const PAGINE = Object.keys(FIGURE) as PaginaId[];
+
+describe('figure', () => {
+  it('ogni pagina ha quattro stelle grandi, fili tra stelle che esistono e sta dentro lo schermo', () => {
+    expect(PAGINE).toHaveLength(12);
+    for (const id of PAGINE) {
+      const { n, f, v, s } = FIGURE[id];
+      expect(n.length, id).toBeGreaterThanOrEqual(4);
+      expect(s, id).toHaveLength(4);
+      for (const q of [...f, ...v]) for (const i of q) expect(n[i], `${id}: ${q.join()}`).toBeDefined();
+      for (const [x, y] of n) expect(Math.abs(x) <= 1.3 && Math.abs(y) <= 1, `${id}: ${x} ${y}`).toBe(true);
+    }
+  });
+
+  it('nel menu una stella malata è più grossa e i suoi fili sono strappati: si riconosce senza colori', () => {
+    const sana = icona('pc'), malata = icona('pc', [undefined, 'problema']);
+    expect(sana.match(/<circle/g)).toHaveLength(4);
+    expect(sana).not.toContain('r="3.4"');
+    expect(malata.match(/r="3.4"/g)).toHaveLength(1);
+    expect(malata).toContain('data-tono="problema"');
+    expect(malata).not.toBe(sana);
+  });
+});
+
+/** Un disegno per tipo, con dati normali, senza dati e al limite. */
+const DISEGNI: Disegno[] = [
+  { tipo: 'scie', programmi: 9, lente: 2, secondi: 102 }, { tipo: 'scie', programmi: 0, lente: 0 }, { tipo: 'scie', programmi: 400, lente: 90, secondi: 9000 },
+  { tipo: 'cristallo', usata: 0.86 }, { tipo: 'cristallo', usata: 0 }, { tipo: 'cristallo', usata: 1 },
+  { tipo: 'disco', libero: 0.04 }, { tipo: 'disco', libero: 0 }, { tipo: 'disco', libero: 1 },
+  { tipo: 'giorni', giorni: 30, adesso: 29.6, fatti: [{ x: 3.7, nome: '16 set' }, { x: 29.1 }] }, { tipo: 'giorni', giorni: 7, adesso: 6.1, fatti: [] },
+  { tipo: 'giorni', giorni: 30, adesso: 29.6, fatti: Array.from({ length: 200 }, (_, i) => ({ x: i / 7 })) },
+  { tipo: 'segnale', dbm: -71, stanze: [{ nome: 'Bagno', dbm: -79 }, { nome: 'Studio', dbm: -52 }] }, { tipo: 'segnale', stanze: [] },
+  { tipo: 'segnale', dbm: -120, stanze: Array.from({ length: 60 }, (_, i) => ({ nome: `Stanza ${i}`, dbm: -20 - i })) },
+  { tipo: 'canale', banda: '2.4', mia: { nome: 'Casa', da: 2412, a: 2452, dbm: -71 }, occupato: 62, altre: [{ nome: 'TIM', da: 2427, a: 2447, dbm: -62, sopra: true }] },
+  { tipo: 'canale', banda: '5', altre: [{ nome: '', da: 5815, a: 5835, dbm: -90, sopra: true }, { nome: 'strana', da: 9000, a: 9080, dbm: -40 }] },
+  { tipo: 'canale', banda: '6', mia: { nome: 'Casa', da: 5945, a: 7125, dbm: -40 }, occupato: 100, altre: Array.from({ length: 80 }, (_, i) => ({ nome: `Rete ${i}`, da: 5945 + 10 * i, a: 6265 + 10 * i, dbm: -30 - i, sopra: i % 2 === 0 })) },
+  { tipo: 'corsie', giu: 94, su: 28 }, { tipo: 'corsie', giu: 0, su: 0 }, { tipo: 'corsie', giu: 40000, su: 40000 },
+  { tipo: 'scudo', buchi: 0 }, { tipo: 'scudo', buchi: 1 },
+  { tipo: 'corde', corde: [{ nome: 'router', ms: 3 }, { nome: 'NAS', ms: null }] }, { tipo: 'corde', corde: [] }, { tipo: 'corde', corde: Array.from({ length: 90 }, () => ({ nome: '', ms: 5000 })) },
+  { tipo: 'coppie', piene: 4 }, { tipo: 'coppie', piene: 2 }, { tipo: 'coppie', piene: 0 },
+  { tipo: 'interruttore' }, { tipo: 'interruttore', nome: 'SW-PIANO1', porta: 'Gi1/0/12', vlan: 30 },
+  { tipo: 'orbite', centro: 'router', altri: [{ nome: 'NAS', spento: false }, { spento: true }] }, { tipo: 'orbite', centro: 'router', altri: [] },
+  { tipo: 'orbite', centro: 'router', altri: Array.from({ length: 254 }, (_, i) => ({ nome: `PC-${i}`, spento: i % 3 === 0 })) },
+  { tipo: 'sito', ms: 44, persi: 1.7 }, { tipo: 'sito', ms: 0, persi: 0 }, { tipo: 'sito', ms: 9000, persi: 100 },
+  { tipo: 'salti', ms: [3, 11, null, 17] }, { tipo: 'salti', ms: [] }, { tipo: 'salti', ms: [null] }, { tipo: 'salti', ms: Array.from({ length: 30 }, (_, i) => i * 90) },
+  { tipo: 'domande', server: [{ nome: 'router', ms: 118 }, { nome: 'Cloudflare', ms: 34 }] }, { tipo: 'domande', server: [] }, { tipo: 'domande', server: Array.from({ length: 12 }, () => ({ nome: 'x', ms: 5000 })) },
+  { tipo: 'porte', porte: [{ n: 23, aperta: true, male: true }, { n: 443, aperta: false, male: false }] }, { tipo: 'porte', porte: [] }, { tipo: 'porte', porte: Array.from({ length: 40 }, (_, i) => ({ n: 60000 + i, aperta: true, male: true })) },
+  { tipo: 'muro', barriere: [{ nome: 'Firewall', su: false }, { nome: 'Antivirus', su: true }, { nome: 'Aggiornamenti', su: null }] }, { tipo: 'muro', barriere: [] },
+  { tipo: 'combinazione', anelli: [{ nome: 'BitLocker', ok: false }, { nome: 'TPM', ok: true }, { nome: 'Blocco', ok: null }] }, { tipo: 'combinazione', anelli: [] },
+  { tipo: 'unita', apparati: [{ nome: 'SW-CORE', porte: 28, vlan: 11 }] }, { tipo: 'unita', apparati: [] }, { tipo: 'unita', apparati: Array.from({ length: 40 }, () => ({ nome: 'SW', porte: 600, vlan: 90 })) },
+  { tipo: 'recinti', reti: [{ nome: 'Ospiti', aperta: true }, { nome: 'Radiologia', aperta: false }, { nome: 'Server', aperta: null }] }, { tipo: 'recinti', reti: [] },
+  { tipo: 'candele', voci: [{ nome: 'NAS', testo: 'tra 11 giorni', alta: 0.1, male: 1 }, { nome: 'PACS', testo: 'risponde', alta: 1, male: 0 }] }, { tipo: 'candele', voci: [] },
+  { tipo: 'gradini', aree: [{ nome: 'Copie', parte: 0.4 }, { nome: 'Accessi', parte: null }] }, { tipo: 'gradini', aree: [] },
+  { tipo: 'catena', seguito: ['chiamate a scatti', 'pagine lente'] }, { tipo: 'catena', seguito: [] }, { tipo: 'catena', seguito: Array.from({ length: 30 }, () => 'x') },
+  { tipo: 'andamento', valori: [44, 45, null, 90], base: 44, vario: 2 }, { tipo: 'andamento', valori: [] }, { tipo: 'andamento', valori: Array.from({ length: 3600 }, () => null) },
+  { tipo: 'righe', livello: 0 }, { tipo: 'righe', livello: 3 },
+  { tipo: 'piano', stanze: [{ nome: 'Segreteria', pc: 3 }, { nome: '', pc: 0 }], qui: 0 }, { tipo: 'piano', stanze: [] }, { tipo: 'piano', stanze: Array.from({ length: 90 }, () => ({ nome: 'x', pc: 40 })) },
+  { tipo: 'convoglio', fase: 0, parte: 0.3, corre: true }, { tipo: 'convoglio', fase: 1, parte: 0, corre: false }, { tipo: 'convoglio', fase: 2, parte: 1, corre: false, male: 3 }, { tipo: 'convoglio', fase: 3, parte: 0.5, corre: true },
+];
+
+const stato = (m: number, scritte: string[]): Stato => ({ t: 0, dt: 0.033, k: 1, m, d: dadi(3), mem: {}, scrivi: (p, testo) => void scritte.push(...p.map(String), ...[testo].flat()) });
+
+describe('disegni', () => {
+  for (const m of [0, 1])
+    it(`con dati normali, vuoti e al limite danno solo punti veri e mai troppi (${m ? 'stella malata' : 'stella sana'})`, () => {
+      for (const d of DISEGNI) {
+        const n = new Nuvola(true), scritte: string[] = [], S = stato(m, scritte), nome = JSON.stringify(d).slice(0, 90);
+        for (let i = 0; i < 90; i++) {
+          n.n = 0;
+          S.t += 0.05;
+          disegna(n, S, d);
+          expect(n.n, nome).toBeLessThan(6000);
+        }
+        const v = n.a.subarray(0, n.n * 6);
+        expect(v.every(Number.isFinite), nome).toBe(true);
+        for (let i = 0; i < v.length; i += 6) if (Math.abs(v[i]) > 1.7 || Math.abs(v[i + 2]) > 1.7 || v[i + 1] < -0.6 || v[i + 1] > 1.4) throw new Error(`fuori: ${nome} ${v.slice(i, i + 3)}`);
+        expect(scritte.join(), nome).not.toMatch(/NaN|undefined|null/);
+      }
+    });
+
+  it('ogni tipo di disegno è provato', () => {
+    expect(new Set(DISEGNI.map((d) => d.tipo)).size).toBe(27);
+  });
+
+  it('il disco lascia al buio la parte libera e il cristallo accende la parte occupata', () => {
+    const accesi = (d: Disegno) => {
+      const n = new Nuvola(true);
+      disegna(n, stato(0, []), d);
+      let quanti = 0;
+      for (let i = 0; i < n.n; i++) if (n.a[i * 6 + 4] > 0.3) quanti++;
+      return quanti;
+    };
+    expect(accesi({ tipo: 'disco', libero: 0.9 })).toBeLessThan(accesi({ tipo: 'disco', libero: 0.1 }) / 3);
+    expect(accesi({ tipo: 'cristallo', usata: 0.9 })).toBeGreaterThan(accesi({ tipo: 'cristallo', usata: 0.2 }) * 2);
+  });
+});
+
+/** Una tela che non disegna ma misura le parole. */
+const tela = () => {
+  const c = new Proxy({ measureText: (t: string) => ({ width: t.length * 7 }), isPointInPath: () => true, getImageData: () => ({ data: new Uint8ClampedArray(4e6) }) } as Record<string, unknown>, {
+    get: (q, k: string) => (k in q ? q[k] : () => undefined),
+    set: () => true,
+  });
+  return { width: 0, height: 0, getContext: (che: string) => (che === '2d' ? c : null), getBoundingClientRect: () => ({ width: 1280, height: 800 }) } as unknown as HTMLCanvasElement;
+};
+const stella = (nome: string, tono: StellaScena['tono'] = 'ok'): StellaScena => ({ nome, breve: '', tono, disegno: null });
+const VIVO = { fermo: true, cliente: false };
+
+describe('cielo', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const nuovo = () => {
+    vi.stubGlobal('document', { createElement: tela });
+    vi.stubGlobal('Path2D', class {});
+    vi.stubGlobal('devicePixelRatio', 1);
+    const F = new Scena(tela());
+    F.lato = true;
+    F.misura();
+    const c = new Cielo(F);
+    c.testo = 600;
+    return { F, c };
+  };
+  const casa = ['Internet', 'Router', 'Rete', 'Computer'].map((n) => stella(n)), pc = [stella('Avvio'), stella('Memoria'), stella('Disco', 'problema'), stella('Stabilità')];
+  const chiedi = (p: PaginaId) => (p === 'overview' ? casa : pc);
+  const gira = (c: Cielo, secondi: number) => {
+    for (let i = 0; i < secondi * 30; i++) c.passo(1 / 30, chiedi, VIVO);
+  };
+
+  it('si tocca una stella o il suo nome; la stella polare riporta a casa; fuori non c’è niente', () => {
+    const { F, c } = nuovo();
+    c.vai('pc');
+    gira(c, 2);
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = F.dove(...c.punti![i])!;
+      expect(c.tocca(x + 6, y - 6)).toBe(i);
+      const n = c.nomiQui[i]!;
+      expect(c.tocca((n.x + n.x1) / 2, n.y)).toBe(i);
+    }
+    const [x, y] = F.dove(...c.polo)!;
+    expect(c.tocca(x, y)).toBe(CASA);
+    expect(c.tocca(640, 5)).toBe(-1);
+  });
+
+  it('mentre il cielo gira non si tocca niente, e una stella aperta non si ritocca', () => {
+    const { F, c } = nuovo();
+    c.vai('overview');
+    gira(c, 2);
+    c.vai('pc');
+    c.passo(0.1, chiedi, VIVO);
+    expect(c.tocca(...(F.dove(...c.punti![0])!.slice(0, 2) as [number, number]))).toBe(-1);
+    gira(c, 3);
+    c.aperta = 2;
+    gira(c, 3);
+    const [x, y] = F.dove(...c.punti![2])!;
+    expect(c.tocca(x, y)).toBe(-1);
+    expect(c.mondi[2].k).toBeGreaterThan(0.98);
+  });
+
+  it('il raggio riscrive le quattro stelle, una volta ciascuna', () => {
+    const { c } = nuovo(), viste: number[] = [];
+    c.vai('pc');
+    gira(c, 2);
+    c.onRiscritta = (i) => viste.push(i);
+    c.rifai();
+    gira(c, 2);
+    expect(viste.sort()).toEqual([0, 1, 2, 3]);
+  });
+
+  it('una stella che guarisce scoppia di scintille', () => {
+    const { c } = nuovo();
+    c.vai('pc');
+    gira(c, 1);
+    expect(c.scintille).toHaveLength(0);
+    const sana = (p: PaginaId) => (p === 'overview' ? casa : pc.map((q) => ({ ...q, tono: 'ok' as const })));
+    c.passo(0.03, sana, VIVO);
+    expect(c.scintille.length).toBeGreaterThan(50);
+  });
+
+  it('senza WebGL lo dice, e la pagina farà a meno della scena', () => {
+    expect(haLuce()).toBe(false);
+  });
+});

@@ -7,7 +7,7 @@
 **Come:** la scena dell'anteprima diventa TypeScript in `core/src/ui/cielo/`; una funzione pura traduce i giudizi del motore nelle quattro stelle di ogni pagina; le schede di oggi si
 spostano nei «fogli» sotto la stella a cui appartengono; `App.tsx` tiene lo stato e cambia solo l'involucro.
 
-**Strumenti:** React 19, WebGL 1, Web Audio, Vitest, Playwright, Go. Nessuna dipendenza nuova.
+**Strumenti:** React 18, WebGL 2, Web Audio, Vitest, Playwright, Go. Nessuna dipendenza nuova.
 
 **Progetto:** `docs/superpowers/specs/2026-12-22-disegno-unico-design.md`. Sorgenti dell'anteprima: `docs/superpowers/specs/2026-12-22-disegno-unico/`.
 
