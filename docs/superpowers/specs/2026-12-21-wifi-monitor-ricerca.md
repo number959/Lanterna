@@ -201,7 +201,7 @@ Con le API documentate e i diritti normali:
 | Rete fuori dal dominio regolatorio del paese | `bInRegDomain` | no |
 | Ritrasmissioni, invii falliti, ACK mancati, FCS errati, duplicati (solo della propria scheda) | `wlan_intf_opcode_statistics`: `WLAN_STATISTICS` e `WLAN_PHY_FRAME_STATISTICS` ([Microsoft](https://learn.microsoft.com/windows/win32/api/wlanapi/ns-wlanapi-wlan_statistics), [contatori](https://learn.microsoft.com/windows/win32/api/wlanapi/ns-wlanapi-wlan_phy_frame_statistics)) | no; se i driver li riempiano: **non verificato** |
 | Collegamento in tempo reale: qualità, velocità, Wi-Fi 7 multi-link con segnale, larghezza e frequenza per collegamento | `wlan_intf_opcode_realtime_connection_quality` ([Microsoft](https://learn.microsoft.com/windows/win32/api/wlanapi/ns-wlanapi-wlan_realtime_connection_quality)); pagina segnata «prerelease»; non serve il permesso della posizione | no; da quale Windows: **non verificato**; per la frequenza il nome del campo dice MHz, il testo kHz ([pagina](https://learn.microsoft.com/windows/win32/api/wlanapi/ns-wlanapi-wlan_realtime_connection_quality_link_info)) |
-| Fine della scansione, disconnessioni con il motivo | `WlanRegisterNotification`, sorgente ACM: `wlan_notification_acm_scan_complete`, `wlan_notification_acm_disconnected` ([Microsoft](https://learn.microsoft.com/windows/win32/api/wlanapi/nf-wlanapi-wlanregisternotification), [elenco](https://learn.microsoft.com/windows/win32/api/wlanapi/ne-wlanapi-wlan_notification_acm-r1), [motivi](https://learn.microsoft.com/windows/win32/nativewifi/wlan-reason-code)) | no: oggi aspetta 4 secondi fissi (`wlan_windows.go:164`) |
+| Fine della scansione, disconnessioni (il motivo è garantito solo per i collegamenti non riusciti: [Microsoft](https://learn.microsoft.com/windows/win32/api/wlanapi/ns-wlanapi-wlan_connection_notification_data), corretto il 22/12) | `WlanRegisterNotification`, sorgente ACM: `wlan_notification_acm_scan_complete`, `wlan_notification_acm_disconnected` ([Microsoft](https://learn.microsoft.com/windows/win32/api/wlanapi/nf-wlanapi-wlanregisternotification), [elenco](https://learn.microsoft.com/windows/win32/api/wlanapi/ne-wlanapi-wlan_notification_acm-r1), [motivi](https://learn.microsoft.com/windows/win32/nativewifi/wlan-reason-code)) | no: oggi aspetta 4 secondi fissi (`wlan_windows.go:164`) |
 | Segnale cambiato, inizio e fine del roaming, collegamento peggiorato o migliorato, cambio di modalità della scheda | sorgente MSM: `wlan_notification_msm_signal_quality_change`, `_roaming_start`, `_roaming_end`, `_link_degraded`, `_link_improved`, `_adapter_operation_mode_change` ([elenco](https://learn.microsoft.com/windows/win32/api/wlanapi/ne-wlanapi-wlan_notification_msm-r1)); richiede la capability `wiFiControl`, cioè il consenso alla posizione ([Microsoft](https://learn.microsoft.com/windows/win32/nativewifi/wi-fi-access-location-changes)) | no |
 | Rumore di fondo, SNR, MCS | nessuna API | no (la guida `wifi-segnale-snr` lo dice già) |
 
@@ -343,8 +343,8 @@ soglia trovata (**non verificato**): mostrare l'andamento («stabile», «in aum
 - Fonte: WPA3 «Require use of Protected Management Frames (PMF)» e «PMF is required for all new certified devices»
   ([Wi-Fi Alliance](https://www.wi-fi.org/discover-wi-fi/security)). I gradini del giudizio sono una scelta di Polaris.
 
-**Deauth e disassoc in massa (possibile attacco).** Senza monitor: no. Windows dà solo le proprie disconnessioni, con il
-motivo (notifiche ACM, §3).
+**Deauth e disassoc in massa (possibile attacco).** Senza monitor: no. Windows dà solo le proprie disconnessioni (notifiche
+ACM, §3), di solito senza il motivo.
 
 - Frase: «Qualcuno sta buttando fuori i dispositivi dalla rete.»
 - Con PMF i deauth e disassoc falsi non funzionano ([Espressif](https://docs.espressif.com/projects/esp-idf/en/v5.0.3/esp32/api-guides/wifi-security.html)).
@@ -425,7 +425,7 @@ Regole prudenti per Polaris (da far confermare a un legale, soprattutto per i cl
   scansione (vicini), con frase, giudizio e andamento.
 - **Come**: si parte dal sopralluogo (`survey`: lettura al secondo, roaming, ping al router). Si aggiungono la lettura di
   `WLAN_STATISTICS` (differenze al secondo), l'opcode in tempo reale dove c'è, le notifiche ACM (fine scansione al posto
-  dell'attesa fissa di 4 s, disconnessioni con il motivo) e `usBeaconPeriod`. Scansioni su richiesta o ogni 30-60 secondi
+  dell'attesa fissa di 4 s, disconnessioni) e `usBeaconPeriod`. Scansioni su richiesta o ogni 30-60 secondi
   con un avviso (scelta da fare).
 - **Rischi**: driver che non riempiono i contatori («non misurato»); le scansioni rallentano la rete e fanno comparire
   l'icona della posizione; opcode in tempo reale ancora «prerelease»; i nomi dei vicini sono dati altrui.
