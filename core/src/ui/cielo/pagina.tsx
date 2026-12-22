@@ -5,7 +5,7 @@ import { NOMI, type PaginaId, type Tono } from './figure';
 import { Tendina } from './menu';
 import { Palco } from './palco';
 import { ScalaVista } from './scala';
-import { DI, Segno } from './segno';
+import { DI, Forma, Segno } from './segno';
 import { bello, type Quadro, type Stella } from './stelle';
 import './cielo.css';
 
@@ -17,6 +17,8 @@ export interface Comando {
   nome: string;
   fai?: () => void;
   spento?: boolean;
+  /** Un interruttore: acceso o spento. */
+  su?: boolean;
   /** Voci che si aprono sotto il comando. */
   scelte?: Comando[];
 }
@@ -24,7 +26,8 @@ export interface Comando {
 /** Quanto è stonata la nota di una stella. */
 export const stonata = (t: Tono | undefined) => ({ attenzione: 0.6, problema: 1 } as Partial<Record<Tono, number>>)[t ?? 'ok'] ?? 0;
 const bottone = (c: Comando) => (
-  <button key={c.id} type="button" className="tasto" disabled={c.spento} onClick={c.fai}>
+  <button key={c.id} type="button" className="tasto" aria-pressed={c.su} disabled={c.spento} onClick={c.fai}>
+    {c.su !== undefined && <Forma tono={c.su ? 'ok' : 'niente'} />}
     {c.nome}
   </button>
 );

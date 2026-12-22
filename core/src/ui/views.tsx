@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { apCount, ownRadios, phyLabel, primaryAdapter, secFamily, stepOpens, windowsMajor } from '../engine';
 import type { Action, Analysis, AnswerValue, Band, Bss, CertData, CpuBench, DiskBench, InfraData, PlanItem, RamTest, PcData, Scan, Severity, SpaceReport, SpeedTest, SurveySample, WifiSurvey } from '../engine';
-import { download, openTool } from './api';
+import { openTool } from './api';
 import { ACTION_TOOLS, LOCATION_MARK } from '../tools';
 import { ChannelLoad, HBars, LatencyChart, LiveChart, SpectrumChart } from './charts';
 import { guidesForAction } from '../guides';
@@ -12,8 +12,7 @@ import { AnimatedNumber, FindingList, Segmented, SevIcon, Stat, TableWrap, fmtNu
 import { NetMap } from './netmap';
 import { TrafficExplorer } from './traffic';
 import { useLocalState } from './hooks';
-import { monitorCsv, summarize } from './monitor';
-import type { MonitorEvent, MonitorSession } from './monitor';
+import { SERIE, type MonitorEvent, type MonitorSession, type Serie } from './monitor';
 import type { SpaceTarget } from './space';
 import type { CertTargetRef } from './certs';
 import type { CrashTargetRef } from './crashes';
@@ -854,25 +853,9 @@ export function PlanView({ analysis: a, focus, scan, live, go, rescan }: ViewPro
 // ---------------------------------------------------------------- Monitor
 
 const WINDOW = 60;
-
-function summary(xs: (number | null)[]) {
-  const ok = xs.filter((v): v is number => v !== null);
-  let j = 0;
-  for (let i = 1; i < ok.length; i++) j += Math.abs(ok[i] - ok[i - 1]);
-  return {
-    last: xs.length ? xs[xs.length - 1] : undefined,
-    avg: ok.length ? ok.reduce((a, b) => a + b, 0) / ok.length : undefined,
-    loss: xs.length ? (100 * (xs.length - ok.length)) / xs.length : 0,
-    jitter: ok.length > 1 ? j / (ok.length - 1) : undefined,
-  };
-}
-
-function MsValue({ v }: { v?: number | null }) {
-  if (v === undefined) return <>—</>;
-  if (v === null) return <span className="c-crit">perso</span>;
-  if (v < 1) return <>&lt;1 ms</>;
-  return <AnimatedNumber value={v} decimals={v < 10 ? 1 : 0} suffix=" ms" />;
-}
+const LINEE: Record<Serie, [nome: string, colore: string]> = { gw: ['Router', 'var(--accent)'], op: ['Operatore', 'var(--p4)'], dns: ['Nomi (DNS)', 'var(--p1)'], inet: ['Sito', 'var(--signal)'] };
+/** Quanto cambia una risposta rispetto a quella prima, in media. */
+const jitter = (v: number[]) => (v.length > 1 ? v.slice(1).reduce((q, x, i) => q + Math.abs(x - v[i]), 0) / (v.length - 1) : undefined);
 
 const clock = (t: number) => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 export function duration(sec: number) {
@@ -881,141 +864,71 @@ export function duration(sec: number) {
   if (s < 3600) return `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`;
   return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
 }
-const SERIES_NAME = { gw: 'Router', inet: 'Internet' } as const;
-
 function eventText(e: MonitorEvent) {
   const len = Math.round((e.end - e.start) / 1000) + 1;
   return e.kind === 'outage' ? `interruzione di ${duration(len)}` : `picco di ${fmtMs(e.max)}${len > 1 ? ` per ${duration(len)}` : ''}`;
 }
 
 export function MonitorView({ scan, monitor }: ViewProps) {
-  const { live, running, samples, tick, start, pause, reset, startedAt } = monitor;
-  const toast = useToast();
-  // Alla prima apertura la sessione parte da sola; poi prosegue anche nelle altre sezioni.
-  useEffect(() => {
-    if (startedAt === undefined) start();
-  }, [startedAt, start]);
-  const recent = samples.slice(-WINDOW);
-  const gw = recent.map((x) => x.gw);
-  const inet = recent.map((x) => x.inet);
-  const sg = summary(gw);
-  const si = summary(inet);
-  const session = useMemo(() => ({ gw: summarize(samples, 'gw'), inet: summarize(samples, 'inet') }), [samples]);
-  const events = [...session.gw.events, ...session.inet.events].sort((a, b) => b.start - a.start);
-  const first = samples[0]?.t;
-  const last = samples[samples.length - 1]?.t;
-  const box = (label: string, s: ReturnType<typeof summary>, color: string) => (
-    <m.section variants={rise} className="card" style={{ boxShadow: 'none' }}>
-      <h3 style={{ color }}>{label}</h3>
-      <div className="stats">
-        <Stat k="Ultimo"><MsValue v={s.last} /></Stat>
-        <Stat k="Media"><MsValue v={s.avg} /></Stat>
-        <Stat k="Jitter"><MsValue v={s.jitter} /></Stat>
-        <Stat k="Persi" sev={s.loss > 2 ? 'crit' : s.loss > 0 ? 'warn' : 'ok'}>
-          <AnimatedNumber value={s.loss} suffix=" %" />
-        </Stat>
-      </div>
-    </m.section>
-  );
-  const sessionCol = (key: 'gw' | 'inet', color: string) => {
-    const st = session[key].stats;
-    return (
-      <div>
-        <h3 style={{ color }}>{SERIES_NAME[key]}</h3>
-        <dl className="kv">
-          <dt>Media</dt><dd>{fmtMs(st.avg)}</dd>
-          <dt>95° percentile</dt><dd>{fmtMs(st.p95)}</dd>
-          <dt>Massimo</dt><dd>{st.max === undefined ? '—' : `${fmtMs(st.max)} alle ${clock(st.maxAt as number)}`}</dd>
-          <dt>Persi</dt><dd className={st.lostPct > 2 ? 'c-crit' : st.lostPct > 0 ? 'c-warn' : undefined}>{`${fmtNum(st.lostPct, st.lostPct > 0 && st.lostPct < 10 ? 1 : 0)} %`}</dd>
-          <dt>Interruzioni</dt><dd>{st.outages ? `${st.outages}, ${duration(st.outageSec)} in totale` : 'nessuna'}</dd>
-        </dl>
-      </div>
-    );
-  };
+  const { live, running, samples, riepilogo, tick } = monitor, recenti = samples.slice(-WINDOW);
+  const quali = SERIE.filter((k) => riepilogo[k].stats.count > 0), first = samples[0]?.t, last = samples[samples.length - 1]?.t;
+  const events = quali.flatMap((k) => riepilogo[k].events).sort((a, b) => b.start - a.start);
+  const punto = (k: Serie) => <i style={{ background: LINEE[k][1] }} />;
   return (
-    <>
-      <m.section variants={rise} className="card">
-        <p className="muted" style={{ margin: '0 0 6px' }}>
-          Un ping al secondo verso il router{scan.gateway ? ` (${scan.gateway.ip})` : ''} e verso Internet; il grafico mostra gli ultimi {WINDOW} secondi.
-        </p>
-        <div className="chip-actions" style={{ marginBottom: 12 }}>
-          <button className="btn small" onClick={running ? pause : start} aria-pressed={!running}>
-            {running ? 'Pausa' : 'Riprendi'}
-          </button>
-          <button className="btn small" onClick={reset}>
-            Azzera
-          </button>
-        </div>
-        {!live && (
-          <div className="notice" style={{ marginBottom: 12 }}>
-            Modalità demo: i valori sono simulati. Avvia Polaris.exe per misurare la tua rete.
-          </div>
-        )}
-        <LiveChart
-          tick={running ? tick : 0}
-          maxPoints={WINDOW}
-          series={[
-            { label: 'Router', color: 'var(--accent)', samples: gw },
-            { label: 'Internet', color: 'var(--signal)', samples: inet },
-          ]}
-        />
-        <div className="legend">
-          <span><i style={{ background: 'var(--accent)' }} />Router</span>
-          <span><i style={{ background: 'var(--signal)' }} />Internet</span>
-          <span><i style={{ background: 'var(--crit)' }} />pacchetto perso</span>
-        </div>
-      </m.section>
-      <m.div className="grid cols-2" style={{ marginTop: 16 }} variants={cascade(0.06)}>
-        {box('Router', sg, 'var(--accent-text)')}
-        {box('Internet', si, 'var(--signal)')}
-      </m.div>
-
-      <Section title="Riepilogo della sessione">
-        <m.section variants={rise} className="card">
-          <div className="card-head">
-            <h2>{first ? `Dalle ${clock(first)}, ${duration(((last as number) - first) / 1000 + 1)}, ${samples.length} misure` : 'In attesa delle prime misure'}</h2>
-            <span className="spacer" />
-            <button
-              className="btn small"
-              disabled={!samples.length}
-              onClick={() => {
-                const name = `polaris-monitor-${new Date(first ?? Date.now()).toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv`;
-                download(name, monitorCsv(samples), 'text/csv;charset=utf-8');
-                toast(`Download avviato: ${name}`);
-              }}
-            >
-              Esporta CSV
-            </button>
-          </div>
-          <div className="grid cols-2">
-            {sessionCol('gw', 'var(--accent-text)')}
-            {sessionCol('inet', 'var(--signal)')}
-          </div>
-          <h3 style={{ marginTop: 20 }}>Eventi {events.length > 0 && `(${events.length})`}</h3>
-          {events.length ? (
-            <ul className="events">
-              {events.slice(0, 40).map((e) => (
-                <li key={`${e.series}-${e.kind}-${e.start}`} data-kind={e.kind}>
-                  <span className="mono">{clock(e.start)}</span>
-                  <span style={{ color: e.series === 'gw' ? 'var(--accent-text)' : 'var(--signal)' }}>{SERIES_NAME[e.series]}</span>
-                  <span>{eventText(e)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="faint" style={{ margin: 0 }}>Nessun picco né interruzione finora. Picco: valore oltre 2,5 volte il tipico della sessione; interruzione: almeno tre ping persi di fila.</p>
-          )}
-          <p className="faint" style={{ fontSize: 14, marginBottom: 0 }}>
-            La sessione continua anche mentre consulti le altre sezioni (fino a 12 ore). Per seguire un problema intermittente lascia il monitor attivo durante
-            l'orario critico ed esporta il CSV: ogni riga ha l'ora e i due tempi di risposta.
-          </p>
-        </m.section>
-      </Section>
-
-      <m.p variants={rise} className="muted" style={{ fontSize: 14 }}>
-        Usalo mentre riproduci il problema (una videochiamata che scatta, un gioco a scatti): se i picchi compaiono anche sulla linea del router il
-        problema è in casa (Wi-Fi o rete locale); se compaiono solo su quella di Internet è sulla linea o dall'operatore.
-      </m.p>
-    </>
+    <m.section variants={rise} className="card">
+      <p className="muted">
+        Una misura al secondo verso il router{scan.gateway ? ` (${scan.gateway.ip})` : ''}, il primo nodo dell’operatore, il DNS in uso e un sito (1.1.1.1). Il grafico mostra gli ultimi {WINDOW} secondi.
+      </p>
+      {!live && <div className="notice">Modalità demo: i valori sono simulati. Avvia Polaris.exe per misurare la tua rete.</div>}
+      <LiveChart tick={running ? tick : 0} maxPoints={WINDOW} series={quali.map((k) => ({ label: LINEE[k][0], color: LINEE[k][1], samples: recenti.map((x) => x[k]) }))} />
+      <div className="legend">
+        {quali.map((k) => <span key={k}>{punto(k)}{LINEE[k][0]}</span>)}
+        <span><i style={{ background: 'var(--crit)' }} />risposta persa</span>
+      </div>
+      <h3 style={{ marginTop: 28 }}>{first ? `Dalle ${clock(first)}, ${duration((last - first) / 1000 + 1)}, ${samples.length} misure` : 'In attesa delle prime misure'}</h3>
+      {quali.length > 0 && (
+        <TableWrap label="Riepilogo della sessione">
+          <table>
+            <thead><tr><th>Linea</th><th>Adesso</th><th>Di solito</th><th>Media</th><th>Jitter</th><th>95° percentile</th><th>Massimo</th><th>Perse</th><th>Interruzioni</th></tr></thead>
+            <tbody>
+              {quali.map((k) => {
+                const st = riepilogo[k].stats, ultimo = samples[samples.length - 1][k];
+                return (
+                  <tr key={k}>
+                    <th scope="row"><span className="legend" style={{ margin: 0, flexWrap: 'nowrap' }}><span>{punto(k)}{LINEE[k][0]}</span></span></th>
+                    <td className={ultimo === null ? 'mono c-crit' : 'mono'}>{ultimo === null ? 'persa' : fmtMs(ultimo)}</td>
+                    <td className="mono">{fmtMs(st.median)}</td>
+                    <td className="mono">{fmtMs(st.avg)}</td>
+                    <td className="mono">{fmtMs(jitter(recenti.map((x) => x[k]).filter((v): v is number => typeof v === 'number')))}</td>
+                    <td className="mono">{fmtMs(st.p95)}</td>
+                    <td className="mono">{st.max === undefined ? '—' : `${fmtMs(st.max)} alle ${clock(st.maxAt as number)}`}</td>
+                    <td className={st.lostPct > 2 ? 'mono c-crit' : st.lostPct > 0 ? 'mono c-warn' : 'mono'}>{`${fmtNum(st.lostPct, st.lostPct > 0 && st.lostPct < 10 ? 1 : 0)} %`}</td>
+                    <td>{st.outages ? `${st.outages}, ${duration(st.outageSec)} in totale` : 'nessuna'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </TableWrap>
+      )}
+      <h3 style={{ marginTop: 28 }}>Eventi{events.length > 0 && ` (${events.length})`}</h3>
+      {events.length ? (
+        <ul className="events">
+          {events.slice(0, 40).map((e) => (
+            <li key={`${e.series}-${e.kind}-${e.start}`} data-kind={e.kind}>
+              <span className="mono">{clock(e.start)}</span>
+              <span>{LINEE[e.series][0]}</span>
+              <span>{eventText(e)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="faint">Nessun picco né interruzione finora. Picco: oltre 2,5 volte il valore di solito; interruzione: almeno tre risposte perse di fila.</p>
+      )}
+      <p className="muted">
+        La sessione continua anche mentre consulti le altre pagine (fino a 12 ore). Usala mentre riproduci il problema, per esempio una videochiamata che scatta: se i picchi compaiono anche sulla linea del router il
+        problema è nella tua rete (Wi-Fi, cavo o router); se compaiono solo dalle altre in poi è sulla linea o dall’operatore; se cede solo il DNS, di solito basta cambiarlo. Con «Salva CSV» ogni riga ha l’ora e le quattro risposte.
+      </p>
+    </m.section>
   );
 }

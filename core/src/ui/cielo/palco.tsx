@@ -71,8 +71,9 @@ export function Palco({ vista, parole, cielo, onRiscritta, onTocca, onBuio }: { 
     sveglia.current = () => {
       if (!quadro) quadro = requestAnimationFrame(giro);
     };
-    const occhio = new IntersectionObserver(([e]) => {
-      visto = e.isIntersecting;
+    // Se la pagina scende e risale in fretta gli spostamenti arrivano insieme: conta l'ultimo.
+    const occhio = new IntersectionObserver((es) => {
+      visto = es[es.length - 1].isIntersecting;
       prima = 0;
       if (visto) sveglia.current();
     });

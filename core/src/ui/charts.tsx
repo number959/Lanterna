@@ -58,11 +58,11 @@ export function smoothPath(pts: [number, number][]): string {
 }
 
 /** Spezza una serie in tratti continui (null = pacchetto perso). */
-function segments(samples: (number | null)[], x: (i: number) => number, y: (v: number) => number) {
+function segments(samples: readonly (number | null | undefined)[], x: (i: number) => number, y: (v: number) => number) {
   const out: [number, number][][] = [];
   let cur: [number, number][] = [];
   samples.forEach((v, i) => {
-    if (v === null) {
+    if (typeof v !== 'number') {
       if (cur.length) out.push(cur);
       cur = [];
     } else cur.push([x(i), y(v)]);
@@ -355,7 +355,8 @@ const niceCeil = (v: number) => [0.5, 1, 2, 5, 10, 20, 30, 50, 80, 100, 150, 200
 /** Etichetta di una tacca dell'asse: con i decimali solo per le scale piccole. */
 const tickText = (t: number, max: number) => (max < 10 ? t.toLocaleString('it-IT', { maximumFractionDigits: max < 2 ? 2 : 1 }) : String(Math.round(t)));
 
-type Series = { label: string; color: string; samples: (number | null)[] };
+/** null = risposta persa, segnata in rosso; undefined = non misurato: la linea si interrompe e basta. */
+type Series = { label: string; color: string; samples: (number | null | undefined)[] };
 
 /** Serie di latenze di un'analisi; `null` = pacchetto perso (segnato sull'asse). */
 export function LatencyChart({ series, height = 170 }: { series: Series[]; height?: number }) {
@@ -365,7 +366,7 @@ export function LatencyChart({ series, height = 170 }: { series: Series[]; heigh
   const h = height;
   const pad = { l: 40, r: 10, t: 12, b: 22 };
   const n = Math.max(2, ...series.map((s) => s.samples.length));
-  const max = niceCeil(Math.max(5, ...series.flatMap((s) => s.samples.filter((v): v is number => v !== null))) * 1.1);
+  const max = niceCeil(Math.max(5, ...series.flatMap((s) => s.samples.filter((v): v is number => typeof v === 'number'))) * 1.1);
   const x = (i: number) => pad.l + (i / Math.max(1, n - 1)) * (w - pad.l - pad.r);
   const y = (v: number) => pad.t + (1 - v / max) * (h - pad.t - pad.b);
   return (
@@ -466,7 +467,7 @@ export function LiveChart({
   const h = height;
   const pad = { l: 40, r: 12, t: 12, b: 22 };
   const step = (w - pad.l - pad.r) / Math.max(1, maxPoints - 1);
-  const all = series.flatMap((s) => s.samples.filter((v): v is number => v !== null));
+  const all = series.flatMap((s) => s.samples.filter((v): v is number => typeof v === 'number'));
   const top = Math.max(floor, ...all);
   const max = fixedMax !== undefined && top <= fixedMax ? fixedMax : niceCeil(top * 1.15);
   // Con valori negativi (la potenza di una batteria in scarica) la scala
@@ -496,7 +497,7 @@ export function LiveChart({
         <svg className="chart" width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`${label}: ${series.map((s) => s.label).join(', ')}`}>
           <defs>
             <clipPath id={`${gid}-clip`}>
-              <rect x={pad.l} y={0} width={Math.max(0, w - pad.l - pad.r)} height={h} />
+              <rect x={pad.l} y={0} width={Math.max(0, w - pad.l)} height={h} />
             </clipPath>
             {series.map((s, si) => (
               <linearGradient key={si} id={`${gid}-a${si}`} x1="0" y1="0" x2="0" y2="1">

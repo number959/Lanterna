@@ -8,6 +8,7 @@ import { STELLE, type PaginaAnalisi, type StellaId } from '../src/ui/cielo/frasi
 import { FOGLI, Fogli, fogliDi, titoloDi, type PaginaFogli } from '../src/ui/cielo/fogli';
 import { bello } from '../src/ui/cielo/stelle';
 import type { ViewProps } from '../src/ui/views';
+import { SERIE, summarize } from '../src/ui/monitor';
 
 // Disegnate fuori dal browser, le schede con una misura avvisano che non possono prenderla: qui non serve.
 const errore = console.error;
@@ -17,7 +18,7 @@ afterAll(() => void vi.restoreAllMocks());
 const niente = () => {};
 const props = (scan: Scan, live = false): ViewProps => ({
   scan, analysis: analyze(scan), go: niente, live, source: live ? 'agent' : 'demo', setInfra: niente, mergeInfra: () => true, addBench: () => true, addSpace: () => true, addCerts: () => true, addCrashes: () => true, addProcs: () => true, addWin11List: () => true, addSurvey: () => true,
-  setSurvey: niente, addSpeed: () => true, patchPc: niente, assessment: { answers: {}, readOnly: false, set: niente, reset: niente }, monitor: { live, running: false, samples: [], tick: 0, start: niente, pause: niente, reset: niente } as unknown as ViewProps['monitor'],
+  setSurvey: niente, addSpeed: () => true, patchPc: niente, assessment: { answers: {}, readOnly: false, set: niente, reset: niente }, monitor: { live, running: false, samples: [], riepilogo: Object.fromEntries(SERIE.map((k) => [k, summarize([], k)])), tick: 0, start: niente, pause: niente, reset: niente } as unknown as ViewProps['monitor'],
 });
 const CASI: [string, ViewProps][] = [['Casa', props(demoScan)], ['Clinica', props(clinicScan)]];
 const PAGINE = Object.keys(STELLE) as PaginaAnalisi[];

@@ -636,7 +636,7 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
         p = null;
         return;
       }
-      const c: P3 = [qx, H(x), 0.1], fuori = base !== undefined && Math.abs(x - base) > Math.max(vario ?? 0, base * 0.04) * 4;
+      const c: P3 = [qx, H(x), 0.1], fuori = base !== undefined && x - base > Math.max(vario ?? 0, base * 0.04) * 4;
       if (p) q.seg(p, c, 3, 1.1, fuori ? 0.68 : 0.1, 1.2);
       else q.p(...c, 1.1, 0.1, 1.2);
       for (let j = 0; j < 9; j++) {

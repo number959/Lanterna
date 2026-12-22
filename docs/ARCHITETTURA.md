@@ -261,8 +261,10 @@ Organizzazione di `core/src/ui/`:
   limita il processore; la grafica integrata non ha telemetria). Le funzioni pure sono provate in `test/sensors.test.ts`.
 - `toolbox.tsx`: stato della cassetta condiviso a livello di modulo (una richiesta alla volta, rilettura ogni 400 ms durante un
   download anche cambiando sezione), conferma prima di scaricare, avanzamento, pannello del kit con coda ed esito.
-- `monitor.ts`: la sessione del monitor appartiene all'App e continua fra le sezioni; riepilogo dell'intera sessione (media, 95°
-  percentile, massimo con l'ora, perdite, interruzioni di almeno tre ping consecutivi, picchi oltre 2,5 volte il valore tipico) e
+- `monitor.ts`: la sessione del monitor appartiene all'App e continua fra le pagine; quattro linee (router, operatore, DNS, sito),
+  dove `null` è una risposta persa e un valore assente una linea che non si sa misurare. Riepilogo dell'intera sessione (mediana e
+  scarto, media, 95° percentile, massimo con l'ora, perdite, interruzioni di almeno tre risposte consecutive, picchi oltre 2,5
+  volte il valore tipico); le quattro stelle le scrive `quadroMonitor` in `cielo/stelle-altre.ts`.
   CSV per i fogli di calcolo italiani (`;` e virgola decimale). Tre misure perse di fila suonano un richiamo, il ritorno della
   connessione un segnale di via libera.
 - `isoprims.tsx`, `isoart.tsx`, `isoart-net.tsx`, `isoart-home.tsx` (dalla 0.13.0): i dispositivi in prospettiva isometrica (30°),
@@ -349,7 +351,7 @@ per la console, comoda negli script.
 | `GET /api/scan` | ultimo `Scan`, oppure `204` se non c'è ancora |
 | `POST /api/scan` | `202` avvia un'analisi, `409` se è già in corso o se è in corso un test di velocità, una misura del Wi-Fi o il test di velocità di Internet |
 | `GET /api/progress` | fasi dell'analisi con stato reale (`pending`, `running`, `done`, `error`) |
-| `GET /api/ping?target=gateway\|internet` | un singolo tempo di risposta per il monitor; usa la riserva TCP se nell'analisi l'host rispondeva solo così |
+| `GET /api/ping?target=gateway\|internet\|operatore\|nomi` | un singolo tempo di risposta per il monitor; usa la riserva TCP se nell'analisi l'host rispondeva solo così. `operatore` è il primo nodo pubblico del percorso misurato dall'analisi, `nomi` una domanda al DNS in uso; 404 se l'analisi non li ha trovati |
 | `POST /api/inventory` | corpo `{"authorized": true}`: `202` avvia l'inventario della sottorete del PC; `400` senza conferma, `415` senza JSON, `422` se la rete non è privata o non ha altri indirizzi, `409` se è già in corso |
 | `GET /api/inventory` | avanzamento (`ping`, poi `nomi`), eventuale errore e ultimo inventario |
 | `POST /api/reach` | corpo `{"targets": [{"label", "host", "port", "expect": "reachable"\|"isolated"}]}`: esiti delle verifiche (sincrono, al massimo 2 minuti); `400` se le destinazioni non sono valide, `409` se ne è già in corso una |

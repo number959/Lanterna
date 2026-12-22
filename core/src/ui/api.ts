@@ -82,9 +82,12 @@ export async function runScan(onProgress: (p: Progress) => void): Promise<Scan> 
   }
 }
 
-export async function ping(target: 'gateway' | 'internet'): Promise<number | null> {
-  const r = await getJson<{ ms: number | null }>(`api/ping?target=${target}`);
-  return r.ms;
+/** Una misura per il monitor: millisecondi, null se la risposta si è persa, undefined se l'agente non sa chi misurare. */
+export async function ping(target: 'gateway' | 'internet' | 'operatore' | 'nomi'): Promise<number | null | undefined> {
+  const r = await fetch(`api/ping?target=${target}`, { cache: 'no-store' });
+  if (r.status === 404) return undefined;
+  if (!r.ok) throw new Error(`api/ping: HTTP ${r.status}`);
+  return ((await r.json()) as { ms: number | null }).ms;
 }
 
 // ---- Infrastruttura: partono solo su richiesta esplicita dell'utente.

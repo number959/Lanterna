@@ -1,17 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ping } from './api';
 import { play } from './sound';
 
-// Sessione del monitor: un ping al secondo verso router e Internet. Vive
+// Sessione del monitor: una misura al secondo verso router, operatore, DNS e un sito. Vive
 // nell'App, non nella pagina, così continua mentre si consultano le altre
 // sezioni; tiene l'intera sessione (fino a 12 ore) per il riepilogo e il CSV.
 
-export interface MonitorSample {
-  /** Istante della misura (ms dall'epoca). */
-  t: number;
-  gw: number | null;
-  inet: number | null;
-}
+/** Le quattro misure, dalla più vicina alla più lontana: router, operatore, DNS, sito. */
+export const SERIE = ['gw', 'op', 'dns', 'inet'] as const;
+export type Serie = (typeof SERIE)[number];
+const BERSAGLI: Record<Serie, Parameters<typeof ping>[0]> = { gw: 'gateway', op: 'operatore', dns: 'nomi', inet: 'internet' };
+/** Il sito si raggiunge passando da router e operatore: se lui risponde loro funzionano, anche quando ignorano le prove. */
+export const PER_STRADA: readonly Serie[] = ['gw', 'op'];
+
+/** t: istante della misura (ms dall'epoca). null = risposta persa; undefined = non si sa chi misurare. */
+export type MonitorSample = { t: number } & Partial<Record<Serie, number | null>>;
+export type Riepilogo = Record<Serie, ReturnType<typeof summarize>>;
 
 export interface MonitorSession {
   /** true = misure reali dall'agente; false = valori simulati (demo). */
@@ -19,6 +23,7 @@ export interface MonitorSession {
   running: boolean;
   startedAt?: number;
   samples: MonitorSample[];
+  riepilogo: Riepilogo;
   /** Cresce a ogni misura: serve ai grafici per animare lo scorrimento. */
   tick: number;
   start: () => void;
@@ -28,6 +33,12 @@ export interface MonitorSession {
 
 export const MAX_SAMPLES = 12 * 3600;
 
+/** Senza l'agente i valori sono simulati, e la pagina lo dice: ogni tanto la linea si ingolfa, il router no. */
+function simula(n: number): Omit<MonitorSample, 't'> {
+  const onda = n % 60 > 48 ? 26 : 0, v = (base: number, largo: number) => Math.round((base + largo * Math.random()) * 10) / 10;
+  return { gw: v(2.4, 1.2), op: v(13 + onda, 3), dns: v(20 + onda, 4), inet: Math.random() < 0.004 ? null : v(27 + onda, 5) };
+}
+
 export function useMonitor(live: boolean): MonitorSession {
   const [running, setRunning] = useState(false);
   const [startedAt, setStartedAt] = useState<number>();
@@ -36,7 +47,7 @@ export function useMonitor(live: boolean): MonitorSession {
   const n = useRef(0);
   // Misure perse di fila per serie: all'inizio di un'interruzione suona un
   // richiamo, al ritorno della connessione un segnale di via libera.
-  const miss = useRef({ gw: 0, inet: 0 });
+  const miss = useRef({ gw: 0, op: 0, dns: 0, inet: 0 });
 
   useEffect(() => {
     if (!running) return;
@@ -44,21 +55,14 @@ export function useMonitor(live: boolean): MonitorSession {
     const id = setInterval(async () => {
       n.current++;
       const t = Date.now();
-      let gw: number | null;
-      let inet: number | null;
-      if (live) {
-        [gw, inet] = await Promise.all([ping('gateway').catch(() => null), ping('internet').catch(() => null)]);
-        if (!alive) return;
-      } else {
-        // Demo: valori simulati, chiaramente indicati nell'interfaccia.
-        const burst = n.current % 23 > 17;
-        gw = Math.random() < 0.03 ? null : Math.round((4 + Math.random() * 6 + (burst ? 25 : 0)) * 10) / 10;
-        inet = Math.random() < 0.02 ? null : Math.round((26 + Math.random() * 9 + (burst ? 40 : 0)) * 10) / 10;
-      }
+      // Se è l'agente a non rispondere non si è misurato niente: non è una risposta persa.
+      const v: Omit<MonitorSample, 't'> = live ? Object.fromEntries(await Promise.all(SERIE.map(async (k) => [k, await ping(BERSAGLI[k]).catch(() => undefined)]))) : simula(n.current);
+      if (!alive) return;
       let down = false;
       let back = false;
-      for (const [k, v] of [['gw', gw], ['inet', inet]] as const) {
-        if (v === null) {
+      for (const k of SERIE) {
+        if (v[k] === undefined) continue;
+        if (v[k] === null && !(typeof v.inet === 'number' && PER_STRADA.indexOf(k) >= 0)) {
           if (++miss.current[k] === OUTAGE_MIN) down = true;
         } else {
           if (miss.current[k] >= OUTAGE_MIN) back = true;
@@ -69,7 +73,7 @@ export function useMonitor(live: boolean): MonitorSession {
       else if (back) play('success');
       setSamples((xs) => {
         const next = xs.length >= MAX_SAMPLES ? xs.slice(xs.length - MAX_SAMPLES + 1) : xs.slice();
-        next.push({ t, gw, inet });
+        next.push({ t, ...v });
         return next;
       });
       setTick((k) => k + 1);
@@ -81,7 +85,7 @@ export function useMonitor(live: boolean): MonitorSession {
   }, [running, live]);
 
   const start = useCallback(() => {
-    miss.current = { gw: 0, inet: 0 };
+    miss.current = { gw: 0, op: 0, dns: 0, inet: 0 };
     setStartedAt((s) => s ?? Date.now());
     setRunning(true);
   }, []);
@@ -92,13 +96,14 @@ export function useMonitor(live: boolean): MonitorSession {
     setStartedAt((s) => (s === undefined ? s : Date.now()));
   }, []);
 
-  return { live, running, startedAt, samples, tick, start, pause, reset };
+  const riepilogo = useMemo(() => Object.fromEntries(SERIE.map((k) => [k, summarize(samples, k)])) as Riepilogo, [samples]);
+  return { live, running, startedAt, samples, riepilogo, tick, start, pause, reset };
 }
 
 // ---- Riepilogo della sessione
 
 export interface MonitorEvent {
-  series: 'gw' | 'inet';
+  series: Serie;
   kind: 'outage' | 'peak';
   start: number;
   end: number;
@@ -108,7 +113,11 @@ export interface MonitorEvent {
 
 export interface SeriesSummary {
   count: number;
+  lost: number;
   lostPct: number;
+  /** Come va di solito: la mediana, e di quanto se ne scosta (lo scarto mediano, riportato alla deviazione standard). */
+  median?: number;
+  vario?: number;
   avg?: number;
   p95?: number;
   max?: number;
@@ -120,14 +129,15 @@ export interface SeriesSummary {
 /** Interruzione = almeno tre misure perse di fila; le perdite isolate contano solo nella percentuale. */
 const OUTAGE_MIN = 3;
 
-function percentile(sorted: number[], p: number): number {
+export function percentile(sorted: ArrayLike<number>, p: number): number {
   return sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
 }
 
-export function summarize(samples: MonitorSample[], key: 'gw' | 'inet'): { stats: SeriesSummary; events: MonitorEvent[] } {
+export function summarize(all: MonitorSample[], key: Serie): { stats: SeriesSummary; events: MonitorEvent[] } {
+  const samples = all.filter((s) => s[key] !== undefined);
   const vals = samples.map((s) => s[key]);
-  const ok = vals.filter((v): v is number => v !== null);
-  const sorted = [...ok].sort((a, b) => a - b);
+  const ok = vals.filter((v): v is number => typeof v === 'number');
+  const sorted = Float64Array.from(ok).sort();
   const median = sorted.length ? percentile(sorted, 50) : 0;
   // Picco: ben oltre il valore tipico della sessione (2,5 volte la mediana e almeno 30 ms in più).
   const threshold = Math.max(median * 2.5, median + 30);
@@ -150,7 +160,7 @@ export function summarize(samples: MonitorSample[], key: 'gw' | 'inet'): { stats
   };
   for (let i = 0; i < samples.length; i++) {
     const s = samples[i];
-    const v = s[key];
+    const v = s[key] as number | null;
     if (v === null) {
       lostRun++;
       if (peak) {
@@ -179,6 +189,9 @@ export function summarize(samples: MonitorSample[], key: 'gw' | 'inet'): { stats
   return {
     stats: {
       count: vals.length,
+      lost: vals.length - ok.length,
+      median: sorted.length ? median : undefined,
+      vario: sorted.length ? 1.4826 * percentile(sorted.map((v) => Math.abs(v - median)).sort(), 50) : undefined,
       lostPct: vals.length ? (100 * (vals.length - ok.length)) / vals.length : 0,
       avg: ok.length ? ok.reduce((a, b) => a + b, 0) / ok.length : undefined,
       p95: sorted.length ? percentile(sorted, 95) : undefined,
@@ -201,11 +214,12 @@ export function toCsv(rows: (string | number | null | undefined)[][]): string {
   return '﻿' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
 }
 
+/** Data e ora di questo PC, per il CSV e per il nome del suo file. */
+export function dataOra(t: number): string {
+  const d = new Date(t), pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
 export function monitorCsv(samples: MonitorSample[]): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const local = (t: number) => {
-    const d = new Date(t);
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-  };
-  return toCsv([['ora', 'router_ms', 'internet_ms'], ...samples.map((s) => [local(s.t), s.gw, s.inet])]);
+  return toCsv([['ora', 'router_ms', 'operatore_ms', 'dns_ms', 'sito_ms'], ...samples.map((s) => [dataOra(s.t), ...SERIE.map((k) => (s[k] === null ? 'perso' : s[k]))])]);
 }

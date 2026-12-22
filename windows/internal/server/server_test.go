@@ -220,6 +220,70 @@ func TestScanLifecycle(t *testing.T) {
 	}
 }
 
+// Il monitor misura anche il primo nodo dell'operatore e il DNS in uso: li prende dall'ultima analisi. Quello che non si
+// conosce non è «senza risposta»: 404, e la pagina lo dice.
+func TestPingOperatoreNomi(t *testing.T) {
+	s := newServer()
+	h := s.Handler()
+	for _, target := range []string{"gateway", "operatore", "nomi"} {
+		if r := do(t, h, "GET", "/api/ping?target="+target, nil); r.Code != 404 {
+			t.Errorf("%s prima dell'analisi: %d", target, r.Code)
+		}
+	}
+	if r := do(t, h, "GET", "/api/ping?target=internet", nil); r.Code != 200 {
+		t.Errorf("internet prima dell'analisi: %d", r.Code)
+	}
+	var chiesti []string
+	s.Collector.Net.MeasureDNS = func(_ context.Context, server, _ string, nomi []string) scan.DNSServerResult {
+		chiesti = append(chiesti, fmt.Sprint(server, len(nomi)))
+		return scan.DNSServerResult{Server: server, OK: server != "10.0.0.9", TimeMs: scan.Ptr(9.0)}
+	}
+	s.bersagli(&scan.Scan{
+		Internet: &scan.InternetData{Traceroute: []scan.Hop{
+			{TTL: 1, IP: "192.168.1.1", RttMs: scan.Ptr(1.0)}, {TTL: 2}, {TTL: 3, IP: "10.20.30.40", RttMs: scan.Ptr(6.0)},
+			{TTL: 4, IP: "81.0.0.7", RttMs: scan.Ptr(8.0)}, {TTL: 5, IP: "1.1.1.1", RttMs: scan.Ptr(9.0)},
+		}},
+		DNS: &scan.DNSData{System: []scan.DNSServerResult{{Server: "10.0.0.9"}, {Server: "192.168.1.5", OK: true}, {Server: "8.8.8.8", OK: true}}},
+	})
+	for target, ip := range map[string]string{"operatore": "81.0.0.7", "nomi": "192.168.1.5"} {
+		var pr struct {
+			IP string   `json:"ip"`
+			Ms *float64 `json:"ms"`
+		}
+		r := do(t, h, "GET", "/api/ping?target="+target, nil)
+		if _ = json.Unmarshal(r.Body.Bytes(), &pr); r.Code != 200 || pr.IP != ip || pr.Ms == nil {
+			t.Errorf("%s: %d %s", target, r.Code, r.Body)
+		}
+	}
+	// Una domanda sola per volta al DNS, e solo a quello in uso.
+	if fmt.Sprint(chiesti) != "[192.168.1.51]" {
+		t.Errorf("domande al DNS: %v", chiesti)
+	}
+	// Un'analisi nuova dimentica i bersagli della rete di prima.
+	s.bersagli(&scan.Scan{})
+	if r := do(t, h, "GET", "/api/ping?target=operatore", nil); r.Code != 404 {
+		t.Errorf("operatore della rete di prima: %d", r.Code)
+	}
+}
+
+func TestPrimoNodo(t *testing.T) {
+	salto := func(ttl int, ip string) scan.Hop { return scan.Hop{TTL: ttl, IP: ip, RttMs: scan.Ptr(1.0)} }
+	for nome, caso := range map[string]struct {
+		salti  []scan.Hop
+		atteso string
+	}{
+		"dopo gli indirizzi privati":           {[]scan.Hop{salto(1, "192.168.1.1"), salto(2, "10.0.0.1"), salto(3, "81.0.0.7")}, "81.0.0.7"},
+		"lo spazio condiviso è dell'operatore": {[]scan.Hop{salto(1, "192.168.1.1"), salto(2, "100.70.0.1"), salto(3, "81.0.0.7")}, "100.70.0.1"},
+		"la destinazione non è l'operatore":    {[]scan.Hop{salto(1, "192.168.1.1"), {TTL: 2}, salto(3, "1.1.1.1")}, ""},
+		"nessun salto":                         {nil, ""},
+		"testo che non è un indirizzo":         {[]scan.Hop{salto(1, "boh")}, ""},
+	} {
+		if v := primoNodo(caso.salti, "1.1.1.1"); v != caso.atteso {
+			t.Errorf("%s: %q, atteso %q", nome, v, caso.atteso)
+		}
+	}
+}
+
 func TestConcurrentStart(t *testing.T) {
 	s := newServer()
 	if !s.Start() {

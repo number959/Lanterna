@@ -465,7 +465,7 @@ export const complesse: Guide[] = [
         '**test di segmentazione**: le destinazioni che da quella zona non devono rispondere e quelle che devono rispondere;',
         '**servizi critici**: i server da cui dipendono i reparti (cartella clinica, PACS, DNS interni, controller di dominio) con le relative porte, per verificarne raggiungibilità e tempo di risposta.',
       ] },
-      { t: 'p', text: 'Il **monitor** registra latenza e perdite verso router e Internet un secondo alla volta: lasciato attivo per un turno in un punto critico, riassume l\'intera sessione con picchi e interruzioni e l\'ora in cui sono avvenuti, e la esporta in CSV. Così si vede se un problema è costante o legato a certe ore.' },
+      { t: 'p', text: 'Il **monitor** registra ogni secondo latenza e perdite verso il router, il primo nodo dell\'operatore, il DNS in uso e un sito: lasciato attivo per un turno in un punto critico, riassume l\'intera sessione con picchi e interruzioni e l\'ora in cui sono avvenuti, e la esporta in CSV. Così si vede se un problema è costante o legato a certe ore.' },
       { t: 'h', text: '4. Confrontare' },
       { t: 'list', items: [
         'lo stesso punto in orari diversi: picchi d\'uso, interferenze periodiche;',

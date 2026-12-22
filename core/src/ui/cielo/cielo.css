@@ -33,6 +33,11 @@ html.di-notte { filter: url(#rossa); }
 .chi button[aria-pressed='true']::after { transform: none !important; }
 :is(.menu, .prima) .tasto:disabled { color: var(--text-2); cursor: default; }
 :is(.menu, .prima) .tasto:disabled::after { display: none; }
+/* Un interruttore: la stellina è vuota e la riga spenta, finché non lo si accende. */
+.tasto[aria-pressed] { display: inline-flex; align-items: center; gap: 7px; }
+.tasto[aria-pressed] svg { flex: none; width: 16px; height: 16px; stroke-width: 1.8; }
+.tasto[aria-pressed='true'] svg { color: var(--accent-text); }
+:is(.menu, .prima) .tasto[aria-pressed='false']::after { background: var(--line-strong); box-shadow: none; }
 .chi { display: flex; align-items: center; margin-right: -8px; }
 :is(.menu, .prima) .chi button { position: relative; min-height: 44px; padding: 0 8px; color: var(--text-2); white-space: nowrap; }
 :is(.menu, .prima) .chi button[aria-pressed='true'] { color: var(--text); font-weight: 600; }

@@ -18,7 +18,7 @@ import { haLuce, luceLenta } from './cielo/luce';
 import { Leva, Menu, Tendina } from './cielo/menu';
 import { Prima, stonata, type Comando } from './cielo/pagina';
 import { puntaDi, quadro, quadroAttesa, quadroVuoto, stellaDi, type Quadro } from './cielo/stelle';
-import { gruppoDelPiano, quadroPiano } from './cielo/stelle-altre';
+import { gruppoDelPiano, quadroMonitor, quadroPiano } from './cielo/stelle-altre';
 import { DocumentPreview } from './document';
 import { GuideLinkContext, ToastProvider, useToast } from './components';
 import { readError } from './errors';
@@ -26,7 +26,7 @@ import { setFxPref, useFx } from './fx';
 import { useLocalState } from './hooks';
 import { InventarioBarra, InventarioView, useInventario, useIstantanea } from './inventario';
 import { DialogoSalva, DialogoScelta } from './inventario-dialoghi';
-import { useMonitor } from './monitor';
+import { dataOra, monitorCsv, SERIE, useMonitor } from './monitor';
 import { installAudioUnlock, play, useSound } from './sound';
 import { sameSpaceTarget } from './space';
 import { sameCertTarget } from './certs';
@@ -476,7 +476,19 @@ function Shell() {
     return () => clearTimeout(t);
   }, [gruppo, daFare, view, fermo]);
   // Il monitor misura la rete attuale: reale se l'agente è collegato, anche mentre si guarda un rapporto importato.
-  const monitor = useMonitor(!!agent);
+  const monitor = useMonitor(!!agent), { startedAt: monitorDa, start: avviaMonitor, samples: misure } = monitor;
+  // Alla prima apertura della pagina parte da solo, poi prosegue anche nelle altre.
+  useEffect(() => {
+    if (view === 'monitor' && monitorDa === undefined) avviaMonitor();
+  }, [view, monitorDa, avviaMonitor]);
+  // «Ascolta le risposte»: a ogni giro quattro note, dal router al sito. Più pronta la risposta, più acuta la nota; se si perde, un tonfo.
+  const [ascolta, setAscolta] = useState(false);
+  useEffect(() => {
+    const s = misure[misure.length - 1];
+    if (!ascolta || !s) return;
+    const note = SERIE.filter((k) => s[k] !== undefined).map((k, i) => setTimeout(() => play('risposta', { ms: s[k] ?? undefined }), i * 240));
+    return () => note.forEach(clearTimeout);
+  }, [ascolta, misure]);
   const gwMacChange = useMemo(() => (scan && source === 'agent' ? gatewayMacMemory(scan) : undefined), [scan, source]);
 
   /**
@@ -635,12 +647,14 @@ function Shell() {
   };
 
   // Le quattro risposte di ogni pagina: durante l'analisi aspettano le loro sonde.
-  const quadri = useMemo(() => {
+  const quadriAnalisi = useMemo(() => {
     const q = Object.fromEntries(PAGINE.map((p) => [p, quadroVuoto()])) as Record<PaginaId, Quadro>;
     q.plan = quadroPiano(scanning ? null : analysis, fatti, gruppo, scanning);
     for (const p of ANALISI) q[p] = scanning ? quadroAttesa(p, busy ? progress?.steps ?? [] : null) : effective && analysis ? quadro(p, effective, analysis) : quadroVuoto(p, error);
     return q;
   }, [scanning, busy, progress, effective, analysis, error, fatti, gruppo]);
+  const stelleMonitor = useMemo(() => quadroMonitor({ live: monitor.live, running: monitor.running, samples: monitor.samples, riepilogo: monitor.riepilogo }), [monitor.live, monitor.running, monitor.samples, monitor.riepilogo]);
+  const quadri = useMemo(() => ({ ...quadriAnalisi, monitor: stelleMonitor }), [quadriAnalisi, stelleMonitor]);
   quadriRef.current = quadri;
 
   // Nel piano ogni stella ha «Fatto» di fianco e i passi dentro.
@@ -664,6 +678,17 @@ function Shell() {
   const documento: Comando = { id: 'documento', nome: 'Documento da stampare', fai: () => (play('open'), setDocOpen(true)) };
   const comandi = ((): Comando[] => {
     const rifai: Comando[] = agent ? [{ id: 'analisi', nome: busy ? 'Analisi in corso' : 'Rifai l’analisi', spento: busy, fai: () => (play('raggio'), setAperta(-1), void scanNow()) }] : [];
+    // Il monitor non ha bisogno di un'analisi.
+    if (view === 'monitor') {
+      const niente = !misure.length;
+      return [
+        monitor.running ? { id: 'pausa', nome: 'Pausa', fai: () => (play('tap'), monitor.pause()) } : { id: 'avvia', nome: 'Avvia', fai: () => (play('tap'), monitor.start()) },
+        { id: 'azzera', nome: 'Azzera', spento: niente, fai: () => (play('tap'), monitor.reset()) },
+        { id: 'csv', nome: 'Salva CSV', spento: niente, fai: () => save(`polaris-monitor-${dataOra(misure[0].t).slice(0, 16).replace(/[: ]/g, '-')}.csv`, monitorCsv(misure), 'text/csv;charset=utf-8') },
+        // Chi vuole ascoltare vuole i suoni accesi.
+        { id: 'ascolta', nome: 'Ascolta le risposte', su: ascolta, fai: () => (!ascolta && !soundOn && setSoundOn(true), play('scatto', { verso: ascolta ? -1 : 1 }), setAscolta(!ascolta)) },
+      ];
+    }
     if (scanning || !props || !analysis) return rifai;
     /** Un comando che porta alla scheda da cui si parte: lì ci sono le scelte e le conferme. */
     const scheda = (nome: string, stella: string, id: string): Comando[] => (fogliDi(props, view as PaginaFogli).some((f) => f.id === id) ? [{ id, nome, fai: () => go(view, `s:${stella}/${id}`) }] : []);

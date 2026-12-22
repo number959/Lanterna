@@ -5,7 +5,7 @@
 //	POST /api/scan      avvia una nuova analisi (409 se già in corso, con
 //	                    "busy": "scan", o se un'altra attività lo impedisce)
 //	GET  /api/progress  avanzamento reale dell'analisi in corso
-//	GET  /api/ping      un singolo ping (target=gateway|internet) per il monitor
+//	GET  /api/ping      una misura per il monitor (target=gateway|internet|operatore|nomi); 404 se il bersaglio non si conosce
 //	POST /api/inventory avvia l'inventario della sottorete ({"authorized": true}; con
 //	                    "subnet" un'altra sottorete privata, attraverso il router)
 //	GET  /api/inventory avanzamento e ultimo inventario
@@ -89,6 +89,7 @@ import (
 	"lanterna/internal/inventario"
 	"lanterna/internal/l2disc"
 	"lanterna/internal/netdisc"
+	"lanterna/internal/probe"
 	"lanterna/internal/scan"
 	"lanterna/internal/sensors"
 	"lanterna/internal/snmp"
@@ -290,15 +291,17 @@ type Server struct {
 	defCancel  context.CancelFunc
 	defFinish  chan struct{}
 
-	mu       sync.Mutex
-	last     []byte
-	gateway  string
-	gwHTTPS  bool              // il pannello del router risponde in https
-	methods  map[string]string // ip -> "icmp" | "tcp" nell'ultima analisi
-	running  bool
-	steps    []collect.Step
-	runErr   string
-	scanDone chan struct{}
+	mu      sync.Mutex
+	last    []byte
+	gateway string
+	gwHTTPS bool              // il pannello del router risponde in https
+	methods map[string]string // ip -> "icmp" | "tcp" nell'ultima analisi
+	// Il primo nodo dell'operatore e il DNS in uso nell'ultima analisi, per il monitor.
+	operatore, nomi string
+	running         bool
+	steps           []collect.Step
+	runErr          string
+	scanDone        chan struct{}
 }
 
 type progress struct {
@@ -317,6 +320,44 @@ var (
 	errScanRunning  = errors.New("analisi già in corso")
 	errBenchRunning = errors.New("test della CPU o del disco in corso: attendi che finisca o interrompilo")
 )
+
+// bersagli ricorda dall'ultima analisi chi misura il monitor, e come. Si chiama con s.mu preso.
+func (s *Server) bersagli(r *scan.Scan) {
+	s.methods, s.gateway, s.gwHTTPS, s.operatore, s.nomi = map[string]string{}, "", false, "", ""
+	if g := r.Gateway; g != nil {
+		s.gateway, s.gwHTTPS = g.IP, g.Web != nil && g.Web.HTTPS
+		if p := g.Ping; p != nil && p.Received > 0 {
+			s.methods[p.Target] = p.Method
+		}
+	}
+	if r.Internet != nil {
+		for _, t := range r.Internet.Targets {
+			if t.Received > 0 {
+				s.methods[t.Target] = t.Method
+			}
+		}
+		s.operatore = primoNodo(r.Internet.Traceroute, r.Internet.TraceTarget)
+	}
+	if r.DNS != nil {
+		// Windows usa il primo DNS che risponde.
+		for _, d := range r.DNS.System {
+			if d.OK {
+				s.nomi = d.Server
+				break
+			}
+		}
+	}
+}
+
+// primoNodo è il primo salto fuori dalla rete locale: il nodo dell'operatore. "" se il percorso non lo mostra.
+func primoNodo(salti []scan.Hop, meta string) string {
+	for _, h := range salti {
+		if ip := net.ParseIP(h.IP); ip != nil && ip.IsGlobalUnicast() && !ip.IsPrivate() && h.IP != meta {
+			return h.IP
+		}
+	}
+	return ""
+}
 
 // Start avvia un'analisi in background; false se ce n'è già una in corso o
 // se un test di velocità sta girando.
@@ -372,22 +413,7 @@ func (s *Server) startScan() error {
 		if result != nil {
 			s.last, _ = json.Marshal(result)
 			s.analisiFinita(result.Agent.StartedAt) // la lettura dei dati del PC parte in sottofondo
-			s.methods = map[string]string{}
-			s.gateway, s.gwHTTPS = "", false
-			if result.Gateway != nil {
-				s.gateway = result.Gateway.IP
-				s.gwHTTPS = result.Gateway.Web != nil && result.Gateway.Web.HTTPS
-				if p := result.Gateway.Ping; p != nil && p.Received > 0 {
-					s.methods[p.Target] = p.Method
-				}
-			}
-			if result.Internet != nil {
-				for _, t := range result.Internet.Targets {
-					if t.Received > 0 {
-						s.methods[t.Target] = t.Method
-					}
-				}
-			}
+			s.bersagli(result)
 		}
 	}()
 	return nil
@@ -822,23 +848,36 @@ func (s *Server) Handler() http.Handler {
 		target := r.URL.Query().Get("target")
 		var ip string
 		var ports []int
+		s.mu.Lock()
 		switch target {
 		case "gateway":
-			s.mu.Lock()
-			ip = s.gateway
-			s.mu.Unlock()
-			ports = []int{80, 443, 53}
+			ip, ports = s.gateway, []int{80, 443, 53}
 		case "internet":
 			ip, ports = collect.InternetTargets[0].IP, []int{443, 53}
+		case "operatore":
+			ip = s.operatore
+		case "nomi":
+			ip = s.nomi
 		default:
-			writeJSON(w, 400, map[string]string{"error": "target deve essere gateway o internet"})
+			s.mu.Unlock()
+			writeJSON(w, 400, map[string]string{"error": "target deve essere gateway, internet, operatore o nomi"})
+			return
+		}
+		tcp := s.methods[ip] == "tcp"
+		s.mu.Unlock()
+		if ip == "" {
+			writeJSON(w, 404, map[string]string{"error": "l'ultima analisi non dice chi misurare"})
 			return
 		}
 		var v *float64
-		if ip != "" && s.Ping != nil {
-			s.mu.Lock()
-			tcp := s.methods[ip] == "tcp"
-			s.mu.Unlock()
+		if target == "nomi" {
+			// Come per i ping, dopo un secondo la risposta è persa.
+			ctx, cancel := context.WithTimeout(r.Context(), time.Second)
+			if d := s.Collector.Net.MeasureDNS(ctx, ip, "", probe.DNSNames[:1]); d.OK {
+				v = d.TimeMs
+			}
+			cancel()
+		} else if s.Ping != nil {
 			ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 			v = s.Ping(ctx, ip, ports, tcp)
 			cancel()

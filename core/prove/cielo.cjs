@@ -1,6 +1,6 @@
 // Prove della pagina vera in Chromium, con un agente finto. Prima `npm run build`, poi:
 //   NODE_PATH=$(npm root -g) node prove/cielo.cjs <misure [LxA]|fogli [LxA]|gesti|film [cartella delle foto]>
-//   NODE_PATH=$(npm root -g) node prove/cielo.cjs foto <L> <A> <cartella> pagina[:stella][+opzione]…   opzioni: demo, clinica, chiaro, cliente, fogli, buio, vuoto, attesa, errore, inventario, dialogo, lavoro, esito, clic=<testo>
+//   NODE_PATH=$(npm root -g) node prove/cielo.cjs foto <L> <A> <cartella> pagina[:stella][+opzione]…   opzioni: demo, clinica, chiaro, cliente, fogli, buio, vuoto, attesa, errore, inventario, dialogo, lavoro, esito, clic=<testo>, secondi=<N> (il tempo passa in fretta: per il monitor), buco, lento, muto
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), vm = require('vm');
 const CORE = path.join(__dirname, '..'), PAGINE = ['overview', 'pc', 'wifi', 'lan', 'internet', 'router', 'infra', 'plan', 'monitor', 'guide', 'inventario', 'trasferimento'];
 const TIPI = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.ogg': 'audio/ogg', '.json': 'application/json' };
@@ -24,6 +24,15 @@ const COPIA = { cartella: 'E:\\SalvaDati_RECEPTION_2026-12-22_1030', trovati: 13
 const LAVORI = {
   lavoro: { tipo: 'copia', inCorso: true, stato: { ...COPIA, verifica: 'completa', fase: 'copia', avanzamento: { fase: 'copia', file: 3308, fileTotali: 13234, byte: 7.6e9, byteTotali: 30e9, corrente: COPIA.corrente, velocita: 41e6, restano: 540, errori: 2 } } },
   esito: { tipo: 'copia', inCorso: false, stato: { ...COPIA, verifica: 'completa', fase: 'finita', corrente: '', esito: { testo: 'COMPLETATA CON ERRORI', titolo: 'Copia completata, ma 25 file non copiati', sotto: '', stato: 'avvisi', copiati: 13209, giaPresenti: 0, nonCopiati: 25, esclusi: 0, soloOnline: 346, byte: 28.8e9, rapporto: 'E:\\r.html', gruppi: [{ causa: { id: 'in-uso', numero: 1, titolo: 'File aperti da un programma', gravita: 'errore', perche: 'Un programma acceso sul PC li tiene aperti e non li lascia leggere a nessuno.', passi: ['Chiudi il programma che li usa: Outlook per la posta, il gestionale per gli archivi.', 'Premi «Riprova i file non copiati».'] }, file: 25, cartelle: 0, byte: 1.2e9, esempi: ['C:\\Users\\mario\\Documents\\File di Outlook\\archivio.pst'] }], note: [{ titolo: '346 file solo online su OneDrive non copiati', testo: 'Sul PC non occupano spazio: stanno nel cloud dell\'account di OneDrive.', voci: ['Accedi a OneDrive sul PC nuovo: ricompaiono da soli.'] }] } } },
+};
+
+/** Quanto ci mette ogni linea del monitor, in millisecondi. Poi i guai che si possono fotografare: dal sessantesimo secondo. */
+const PING = { gateway: 3, operatore: 14, nomi: 22, internet: 30 }, vicino = (chi, n) => PING[chi] * (0.94 + 0.12 * Math.abs(Math.sin(n * 7.3 + PING[chi])));
+const GUAI = {
+  buco: (chi, n) => (n >= 60 && n < 66 && chi !== 'gateway' ? null : vicino(chi, n)),
+  lento: (chi, n) => vicino(chi, n) + (n >= 60 && chi !== 'gateway' ? 190 : 0),
+  giu: (chi, n) => (n >= 60 && chi !== 'gateway' ? null : vicino(chi, n)),
+  muto: (chi, n) => (chi === 'operatore' || chi === 'nomi' ? undefined : vicino(chi, n)),
 };
 
 /** Le risposte di /api/trasferimento, coi dati dimostrativi: non legge e non scrive niente. */
@@ -62,7 +71,10 @@ function agente(stato) {
         if (n >= PASSI.length) stato.scan = { ...(stato.dopo ?? demo.casa), agent: { ...(stato.dopo ?? demo.casa).agent, startedAt: new Date().toISOString() } };
         return json({ running: n < PASSI.length, steps: PASSI.map(([id, label], i) => ({ id, label, state: i < n ? 'done' : i === n ? 'running' : 'pending' })) });
       }
-      if (p === 'api/ping') return json({ ms: u.searchParams.get('target') === 'gateway' ? 2 + Math.random() : 18 + 6 * Math.random() });
+      if (p === 'api/ping') {
+        const chi = u.searchParams.get('target'), ms = stato.ping ? stato.ping(chi, chi === 'gateway' ? (stato.giri = (stato.giri ?? 0) + 1) : stato.giri) : PING[chi] + 2 * Math.random();
+        return ms === undefined ? json({ error: 'non si conosce' }, 404) : json({ ms });
+      }
       if (p === 'api/inventario') return json(inventario(!!stato.inventario, stato.dialogo));
       if (p === 'api/inventario/rete') return json(RETE);
       if (p === 'api/inventario/controllo') return json(CONTROLLO);
@@ -83,13 +95,15 @@ function agente(stato) {
   let guai = 0, prove = 0;
   const vero = (cosa, si, extra = '') => { prove++; if (!si) { guai++; console.log('NO ', cosa, extra); } };
   /** Apre l'interfaccia. mosso: il cielo si muove come con una scheda grafica vera; altrimenti è fermo, come con il movimento ridotto. */
-  const apri = async (w, h, { mosso, film, senza, chiaro, preferenze = {}, ...o } = {}) => {
+  const apri = async (w, h, { mosso, film, senza, chiaro, secondi, preferenze = {}, ...o } = {}) => {
     // Con la barra di scorrimento vera, come su Windows: Playwright di solito la nasconde.
     const b = (browser[senza ? 's' : 'l'] ??= await chromium.launch({ args: senza ? SENZA : LUCE, ignoreDefaultArgs: ['--hide-scrollbars'] }));
     const p = await (await b.newContext({ viewport: { width: w, height: h }, colorScheme: chiaro ? 'light' : 'dark', reducedMotion: mosso || film ? 'no-preference' : 'reduce', ...o })).newPage();
     p.on('pageerror', (e) => { guai++; console.log('ERRORE', String(e.stack || e).slice(0, 600)); });
     p.on('console', (m) => m.type() === 'error' && !/404 \(Not Found\)/.test(m.text()) && (guai++, console.log('CONSOLE', m.text().slice(0, 400))));
     await p.addInitScript(({ film, preferenze }) => {
+      // Chi guarda se il cielo si vede: la prova gli racconta due spostamenti insieme, come fa un PC lento.
+      window.IntersectionObserver = class extends IntersectionObserver { constructor(f, o) { super(f, o); window.occhio ??= f; } };
       if (!film) sessionStorage.setItem('polaris.apertura', '1');
       else {
         // Il film va a passi uguali, senza aspettare la scheda grafica: qui la fa il processore.
@@ -104,7 +118,9 @@ function agente(stato) {
       localStorage.setItem('polaris.fx', 'full');
       for (const [k, v] of Object.entries(preferenze)) localStorage.setItem(k, JSON.stringify(v));
     }, { film, preferenze });
+    if (secondi) await p.clock.install();
     await p.goto(URLO);
+    if (secondi) await p.clock.runFor(2500);
     if (!film) await p.waitForSelector('.app:not([inert]) .riga');
     await p.evaluate(() => document.fonts.ready);
     return p;
@@ -164,10 +180,11 @@ function agente(stato) {
     fs.mkdirSync(dove, { recursive: true });
     for (const q of quali) {
       const [chi, ...op] = q.split('+'), [id, stella] = chi.split(':'), con = (x) => op.includes(x);
-      Object.assign(stato, { agente: !(con('demo') || con('clinica')), scan: con('vuoto') || con('attesa') || con('errore') ? null : demo.casa, fermo: con('attesa') ? 3 : undefined, errore: con('errore') ? 'PowerShell non risponde.' : undefined, inventario: con('inventario'), dialogo: con('dialogo'), lavoro: LAVORI[op.find((x) => LAVORI[x])] });
-      const p = await apri(+w, +h, { mosso: con('mosso'), senza: con('buio'), chiaro: con('chiaro'), preferenze: { ...(con('clinica') && { 'polaris.demo': 'clinic' }), ...(con('cliente') && { 'polaris.tecnico': false }) } });
+      Object.assign(stato, { agente: !(con('demo') || con('clinica')), scan: con('vuoto') || con('attesa') || con('errore') ? null : demo.casa, fermo: con('attesa') ? 3 : undefined, errore: con('errore') ? 'PowerShell non risponde.' : undefined, inventario: con('inventario'), dialogo: con('dialogo'), lavoro: LAVORI[op.find((x) => LAVORI[x])], ping: GUAI[op.find((x) => GUAI[x])], giri: 0 });
+      const secondi = +(op.find((x) => x.startsWith('secondi='))?.slice(8) ?? 0), p = await apri(+w, +h, { secondi, mosso: con('mosso'), senza: con('buio'), chiaro: con('chiaro'), preferenze: { ...(con('clinica') && { 'polaris.demo': 'clinic' }), ...(con('cliente') && { 'polaris.tecnico': false }) } });
       await vai(p, id);
       if (stella !== undefined) await p.evaluate((i) => document.querySelectorAll('.capo')[i].click(), +stella);
+      for (let i = 0; i < secondi; i++) await p.clock.runFor(1000), await sleep(12); // le risposte arrivano dalla rete vera
       await sleep(con('mosso') ? 6000 : 700);
       if (con('fogli')) await p.evaluate(() => document.querySelector('#fogli').scrollIntoView()), await sleep(500);
       for (const x of op.filter((x) => x.startsWith('clic='))) await p.getByText(x.slice(5), { exact: true }).last().click(), await sleep(900);
@@ -330,6 +347,27 @@ function agente(stato) {
       await p.keyboard.type('mtu');
       await quando(p, `${w} e si può scrivere`, () => /mtu/i.test(document.querySelector('#fogli').innerText) && document.querySelector('[data-search]').value === 'mtu');
       await p.evaluate(() => document.activeElement.blur());
+      // Il monitor: parte da solo, si ascolta, si ferma, si salva, si azzera.
+      await p.keyboard.press('9');
+      await quando(p, `${w} il monitor parte da solo e le quattro linee rispondono`, () => document.querySelectorAll('.riga[data-tono="ok"]').length === 4);
+      const ascolta = () => p.evaluate(() => [...document.querySelectorAll('.comandi .tasto')].find((e) => e.textContent === 'Ascolta le risposte').getAttribute('aria-pressed'));
+      await premi(p, 'Ascolta le risposte');
+      vero(`${w} «Ascolta le risposte» si accende`, (await ascolta()) === 'true');
+      await sleep(1500);
+      await premi(p, 'Ascolta le risposte');
+      vero(`${w} e si spegne`, (await ascolta()) === 'false');
+      await premi(p, 'Pausa');
+      await quando(p, `${w} in pausa lo dice`, () => document.querySelector('.frase').textContent === 'Il monitor è in pausa.');
+      const [csv] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), premi(p, 'Salva CSV')]), righeCsv = fs.readFileSync(await csv.path(), 'utf8').trim().split(/\r?\n/);
+      vero(`${w} il CSV ha l'ora e le quattro risposte`, /^\uFEFF?ora;router_ms;operatore_ms;dns_ms;sito_ms$/.test(righeCsv[0]) && /^[\d: -]+(;\d+(,\d+)?){4}$/.test(righeCsv[1]), righeCsv.slice(0, 2).join(' | '));
+      await premi(p, 'Azzera');
+      await quando(p, `${w} azzerato, le stelle si spengono`, () => document.querySelector('.frase').textContent === 'Il monitor è fermo.' && document.querySelectorAll('.riga[data-tono="niente"]').length === 4);
+      await premi(p, 'Avvia');
+      await quando(p, `${w} e riparte`, () => document.querySelectorAll('.riga[data-tono="ok"]').length === 4);
+      const passano = () => p.evaluate(async () => { const F = document.querySelector('.scena').cielo.F, t = F.t; await new Promise((f) => setTimeout(f, 600)); return F.t > t; });
+      vero(`${w} il cielo si muove`, await passano());
+      await p.evaluate(() => window.occhio([{ isIntersecting: false }, { isIntersecting: true }]));
+      vero(`${w} scesi e risaliti in fretta, il cielo si muove ancora`, await passano());
       // Dalle parole al piano, alle schede e agli altri giudizi.
       await p.keyboard.press('2');
       await premi(p, 'Apri il piano d’azione');

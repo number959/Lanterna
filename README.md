@@ -262,7 +262,7 @@ serie.
 | DNS | tempo di risposta del DNS in uso e confronto con i resolver pubblici |
 | Router e sicurezza | servizi esposti dal *proprio* router (Telnet, FTP, SMB…), UPnP IGD e indirizzo pubblico, pannello di gestione HTTP/HTTPS, profili del firewall di Windows |
 | Infrastruttura (su richiesta) | inventario della sottorete, test di segmentazione tra le zone, raggiungibilità e tempi dei servizi critici, certificati dei servizi interni (scadenza, nomi, emittente, versione di TLS, attendibilità su questo PC), autovalutazione organizzativa in sei aree |
-| Monitor | un ping al secondo verso router e Internet per tutta la sessione (fino a 12 ore, anche cambiando sezione), con picchi, interruzioni e relativa ora; esportazione CSV |
+| Monitor | una misura al secondo verso router, primo nodo dell'operatore, DNS in uso e un sito (1.1.1.1), per tutta la sessione (fino a 12 ore, anche cambiando pagina): come va di solito ogni linea, picchi, interruzioni e relativa ora; esportazione CSV e ascolto delle risposte in quattro note |
 
 ## Wi-Fi stanza per stanza e velocità di Internet
 
@@ -529,7 +529,8 @@ PC con scheda Wi-Fi: [docs/VERIFICHE.md](docs/VERIFICHE.md).
   contenere nomi di persone), e i numeri di serie si scartano. Il produttore dal MAC si ricava dall'elenco incorporato, senza
   collegarsi a Internet.
 - Per le misure vengono contattati: il router, i resolver pubblici 1.1.1.1, 8.8.8.8 e 9.9.9.9, `www.google.com/generate_204` e
-  `cp.cloudflare.com/generate_204`; solo per il test di velocità, `locate.measurementlab.net` e il server di M-Lab che indica; solo
+  `cp.cloudflare.com/generate_204`; finché il Monitor è attivo, una volta al secondo, il router, il primo nodo dell'operatore,
+  il DNS in uso (gli si chiede `www.google.com`) e 1.1.1.1; solo per il test di velocità, `locate.measurementlab.net` e il server di M-Lab che indica; solo
   dalla scheda MEGA, gli indirizzi detti sopra.
 - I dati del computer si leggono senza modificare nulla; i test di velocità partono solo su richiesta, quello del disco con una
   conferma esplicita, lasciando almeno 2 GB liberi e cancellando il file di prova. Nei rapporti la cartella dell'utente è

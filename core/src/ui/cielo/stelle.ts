@@ -119,6 +119,8 @@ const SCALE: Record<string, Scala | ((f: Finding, s: Scan) => Scala)> = {
   'dns.time': giu(400, 'ms', [100, 'pronti'], [250, 'lenti'], 'molto lenti'),
   'assess.*': su(0, 100, 'su 100', [80, 'a posto'], [50, 'da completare'], 'mancano cose'),
 };
+/** I gradini di una misura che non passa dal motore: il monitor usa le stesse soglie dell'analisi. */
+export const scalaDi = (id: string) => SCALE[id] as Scala;
 export const gradino = (s: Scala, v: number) => s.g.find(([q]) => (s.su ? v >= q : v <= q)) ?? s.g[s.g.length - 1];
 export function scala(f: Finding, s: Scan): Scala | undefined {
   const q = voce(SCALE, f.id);

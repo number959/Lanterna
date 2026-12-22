@@ -300,6 +300,8 @@ PRIVACY
   Per misurare la rete contatta il tuo router, i resolver DNS pubblici
   1.1.1.1, 8.8.8.8 e 9.9.9.9 (ping e richieste DNS) e due indirizzi di prova
   (www.google.com/generate_204 e cp.cloudflare.com/generate_204).
+  Finche' il Monitor e' attivo misura una volta al secondo il router, il primo
+  nodo dell'operatore, il DNS in uso (gli chiede www.google.com) e 1.1.1.1.
   Il controllo dei servizi riguarda esclusivamente il router della rete a cui
   sei collegato. I dati di WebView2 sono in %LOCALAPPDATA%\STARNET Polaris.
   Inventario e verifiche della sezione Infrastruttura partono solo su tua
