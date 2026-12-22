@@ -23,6 +23,7 @@ type Ambiente struct {
 	InfoUnita      func(percorso string) (sistema.Unita, error)
 	Meccanico      func(percorso string) (bool, error)
 	Apri           func(percorso string, m sistema.Modo) (*os.File, error)
+	InScrittura    func(percorso string) bool              // un programma ha aperto il file del PC per scriverci
 	Crea           func(percorso string) (*os.File, error) // O_CREATE|O_TRUNC|O_WRONLY sulla destinazione
 	Rileggi        func(percorso string, h hash.Hash) (bool, error)
 	Utenti         func() []Utente
@@ -41,17 +42,19 @@ func AmbienteVero(versione string) Ambiente {
 		utente = u[strings.LastIndex(u, `\`)+1:]
 	}
 	amministratore := sistema.Amministratore()
+	backup := amministratore && sistema.PrivilegioBackup()
 	return Ambiente{
 		PC:             pc,
 		Versione:       versione,
 		Utente:         utente,
 		Amministratore: amministratore,
-		Backup:         amministratore && sistema.PrivilegioBackup(),
+		Backup:         backup,
 		Ora:            time.Now,
 		Attesa:         time.Sleep,
 		InfoUnita:      sistema.InfoUnita,
 		Meccanico:      sistema.Meccanico,
 		Apri:           sistema.ApriLettura,
+		InScrittura:    func(p string) bool { return sistema.InScrittura(p, sistema.Modo{Backup: backup}) },
 		Crea: func(p string) (*os.File, error) {
 			return os.OpenFile(p, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o666)
 		},

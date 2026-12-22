@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"unicode/utf16"
 
 	"lanterna/internal/trasferimento/formato"
 )
@@ -70,18 +69,5 @@ func NomeDalPCVecchio(nome string, n int) string {
 	if n > 1 {
 		coda = fmt.Sprintf(" (dal PC vecchio %d)%s", n, est)
 	}
-	return accorcia(strings.TrimSuffix(nome, est), 255-lunghezza(coda)) + coda
-}
-
-// lunghezza conta i caratteri come Windows, in unità UTF-16.
-func lunghezza(s string) int { return len(utf16.Encode([]rune(s))) }
-
-// accorcia taglia s a n caratteri di Windows, senza dividere una coppia UTF-16.
-func accorcia(s string, n int) string {
-	for i, r := range s {
-		if n -= utf16.RuneLen(r); n < 0 {
-			return s[:i]
-		}
-	}
-	return s
+	return formato.Accorcia(strings.TrimSuffix(nome, est), 255-formato.Lunghezza(coda)) + coda
 }

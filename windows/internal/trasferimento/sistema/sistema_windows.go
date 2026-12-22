@@ -199,7 +199,7 @@ func Meccanico(percorso string) (bool, error) {
 	return risposta[8] != 0, nil // IncursSeekPenalty
 }
 
-func apri(percorso string, flag uint32) (*os.File, error) {
+func apri(percorso string, condivisione, flag uint32) (*os.File, error) {
 	p, err := windows.UTF16PtrFromString(PercorsoLungo(percorso))
 	if err != nil {
 		return nil, err
@@ -216,11 +216,27 @@ func apri(percorso string, flag uint32) (*os.File, error) {
 // che i permessi non lascerebbero leggere, se SeBackupPrivilege è attivo.
 // Niente FILE_FLAG_OPEN_NO_RECALL: un file solo online di OneDrive si scarica.
 func ApriLettura(percorso string, m Modo) (*os.File, error) {
-	flag := uint32(flagSequenziale)
+	return apri(percorso, condivisione, flagSequenziale|m.flag())
+}
+
+func (m Modo) flag() uint32 {
 	if m.Backup {
-		flag |= flagBackup
+		return flagBackup
 	}
-	return apri(percorso, flag)
+	return 0
+}
+
+// InScrittura dice se un programma tiene aperto il file per scriverci. Finché
+// non lo chiude, Windows non ne aggiorna la data: dalla data il file sembra
+// quello di prima. Per saperlo si apre e si richiude subito, in lettura,
+// chiedendo che nessun altro lo abbia aperto in scrittura.
+func InScrittura(percorso string, m Modo) bool {
+	f, err := apri(percorso, windows.FILE_SHARE_READ|windows.FILE_SHARE_DELETE, m.flag())
+	if err != nil {
+		return errors.Is(err, windows.ERROR_SHARING_VIOLATION)
+	}
+	f.Close()
+	return false
 }
 
 // RileggiSenzaCache rilegge il file dal disco, senza la cache di Windows, e
@@ -237,7 +253,7 @@ func RileggiSenzaCache(percorso string, h hash.Hash) (diretto bool, err error) {
 }
 
 func rileggi(percorso string, h hash.Hash, flag uint32) error {
-	f, err := apri(percorso, flag)
+	f, err := apri(percorso, condivisione, flag)
 	if err != nil {
 		return err
 	}

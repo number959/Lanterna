@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 )
 
@@ -32,10 +33,15 @@ func (e *OccupataError) Error() string {
 		lavoro, e.Altro.Inizio.Local().Format("15:04"))
 }
 
+// presi sono i blocchi che questo processo tiene adesso, per contenuto.
+var presi sync.Map
+
 // PrendiBlocco crea Polaris_in_uso.json in esclusiva nella cartella della
 // copia. Un blocco che c'è già vale solo se si legge, è di questo PC e vivo
 // dice che il suo processo c'è ancora; altrimenti è abbandonato: si cancella e
-// si riprova una volta. libera cancella il file solo se è ancora il nostro.
+// si riprova una volta. Uno di questo stesso processo vale finché il lavoro
+// dura: se la penna si stacca il file resta lì, e ricollegandola non deve
+// fermarci. libera cancella il file solo se è ancora il nostro.
 // shortcut: due PC sulla stessa cartella di rete non si vedono, servirebbe un blocco rinnovato a tempo
 func PrendiBlocco(dir string, b Blocco, vivo func(pid int, avvio time.Time) bool) (libera func(), err error) {
 	p := filepath.Join(dir, NomeBlocco)
@@ -54,7 +60,9 @@ func PrendiBlocco(dir string, b Blocco, vivo func(pid int, avvio time.Time) bool
 				os.Remove(p)
 				return nil, err
 			}
+			presi.Store(string(dati), nil)
 			return func() {
+				presi.Delete(string(dati))
 				if ora, err := os.ReadFile(p); err == nil && bytes.Equal(ora, dati) {
 					os.Remove(p)
 				}
@@ -64,9 +72,14 @@ func PrendiBlocco(dir string, b Blocco, vivo func(pid int, avvio time.Time) bool
 			return nil, err
 		}
 		var altro Blocco
-		if letto, err := os.ReadFile(p); err == nil && json.Unmarshal(letto, &altro) == nil &&
-			altro.PC == b.PC && vivo(altro.PID, altro.Avvio) {
-			return nil, &OccupataError{Altro: altro}
+		if letto, err := os.ReadFile(p); err == nil && json.Unmarshal(letto, &altro) == nil && altro.PC == b.PC {
+			_, lavora := presi.Load(string(letto))
+			if altro.PID != b.PID || !altro.Avvio.Equal(b.Avvio) { // un altro Polaris
+				lavora = vivo(altro.PID, altro.Avvio)
+			}
+			if lavora {
+				return nil, &OccupataError{Altro: altro}
+			}
 		}
 		if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return nil, err

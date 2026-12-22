@@ -183,10 +183,7 @@ type Server struct {
 	Motore        func() (inventario.Motore, error)
 	invTec        inventarioJob
 
-	// Trasferimento dati (vedi trasferimento.go). Chiave è quella che la
-	// finestra riceve nell'indirizzo; vuota, o con Trasferimento nil, le sue
-	// API sono spente.
-	Chiave        string
+	// Trasferimento dati (vedi trasferimento.go): nil = non c'è.
 	Trasferimento *TrasferimentoDip
 	trasf         trasfJob
 

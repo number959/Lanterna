@@ -138,9 +138,9 @@ func TestCopiaSemplice(t *testing.T) {
 	if res.Fatale != "" || res.Interrotta || len(res.Problemi) > 0 {
 		t.Fatalf("fatale %q, interrotta %v, problemi %+v", res.Fatale, res.Interrotta, res.Problemi)
 	}
-	if res.Copiati != 50 || res.ByteCopiati != totale || len(res.Impronte) != 50 {
+	if res.Copiati != 50 || res.ByteCopiati != totale || len(res.Manifesto) != 50 {
 		t.Errorf("copiati %d (%d byte), impronte %d: voglio 50 file e %d byte", res.Copiati, res.ByteCopiati,
-			len(res.Impronte), totale)
+			len(res.Manifesto), totale)
 	}
 	for rel, dati := range file {
 		s := filepath.Join(src, filepath.FromSlash(rel))
@@ -153,8 +153,9 @@ func TestCopiaSemplice(t *testing.T) {
 		if fi.Size() != int64(len(dati)) || !fi.ModTime().Equal(dataProva) || impronta(t, inCopia(p, s)) != h {
 			t.Errorf("%s nella copia: %d byte, modifica %v", rel, fi.Size(), fi.ModTime())
 		}
-		if res.Impronte[formato.RelNellaCopia(s)] != h {
-			t.Errorf("impronta di %s %q, voglio %q", rel, res.Impronte[formato.RelNellaCopia(s)], h)
+		r := formato.RelNellaCopia(s)
+		if want := (formato.Riga{Rel: r, Impronta: h}); res.Manifesto[formato.ChiaveRel(r)] != want {
+			t.Errorf("nel manifesto %+v, voglio %+v", res.Manifesto[formato.ChiaveRel(r)], want)
 		}
 	}
 	if s := parziali(p.Cartella); len(s) > 0 {
@@ -293,8 +294,8 @@ func TestFileModificato(t *testing.T) {
 			if b, err := os.ReadFile(inCopia(p, vivo)); err != nil || string(b) != "contenuto" {
 				t.Errorf("nella copia %q, %v", b, err)
 			}
-			if res.Copiati != 1 || creati.Load() != c.creati || len(res.Impronte) != 1 {
-				t.Errorf("copiati %d, creati %d, impronte %d", res.Copiati, creati.Load(), len(res.Impronte))
+			if res.Copiati != 1 || creati.Load() != c.creati || len(res.Manifesto) != 1-c.avvisi {
+				t.Errorf("copiati %d, creati %d, impronte %d", res.Copiati, creati.Load(), len(res.Manifesto))
 			}
 			want := []Problema{{Causa: "modificato", Percorso: vivo, Byte: 9, Quando: "copia"}}
 			if !slices.Equal(res.Problemi, want[:c.avvisi]) {
@@ -389,8 +390,8 @@ func TestDestinazioneStaccata(t *testing.T) {
 			una.Do(func() { stacca(t, p) })
 			return false, erroreWindows(s, 21)
 		}
-		if res := esegui(p, r, amb); !strings.HasSuffix(res.Fatale, " si è scollegata durante la verifica.") {
-			t.Errorf("fatale %q", res.Fatale)
+		if res := esegui(p, r, amb); !strings.HasSuffix(res.Fatale, " si è scollegata durante la verifica.") || res.Interrotta {
+			t.Errorf("fatale %q, interrotta dall'utente %v", res.Fatale, res.Interrotta)
 		}
 	})
 }
@@ -534,32 +535,38 @@ func TestVerificaCompleta(t *testing.T) {
 				return sistema.ApriLettura(s, m)
 			}
 			amb.Rileggi = func(s string, h hash.Hash) (bool, error) {
-				_, err := sistema.RileggiSenzaCache(s, h)
-				if s != inCopia(p, x) {
-					return true, err
-				}
-				if c.codice != 0 {
+				if s == inCopia(p, x) && c.codice != 0 {
 					return false, erroreWindows(s, c.codice)
 				}
-				if letture.Add(1) <= c.rovinate {
-					h.Write([]byte("rovinato"))
+				if s == inCopia(p, x) && letture.Add(1) <= c.rovinate {
+					h.Write([]byte("no!"))
+					return true, nil
 				}
+				_, err := sistema.RileggiSenzaCache(s, h)
 				return true, err
 			}
-			res := esegui(p, r, amb)
+			var barra Avanzamento
+			res := Copia(context.Background(), p, r, amb, func(a Avanzamento) {
+				if barra = a; a.Byte > a.ByteTotali {
+					t.Errorf("la barra supera il totale: %+v", a)
+				}
+			})
+			if barra.Fase != "verifica" || barra.Byte != 6 || barra.ByteTotali != 6 || barra.File != 2 {
+				t.Errorf("barra alla fine %+v", barra)
+			}
 			if aperture.Load() != 2 {
 				t.Errorf("x letto dal PC %d volte, voglio 2", aperture.Load())
 			}
 			if c.problema == nil {
-				if len(res.Problemi) > 0 || res.Copiati != 2 || res.Riletti != 2 || !res.Diretta || len(res.Impronte) != 2 {
+				if len(res.Problemi) > 0 || res.Copiati != 2 || res.Riletti != 2 || !res.Diretta || len(res.Manifesto) != 2 {
 					t.Errorf("problemi %+v, copiati %d, riletti %d, diretta %v", res.Problemi, res.Copiati, res.Riletti, res.Diretta)
 				}
 				return
 			}
 			want := *c.problema
 			want.Percorso, want.Byte, want.Quando = x, 3, "verifica"
-			if !slices.Equal(res.Problemi, []Problema{want}) || res.Copiati != 1 || res.Riletti != 1 || len(res.Impronte) != 1 {
-				t.Errorf("problemi %+v, copiati %d, riletti %d, impronte %d", res.Problemi, res.Copiati, res.Riletti, len(res.Impronte))
+			if !slices.Equal(res.Problemi, []Problema{want}) || res.Copiati != 1 || res.Riletti != 1 || len(res.Manifesto) != 1 {
+				t.Errorf("problemi %+v, copiati %d, riletti %d, impronte %d", res.Problemi, res.Copiati, res.Riletti, len(res.Manifesto))
 			}
 			if _, err := os.Stat(inCopia(p, x)); !os.IsNotExist(err) {
 				t.Errorf("la copia sbagliata di x è ancora lì: %v", err)
@@ -590,8 +597,8 @@ func TestVerificaRapida(t *testing.T) {
 		{Causa: "verifica", Percorso: x, Byte: 10, Quando: "verifica", Messaggio: "sulla destinazione è di 3 B invece di 10 B"},
 		{Causa: "verifica", Percorso: y, Byte: 1, Quando: "verifica", Messaggio: "il file non risulta sulla destinazione"},
 	}
-	if !slices.Equal(problemi, want) || res.Copiati != 1 || res.Riletti != 0 || res.Diretta || len(res.Impronte) != 1 {
-		t.Errorf("problemi %+v, copiati %d, riletti %d, impronte %d", problemi, res.Copiati, res.Riletti, len(res.Impronte))
+	if !slices.Equal(problemi, want) || res.Copiati != 1 || res.Riletti != 0 || res.Diretta || len(res.Manifesto) != 1 {
+		t.Errorf("problemi %+v, copiati %d, riletti %d, impronte %d", problemi, res.Copiati, res.Riletti, len(res.Manifesto))
 	}
 	if _, err := os.Stat(inCopia(p, x)); !os.IsNotExist(err) {
 		t.Errorf("la copia accorciata di x è ancora lì: %v", err)
@@ -626,9 +633,10 @@ func TestInterrotta(t *testing.T) {
 		if got := conta(res); res.Copiati < 5 || res.Copiati > 7 || !maps.Equal(got, map[string]int{"non-tentato": 20 - int(res.Copiati)}) {
 			t.Errorf("copiati %d, problemi %v", res.Copiati, got)
 		}
-		for rel, h := range res.Impronte { // i file già copiati sono intatti
-			if impronta(t, filepath.Join(p.Cartella, filepath.FromSlash(rel))) != h || !strings.HasPrefix(rel, formato.RelNellaCopia(src)) {
-				t.Errorf("%s rovinato nella copia", rel)
+		for _, riga := range res.Manifesto { // i file già copiati sono intatti
+			if impronta(t, filepath.Join(p.Cartella, filepath.FromSlash(riga.Rel))) != riga.Impronta ||
+				!strings.HasPrefix(riga.Rel, formato.RelNellaCopia(src)) {
+				t.Errorf("%s rovinato nella copia", riga.Rel)
 			}
 		}
 	})
@@ -766,7 +774,55 @@ func TestVerificaPresenti(t *testing.T) {
 	res := esegui(p2, r, amb)
 	want := []Problema{{Causa: "verifica", Percorso: uguale, Byte: 6, Quando: "verifica",
 		Messaggio: "il file non risulta sulla destinazione"}}
-	if len(p2.Presenti) != 1 || !slices.Equal(res.Problemi, want) {
-		t.Errorf("presenti %q, problemi %+v", sorgenti(p2.Presenti), res.Problemi)
+	if len(p2.Presenti) != 1 || !slices.Equal(res.Problemi, want) || res.Verificati != 0 {
+		t.Errorf("presenti %q, problemi %+v, verificati %d", sorgenti(p2.Presenti), res.Problemi, res.Verificati)
+	}
+}
+
+// Con la penna quasi piena ogni corsia tiene da parte lo spazio del suo file finché Windows non glielo dà.
+func TestPrenotaSpazio(t *testing.T) {
+	const mib = 1 << 20
+	amb := ambienteProva()
+	amb.InfoUnita = func(string) (sistema.Unita, error) { return sistema.Unita{Libero: 21 * mib}, nil }
+	m := &motore{ctx: context.Background(), p: &Piano{}, amb: amb, avanza: func(Avanzamento) {}, pieno: true, res: &Risultato{}}
+	uno, due := &lavoratore{buf: [][]byte{make([]byte, blocco)}, h: sha256.New()}, &lavoratore{}
+	if !m.entra(uno, 10*mib) || !m.entra(due, 9*mib) {
+		t.Fatal("ci stanno tutti e due")
+	}
+	m.preso(due)
+	if m.entra(due, 11*mib) {
+		t.Error("il primo occupa già 10 MiB: 11 non ci stanno")
+	}
+	f, err := os.Create(filepath.Join(t.TempDir(), "x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	m.avanza = func(Avanzamento) { // al primo blocco scritto Windows ha già dato tutto lo spazio
+		if m.prenotati != 0 {
+			t.Errorf("prenotati ancora %d byte", m.prenotati)
+		}
+	}
+	if n, _, err := m.dati(uno, io.LimitReader(zeri{}, 10*mib), f, 10*mib, ""); n != 10*mib || err != nil {
+		t.Errorf("copiati %d byte (%v)", n, err)
+	}
+	if m.preso(uno); m.prenotati != 0 {
+		t.Errorf("restituito due volte: prenotati %d", m.prenotati)
+	}
+}
+
+type zeri struct{}
+
+func (zeri) Read(b []byte) (int, error) { clear(b); return len(b), nil }
+
+// Il manifesto che non si può riscrivere si toglie: con le impronte vecchie il ritorno direbbe rovinati i file nuovi.
+func TestManifestoNonRiscritto(t *testing.T) {
+	p := &Piano{Cartella: t.TempDir()}
+	nome := filepath.Join(p.Cartella, formato.NomeManifesto)
+	if err := os.Mkdir(nome, 0o755); err != nil { // una cartella al suo posto: non si può sostituire
+		t.Fatal(err)
+	}
+	if f := apriManifesto(p); f != nil || esiste(nome) {
+		t.Errorf("manifesto aperto %v, ancora lì %v", f != nil, esiste(nome))
 	}
 }

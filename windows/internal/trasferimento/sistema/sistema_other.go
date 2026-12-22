@@ -19,6 +19,7 @@ func ElencoUnita() []Unita                           { return nil }
 func InfoUnita(string) (Unita, error)                { return Unita{}, ErrNonDisponibile }
 func Meccanico(string) (bool, error)                 { return false, ErrNonDisponibile }
 func ApriLettura(p string, _ Modo) (*os.File, error) { return os.Open(p) }
+func InScrittura(string, Modo) bool                  { return false }
 func Sveglia() (fine func())                         { return func() {} }
 func PrivilegioBackup() bool                         { return false }
 func ImpostaAttributi(string, uint32) error          { return nil }

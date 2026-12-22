@@ -155,9 +155,9 @@ var Cause = []Causa{
 			"Non forzare la copia. Solo se sei certo che sia un falso allarme, consenti il file da quella schermata e " +
 				"premi «Riprova i file non copiati».",
 		}},
-	{ID: "modificato", Numero: 15, Titolo: "File modificati mentre venivano copiati", Gravita: "avviso",
-		Perche: "Questi file sono nella copia, ma cambiavano mentre venivano letti (programma aperto, posta in " +
-			"arrivo, registri): la copia potrebbe essere stata presa a metà di una modifica.",
+	{ID: "modificato", Numero: 15, Titolo: "File aperti o modificati mentre venivano copiati", Gravita: "avviso",
+		Perche: "Questi file sono nella copia, ma mentre venivano letti cambiavano, o un programma li teneva aperti per " +
+			"scriverci (gestionale, posta, registri): la copia potrebbe essere stata presa a metà di una modifica.",
 		Passi: []string{
 			"Chiudi i programmi che li usano.",
 			"Premi «Riprova i file non copiati»: vengono ricopiati anche questi.",
@@ -229,8 +229,12 @@ func Classifica(err error, lato Lato, attr uint32, destFAT bool) string {
 		if id == "accesso" && attr&sistema.AttrCifrato != 0 {
 			id = "efs"
 		}
-		if attr&sistema.AttrSoloOnline != 0 && (id == "altro" || id == "accesso" || id == "lettura" || id == "dispositivo") {
+		if attr&sistema.AttrSoloOnline != 0 &&
+			slices.Contains([]string{"altro", "accesso", "lettura", "dispositivo", "speciale"}, id) {
 			id = "cloud"
+		}
+		if id == "dispositivo" { // è il disco del PC che non risponde, non la destinazione
+			id = "lettura"
 		}
 	}
 	if id == "fat32" && !destFAT {

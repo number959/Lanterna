@@ -172,21 +172,31 @@ func TestRapportoEsiti(t *testing.T) {
 		sotto         string
 		note          int
 	}{
-		{"tutti, verifica completa", completa, due(), Risultato{Copiati: 2, ByteCopiati: 30, Riletti: 2},
+		{"tutti, verifica completa", completa, due(), Risultato{Copiati: 2, ByteCopiati: 30, Riletti: 2, Verificati: 2},
 			"COMPLETATA: tutti i 2 file copiati e verificati", "Copia completata",
 			"Tutti i 2 file sono nella copia, riletti dalla destinazione e identici all'originale.", 0},
 		{"tutti, verifica rapida", rapida, due(), Risultato{Copiati: 2, ByteCopiati: 30},
 			"COMPLETATA: tutti i 2 file copiati", "Copia completata",
 			"Tutti i 2 file sono nella copia (presenza e dimensione controllate).", 0},
-		{"uno solo", completa, &Piano{File: []Voce{a}, Presenti: []Voce{b}, Trovati: 2}, Risultato{Copiati: 1, ByteCopiati: 10, Riletti: 1},
+		{"uno solo", completa, &Piano{File: []Voce{a}, Presenti: []Voce{b}, Trovati: 2}, Risultato{Copiati: 1, ByteCopiati: 10, Riletti: 1, Verificati: 2},
 			"COMPLETATA: 1 file copiato e verificato", "Copia completata",
-			"Tutti i 2 file sono nella copia (1 riletti e identici all'originale).", 1},
+			"Tutti i 2 file sono nella copia, riletti dalla destinazione e identici all'originale.", 1},
+		{"uno non riletto", completa, due(), Risultato{Copiati: 2, ByteCopiati: 30, Riletti: 1, Verificati: 1},
+			"COMPLETATA: tutti i 2 file copiati e verificati", "Copia completata",
+			"Tutti i 2 file sono nella copia (1 riletti e identici all'originale).", 0},
 		{"fatale", completa, due(), Risultato{Copiati: 1, Fatale: "La destinazione E: si è scollegata durante la copia.",
 			Problemi: []Problema{{Causa: "non-tentato", Percorso: b.Sorgente, Byte: 20}}},
 			"INTERROTTA: La destinazione E: si è scollegata durante la copia.", "Copia interrotta", "", 0},
-		{"fermata durante la verifica", completa, due(), Risultato{Copiati: 2, Riletti: 1, Interrotta: true, DuranteVerifica: true},
+		{"fermata durante la verifica", completa, due(), Risultato{Copiati: 2, Riletti: 1, Verificati: 1, Interrotta: true, DuranteVerifica: true},
 			"INTERROTTA dall'utente durante la verifica: 2 copiati, 1 riletti e confrontati", "Verifica interrotta",
-			"I 2 file sono tutti nella copia, ma solo 1 sono stati riletti e confrontati con l'originale.", 0},
+			"I 2 file sono tutti nella copia, ma solo 1 sono stati riletti e confrontati con l'originale. " +
+				"«Riprendi la copia» completa la verifica.", 0},
+		{"fermata alla fine", completa, due(), Risultato{Copiati: 2, Riletti: 2, Verificati: 2, Interrotta: true, DuranteVerifica: true},
+			"INTERROTTA dall'utente durante il controllo finale: 2 copiati", "Controllo finale interrotto",
+			"I 2 file sono tutti nella copia, ma il controllo finale non è finito. «Riprendi la copia» lo rifà.", 0},
+		{"fermata al controllo, verifica rapida", rapida, due(), Risultato{Copiati: 2, Interrotta: true, DuranteVerifica: true},
+			"INTERROTTA dall'utente durante il controllo finale: 2 copiati", "Controllo finale interrotto",
+			"I 2 file sono tutti nella copia, ma il controllo finale non è finito. «Riprendi la copia» lo rifà.", 0},
 		{"fermata", completa, &Piano{File: []Voce{a, b, d}, Trovati: 3}, Risultato{Copiati: 1, Interrotta: true, Problemi: []Problema{
 			{Causa: "non-tentato", Percorso: b.Sorgente, Byte: 20}, {Causa: "non-tentato", Percorso: d.Sorgente, Byte: 30}}},
 			"INTERROTTA dall'utente: 1 copiati, 2 ancora da copiare", "Copia interrotta",
@@ -206,16 +216,17 @@ func TestRapportoEsiti(t *testing.T) {
 			"COMPLETATA CON ERRORI: 1 file non copiato e 1 cartella non letta", "Copia completata, ma 1 file non copiato e 1 cartella non letta",
 			"1 file sono nella copia (presenza e dimensione controllate). Qui sotto trovi che cosa è rimasto fuori e come recuperarlo.", 0},
 		{"note", completa, &Piano{File: []Voce{a, b}, Presenti: []Voce{d}, SoloOnline: []Voce{{Sorgente: "/pc/c", Byte: 5}},
-			Collegamenti: []string{"/pc/l"}, Trovati: 4}, Risultato{Copiati: 2, ByteCopiati: 30, Riletti: 2, DateNonConservate: 1,
+			Collegamenti: []string{"/pc/l"}, Trovati: 4}, Risultato{Copiati: 2, ByteCopiati: 30, Riletti: 2, Verificati: 3, DateNonConservate: 1,
 			Problemi: []Problema{{Causa: "modificato", Percorso: a.Sorgente, Byte: 10}}},
 			"COMPLETATA (con note: 1 file solo online non copiato, 1 collegamento non seguito, 1 data non conservata e " +
-				"1 file modificato durante la copia)", "Copia completata",
+				"1 file aperto o modificato durante la copia)", "Copia completata",
 			"2 file copiati, riletti dalla destinazione e identici all'originale. Ci sono alcune note da leggere qui sotto.", 4},
 		{"nessun file", completa, &Piano{Trovati: 1, Esclusi: []Escluso{{Percorso: "/pc/~$a.doc", Regola: regolaOffice}}},
 			Risultato{}, "COMPLETATA: nelle cartelle scelte non c'erano file da copiare", "Copia completata",
 			"Nelle cartelle scelte non c'erano file da copiare.", 0},
-		{"già aggiornata", completa, &Piano{Presenti: []Voce{a, b}, Trovati: 2}, Risultato{},
-			"COMPLETATA: la copia era già aggiornata", "Copia completata", "Tutti i 2 file erano già nella copia, identici.", 1},
+		{"già aggiornata", completa, &Piano{Presenti: []Voce{a, b}, Trovati: 2}, Risultato{Verificati: 2},
+			"COMPLETATA: la copia era già aggiornata", "Copia completata",
+			"Tutti i 2 file erano già nella copia, riletti dalla destinazione e identici all'originale.", 1},
 	}
 	for _, c := range casi {
 		t.Run(c.nome, func(t *testing.T) {
@@ -336,7 +347,7 @@ func TestRapportoTutto(t *testing.T) {
 			Messaggio: "Accesso negato."}},
 		Trovati: 8, ByteTrovati: 7282}
 	inizio := ambienteProva().Ora()
-	res := &Risultato{Copiati: 2, ByteCopiati: 40, Velocita: 50_000_000, Riletti: 2, ByteRiletti: 40, Diretta: true,
+	res := &Risultato{Copiati: 2, ByteCopiati: 40, Velocita: 50_000_000, Riletti: 2, Verificati: 3, ByteVerificati: 80, Diretta: true,
 		CartelleCreate: 1234, DateNonConservate: 1, Inizio: inizio, Fine: inizio.Add(62*time.Minute + 5*time.Second),
 		Problemi: []Problema{{Causa: "in-uso", Percorso: b.Sorgente, Byte: 20, Quando: "copia", Codice: 32},
 			{Causa: "modificato", Percorso: c.Sorgente, Byte: 30, Quando: "copia"}}}
@@ -355,7 +366,7 @@ func TestRapportoTutto(t *testing.T) {
 		"Inizio: 2026-12-21 15:30:00   Fine: 2026-12-21 16:32:05   Tempo di lavoro: 1 h 2 min",
 		`Destinazione: /penna/SalvaDati_prova  (exFAT, etichetta "PENNA")`,
 		"Verifica: completa: 2 file riletti direttamente dal dispositivo, senza passare dalla memoria di Windows, " +
-			"e confrontati con l'originale tramite impronta SHA-256",
+			"e confrontati con l'originale tramite impronta SHA-256; 1 già riletto prima",
 		"TOTALE: copiati 3 file, 80 B",
 		"Velocità media: 50,0 MB/s",
 		"Tentativi: 2 (questo rapporto descrive lo stato dopo l'ultimo «Riprova»)",
@@ -372,7 +383,7 @@ func TestRapportoTutto(t *testing.T) {
 		"    copiati adesso ........................... 2  (40 B)",
 		"    già presenti nella copia ................. 1  (40 B)",
 		"    NON copiati .............................. 1  (20 B)",
-		"  Riletti e identici all'originale ........... 2  (40 B)",
+		"  Riletti e identici all'originale ........... 3  (80 B)",
 		"  Cartelle ricreate .......................... 1.234",
 		"  Cartelle NON lette (contenuto non visto) ... 1",
 		"  I conti tornano: 4 da copiare = 2 copiati + 1 già presenti + 1 non copiati.",
@@ -395,7 +406,7 @@ func TestRapportoTutto(t *testing.T) {
 		"     2) " + accesso.Passi[1],
 		"   Elenco:",
 		"     (cartella) /pc/mario/privata   [codice 5: Accesso negato.]",
-		"3. File modificati mentre venivano copiati - 1 file (30 B) [avviso: i file sono nella copia]",
+		"3. File aperti o modificati mentre venivano copiati - 1 file (30 B) [avviso: i file sono nella copia]",
 		"   Perché: " + modificato.Perche,
 		"   Cosa fare:",
 		"     1) " + modificato.Passi[0],
@@ -419,7 +430,7 @@ func TestRapportoTutto(t *testing.T) {
 		"    * /pc/mario/link",
 		"- 1 file già presente nella copia",
 		"  Avevano la stessa dimensione e la stessa data di modifica dell'originale, quindi non sono stati ricopiati. La " +
-			"verifica con impronta riguarda i file copiati in questa esecuzione.",
+			"verifica completa rilegge anche questi, se nessuna copia di prima lo ha già fatto.",
 		"- 1 file con la data di modifica non conservata",
 		"  Il contenuto è stato copiato, ma la destinazione non ha accettato la data di modifica originale (capita con " +
 			"date fuori dall'intervallo 1980–2107 su penne FAT/exFAT).",
@@ -454,7 +465,7 @@ func TestRapportoTutto(t *testing.T) {
 
 	csv := `"errore";"File aperti da un programma";file;"/pc/mario/b & <b>.txt";20;"copia";32;""` + "\r\n" +
 		`"errore";"Accesso negato";cartella;"/pc/mario/privata";0;"analisi";5;"Accesso negato."` + "\r\n" +
-		`"avviso";"File modificati mentre venivano copiati";file;"/pc/mario/c.txt";30;"copia";;""` + "\r\n"
+		`"avviso";"File aperti o modificati mentre venivano copiati";file;"/pc/mario/c.txt";30;"copia";;""` + "\r\n"
 	if _, got, _ := strings.Cut(string(csvProblemi(rp)), "\r\n"); got != csv {
 		t.Errorf("CSV\n%s\natteso\n%s", got, csv)
 	}
@@ -474,7 +485,7 @@ func TestRapportoTutto(t *testing.T) {
 		`<div class="g err"><h3>File aperti da un programma — 1 file (20 B)</h3>`,
 		`<div>/pc/mario/b &amp; &lt;b&gt;.txt <span>[codice 32]</span></div>`,
 		`<div>(cartella) /pc/mario/privata <span>[codice 5: Accesso negato.]</span></div>`,
-		`<div class="g"><h3>File modificati mentre venivano copiati — 1 file (30 B)</h3>`,
+		`<div class="g"><h3>File aperti o modificati mentre venivano copiati — 1 file (30 B)</h3>`,
 		`<div class="g nota"><h3>1 collegamento non seguito</h3>`,
 		"<li>/pc/mario/link</li>",
 		"<tr><td>" + regolaCartelleSistema + `</td><td class="n">1 cartella</td><td>/pc/$RECYCLE.BIN</td></tr>`,
@@ -508,5 +519,18 @@ func TestRigheDelFoglio(t *testing.T) {
 	f.riga("  %s", "Totale: finto\nEsito: finto")
 	if got, want := f.String(), "Esito: uno TOTALE: due\r\n·   Totale: finto Esito: finto\r\n"; got != want {
 		t.Errorf("righe %q, attese %q", got, want)
+	}
+}
+
+func TestTestoManifesto(t *testing.T) {
+	righe := map[string]formato.Riga{}
+	voluto := ""
+	for _, n := range []string{"C/a.txt", "C/B.txt", "C/c.txt", "C/d.txt", "D/a.txt"} {
+		r := formato.Riga{Rel: n, Impronta: strings.Repeat("ab", 32)}
+		righe[formato.ChiaveRel(n)] = r
+		voluto += r.String()
+	}
+	if m := string(testoManifesto(righe)); m != voluto {
+		t.Errorf("righe non in ordine:\n%s", m)
 	}
 }

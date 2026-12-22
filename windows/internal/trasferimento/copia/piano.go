@@ -72,9 +72,10 @@ type Piano struct {
 	Cartella     string // percorso completo della copia
 	Nuova        bool
 	Unita        sistema.Unita
-	File         []Voce // da copiare adesso
-	Presenti     []Voce // già nella copia (aggiornamento)
-	Cartelle     []Voce // da ricreare, con le date
+	File         []Voce                  // da copiare adesso
+	Presenti     []Voce                  // già nella copia (aggiornamento)
+	Manifesto    map[string]formato.Riga // della copia da aggiornare, per ChiaveRel
+	Cartelle     []Voce                  // da ricreare, con le date
 	Collegamenti []string
 	Esclusi      []Escluso
 	SoloOnline   []Voce
@@ -87,7 +88,7 @@ type Piano struct {
 }
 
 const (
-	margine   = 8 << 20                 // spazio da lasciare libero sulla destinazione (§7.2 di motore.md)
+	margine   = 8 << 20                 // spazio che deve avanzare per non dare l'avviso (§7.2 di motore.md)
 	limiteFAT = 0xFFFFFFFF              // file più grande che FAT32 accetta
 	stessaOra = 2010 * time.Millisecond // modifiche ancora uguali (§6 di motore.md)
 	fileProva = ".polaris-prova"        // file della prova di scrittura
@@ -221,7 +222,7 @@ func SuFAT(fs string) bool {
 func Analizza(ctx context.Context, r Richiesta, cartella string, u sistema.Unita, amb Ambiente,
 	avanza func(trovati int64, corrente string)) (*Piano, error) {
 	a := &analisi{ctx: ctx, s: r.Selezione(), r: r, amb: amb, fat: SuFAT(u.FS), avanza: avanza,
-		p: &Piano{Cartella: cartella, Nuova: r.Aggiorna == "", Unita: u}}
+		p: &Piano{Cartella: cartella, Nuova: r.Aggiorna == "", Unita: u, Manifesto: impronteDi(cartella)}}
 	radici := a.s.Radici()
 	meccanico := false
 	for _, d := range radici {
@@ -249,9 +250,30 @@ type analisi struct {
 	p      *Piano
 }
 
+// impronteDi legge il manifesto della copia da aggiornare. Senza l'indice la copia è del vecchio Vega, che dava per
+// riletti tutti i file: lì non lo è nessuno.
+func impronteDi(cartella string) map[string]formato.Riga {
+	f, err := os.Open(filepath.Join(cartella, formato.NomeManifesto))
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	m, err := formato.LeggiManifesto(f)
+	if err != nil {
+		return nil
+	}
+	if _, err := formato.LeggiIndice(cartella); err != nil {
+		for k, r := range m.Righe {
+			r.Riletto = false
+			m.Righe[k] = r
+		}
+	}
+	return m.Righe
+}
+
 // radice parte da una cartella scelta.
 func (a *analisi) radice(d string) error {
-	fi, err := os.Lstat(d)
+	fi, err := os.Lstat(sistema.PercorsoLungo(d))
 	switch {
 	case err != nil:
 		a.nonLetta(d, err)
@@ -271,7 +293,7 @@ func (a *analisi) cartella(dir string) error {
 		return err
 	}
 	a.avanza(a.p.Trovati, dir)
-	voci, err := os.ReadDir(dir)
+	voci, err := os.ReadDir(sistema.PercorsoLungo(dir))
 	if err != nil {
 		a.nonLetta(dir, err)
 		return nil
@@ -282,7 +304,7 @@ func (a *analisi) cartella(dir string) error {
 	if file && !a.p.Nuova {
 		giaCopia = nellaCopia(filepath.Join(a.p.Cartella, filepath.FromSlash(formato.RelNellaCopia(dir))))
 	}
-	visti := map[string]bool{} // nomi in minuscolo dei file che vanno nella copia
+	visti := map[string]bool{} // nomi in minuscolo di quello che va nella copia
 	for _, v := range voci {
 		p := filepath.Join(dir, v.Name())
 		fi, err := v.Info()
@@ -301,6 +323,9 @@ func (a *analisi) cartella(dir string) error {
 			}
 			if regola := regolaCartella(dir, v.Name(), inRadice, stessaUnita, a.p.Cartella); regola != "" {
 				a.p.Esclusi = append(a.p.Esclusi, Escluso{Percorso: p, Regola: regola})
+				continue
+			}
+			if a.doppio(visti, p, v.Name(), true, 0) {
 				continue
 			}
 			a.p.Cartelle = append(a.p.Cartelle, a.voce(p, fi, attr))
@@ -329,19 +354,31 @@ func (a *analisi) file(dir, p string, fi fs.FileInfo, attr uint32, inRadice bool
 		a.p.SoloOnline = append(a.p.SoloOnline, v)
 		return
 	}
-	k := strings.ToLower(fi.Name())
-	if visti[k] {
-		a.p.NonLette = append(a.p.NonLette, Problema{Causa: "nome", Percorso: p, Byte: fi.Size(), Quando: "analisi",
-			Messaggio: "nella stessa cartella c'è un altro file con lo stesso nome, diverso solo per maiuscole e minuscole"})
+	if a.doppio(visti, p, fi.Name(), false, fi.Size()) {
 		return
 	}
-	visti[k] = true
 	v.Zona = sistema.LeggiZona(p)
-	if c, ok := giaCopia[k]; ok && GiaPresente(v, c, a.fat) {
+	// Senza impronta non si sa se quello nella copia è intero. Di un file aperto per scriverci la data non dice niente:
+	// Windows la aggiorna quando il programma lo chiude.
+	c, ok := giaCopia[strings.ToLower(fi.Name())]
+	if ok && GiaPresente(v, c, a.fat) && a.p.Manifesto[formato.ChiaveRel(v.Rel)].Impronta != "" && !a.amb.InScrittura(p) {
 		a.p.Presenti = append(a.p.Presenti, v)
 	} else {
 		a.p.File = append(a.p.File, v)
 	}
+}
+
+// doppio dice se nella stessa cartella c'è già un file o una cartella con quel nome, diverso solo per le maiuscole: succede
+// sui NAS e con WSL. Sulla destinazione sarebbero la stessa cosa: il secondo resta fuori, con il suo problema.
+func (a *analisi) doppio(visti map[string]bool, p, nome string, cartella bool, byte int64) bool {
+	k := strings.ToLower(nome)
+	if visti[k] {
+		a.p.NonLette = append(a.p.NonLette, Problema{Causa: "nome", Percorso: p, Cartella: cartella, Byte: byte, Quando: "analisi",
+			Messaggio: "nella stessa cartella c'è già lo stesso nome, diverso solo per maiuscole e minuscole"})
+		return true
+	}
+	visti[k] = true
+	return false
 }
 
 func (a *analisi) voce(p string, fi fs.FileInfo, attr uint32) Voce {
@@ -350,13 +387,17 @@ func (a *analisi) voce(p string, fi fs.FileInfo, attr uint32) Voce {
 }
 
 func (a *analisi) nonLetta(dir string, err error) {
-	a.p.NonLette = append(a.p.NonLette, Problema{Causa: Classifica(err, LatoPC, 0, false), Percorso: dir, Cartella: true,
-		Quando: "analisi", Codice: CodiceWindows(err), Messaggio: Messaggio(err)})
+	causa := Classifica(err, LatoPC, 0, false)
+	if causa == "speciale" { // lo sono i file: di una cartella non si sa che cosa resta fuori
+		causa = "altro"
+	}
+	a.p.NonLette = append(a.p.NonLette, Problema{Causa: causa, Percorso: dir, Cartella: true, Quando: "analisi",
+		Codice: CodiceWindows(err), Messaggio: Messaggio(err)})
 }
 
 // nellaCopia legge una cartella della copia da aggiornare: nome in minuscolo → file. Se manca, è vuota.
 func nellaCopia(dir string) map[string]fs.FileInfo {
-	voci, _ := os.ReadDir(dir)
+	voci, _ := os.ReadDir(sistema.PercorsoLungo(dir))
 	m := make(map[string]fs.FileInfo, len(voci))
 	for _, v := range voci {
 		if fi, err := v.Info(); err == nil {
@@ -391,13 +432,27 @@ func ScegliParallelo(scelto int, meccanico bool) int {
 	return 4
 }
 
+// cluster è la dimensione dei blocchi della destinazione.
+func (p *Piano) cluster() int64 {
+	if p.Unita.Cluster > 0 {
+		return p.Unita.Cluster
+	}
+	return 4096
+}
+
+// ingombro è quanto occupa sulla destinazione un file di n byte, a blocchi interi.
+func (p *Piano) ingombro(n int64) int64 {
+	cl := p.cluster()
+	return (n + cl - 1) / cl * cl
+}
+
+// riserva è lo spazio che i file lasciano a rapporti, manifesto e indice.
+func (p *Piano) riserva() int64 { return 1<<20 + int64(len(p.File)+len(p.Presenti))<<10 }
+
 // avvisi sono gli avvisi prima della copia (§7 di motore.md): spazio e file troppo grandi per FAT32. unita è la
 // destinazione come si scrive nei messaggi.
 func avvisi(p *Piano, unita string, fat bool) []Avviso {
-	cl := p.Unita.Cluster
-	if cl <= 0 {
-		cl = 4096
-	}
+	cl := p.cluster()
 	var n, dati, serve, grandi, byteGrandi int64
 	for _, v := range p.File {
 		if fat && v.Byte > limiteFAT {
@@ -407,11 +462,11 @@ func avvisi(p *Piano, unita string, fat bool) []Avviso {
 		}
 		n++
 		dati += v.Byte
-		serve += (v.Byte + cl - 1) / cl * cl
+		serve += p.ingombro(v.Byte)
 	}
 	serve += int64(len(p.Cartelle)) * cl
 	var av []Avviso
-	if libero := p.Unita.Libero; n > 0 && libero < serve+margine {
+	if libero, margine := p.Unita.Libero, max(margine, p.riserva()); n > 0 && libero < serve+margine {
 		a := Avviso{ID: "spazio", Titolo: "Sulla destinazione non c'è abbastanza spazio",
 			Testo: fmt.Sprintf("Le cartelle scelte occupano circa %s, su %s ce ne sono %s liberi: mancano circa %s.",
 				formato.Dimensione(serve), unita, formato.Dimensione(libero), formato.Dimensione(serve-libero+margine)),

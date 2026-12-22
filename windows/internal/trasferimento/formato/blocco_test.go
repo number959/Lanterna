@@ -66,8 +66,36 @@ func TestBlocco(t *testing.T) {
 	if err := os.WriteFile(p, []byte("{rotto"), 0o666); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := PrendiBlocco(dir, mio, vivo); err != nil {
-		t.Errorf("blocco illeggibile: %v", err)
+	libera, err = PrendiBlocco(dir, mio, vivo)
+	if err != nil {
+		t.Fatalf("blocco illeggibile: %v", err)
+	}
+	libera()
+
+	// La penna si stacca: il lavoro finisce, ma il file resta lì con il nostro processo, vivo. Non deve bloccarci.
+	staccata := dir + ".staccata"
+	libera, err = PrendiBlocco(dir, mio, morto)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(dir, staccata); err != nil {
+		t.Fatal(err)
+	}
+	libera()
+	ancora, err := PrendiBlocco(staccata, mio, vivo)
+	if err != nil {
+		t.Fatalf("blocco rimasto sulla penna staccata: %v", err)
+	}
+	if _, err := PrendiBlocco(staccata, mio, vivo); !errors.As(err, &occ) {
+		t.Errorf("lo stesso processo sta lavorando davvero: %v", err)
+	}
+	ancora()
+	gemello := Blocco{PID: altro.PID, Avvio: mio.Avvio, PC: mio.PC, Lavoro: "copia", Inizio: inizio}
+	if _, err := PrendiBlocco(staccata, gemello, vivo); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := PrendiBlocco(staccata, mio, func(int, time.Time) bool { return true }); !errors.As(err, &occ) {
+		t.Errorf("un altro Polaris partito insieme a questo: %v", err)
 	}
 
 	if m := (&OccupataError{Altro: Blocco{Lavoro: "mega", Inizio: inizio}}).Error(); !strings.Contains(m, "(caricamento su MEGA, dalle 15:30)") {

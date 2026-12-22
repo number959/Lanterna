@@ -69,7 +69,7 @@ type lettore struct {
 	indice   formato.Indice
 	radici   []formato.Radice // dell'indice, la più precisa per prima
 	zone     map[string]int   // ChiaveRel → contrassegno
-	impronte map[string]string
+	impronte map[string]formato.Riga
 	lettere  bool // le cartelle in cima di una lettera sono unità (Polaris e Vega) e non utenti (ISO)
 }
 
@@ -148,7 +148,7 @@ func (l *lettore) leggiImpronte() error {
 	if err != nil {
 		return err
 	}
-	l.Algoritmo, l.impronte = m.Algoritmo, m.Impronte
+	l.Algoritmo, l.impronte = m.Algoritmo, m.Righe
 	if m.Scartate > 0 {
 		l.avvisa("In %s %s: di quei file si può controllare solo la dimensione.", l.Copia.Manifesto,
 			quante(m.Scartate, "riga non si legge", "righe non si leggono"))
@@ -209,7 +209,7 @@ func (l *lettore) cartella(ctx context.Context, rel string) error {
 			e.Creazione = sistema.Creazione(fi)
 		}
 		k := formato.ChiaveRel(r)
-		e.Impronta = l.impronte[k]
+		e.Impronta = l.impronte[k].Impronta
 		if z, ok := l.zone[k]; ok {
 			e.Zona = z
 		}

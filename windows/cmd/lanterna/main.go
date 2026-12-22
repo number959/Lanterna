@@ -448,7 +448,6 @@ func startServer(port int, finestra bool) (*server.Server, string, error) {
 			}
 			return e, nil
 		}),
-		Chiave: nuovaChiave(),
 	}
 	srv.Trasferimento = dipTrasferimento(finestra, func() {
 		srv.ChiudiTrasferimento(attesaChiusura)
@@ -1030,10 +1029,10 @@ func runServe(args []string) error {
 	if err != nil {
 		return err
 	}
-	url = indirizzoFinestra(url, srv.Chiave, "")
+	url = indirizzoFinestra(url, srv.NuovaChiave(), "")
 	fmt.Printf("STARNET Polaris è in ascolto su %s (Ctrl+C per terminare)\n", url)
 	if *open {
-		go gui.Fallback(url)
+		gui.Apri(url)
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
@@ -1051,12 +1050,11 @@ func runWindow(pagina string) error {
 	if pagina == "" {
 		srv.Start() // l'analisi parte subito, mentre la finestra si apre
 	}
-	url = indirizzoFinestra(url, srv.Chiave, pagina)
-	if err := gui.Run(url); errors.Is(err, gui.ErrNoWebView2) {
-		gui.Fallback(url)
-		return nil
-	} else if err != nil {
+	indirizzo := func() string { return indirizzoFinestra(url, srv.NuovaChiave(), pagina) }
+	domanda := func() string { return domandaChiusura(srv.LavoroInCorso()) }
+	if err := gui.Run(indirizzo(), domanda); !errors.Is(err, gui.ErrNoWebView2) {
 		return err
 	}
+	gui.Fallback(indirizzo, domanda)
 	return nil
 }

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"lanterna/internal/trasferimento/copia"
+	"lanterna/internal/trasferimento/formato"
 	"lanterna/internal/trasferimento/sistema"
 )
 
@@ -201,7 +202,7 @@ func Pianifica(c *Contenuto, s Scelte, d Destinazioni, amb AmbienteR) (*PianoRit
 		if a.inOneDrive(az.Dest) {
 			limite = limiteNuvola
 		}
-		if lunghezza(az.Dest) > limite {
+		if formato.Lunghezza(az.Dest) > limite {
 			az.Nota = unisci(az.Nota, notaLungo, ", ")
 			r.Lunghi++
 		}

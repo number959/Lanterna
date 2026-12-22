@@ -128,6 +128,48 @@ func TestInUsoWindows(t *testing.T) {
 	}
 }
 
+// Un gestionale tiene aperto il suo archivio per scriverci e lascia che gli altri lo leggano: la copia ci riesce, ma deve
+// accorgersene. Chi lo tiene aperto solo per leggere non conta.
+func TestInScritturaWindows(t *testing.T) {
+	PrivilegioBackup()
+	p := filepath.Join(t.TempDir(), "archivio.mdb")
+	controlla := func(caso string, voluto bool) {
+		t.Helper()
+		for _, backup := range []bool{false, true} {
+			if got := InScrittura(p, Modo{Backup: backup}); got != voluto {
+				t.Errorf("%s, con Backup %v: %v", caso, backup, got)
+			}
+		}
+	}
+	controlla("file che non c'è", false)
+	if err := os.WriteFile(p, []byte("archivio"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	controlla("chiuso", false)
+	nome, err := windows.UTF16PtrFromString(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		caso    string
+		accesso uint32
+		voluto  bool
+	}{{"aperto per leggere", windows.GENERIC_READ, false}, {"aperto per scrivere", windows.GENERIC_READ | windows.GENERIC_WRITE, true}} {
+		h, err := windows.CreateFile(nome, c.accesso, condivisione, nil, windows.OPEN_EXISTING, 0, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		nostro, err := ApriLettura(p, Modo{}) // la copia lo guarda mentre lo sta leggendo
+		if err != nil {
+			t.Fatalf("%s: codice %d", c.caso, err.(*fs.PathError).Err)
+		}
+		controlla(c.caso, c.voluto)
+		nostro.Close()
+		windows.CloseHandle(h)
+		controlla(c.caso+" e poi richiuso", false)
+	}
+}
+
 // Nella CI l'utente collegato e quello del processo sono lo stesso. I valori non si stampano: la CI li cerca nell'output.
 func TestUtenteWindows(t *testing.T) {
 	var sessione uint32

@@ -228,26 +228,11 @@ func csvProblemi(s *riepilogo) []byte {
 	return b.Bytes()
 }
 
-// manifesto è Verifica_SalvaDati.sha256, in ordine di percorso: le impronte dei file copiati adesso e, per quelli già
-// presenti, quelle del manifesto vecchio. Un file già presente senza impronta resta fuori, e il ritorno ne controllerà
-// solo la dimensione.
-func manifesto(s *riepilogo) []byte {
-	impronte := maps.Clone(s.res.Impronte)
-	if impronte == nil {
-		impronte = map[string]string{}
-	}
-	if f, err := os.Open(filepath.Join(s.p.Cartella, formato.NomeManifesto)); err == nil {
-		vecchio, err := formato.LeggiManifesto(f)
-		f.Close()
-		for _, v := range s.p.Presenti {
-			if h := vecchio.Impronte[formato.ChiaveRel(v.Rel)]; err == nil && h != "" && !s.persi[v.Sorgente] {
-				impronte[v.Rel] = h
-			}
-		}
-	}
+// testoManifesto è Verifica_SalvaDati.sha256, in ordine di percorso.
+func testoManifesto(righe map[string]formato.Riga) []byte {
 	var b strings.Builder
-	for _, rel := range slices.Sorted(maps.Keys(impronte)) {
-		b.WriteString(formato.RigaManifesto(impronte[rel], rel))
+	for _, k := range slices.Sorted(maps.Keys(righe)) {
+		b.WriteString(righe[k].String())
 	}
 	return []byte(b.String())
 }
@@ -269,7 +254,7 @@ func (s *riepilogo) scrivi() (rapporto string, err error) {
 	} else {
 		os.Remove(filepath.Join(dir, formato.NomeProblemi)) // l'elenco di una copia di prima
 	}
-	salva(formato.NomeManifesto, manifesto(s))
+	salva(formato.NomeManifesto, testoManifesto(s.res.Manifesto))
 	if e := formato.ScriviIndice(dir, &s.p.Indice); err == nil {
 		err = e
 	}

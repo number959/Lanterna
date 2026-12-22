@@ -50,15 +50,14 @@ type riepilogo struct {
 	p        *Piano
 	res      *Risultato
 	esito    Esito
-	problemi [][]Problema    // di ogni gruppo di esito.Gruppi
-	persi    map[string]bool // file già presenti che al controllo finale mancavano o erano diversi
+	problemi [][]Problema // di ogni gruppo di esito.Gruppi
 
 	daCopiare, byteDaCopiare, byteEsclusi, byteOnline, bytePresenti, byteNonCopiati, cartelleNonLette int64
 }
 
 // riassumi fa i conti di una copia e ne sceglie l'esito (§13 di motore.md).
 func riassumi(r Richiesta, amb Ambiente, p *Piano, res *Risultato) *riepilogo {
-	s := &riepilogo{r: r, amb: amb, p: p, res: res, persi: map[string]bool{}}
+	s := &riepilogo{r: r, amb: amb, p: p, res: res}
 	e := &s.esito
 	e.Copiati, e.GiaPresenti, e.SoloOnline = res.Copiati, int64(len(p.Presenti)), int64(len(p.SoloOnline))
 	presenti := map[string]bool{}
@@ -78,8 +77,7 @@ func riassumi(r Richiesta, amb Ambiente, p *Piano, res *Risultato) *riepilogo {
 		case pr.Causa != "modificato":
 			e.NonCopiati++
 			s.byteNonCopiati += pr.Byte
-			if presenti[pr.Percorso] {
-				s.persi[pr.Percorso] = true
+			if presenti[pr.Percorso] { // alla fine mancava, o era diverso
 				e.GiaPresenti--
 				s.bytePresenti -= pr.Byte
 			}
@@ -136,11 +134,18 @@ func (s *riepilogo) scegli() {
 	case res.Fatale != "":
 		e.Testo, e.Titolo = "INTERROTTA: "+res.Fatale, "Copia interrotta"
 	case res.Interrotta && res.DuranteVerifica && len(errori) == 0:
+		if s.r.Verifica != "completa" || res.Verificati == inCopia {
+			e.Testo = fmt.Sprintf("INTERROTTA dall'utente durante il controllo finale: %s copiati", n(e.Copiati))
+			e.Titolo = "Controllo finale interrotto"
+			e.Sotto = fmt.Sprintf("I %s file sono tutti nella copia, ma il controllo finale non è finito. «Riprendi la copia» lo rifà.",
+				n(inCopia))
+			return
+		}
 		e.Testo = fmt.Sprintf("INTERROTTA dall'utente durante la verifica: %s copiati, %s riletti e confrontati",
-			n(e.Copiati), n(res.Riletti))
+			n(e.Copiati), n(res.Verificati))
 		e.Titolo = "Verifica interrotta"
-		e.Sotto = fmt.Sprintf("I %s file sono tutti nella copia, ma solo %s sono stati riletti e confrontati con l'originale.",
-			n(inCopia), n(res.Riletti))
+		e.Sotto = fmt.Sprintf("I %s file sono tutti nella copia, ma solo %s sono stati riletti e confrontati con l'originale. "+
+			"«Riprendi la copia» completa la verifica.", n(inCopia), n(res.Verificati))
 	case res.Interrotta:
 		e.Testo = fmt.Sprintf("INTERROTTA dall'utente: %s copiati, %s ancora da copiare", n(e.Copiati), n(e.NonCopiati))
 		e.Titolo = "Copia interrotta"
@@ -149,17 +154,17 @@ func (s *riepilogo) scegli() {
 	case len(errori) > 0:
 		e.Testo, e.Titolo = "COMPLETATA CON ERRORI: "+elenca(errori), "Copia completata, ma "+elenca(errori)
 		e.Sotto = fmt.Sprintf("%s sono nella copia%s. Qui sotto trovi che cosa è rimasto fuori e come recuperarlo.",
-			plurale(inCopia, "file", "file"), s.controllati(inCopia))
+			plurale(inCopia, "file", "file"), s.controllati())
 	case len(note) > 0:
 		e.Testo, e.Titolo = "COMPLETATA (con note: "+elenca(note)+")", "Copia completata"
 		e.Sotto = fmt.Sprintf("%s copiati%s. Ci sono alcune note da leggere qui sotto.", plurale(e.Copiati, "file", "file"),
-			s.controllati(e.Copiati))
+			s.controllati())
 	case inCopia == 0:
 		e.Testo, e.Titolo = "COMPLETATA: nelle cartelle scelte non c'erano file da copiare", "Copia completata"
 		e.Sotto = "Nelle cartelle scelte non c'erano file da copiare."
 	case e.Copiati == 0:
 		e.Testo, e.Titolo = "COMPLETATA: la copia era già aggiornata", "Copia completata"
-		e.Sotto = fmt.Sprintf("Tutti i %s file erano già nella copia, identici.", n(inCopia))
+		e.Sotto = fmt.Sprintf("Tutti i %s file erano già nella copia%s.", n(inCopia), s.controllati())
 	default:
 		copiati, verificati := "tutti i "+n(e.Copiati)+" file copiati", " e verificati"
 		if e.Copiati == 1 {
@@ -169,7 +174,7 @@ func (s *riepilogo) scegli() {
 			verificati = ""
 		}
 		e.Testo, e.Titolo = "COMPLETATA: "+copiati+verificati, "Copia completata"
-		e.Sotto = fmt.Sprintf("Tutti i %s file sono nella copia%s.", n(inCopia), s.controllati(inCopia))
+		e.Sotto = fmt.Sprintf("Tutti i %s file sono nella copia%s.", n(inCopia), s.controllati())
 	}
 }
 
@@ -203,22 +208,23 @@ func (s *riepilogo) parti() (errori, note []string) {
 	metti(&note, int64(len(s.p.SoloOnline)), "file solo online non copiato", "file solo online non copiati")
 	metti(&note, int64(len(s.p.Collegamenti)), "collegamento non seguito", "collegamenti non seguiti")
 	metti(&note, s.res.DateNonConservate, "data non conservata", "date non conservate")
-	metti(&note, modificati, "file modificato durante la copia", "file modificati durante la copia")
+	metti(&note, modificati, "file aperto o modificato durante la copia", "file aperti o modificati durante la copia")
 	metti(&note, speciali, "file non copiato", "file non copiati")
 	return errori, note
 }
 
-// controllati completa una frase su n file: come sono stati controllati sulla destinazione (verSub del vecchio Vega).
-func (s *riepilogo) controllati(n int64) string {
-	switch {
-	case n == 0:
+// controllati completa una frase sui file della copia: come sono stati controllati sulla destinazione (verSub del vecchio
+// Vega).
+func (s *riepilogo) controllati() string {
+	switch inCopia := s.esito.Copiati + s.esito.GiaPresenti; {
+	case inCopia == 0:
 		return ""
 	case s.r.Verifica != "completa":
 		return " (presenza e dimensione controllate)"
-	case s.res.Riletti == n:
+	case s.res.Verificati == inCopia:
 		return ", riletti dalla destinazione e identici all'originale"
 	}
-	return fmt.Sprintf(" (%s riletti e identici all'originale)", formato.Numero(s.res.Riletti))
+	return fmt.Sprintf(" (%s riletti e identici all'originale)", formato.Numero(s.res.Verificati))
 }
 
 func (s *riepilogo) note() []Nota {
@@ -253,9 +259,11 @@ func (s *riepilogo) note() []Nota {
 				"direttamente quella cartella.", voci})
 	}
 	if n := s.esito.GiaPresenti; n > 0 {
-		nn = append(nn, Nota{plurale(n, "file già presente nella copia", "file già presenti nella copia"),
-			"Avevano la stessa dimensione e la stessa data di modifica dell'originale, quindi non sono stati ricopiati. La " +
-				"verifica con impronta riguarda i file copiati in questa esecuzione.", nil})
+		testo := "Avevano la stessa dimensione e la stessa data di modifica dell'originale, quindi non sono stati ricopiati."
+		if s.r.Verifica == "completa" {
+			testo += " La verifica completa rilegge anche questi, se nessuna copia di prima lo ha già fatto."
+		}
+		nn = append(nn, Nota{plurale(n, "file già presente nella copia", "file già presenti nella copia"), testo, nil})
 	}
 	if n := s.res.DateNonConservate; n > 0 {
 		nn = append(nn, Nota{plurale(n, "file con la data di modifica non conservata", "file con la data di modifica non conservata"),
@@ -284,7 +292,7 @@ func (s *riepilogo) conti() []conto {
 		{"NON copiati", e.NonCopiati, s.byteNonCopiati, true},
 	}
 	if s.r.Verifica == "completa" {
-		c = append(c, conto{"Riletti e identici all'originale", s.res.Riletti, s.res.ByteRiletti, false})
+		c = append(c, conto{"Riletti e identici all'originale", s.res.Verificati, s.res.ByteVerificati, false})
 	}
 	return append(c, conto{"Cartelle ricreate", s.res.CartelleCreate, -1, false},
 		conto{"Cartelle NON lette (contenuto non visto)", s.cartelleNonLette, -1, false})
@@ -310,8 +318,12 @@ func (s *riepilogo) verifica() string {
 	if s.res.Diretta {
 		come = "riletti direttamente dal dispositivo, senza passare dalla memoria di Windows,"
 	}
-	return fmt.Sprintf("completa: %s %s e confrontati con l'originale tramite impronta SHA-256",
-		plurale(s.res.Riletti, "file", "file"), come)
+	prima := ""
+	if n := s.res.Verificati - s.res.Riletti; n > 0 {
+		prima = "; " + plurale(n, "già riletto prima", "già riletti prima")
+	}
+	return fmt.Sprintf("completa: %s %s e confrontati con l'originale tramite impronta SHA-256%s",
+		plurale(s.res.Riletti, "file", "file"), come, prima)
 }
 
 // scelte sono le cartelle scelte, come le scrive il rapporto.

@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -23,9 +24,11 @@ import (
 )
 
 const (
-	chiaveProva = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-	cookieProva = "polaris-chiave-8737=" + chiaveProva
-	senzaChiave = "La pagina non ha la chiave di Polaris: chiudi Polaris e riaprilo."
+	chiaveProva  = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	valoreCookie = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+	cookieProva  = "polaris-chiave-8737=" + valoreCookie
+	senzaChiave  = "La pagina non ha la chiave di Polaris. Apri l'indirizzo completo scritto da «polaris-cli serve»: vale una volta " +
+		"sola, poi va riavviato."
 )
 
 // rotteTrasf sono tutte le API del trasferimento.
@@ -93,7 +96,7 @@ func trasfServer(t *testing.T) *trasfProva {
 		},
 	}
 	p.s = newServer()
-	p.s.Chiave, p.s.Trasferimento = chiaveProva, p.d
+	p.s.Trasferimento, p.s.trasf.chiave, p.s.trasf.cookie = p.d, chiaveProva, valoreCookie
 	p.h = p.s.Handler()
 	t.Cleanup(func() { p.s.ChiudiTrasferimento(10 * time.Second) }) // prima che t.TempDir cancelli la penna
 	return p
@@ -212,7 +215,8 @@ func TestTrasferimentoChiave(t *testing.T) {
 			"nessun cookie":            "",
 			"chiave sbagliata":         "polaris-chiave-8737=" + strings.Repeat("0", 64),
 			"chiave vuota":             "polaris-chiave-8737=",
-			"chiave di un'altra porta": "polaris-chiave-8738=" + chiaveProva,
+			"chiave dell'indirizzo":    "polaris-chiave-8737=" + chiaveProva,
+			"chiave di un'altra porta": "polaris-chiave-8738=" + valoreCookie,
 		} {
 			hdr := map[string]string{"Content-Type": "application/json"}
 			if cookie != "" {
@@ -230,6 +234,10 @@ func TestTrasferimentoChiave(t *testing.T) {
 		t.Errorf("chiave solo nell'indirizzo: %d", rec.Code)
 	}
 	p.chiede(t, "GET", "/api/trasferimento", "", 200, nil)
+	p.d.Riavvia = func() error { return nil } // la finestra
+	if rec := do(t, p.h, "GET", "/api/trasferimento", nil); !strings.Contains(rec.Body.String(), "chiudi Polaris e riaprilo.") {
+		t.Errorf("finestra senza chiave: %s", rec.Body)
+	}
 
 	// Le difese di prima valgono anche con la chiave.
 	for cosa, r := range map[string]struct {
@@ -265,6 +273,7 @@ func TestTrasferimentoChiavePagina(t *testing.T) {
 		{"/?k=sbagliata", "/", false},
 		{"/?k=", "/", false},
 	} {
+		p.s.trasf.chiave = chiaveProva
 		rec := do(t, p.h, "GET", c.url, nil)
 		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != c.vai {
 			t.Errorf("GET %s: %d verso %q, voluto 303 verso %q", c.url, rec.Code, rec.Header().Get("Location"), c.vai)
@@ -276,7 +285,7 @@ func TestTrasferimentoChiavePagina(t *testing.T) {
 			}
 			continue
 		}
-		if len(ck) != 1 || ck[0].Value != chiaveProva || ck[0].Path != "/" || !ck[0].HttpOnly ||
+		if len(ck) != 1 || ck[0].Value != valoreCookie || ck[0].Path != "/" || !ck[0].HttpOnly ||
 			ck[0].SameSite != http.SameSiteStrictMode || ck[0].MaxAge != 0 || !ck[0].Expires.IsZero() || ck[0].Domain != "" {
 			t.Fatalf("GET %s: cookie %v", c.url, rec.Header()["Set-Cookie"])
 		}
@@ -284,31 +293,27 @@ func TestTrasferimentoChiavePagina(t *testing.T) {
 		if rec := do(t, p.h, "GET", "/api/trasferimento", map[string]string{"Cookie": ck[0].Name + "=" + ck[0].Value}); rec.Code != 200 {
 			t.Errorf("con il cookie di GET %s: %d", c.url, rec.Code)
 		}
+		// Il browser scrive l'indirizzo su disco: chi lo legge da lì non ci fa più niente.
+		if rec := do(t, p.h, "GET", c.url, nil); rec.Header().Get("Location") != c.vai || len(rec.Result().Cookies()) != 0 {
+			t.Errorf("GET %s la seconda volta: %v", c.url, rec.Header())
+		}
 	}
 	// Senza k la pagina è quella di sempre.
 	if rec := do(t, p.h, "GET", "/?pagina=trasferimento", nil); rec.Code != 200 || len(rec.Result().Cookies()) != 0 ||
 		!strings.Contains(rec.Body.String(), "STARNET Polaris") {
 		t.Errorf("GET / senza chiave: %d %v", rec.Code, rec.Header())
 	}
-	// Senza una chiave il server non ne dà una vuota.
-	p.s.Chiave = ""
-	if rec := do(t, p.h, "GET", "/?k=", nil); len(rec.Result().Cookies()) != 0 {
-		t.Errorf("server senza chiave: cookie %v", rec.Header()["Set-Cookie"])
-	}
 
 	// Due Polaris aperti insieme: la finestra di WebView2 usa gli stessi cookie e i cookie non distinguono le porte.
 	// Aprire il secondo non deve togliere la chiave al primo, che magari sta copiando.
 	altro := trasfServer(t)
-	altro.s.Chiave = strings.Repeat("f", 64)
+	altro.s.trasf.cookie = strings.Repeat("f", 64)
 	barattolo := map[string]string{}
 	for _, x := range []struct {
 		p    *trasfProva
 		host string
 	}{{p, "127.0.0.1:5001"}, {altro, "127.0.0.1:5002"}} {
-		if x.p == p {
-			x.p.s.Chiave = chiaveProva
-		}
-		rec := do(t, x.p.h, "GET", "/?k="+x.p.s.Chiave, map[string]string{"Host": x.host})
+		rec := do(t, x.p.h, "GET", "/?k="+x.p.s.NuovaChiave(), map[string]string{"Host": x.host})
 		for _, c := range rec.Result().Cookies() {
 			barattolo[c.Name] = c.Value
 		}
@@ -324,23 +329,45 @@ func TestTrasferimentoChiavePagina(t *testing.T) {
 	}
 }
 
-func TestTrasferimentoNonDisponibile(t *testing.T) {
-	for cosa, spegni := range map[string]func(*Server){
-		"senza trasferimento": func(s *Server) { s.Trasferimento = nil },
-		"senza chiave":        func(s *Server) { s.Chiave = "" },
-	} {
-		p := trasfServer(t)
-		spegni(p.s)
-		for _, r := range rotteTrasf {
-			for _, cookie := range []string{cookieProva, "polaris-chiave-8737="} {
-				rec := do(t, p.h, r[0], r[1], map[string]string{"Content-Type": "application/json", "Cookie": cookie})
-				if rec.Code != http.StatusNotImplemented {
-					t.Errorf("%s, %s %s: %d", cosa, r[0], r[1], rec.Code)
-				}
-			}
+// Ogni apertura della pagina ha una chiave sua; chi è già entrato resta dentro.
+func TestNuovaChiave(t *testing.T) {
+	p := trasfServer(t)
+	p.s.trasf.chiave, p.s.trasf.cookie = "", ""
+	entra := func(k string) string {
+		rec := do(t, p.h, "GET", "/?k="+k, nil)
+		if ck := rec.Result().Cookies(); len(ck) == 1 {
+			return ck[0].Value
 		}
-		p.s.ChiudiTrasferimento(time.Second) // non fa niente
+		return ""
 	}
+	if c := entra(""); c != "" {
+		t.Errorf("senza una chiave il server dà il cookie %q", c)
+	}
+	mai, prima := p.s.NuovaChiave(), p.s.NuovaChiave()
+	segreto := regexp.MustCompile(`^[0-9a-f]{64}$`)
+	if !segreto.MatchString(mai) || !segreto.MatchString(prima) || mai == prima {
+		t.Errorf("chiavi %q e %q", mai, prima)
+	}
+	if entra(mai) != "" {
+		t.Error("vale anche la chiave di prima, che nessuno ha usato")
+	}
+	uno := entra(prima)
+	due := entra(p.s.NuovaChiave())
+	if !segreto.MatchString(uno) || uno == prima || due != uno {
+		t.Errorf("chiave %q, cookie %q e poi %q", prima, uno, due)
+	}
+}
+
+func TestTrasferimentoNonDisponibile(t *testing.T) {
+	p := trasfServer(t)
+	p.s.Trasferimento = nil
+	for _, r := range rotteTrasf {
+		rec := do(t, p.h, r[0], r[1], map[string]string{"Content-Type": "application/json", "Cookie": cookieProva})
+		if rec.Code != http.StatusNotImplemented {
+			t.Errorf("%s %s: %d", r[0], r[1], rec.Code)
+		}
+	}
+	p.s.ChiudiTrasferimento(time.Second) // non fa niente
 }
 
 func TestTrasferimentoCopia(t *testing.T) {
@@ -349,6 +376,9 @@ func TestTrasferimentoCopia(t *testing.T) {
 	p.chiede(t, "GET", "/api/trasferimento", "", 200, &info)
 	if v, c := info["lavoro"]; v != nil || !c || info["pc"] != "PC-RECEPTION" || info["amministratore"] != false || info["riavvio"] != false {
 		t.Errorf("GET /api/trasferimento prima di una copia: %v", info)
+	}
+	if l := p.s.LavoroInCorso(); l != "" {
+		t.Errorf("lavoro in corso %q", l)
 	}
 
 	entra, via := p.ferma(t)
@@ -376,10 +406,16 @@ func TestTrasferimentoCopia(t *testing.T) {
 	if l := p.lavoro(t); l.Tipo != "copia" || !l.InCorso || l.Stato.Fase != "copia" || l.Stato.Trovati != 2 {
 		t.Errorf("a metà copia: %+v", l)
 	}
+	if l := p.s.LavoroInCorso(); l != "copia" {
+		t.Errorf("a metà copia, lavoro in corso %q", l)
+	}
 	via()
 	l := p.finito(t)
 	if l.Stato.Fase != "finita" || l.Stato.Esito == nil || l.Stato.Esito.Stato != formato.StatoOK || l.Stato.Esito.Copiati != 2 {
 		t.Fatalf("copia finita: %+v", l.Stato)
+	}
+	if l := p.s.LavoroInCorso(); l != "" {
+		t.Errorf("a copia finita, lavoro in corso %q", l)
 	}
 	if fi, err := os.Stat(filepath.Join(l.Stato.Cartella, formato.NomeRapporto)); err != nil || fi.Size() == 0 ||
 		filepath.Dir(l.Stato.Cartella) != p.penna {
@@ -652,6 +688,12 @@ func TestTrasferimentoImpostazioni(t *testing.T) {
 	if v != want {
 		t.Errorf("rilette: %+v, voluto %+v", v, want)
 	}
+	// La pagina manda solo quello che cambia: il resto resta com'è.
+	want.Verifica = "completa"
+	p.chiede(t, "PUT", "/api/trasferimento/impostazioni", `{"verifica":"completa"}`, 200, &v)
+	if v != want {
+		t.Errorf("cambiata solo la verifica: %+v, voluto %+v", v, want)
+	}
 	p.chiede(t, "PUT", "/api/trasferimento/impostazioni", `[]`, 400, nil)
 	p.d.CartellaDati = ""
 	p.rifiuta(t, "PUT", "/api/trasferimento/impostazioni", `{}`, 500, "Non sono riuscito a salvare le impostazioni: non trovo la cartella dei dati di Polaris")
@@ -724,6 +766,22 @@ func TestTrasferimentoAmministratore(t *testing.T) {
 	}
 	via()
 	p.finito(t)
+
+	// Con la richiesta di Windows aperta non parte niente: al «Sì» Polaris si chiude.
+	chiesto, risposta := make(chan struct{}, 1), make(chan struct{})
+	p.d.Riavvia = func() error { chiesto <- struct{}{}; <-risposta; return sistema.ErrRifiutato }
+	var attesa sync.WaitGroup
+	attesa.Go(func() { doChiave(t, p.h, "POST", "/api/trasferimento/amministratore", "") })
+	aspetta(t, chiesto, "la richiesta di Windows")
+	const riapre = "Polaris si sta riaprendo come amministratore."
+	p.rifiuta(t, "POST", "/api/trasferimento/copia", p.richiesta(t), 409, riapre)
+	p.rifiuta(t, "POST", "/api/trasferimento/copia/riprova", "", 409, riapre)
+	p.rifiuta(t, "POST", "/api/trasferimento/amministratore", "", 409, riapre)
+	close(risposta)
+	attesa.Wait()
+	p.chiede(t, "POST", "/api/trasferimento/copia/riprova", "", 202, nil) // detto «No», si torna a copiare
+	p.finito(t)
+	p.d.Riavvia = func() error { riavvii.Add(1); return esito }
 
 	esito = sistema.ErrRifiutato
 	if b := p.chiede(t, "POST", "/api/trasferimento/amministratore", "", 200, nil); strings.TrimSpace(b) != `{"riavvio":false}` {

@@ -87,7 +87,7 @@ func TestLeggiPolaris(t *testing.T) {
 	impronta := strings.Repeat("ab", 32)
 	c := copiaFinta(t, map[string]string{
 		formato.NomeRapporto:  rapportoPolaris + "Esito: COMPLETATA\r\nPC di origine: PC-VECCHIO\r\n",
-		formato.NomeManifesto: formato.RigaManifesto(impronta, "C/Users/mario/Documents/a.txt"),
+		formato.NomeManifesto: formato.Riga{Rel: "C/Users/mario/Documents/a.txt", Impronta: impronta}.String(),
 
 		"C/Users/mario/Documents/a.txt":                      "uno",
 		"C/Users/mario/Documents/Posta/vecchia.PST":          "posta",

@@ -304,7 +304,7 @@ func TestConferma(t *testing.T) {
 	})
 	t.Run("continua", func(t *testing.T) {
 		_, r, amb := lavoroProva(t, map[string]string{"a.txt": "aaaa"})
-		amb.InfoUnita = unitaFinta("exFAT", 4096, 1<<20)
+		amb.InfoUnita = unitaFinta("exFAT", 4096, 1<<21)
 		l := Avvia(r, amb)
 		inFase(t, l, "conferma")
 		if !l.Conferma(true) {
@@ -485,8 +485,8 @@ func TestAggiornaIndice(t *testing.T) {
 	if want := map[string]int{rel("mario/tolto.txt"): 3, rel("anna/c.txt"): 4}; !maps.Equal(i.Zone, want) {
 		t.Errorf("zone %v, attese %v", i.Zone, want)
 	}
-	if m := leggi(t, filepath.Join(s.Cartella, formato.NomeManifesto)); strings.Count(m, "\n") != 2 {
-		t.Errorf("manifesto %q", m)
+	if m := controllaManifesto(t, s.Cartella); len(m) != 3 || !m["c.txt"].Riletto { // anna questa volta non è scelta
+		t.Errorf("manifesto %+v", m)
 	}
 }
 

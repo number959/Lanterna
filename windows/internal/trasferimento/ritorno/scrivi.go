@@ -108,6 +108,9 @@ func causa(err error) string {
 	case penna && copia.CodiceWindows(err) == 0: // più corto o più lungo di quello che dice la cartella
 		return "lettura"
 	case penna:
+		if id := copia.Classifica(err, copia.LatoDestinazione, 0, false); id == "dispositivo" { // qui l'unità esterna si legge
+			return id
+		}
 		return copia.Classifica(err, copia.LatoPC, 0, false)
 	}
 	return copia.Classifica(err, copia.LatoDestinazione, 0, false)
@@ -254,7 +257,7 @@ func (w *scrittore) apriParziale(dest string, grande bool) (string, *os.File, er
 		if i > 1 {
 			coda = "." + strconv.Itoa(i) + coda
 		}
-		p := nelPC(dir, accorcia(nome, 255-lunghezza(coda))+coda)
+		p := nelPC(dir, formato.Accorcia(nome, 255-formato.Lunghezza(coda))+coda)
 		f, err := sistema.CreaNuovo(p, grande)
 		if errors.Is(err, fs.ErrExist) {
 			continue

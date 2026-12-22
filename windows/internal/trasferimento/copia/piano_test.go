@@ -502,7 +502,7 @@ func TestNomiUgualiMaiuscole(t *testing.T) {
 		t.Errorf("File %q", got)
 	}
 	want := []Problema{{Causa: "nome", Percorso: filepath.Join(mario, "nota.txt"), Byte: 2, Quando: "analisi",
-		Messaggio: "nella stessa cartella c'è un altro file con lo stesso nome, diverso solo per maiuscole e minuscole"}}
+		Messaggio: "nella stessa cartella c'è già lo stesso nome, diverso solo per maiuscole e minuscole"}}
 	if !slices.Equal(p.NonLette, want) || p.Trovati != 2 {
 		t.Errorf("problemi %+v, trovati %d", p.NonLette, p.Trovati)
 	}
@@ -526,12 +526,29 @@ func TestAggiornaGiaPresenti(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	p := analizza(t, Richiesta{Segni: map[string]bool{mario: true}, Unita: dest, Aggiorna: vecchia}, ambienteProva())
+	manifesto := ""
+	for _, p := range []string{uguale, cambiato} {
+		manifesto += formato.Riga{Rel: formato.RelNellaCopia(p), Impronta: strings.Repeat("ab", 32), Riletto: true}.String()
+	}
+	scrivi(t, filepath.Join(vecchia, formato.NomeManifesto), manifesto)
+	r := Richiesta{Segni: map[string]bool{mario: true}, Unita: dest, Aggiorna: vecchia}
+	p := analizza(t, r, ambienteProva())
 	if got := sorgenti(p.Presenti); !slices.Equal(got, []string{uguale}) {
 		t.Errorf("Presenti %q", got)
 	}
 	if got := sorgenti(p.File); !slices.Equal(got, []string{cambiato, nuovo}) {
 		t.Errorf("File %q", got)
+	}
+	if r := p.Manifesto[formato.ChiaveRel(formato.RelNellaCopia(uguale))]; !r.Riletto {
+		t.Errorf("nel manifesto %+v", r)
+	}
+
+	// Senza impronta non si sa se quello nella copia è intero: si ricopia.
+	if err := os.Remove(filepath.Join(vecchia, formato.NomeManifesto)); err != nil {
+		t.Fatal(err)
+	}
+	if p := analizza(t, r, ambienteProva()); len(p.Presenti) != 0 || len(p.File) != 3 {
+		t.Errorf("senza manifesto: presenti %q, da copiare %q", sorgenti(p.Presenti), sorgenti(p.File))
 	}
 }
 
@@ -573,6 +590,16 @@ func TestAvvisoSpazio(t *testing.T) {
 	p := analizza(t, Richiesta{Segni: map[string]bool{piccoli: true}, Unita: dest}, amb)
 	if len(p.Avvisi) != 1 || p.Avvisi[0].ID != "spazio" || len(p.Avvisi[0].Passi) != 3 || !strings.Contains(p.Avvisi[0].Passi[2], "blocchi da") {
 		t.Errorf("blocchi da 64 KiB: avvisi %+v, voglio «spazio» con la nota sui blocchi", p.Avvisi)
+	}
+
+	// Con tanti file crescono anche il manifesto e gli elenchi: 1 MiB, più 1 KiB per ogni file.
+	tanti := &Piano{Unita: sistema.Unita{Cluster: 4096, Libero: 21<<20 - 1}, File: make([]Voce, 15<<10), Presenti: make([]Voce, 5<<10)}
+	if a := avvisi(tanti, "E:", false); len(a) != 1 || a[0].ID != "spazio" {
+		t.Errorf("20.480 file e quasi 21 MiB liberi: avvisi %+v", a)
+	}
+	tanti.Unita.Libero++
+	if a := avvisi(tanti, "E:", false); len(a) != 0 {
+		t.Errorf("20.480 file e 21 MiB liberi: avvisi %+v", a)
 	}
 }
 

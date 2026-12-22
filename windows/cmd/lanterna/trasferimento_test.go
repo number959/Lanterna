@@ -4,20 +4,12 @@ import (
 	"io"
 	"net/http"
 	"net/http/cookiejar"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
 	"lanterna/internal/assets"
 )
-
-func TestNuovaChiave(t *testing.T) {
-	a, b := nuovaChiave(), nuovaChiave()
-	if !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(a) || a == b {
-		t.Errorf("chiavi %q e %q", a, b)
-	}
-}
 
 func TestPaginaIniziale(t *testing.T) {
 	for _, c := range []struct {
@@ -63,6 +55,16 @@ func TestDipTrasferimento(t *testing.T) {
 	}
 }
 
+// Come il vecchio Vega: chiudere la finestra non ferma una copia senza chiederlo.
+func TestDomandaChiusura(t *testing.T) {
+	if d := domandaChiusura(""); d != "" {
+		t.Errorf("senza lavori in corso: %q", d)
+	}
+	if d := domandaChiusura("copia"); !strings.Contains(d, "Sì: ") || !strings.Contains(d, "No: interrompo la copia ed esco.") {
+		t.Errorf("con una copia in corso: %q", d)
+	}
+}
+
 // Il programma intero: l'indirizzo con la chiave apre le API del trasferimento, senza si resta fuori.
 func TestAvvioConChiave(t *testing.T) {
 	if !assets.Ready() {
@@ -86,7 +88,7 @@ func TestAvvioConChiave(t *testing.T) {
 	if codice, _ := leggi(base + "api/trasferimento"); codice != http.StatusForbidden {
 		t.Errorf("senza la chiave: %d, voluto 403", codice)
 	}
-	if codice, _ := leggi(indirizzoFinestra(base, srv.Chiave, paginaTrasferimento)); codice != http.StatusOK {
+	if codice, _ := leggi(indirizzoFinestra(base, srv.NuovaChiave(), paginaTrasferimento)); codice != http.StatusOK {
 		t.Errorf("la pagina con la chiave: %d", codice)
 	}
 	if codice, corpo := leggi(base + "api/trasferimento"); codice != http.StatusOK || !strings.Contains(corpo, `"riavvio":true`) {

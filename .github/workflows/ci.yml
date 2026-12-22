@@ -1059,8 +1059,8 @@ jobs:
         run: |
           # Letture native (registro eventi, dispositivi, servizi, volumi, firme digitali,
           # processi e connessioni, avvio automatico, Windows 11, dati del PC per l'inventario,
-          # chiamate a Windows del trasferimento dati) con dati veri.
-          go test ./internal/winevt/ ./internal/pcinfo/ ./internal/sign/ ./internal/procs/ ./internal/autoruns/ ./internal/win11/ ./internal/asset/ ./internal/trasferimento/... -run 'Windows$' -count=1 -v
+          # chiamate a Windows del trasferimento dati, domanda alla chiusura della finestra) con dati veri.
+          go test ./internal/winevt/ ./internal/pcinfo/ ./internal/sign/ ./internal/procs/ ./internal/autoruns/ ./internal/win11/ ./internal/asset/ ./internal/gui/ ./internal/trasferimento/... -run 'Windows$' -count=1 -v
           if ($LASTEXITCODE -ne 0) { throw "prove native non riuscite" }
           # La modalità test letta da Polaris deve coincidere con quella di bcdedit (qui siamo amministratori).
           $bcd = (bcdedit /enum '{current}' | Select-String -Pattern '^testsigning\s+(\w+)').Matches.Groups[1].Value
@@ -1178,7 +1178,9 @@ jobs:
             New-Item -ItemType Directory -Force "$src\sotto" | Out-Null
             Set-Content "$src\uno.txt" 'uno'
             Set-Content "$src\sotto\due.txt" 'due'
-            [IO.File]::WriteAllBytes("$src\tre.bin", [byte[]]::new(3MB))
+            $byte = [byte[]]::new(40MB) # oltre i 32 MB: corsia dei file grandi e spazio preso prima di scrivere
+            [Random]::new(1).NextBytes($byte)
+            [IO.File]::WriteAllBytes("$src\tre.bin", $byte)
             Set-ItemProperty "$src\uno.txt" -Name IsReadOnly -Value $true
             $p = Start-Process -FilePath ./polaris-cli.exe -ArgumentList 'serve','--port','8745' -PassThru -NoNewWindow -RedirectStandardOutput serve.txt
             $k = ''
@@ -1193,7 +1195,10 @@ jobs:
             Invoke-WebRequest "$base/?k=$k" -SessionVariable ses | Out-Null
             $r = Invoke-WebRequest $api -WebSession $ses -SkipHttpErrorCheck
             if ($r.StatusCode -ne 200) { throw "con il cookie: atteso 200, ottenuto $($r.StatusCode)" }
-            "Senza cookie 403, con il cookie 200"
+            Invoke-WebRequest "$base/?k=$k" -SessionVariable altri | Out-Null
+            $r = Invoke-WebRequest $api -WebSession $altri -SkipHttpErrorCheck
+            if ($r.StatusCode -ne 403) { throw "chiave usata due volte: atteso 403, ottenuto $($r.StatusCode)" }
+            "Senza cookie 403, con il cookie 200, la seconda volta con la stessa chiave 403"
             $body = @{ segni = @{ $src = $true }; sciolti = @{}; unita = 'D:\'; nome = 'Prova CI'; aggiorna = ''; verifica = 'completa'; oneDrive = $false; parallelo = 0 } | ConvertTo-Json -Compress
             $r = Invoke-WebRequest -Method Post "$api/copia" -WebSession $ses -ContentType 'application/json' -Body $body
             if ($r.StatusCode -ne 202) { throw "avvio della copia: atteso 202, ottenuto $($r.StatusCode)" }
@@ -1217,9 +1222,13 @@ jobs:
             $impronte = @(Get-Content "$copia\Verifica_SalvaDati.sha256")
             if ($impronte.Count -ne 3) { throw "righe nel file delle impronte: $($impronte.Count), attese 3" }
             "Copia: 3 file identici, date e sola lettura conservate, rapporto e 3 impronte"
-            ./polaris-cli.exe report --json --out scan-trasferimento.json
-            if ($LASTEXITCODE -ne 0) { throw "report fallito" }
-            $raw = Get-Content scan-trasferimento.json -Raw
+            # L'analisi la fa lo stesso Polaris che ha copiato: un altro processo della copia non saprebbe niente.
+            Invoke-RestMethod -Method Post "$base/api/scan" | Out-Null
+            $t = 0
+            do { Start-Sleep 1; $t++; $pr = Invoke-RestMethod "$base/api/progress" } while ($pr.running -and $t -lt 150)
+            if ($pr.running -or $pr.error) { throw "analisi non riuscita in $t s: $($pr.error)" }
+            $raw = (Invoke-WebRequest "$base/api/scan").Content
+            if ($raw.Length -lt 1000) { throw "rapporto diagnostico vuoto" }
             foreach ($v in 'SalvaDati_', 'prova-trasferimento') { if ($raw.Contains($v)) { throw "'$v' nel rapporto diagnostico" } }
             "Rapporto diagnostico senza dati del trasferimento"
           } finally {

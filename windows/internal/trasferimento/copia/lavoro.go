@@ -42,7 +42,11 @@ type Lavoro struct {
 var errAnnullata = errors.New("Copia annullata: non è stato copiato nessun file.")
 
 // Avvia comincia la copia e torna subito.
-func Avvia(r Richiesta, amb Ambiente) *Lavoro {
+func Avvia(r Richiesta, amb Ambiente) *Lavoro { return avvia(r, amb, Stato{}) }
+
+// avvia comincia la copia. prima è com'era finita quella che si riprova: se questa non riesce a cominciare resta com'era,
+// con il suo rapporto e la possibilità di riprovare.
+func avvia(r Richiesta, amb Ambiente, prima Stato) *Lavoro {
 	r.Tentativo = max(r.Tentativo, 1)
 	ctx, ferma := context.WithCancel(context.Background())
 	l := &Lavoro{r: r, amb: amb, ctx: ctx, ferma: ferma, fatto: make(chan struct{}), risposta: make(chan bool, 1),
@@ -55,6 +59,12 @@ func Avvia(r Richiesta, amb Ambiente) *Lavoro {
 			s.Fase, s.Esito = "finita", esito
 			if err != nil {
 				s.Errore = err.Error()
+			}
+			if esito == nil && prima.Esito != nil {
+				s.Esito, s.Cartella, s.Errore = prima.Esito, prima.Cartella, "Non posso riprovare adesso. "+s.Errore
+				if err == errAnnullata {
+					s.Errore = ""
+				}
 			}
 		})
 	}()
@@ -71,7 +81,7 @@ func (l *Lavoro) Riprova() *Lavoro {
 	r := l.r
 	r.Aggiorna = s.Cartella
 	r.Tentativo++
-	return Avvia(r, l.amb)
+	return avvia(r, l.amb, s)
 }
 
 // Stato dà una fotografia del lavoro.
@@ -149,8 +159,15 @@ func (l *Lavoro) lavora() (esito *Esito, err error) {
 
 	l.cambia(func(s *Stato) { s.Fase = "copia" })
 	defer l.amb.Sveglia()()
+	// Il rapporto e l'elenco di prima non valgono più: se la copia si ferma a metà non devono restare.
+	via := []string{formato.NomeRapportoHTML, formato.NomeProblemi}
 	if vecchio, err := formato.LeggiIndice(cartella); err == nil {
 		unisci(vecchio, p)
+	} else {
+		via = append(via, formato.NomeManifesto) // del vecchio Vega: con l'indice i suoi «riletti» sembrerebbero veri
+	}
+	for _, nome := range via {
+		os.Remove(filepath.Join(cartella, nome))
 	}
 	// Se questi non si scrivono non si scriveranno neanche i file, o il rapporto finale: lo dirà quello.
 	formato.ScriviAtomico(filepath.Join(cartella, formato.NomeRapporto), rapportoProvvisorio(l.amb, l.amb.Ora()))

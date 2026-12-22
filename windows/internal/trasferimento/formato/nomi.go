@@ -1,8 +1,11 @@
 package formato
 
 import (
+	"fmt"
+	"hash/crc32"
 	"regexp"
 	"strings"
+	"unicode/utf16"
 )
 
 // Nomi dei file che Polaris scrive nella cartella della copia.
@@ -42,4 +45,28 @@ func FileDiServizio(rel string) bool {
 		}
 	}
 	return rapportoRitorno.MatchString(rel)
+}
+
+// NomeParziale è il nome con cui un file si scrive prima di avere il suo. Se
+// passerebbe i 255 caratteri di Windows si accorcia, con un numero che dipende
+// dal nome intero: due nomi lunghi uguali all'inizio restano diversi.
+func NomeParziale(nome string) string {
+	if p := nome + SuffissoParziale; Lunghezza(p) <= 255 {
+		return p
+	}
+	coda := fmt.Sprintf("~%08x", crc32.ChecksumIEEE([]byte(nome))) + SuffissoParziale
+	return Accorcia(nome, 255-Lunghezza(coda)) + coda
+}
+
+// Lunghezza conta i caratteri come Windows, in unità UTF-16.
+func Lunghezza(s string) int { return len(utf16.Encode([]rune(s))) }
+
+// Accorcia taglia s a n caratteri di Windows, senza dividere una coppia UTF-16.
+func Accorcia(s string, n int) string {
+	for i, r := range s {
+		if n -= utf16.RuneLen(r); n < 0 {
+			return s[:i]
+		}
+	}
+	return s
 }

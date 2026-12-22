@@ -1,8 +1,6 @@
 package main
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"strings"
 	"sync"
 	"time"
@@ -19,13 +17,6 @@ const (
 	attesaChiusura = 10 * time.Second
 )
 
-// nuovaChiave dà la chiave della pagina: 32 byte casuali in esadecimale.
-func nuovaChiave() string {
-	b := make([]byte, 32)
-	rand.Read(b) // non fallisce mai (Go 1.24)
-	return hex.EncodeToString(b)
-}
-
 // indirizzoFinestra è l'indirizzo da aprire: il server sposta la chiave in un cookie e la toglie.
 func indirizzoFinestra(base, chiave, pagina string) string {
 	u := base + "?k=" + chiave
@@ -33,6 +24,15 @@ func indirizzoFinestra(base, chiave, pagina string) string {
 		u += "&pagina=" + pagina
 	}
 	return u
+}
+
+// domandaChiusura è quello che Polaris chiede prima di chiudersi con un lavoro in corso; "" se non ce n'è.
+func domandaChiusura(lavoro string) string {
+	if lavoro == "" {
+		return ""
+	}
+	return "La copia è ancora in corso.\n\nSì: va avanti, e Polaris resta aperto.\n" +
+		"No: interrompo la copia ed esco. Quello che è già stato copiato resta e la copia si può riprendere."
 }
 
 // paginaIniziale toglie dagli argomenti «--pagina=…», che Polaris passa a se stesso quando si riapre come

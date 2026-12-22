@@ -20,8 +20,9 @@ func RuntimeVersion() string {
 	return v
 }
 
-// Run apre la finestra sull'URL indicato e ritorna quando viene chiusa.
-func Run(url string) error {
+// Run apre la finestra sull'URL indicato e ritorna quando viene chiusa. Se domanda dà un testo, prima di chiuderla lo
+// mostra con Sì e No: con Sì resta aperta.
+func Run(url string, domanda func() string) error {
 	// Si verifica il runtime prima di creare la finestra: senza, go-webview2
 	// mostrerebbe comunque una finestra vuota. POLARIS_SKIP_WEBVIEW2_CHECK=1
 	// salta il controllo (solo per collaudare la gestione dell'errore).
@@ -57,34 +58,84 @@ func Run(url string) error {
 		return ErrNoWebView2
 	}
 	defer w.Destroy()
+	chiediPrima(uintptr(w.Window()), domanda, chiedi)
 	w.Navigate(url)
 	w.Run()
 	return nil
 }
 
-// Fallback avvisa che manca WebView2, apre l'interfaccia nel browser
-// predefinito e tiene vivo il programma finché l'utente non lo chiude.
-func Fallback(url string) {
-	open(url)
-	msg := "Su questo PC manca il componente Microsoft Edge WebView2, quindi STARNET Polaris si è aperto nel browser:\n\n" + url +
-		"\n\nPer la finestra integrata installa \"WebView2 Runtime\" dal sito Microsoft (gratuito).\n\nPremi OK per chiudere STARNET Polaris."
-	t, _ := windows.UTF16PtrFromString("STARNET Polaris")
-	m, _ := windows.UTF16PtrFromString(msg)
-	windows.MessageBox(0, m, t, windows.MB_OK|windows.MB_ICONINFORMATION|windows.MB_SETFOREGROUND)
+// chiediPrima fa passare da domanda la chiusura della finestra: se dà un testo lo mostra con chiedi, e se la risposta è
+// di restare la finestra non si chiude. go-webview2 non lo prevede: ci si mette davanti alla sua procedura.
+func chiediPrima(hwnd uintptr, domanda func() string, chiedi func(hwnd uintptr, testo string) (resta bool)) {
+	const (
+		wmClose     = 0x0010
+		gwlpWndProc = ^uintptr(3) // -4
+	)
+	user32 := windows.NewLazySystemDLL("user32.dll")
+	imposta, chiama := user32.NewProc("SetWindowLongPtrW"), user32.NewProc("CallWindowProcW")
+	if unsafe.Sizeof(hwnd) == 4 {
+		imposta = user32.NewProc("SetWindowLongW") // a 32 bit l'altra non c'è
+	}
+	var prima uintptr
+	aperta := false // con la domanda a schermo un'altra richiesta di chiusura non ne apre una seconda
+	prima, _, _ = imposta.Call(hwnd, gwlpWndProc, windows.NewCallback(func(h, msg, wp, lp uintptr) uintptr {
+		if msg == wmClose {
+			if aperta {
+				return 0
+			}
+			if testo := domanda(); testo != "" {
+				aperta = true
+				resta := chiedi(h, testo)
+				aperta = false
+				if resta {
+					return 0
+				}
+			}
+		}
+		r, _, _ := chiama.Call(prima, h, msg, wp, lp)
+		return r
+	}))
 }
 
-func open(url string) {
+// chiedi mostra una domanda con Sì e No sopra la finestra (0 = nessuna) e dice se la risposta è Sì.
+func chiedi(hwnd uintptr, testo string) bool {
+	return messaggio(hwnd, testo, windows.MB_YESNO|windows.MB_ICONWARNING|windows.MB_SETFOREGROUND) == idSi
+}
+
+const idSi = 6 // IDYES
+
+func messaggio(hwnd uintptr, testo string, tipo uint32) int32 {
+	t, _ := windows.UTF16PtrFromString("STARNET Polaris")
+	m, _ := windows.UTF16PtrFromString(testo)
+	r, _ := windows.MessageBox(windows.HWND(hwnd), m, t, tipo)
+	return r
+}
+
+// Fallback avvisa che manca WebView2, apre l'interfaccia nel browser
+// predefinito e tiene vivo il programma finché l'utente non lo chiude. La
+// domanda è quella di Run: con Sì la pagina si riapre nel browser.
+func Fallback(indirizzo, domanda func() string) {
+	for {
+		url := indirizzo()
+		Apri(url)
+		messaggio(0, "Su questo PC manca il componente Microsoft Edge WebView2, quindi STARNET Polaris si è aperto nel browser:\n\n"+url+
+			"\n\nPer la finestra integrata installa \"WebView2 Runtime\" dal sito Microsoft (gratuito).\n\nPremi OK per chiudere STARNET Polaris.",
+			windows.MB_OK|windows.MB_ICONINFORMATION|windows.MB_SETFOREGROUND)
+		if testo := domanda(); testo == "" || !chiedi(0, testo) {
+			return
+		}
+	}
+}
+
+// Apri apre un indirizzo nel browser predefinito.
+func Apri(url string) {
 	verb, _ := windows.UTF16PtrFromString("open")
 	u, _ := windows.UTF16PtrFromString(url)
 	_ = windows.ShellExecute(0, verb, u, nil, nil, windows.SW_SHOWNORMAL)
 }
 
 // Error mostra un errore bloccante in una finestra di dialogo.
-func Error(msg string) {
-	t, _ := windows.UTF16PtrFromString("STARNET Polaris")
-	m, _ := windows.UTF16PtrFromString(msg)
-	windows.MessageBox(0, m, t, windows.MB_OK|windows.MB_ICONERROR)
-}
+func Error(msg string) { messaggio(0, msg, windows.MB_OK|windows.MB_ICONERROR) }
 
 // windowSize calcola la dimensione della finestra in pixel fisici: 1320×880
 // alla scala del sistema (il programma dichiara DPI per-monitor, quindi

@@ -2,7 +2,9 @@ package server
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/subtle"
+	"encoding/hex"
 	"errors"
 	"io/fs"
 	"net"
@@ -19,15 +21,15 @@ import (
 	"lanterna/internal/trasferimento/sistema"
 )
 
-// Trasferimento dati (docs/superpowers/specs/2026-12-21-trasferimento-dati-design.md). Tutte le API vogliono la chiave
-// della pagina:
+// Trasferimento dati (docs/superpowers/specs/2026-12-21-trasferimento-dati-design.md). Tutte le API vogliono il cookie che
+// la pagina riceve aprendo l'indirizzo con la chiave (NuovaChiave):
 //
 //	GET    /api/trasferimento                 PC, amministratore, lavoro in corso o ultimo finito
 //	GET    /api/trasferimento/unita           unità collegate, copie trovate, destinazione proposta
 //	GET    /api/trasferimento/copia/albero    utenti, dischi e scelta iniziale; con ?percorso= le sottocartelle
 //	POST   /api/trasferimento/copia/misure    file e spazio delle cartelle ({"percorsi": [...]}, al massimo 50)
 //	POST   /api/trasferimento/copia/nome      nome pulito e cartella che avrà la copia ({"unita", "nome"})
-//	GET    /api/trasferimento/impostazioni    PUT le salva
+//	GET    /api/trasferimento/impostazioni    PUT cambia quelle che riceve
 //	POST   /api/trasferimento/copia           avvia una copia (copia.Richiesta; 409 se c'è già un lavoro)
 //	POST   /api/trasferimento/copia/riprova   rifà la copia finita: si tentano solo i file rimasti fuori
 //	POST   /api/trasferimento/lavoro/conferma risponde agli avvisi ({"continua": true})
@@ -50,10 +52,13 @@ type TrasferimentoDip struct {
 
 // trasfJob è il lavoro in corso o l'ultimo finito. Il suo mutex non si prende mai insieme a s.mu o invTec.mu.
 type trasfJob struct {
-	mu     sync.Mutex
-	tipo   string
-	lavoro lavoroTrasf // nil = nessun lavoro da quando Polaris è aperto
-	stato  func() any
+	mu      sync.Mutex
+	tipo    string
+	lavoro  lavoroTrasf // nil = nessun lavoro da quando Polaris è aperto
+	stato   func() any
+	riavvio bool   // Windows sta chiedendo se riaprire Polaris come amministratore
+	chiave  string // per il prossimo indirizzo della pagina; "" = già usata
+	cookie  string // di chi ha usato una chiave; "" = ancora nessuno
 }
 
 type lavoroTrasf interface {
@@ -71,6 +76,7 @@ type statoLavoro struct {
 var (
 	errCopiaInCorso = errors.New("C'è già una copia in corso.")
 	errNoRiprova    = errors.New("Non c'è una copia terminata da riprendere.")
+	errRiavvio      = errors.New("Polaris si sta riaprendo come amministratore.")
 )
 
 // inCorso si chiama con il mutex preso.
@@ -94,6 +100,9 @@ func (j *trasfJob) avviaCopia(nuova func(ultimo lavoroTrasf) *copia.Lavoro) erro
 	if j.inCorso() {
 		return errCopiaInCorso
 	}
+	if j.riavvio {
+		return errRiavvio
+	}
 	l := nuova(j.lavoro)
 	if l == nil {
 		return errNoRiprova
@@ -106,6 +115,17 @@ func (j *trasfJob) corrente() lavoroTrasf {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	return j.lavoro
+}
+
+// LavoroInCorso dà il tipo del lavoro in corso, "" se non ce n'è.
+func (s *Server) LavoroInCorso() string {
+	j := &s.trasf
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if !j.inCorso() {
+		return ""
+	}
+	return j.tipo
 }
 
 // ChiudiTrasferimento interrompe il lavoro in corso e aspetta che finisca, al massimo attesa.
@@ -128,15 +148,58 @@ func nomeCookie(r *http.Request) string {
 	return "polaris-chiave-" + porta
 }
 
-func (s *Server) chiaveGiusta(k string) bool {
-	return s.Chiave != "" && subtle.ConstantTimeCompare([]byte(k), []byte(s.Chiave)) == 1
+// segreto dà 32 byte casuali in esadecimale.
+func segreto() string {
+	b := make([]byte, 32)
+	rand.Read(b) // non fallisce mai (Go 1.24)
+	return hex.EncodeToString(b)
 }
 
-// scambiaChiave toglie la chiave dall'indirizzo della pagina e, se è giusta, la mette nel cookie.
+func uguali(a, b string) bool {
+	return b != "" && subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
+}
+
+// NuovaChiave dà la chiave da mettere nell'indirizzo della pagina («?k=…»). Vale una volta sola e il cookie è un altro
+// segreto: il browser scrive gli indirizzi su disco, e da lì un programma senza privilegi userebbe la chiave per far
+// copiare a un Polaris amministratore i file degli altri utenti.
+func (s *Server) NuovaChiave() string {
+	j := &s.trasf
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.chiave = segreto()
+	return j.chiave
+}
+
+// scambia dà il cookie a chi ha la chiave dell'indirizzo, che da lì non vale più; "" agli altri.
+func (j *trasfJob) scambia(k string) string {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if !uguali(k, j.chiave) {
+		return ""
+	}
+	j.chiave = ""
+	if j.cookie == "" {
+		j.cookie = segreto()
+	}
+	return j.cookie
+}
+
+// dentro dice se la richiesta ha il cookie della pagina.
+func (j *trasfJob) dentro(r *http.Request) bool {
+	c, err := r.Cookie(nomeCookie(r))
+	if err != nil {
+		return false
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return uguali(c.Value, j.cookie)
+}
+
+// scambiaChiave toglie la chiave dall'indirizzo della pagina e, se è giusta, dà il cookie.
 func (s *Server) scambiaChiave(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	if s.chiaveGiusta(q.Get("k")) {
-		http.SetCookie(w, &http.Cookie{Name: nomeCookie(r), Value: s.Chiave, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+	if c := s.trasf.scambia(q.Get("k")); c != "" {
+		http.SetCookie(w, &http.Cookie{Name: nomeCookie(r), Value: c, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
 	}
 	q.Del("k")
 	http.Redirect(w, r, (&url.URL{Path: "/", RawQuery: q.Encode()}).String(), http.StatusSeeOther)
@@ -190,15 +253,21 @@ func (s *Server) trasferimentoRoutes(mux *http.ServeMux) {
 	// rotta registra h dietro la chiave della pagina.
 	rotta := func(pattern string, h func(w http.ResponseWriter, r *http.Request, d *TrasferimentoDip)) {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
-			if s.Trasferimento == nil || s.Chiave == "" {
+			d := s.Trasferimento
+			if d == nil {
 				errore(w, http.StatusNotImplemented, "trasferimento dati non disponibile")
 				return
 			}
-			if c, err := r.Cookie(nomeCookie(r)); err != nil || !s.chiaveGiusta(c.Value) {
-				errore(w, http.StatusForbidden, "La pagina non ha la chiave di Polaris: chiudi Polaris e riaprilo.")
+			if !j.dentro(r) {
+				testo := "La pagina non ha la chiave di Polaris: chiudi Polaris e riaprilo."
+				if d.Riavvia == nil { // «serve»
+					testo = "La pagina non ha la chiave di Polaris. Apri l'indirizzo completo scritto da «polaris-cli serve»: " +
+						"vale una volta sola, poi va riavviato."
+				}
+				errore(w, http.StatusForbidden, testo)
 				return
 			}
-			h(w, r, s.Trasferimento)
+			h(w, r, d)
 		})
 	}
 	leggi := func(w http.ResponseWriter, r *http.Request, v any) bool {
@@ -292,7 +361,7 @@ func (s *Server) trasferimentoRoutes(mux *http.ServeMux) {
 		writeJSON(w, http.StatusOK, copia.LeggiImpostazioni(d.CartellaDati))
 	})
 	rotta("PUT /api/trasferimento/impostazioni", func(w http.ResponseWriter, r *http.Request, d *TrasferimentoDip) {
-		var i copia.Impostazioni
+		i := copia.LeggiImpostazioni(d.CartellaDati) // resta quello che la pagina non manda
 		if !leggi(w, r, &i) {
 			return
 		}
@@ -391,13 +460,24 @@ func (s *Server) trasferimentoRoutes(mux *http.ServeMux) {
 			return
 		}
 		j.mu.Lock()
-		inCorso := j.inCorso()
+		inCorso, gia := j.inCorso(), j.riavvio
+		j.riavvio = gia || !inCorso
 		j.mu.Unlock()
 		if inCorso {
 			errore(w, http.StatusConflict, "Aspetta la fine della copia.")
 			return
 		}
-		switch err := d.Riavvia(); {
+		if gia {
+			errore(w, http.StatusConflict, errRiavvio.Error())
+			return
+		}
+		err := d.Riavvia()
+		if err != nil {
+			j.mu.Lock()
+			j.riavvio = false
+			j.mu.Unlock()
+		}
+		switch {
 		case errors.Is(err, sistema.ErrRifiutato):
 			writeJSON(w, http.StatusOK, map[string]bool{"riavvio": false})
 		case err != nil:
