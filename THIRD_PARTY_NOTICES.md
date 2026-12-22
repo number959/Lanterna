@@ -1179,6 +1179,14 @@ La narrazione delle videoguide è registrata: 147 file Ogg Opus, circa 12 minuti
 
 La voce è stata creata da una descrizione a parole con Qwen3-TTS-12Hz-1.7B-VoiceDesign (stesso produttore e stessa licenza; descrizione in scripts/narrazione/voci/voci.json, campione in scripts/narrazione/voci/giulia.flac): nasce dalla sola descrizione, senza la registrazione di una persona da imitare.
 
+## Registrazioni di strumenti e di voci nella musica e nei suoni (University of Iowa MIS; VocalSet, CC BY 4.0)
+
+La musica dell'apertura e i suoni dell'interfaccia (core/src/ui/audio/, cinque file Ogg Opus) sono scritti per STARNET Polaris e generati una volta da scripts/musica/genera.py. Nel programma ci sono soltanto i brani e i suoni finiti, non le registrazioni di partenza.
+
+Ottoni, archi, tam-tam e piatti vengono dalle «Musical Instrument Samples» dell'Università dell'Iowa, registrate da Lawrence Fritts (Electronic Music Studios, https://theremin.music.uiowa.edu/MIS.html), che il sito mette a disposizione con queste parole: "may be downloaded and used for any projects, without restrictions".
+
+Il coro viene da «VocalSet: A Singing Voice Dataset», versione 1.0, di Julia Wilkins, Prem Seetharaman, Alison Wahl e Bryan Pardo (https://zenodo.org/records/1193957, DOI 10.5281/zenodo.1193957), con licenza Creative Commons Attribuzione 4.0 Internazionale (CC BY 4.0, testo completo su https://creativecommons.org/licenses/by/4.0/legalcode). Le registrazioni sono state modificate: tagliate in note singole, accordate, prolungate, filtrate e mescolate tra loro e con altri suoni. Gli autori non hanno approvato Polaris né questo uso.
+
 # Programmi inclusi nella cartella strumenti
 
 Il pacchetto contiene le copie originali e non modificate di quattro programmi di terze parti, verificate con l'impronta SHA-256 dell'archivio: CrystalDiskInfo e CrystalDiskMark, scaricati dalla pagina SourceForge del produttore (a cui rimanda il sito ufficiale https://crystalmark.info/), con gli eseguibili firmati digitalmente da CrystalMark Inc. e i testi completi delle licenze nella sottocartella License; BlueScreenView, scaricato dal sito https://www.nirsoft.net/, con l'eseguibile firmato da Nir Sofer e la licenza nel suo readme.txt; UsbTreeView, scaricato dal sito https://www.uwe-sieber.de/, con l'eseguibile verificato dall'impronta SHA-256 (porta una firma digitale a nome di Uwe Sieber che Windows, sulla macchina di collaudo, non ha confermato; nel pacchetto solo la versione per l'architettura del pacchetto).

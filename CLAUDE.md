@@ -54,8 +54,9 @@ goja lo stesso `engine.js`, quindi il rapporto da riga di comando è uguale a qu
 | `core/src/engine/` | motore senza DOM; `global.ts` è l'ingresso per goja |
 | `core/src/ui/` | interfaccia React |
 | `core/src/guides/` | guide; `narrazione/` ha i 147 `.ogg` delle videoguide |
+| `core/src/ui/audio/` | musica dell'apertura e suoni: cinque `.ogg` e `indice.ts`, scritti da `scripts/musica/genera.py` |
 | `core/src/demo/` | scansioni dimostrative (Casa, Clinica) |
-| `scripts/` | `build-windows.sh`, `strumenti.sh` (programmi inclusi), `notices.sh` (licenze), `brand.mjs`, `narrazione/` |
+| `scripts/` | `build-windows.sh`, `strumenti.sh` (programmi inclusi), `notices.sh` (licenze), `brand.mjs`, `narrazione/`, `musica/` (spartito, studio e registrazioni della colonna sonora) |
 | `docs/` | `ARCHITETTURA`, `VERIFICHE`, `PIANO`, `release/` (note), `superpowers/specs/` (inventario), `ANDROID` ed `ESP32` (solo progetti) |
 | `brand/` | master del marchio, copiati senza modifiche dal pacchetto ufficiale |
 
@@ -212,8 +213,9 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   (compito 15) e un account MEGA vero, dove accede solo Giovanni. Provato e non provato: `docs/VERIFICHE.md` §19. I punti cambiati nel progetto approvato sono segnati «[revisione, 22/12]»
   e Giovanni non li ha ancora letti.
 - **Apertura cinematografica** (chiesta da Giovanni il 21/12/2026): `core/src/ui/apertura/`, `docs/VERIFICHE.md` §20. Provata
-  il 22/12/2026 sul PC di Giovanni, nella finestra vera, con la prima musica. Quella di oggi è «Stella polare»
-  (organo e orologio: Giovanni ha chiesto suoni ispirati a Interstellar e Starfield, scritti da capo), non ancora sentita nella finestra vera.
+  il 22/12/2026 sul PC di Giovanni, nella finestra vera, con la prima musica. Quella di oggi è «Stella polare», rifatta la sera del 22/12:
+  orchestra e coro veri, tamburi e macchine. Giovanni la vuole epica, misteriosa, spaziale e tecnologica, nello stile di Starfield; le note
+  sono originali e non vanno mai riprese dal gioco. Non ancora sentita nella finestra vera.
 - **Interfaccia nuova:** un solo disegno per tutta Polaris, la stella STARNET ferma e una costellazione per pagina. Approvato da Giovanni il
   22/12/2026 («Ok, per i suoni ispirati a Interstellar/ starfield»). Anteprima da toccare e sorgenti in
   `docs/superpowers/specs/2026-12-22-disegno-unico/`; dentro Polaris non c'è ancora.

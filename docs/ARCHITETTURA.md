@@ -226,14 +226,16 @@ Organizzazione di `core/src/ui/`:
 - `anim.tsx`: icone animate in CSS (si disegnano, entrano con una spinta, girano, pulsano, scorrono), il caricamento a esagono
   (`HexLoader`, un tratto che percorre la cornice del marchio) e i segnaposto con riflesso (`Skeleton`). Tutto sotto
   `prefers-reduced-motion: no-preference`; il marchio non viene mai animato con effetti.
-- `strumenti.ts`: gli strumenti, sintetizzati con Web Audio senza file audio (organo, archi, pianoforte col feltro, orologio, vetro, vento) e la
-  stanza in cui suonano. `suoni.ts`: come è fatto ogni suono dell'interfaccia. `sound.ts`: quando suona. Stato fuori da React
+- `audio/`: la musica dell'apertura (`inizio`, `attesa`, `piena`, `finale`) e i suoni (`suoni`), cinque file Ogg Opus da 1,5 MB in tutto.
+  Li scrive `scripts/musica/genera.py` insieme a `indice.ts`, che dice dove sta ogni suono; `file.ts` li prende dall'agente e li decodifica.
+  `suoni.ts`: di quali pezzi è fatto ogni suono dell'interfaccia. `sound.ts`: quando suona. Stato fuori da React
   (`useSyncExternalStore`) così che messaggi e monitor possano suonare; preferenza in `localStorage` e in un cookie, perché la
   finestra usa una porta diversa a ogni avvio e `localStorage` è diviso per porta. In un browser il contesto audio si sblocca al
   primo clic o tasto e finché è sospeso i suoni si saltano invece di accumularsi; nella finestra parte da subito
   (`--autoplay-policy=no-user-gesture-required`, dato a WebView2 con `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` in `gui_windows.go`).
-- `apertura/`: il film dell'avvio. `regia.ts` dice che cosa si vede a ogni secondo, `colonna.ts` lo traduce in battute (stacco, misura
-  finita, unione, chiusura) e passi, uno per elemento, e li suona; `musica.ts` lega la musica al film, all'interruttore dei suoni, alle pause e a «Salta».
+- `apertura/`: il film dell'avvio. `regia.ts` dice che cosa si vede a ogni secondo, `colonna.ts` quale brano suona in quel momento, da che
+  punto, e quanto è piena l'attesa; `musica.ts` fa partire i brani sull'orologio dell'audio, li rimette in riga se il film scivola di oltre un
+  decimo di secondo, e li lega all'interruttore dei suoni, alle pause e a «Salta».
 - `document.tsx`: anteprima del documento in un dialogo; "Stampa o salva PDF" aggiunge a `<html>` la classe `pdoc-printing`, che
   in stampa nasconde tutto tranne il documento.
 - `clock.tsx`: velocità dei core in tempo reale nella scheda tecnica. Una lettura al secondo solo mentre il riquadro è montato e la

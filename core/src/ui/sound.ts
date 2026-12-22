@@ -1,13 +1,14 @@
 import { useSyncExternalStore } from 'react';
-import { sala, type Sala } from './strumenti';
-import { SUONI, type Come, type Cue } from './suoni';
+import { carica } from './audio/file';
+import { INDICE } from './audio/indice';
+import { note, type Come, type Cue } from './suoni';
 
-// Quando suonano i suoni dell'interfaccia (come sono fatti: suoni.ts). Si spengono con l'interruttore e la scelta resta su
+// Quando suonano i suoni dell'interfaccia (quali: suoni.ts). Si spengono con l'interruttore e la scelta resta su
 // questo PC. Nella finestra di Polaris partono da subito (gui_windows.go); un browser li lascia partire solo dopo il primo
 // clic o tasto premuto nella pagina: prima di allora restano muti, senza recuperi in ritardo.
 
-/** Volume generale: basso, perché i suoni accompagnano e non devono disturbare. */
-export const VOLUME = 0.4;
+/** Volume generale, anche della musica dell'apertura. Quanto è forte un suono rispetto agli altri è già nei file. */
+export const VOLUME = 0.7;
 
 // ---- Stato: acceso o spento, ricordato su questo PC
 
@@ -40,8 +41,8 @@ export function setSound(on: boolean): void {
     // Senza memoria del browser la scelta vale fino alla chiusura.
   }
   listeners.forEach((l) => l());
-  // Conferma udibile appena acceso (dopo lo sblocco, che è asincrono).
-  if (on) void unlockAudio().then(() => play('tap'));
+  // Conferma udibile appena acceso, dopo lo sblocco e l'arrivo dei suoni.
+  if (on) void unlockAudio().then(() => arrivo).then(() => play('tap'));
 }
 
 /** Avvisa quando i suoni si accendono o si spengono; ridà la funzione per smettere. */
@@ -62,7 +63,10 @@ export function useSound(): [boolean, (on: boolean) => void] {
 type AudioCtor = new () => AudioContext;
 
 let ctx: AudioContext | null = null;
-let stanza: Sala | null | undefined;
+/** I suoni registrati; finché non sono arrivati si resta muti. */
+let pezzi: AudioBuffer | null = null;
+let arrivo: Promise<void> | undefined;
+let uscita: GainNode | null = null;
 const last: Record<string, number> = {};
 
 /** Il contesto audio, uno per tutta la pagina: lo usa anche la musica dell'apertura. */
@@ -73,6 +77,7 @@ export function audio(): AudioContext | null {
   if (!Ctor) return null;
   try {
     ctx = new Ctor();
+    arrivo = carica(ctx, 'suoni').then((b) => void (pezzi = b), (e) => console.error(e));
   } catch {
     ctx = null;
   }
@@ -94,20 +99,26 @@ export function play(cue: Cue, come: Come = {}): void {
   if (!enabled) return;
   const c = audio();
   // Ancora sospeso (nessun clic finora): il suono si salta, così non si accumulano suoni che partirebbero tutti insieme.
-  if (c?.state !== 'running' || stanza === null) return;
+  if (c?.state !== 'running' || !pezzi) return;
   const chiave = cue + (come.i ?? ''), now = c.currentTime;
   if (now - (last[chiave] ?? -1) < 0.12) return;
   last[chiave] = now;
   try {
-    if (!stanza) {
-      const master = c.createGain();
-      master.gain.value = VOLUME;
-      master.connect(c.destination);
-      stanza = sala(c, master);
+    if (!uscita) {
+      uscita = c.createGain();
+      uscita.gain.value = VOLUME;
+      uscita.connect(c.destination);
     }
-    SUONI[cue](stanza, come);
+    for (const { pezzo, v = 1, passo = 1 } of note(cue, come)) {
+      const s = c.createBufferSource(), g = c.createGain();
+      s.buffer = pezzi;
+      s.playbackRate.value = passo;
+      g.gain.value = v;
+      s.connect(g).connect(uscita);
+      s.start(0, ...INDICE[pezzo]);
+    }
   } catch (e) {
-    stanza = null; // un difetto dell'audio non deve fermare l'app: da qui in poi resta muta
+    pezzi = null; // un difetto dell'audio non deve fermare l'app: da qui in poi resta muta
     console.error(e);
   }
 }
@@ -115,6 +126,7 @@ export function play(cue: Cue, come: Come = {}): void {
 /** Sblocca l'audio al primo gesto nella pagina (pulsanti, tasti, tocchi). */
 export function installAudioUnlock(): () => void {
   if (typeof window === 'undefined') return () => undefined;
+  if (enabled) audio(); // i suoni si scaricano subito: il primo clic deve già suonare
   const on = () => {
     if (enabled) void unlockAudio();
   };

@@ -1,5 +1,6 @@
 // Il cielo: la stella STARNET resta ferma, come la Polare, e ogni pagina è una costellazione che le gira attorno.
 // Le quattro stelle grandi di ogni costellazione sono le quattro risposte della pagina. Se ne tocchi una, ci voli dentro.
+import { BATTITO } from '../../../../core/src/ui/apertura/regia';
 import { STAR_LEFT, STAR_RIGHT } from '../../../../core/src/ui/brand-paths';
 import { dadi, hash, onda, sm } from './lib.js';
 import { cl, mix, Nuvola, scritta, TAU, tinta } from './luce.js';
@@ -12,6 +13,8 @@ import { FIGURE } from './figure.mjs';
 const MALE = { attenzione: 0.6, problema: 1 }, NERO = { ok: 300, info: 400, niente: 300, attesa: 300, attenzione: 600, problema: 800 };
 const RAD = Math.PI / 180, tono = (t) => CALDO[t] ?? 0.2, d = dadi(33);
 export const CASA = 9;
+/** La prima punta si svela con la prima nota del finale, le altre seguono: una a battito. */
+const SVELA = 0.04;
 
 /** Punti a caso dentro una sagoma, sempre gli stessi. `dentro(x, y)` dice se il punto va bene. */
 const semina = (n, seme, dentro) => {
@@ -197,7 +200,7 @@ export class Cielo {
     if (this.velo !== null) {
       const prima = this.velo;
       this.velo += dt;
-      info = info.map((q, i) => { const t = 0.62 + 0.31 * i; if (prima < t && this.velo >= t) this.casa.lampo[i] = 1; return this.velo < t ? { ...q, tono: 'ok' } : q; });
+      info = info.map((q, i) => { const t = SVELA + BATTITO * i; if (prima < t && this.velo >= t) this.casa.lampo[i] = 1; return this.velo < t ? { ...q, tono: 'ok' } : q; });
       if (this.velo > 3) this.velo = null;
     }
     this.casa.cura(info, dt, (i) => this.pag === 'panoramica' && this.velo === null && this.scoppia(i));
@@ -336,7 +339,7 @@ export class Cielo {
     if (!this.punti || !f?.t) return;
     const grande = F.lato || F.w > 640;
     mondi.forEach((q, i) => {
-      const p = F.dove(...this.punti[i]), chiusa = (1 - Math.max(q.k, q.fila)) * (this.velo === null ? 1 : cl((this.velo - 0.7 - 0.31 * i) * 2.5)), righe = vivo.cliente || !info[i].breve ? [info[i].nome] : [info[i].nome, info[i].breve];
+      const p = F.dove(...this.punti[i]), chiusa = (1 - Math.max(q.k, q.fila)) * (this.velo === null ? 1 : cl((this.velo - SVELA - 0.1 - BATTITO * i) * 2.5)), righe = vivo.cliente || !info[i].breve ? [info[i].nome] : [info[i].nome, info[i].breve];
       if (!p || !info[i].nome) return;
       const r = (grande ? 24 : 16) + (grande ? 22 : 9) * f.m[i] * (q.fila > 0.5 ? 0.5 : 1);
       // Se di fianco non ci sta, il nome va sopra o sotto.

@@ -152,9 +152,9 @@ massimo 400 analisi e 60 giorni. Le stelle le calcola l'interfaccia e le manda a
 
 ## 9. L'apertura e i suoni
 
-- Il film di oggi, con la musica «Stella polare». Alla fine la facciata non si richiude: la stella scende sulla stella della Panoramica (come nell'anteprima, `apertura.js`). Con un errore, con «Salta» o con Esc si va dritti all'interfaccia.
+- Il film di oggi, con la musica «Stella polare», rifatta il 22/12 sera: Giovanni ha chiesto più epica, mistero, spazio e tecnologia, nello stile di Starfield. Orchestra e coro veri, tamburi e macchine; le note sono originali. Alla fine la facciata non si richiude: la stella scende sulla stella della Panoramica (come nell'anteprima, `apertura.js`). Con un errore, con «Salta» o con Esc si va dritti all'interfaccia.
 - Durante una nuova analisi il raggio della stella polare fa il giro e ogni stella si riscrive quando finiscono le sue sonde, non prima.
-- I suoni sono in `suoni.ts`: entrare in una stella, tornare, girare pagina, riscrivere, guarire, spostare il tempo.
+- I suoni sono in `suoni.ts` e nel file `audio/suoni.ogg`: entrare in una stella, tornare, girare pagina, riscrivere, guarire, spostare il tempo.
 
 ## 10. Temi, grafica leggera, movimento ridotto
 

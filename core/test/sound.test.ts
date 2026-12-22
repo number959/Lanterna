@@ -1,43 +1,60 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { sala } from '../src/ui/strumenti';
-import { notaRisposta, SEGNO, SUONI, type Come, type Cue } from '../src/ui/suoni';
-import { finto } from './audiofinto';
-
-const TUTTI = Object.keys(SUONI) as Cue[];
-/** Suona un segnale e dice che sorgenti ha acceso, con i tempi contati da adesso. */
-function prova(cue: Cue, o: Come = {}) {
-  const { ctx, sorgenti } = finto();
-  SUONI[cue](sala(ctx, ctx.destination), o);
-  return sorgenti.map((s) => ({ da: s.da! - ctx.currentTime, a: s.a! - ctx.currentTime }));
-}
+import { INDICE } from '../src/ui/audio/indice';
+import { CUE, note, NOTE, notaRisposta, SEGNO, type Cue } from '../src/ui/suoni';
+import { ELEMENTI } from '../src/ui/apertura/modelli';
+import { arrivano, finto, scaricaFinta } from './audiofinto';
 
 describe('suoni dell’interfaccia', () => {
-  it('ogni suono parte subito, mai nel passato, e si spegne da solo', () => {
-    for (const cue of TUTTI) for (const o of [{}, { i: 3, male: 1, verso: -1, ms: 24 }]) {
-      const v = prova(cue, o);
+  it('ogni segnale suona pezzi che esistono, a un volume e a una velocità sensati', () => {
+    for (const cue of CUE) for (const o of [{}, { i: 3, male: 1, verso: -1, ms: 24 }]) {
+      const v = note(cue, o);
       expect(v.length, cue).toBeGreaterThan(0);
-      expect(Math.min(...v.map((s) => s.da)), cue).toBeLessThan(0.06);
-      for (const s of v) {
-        expect(s.da, cue).toBeGreaterThanOrEqual(0);
-        expect(s.a, cue).toBeGreaterThan(s.da);
-        expect(s.a, `${cue} dura troppo`).toBeLessThan(4.5);
+      for (const { pezzo, v: volume = 1, passo = 1 } of v) {
+        expect(INDICE[pezzo], `${cue}: ${pezzo}`).toBeDefined();
+        expect(volume).toBeGreaterThan(0);
+        expect(volume).toBeLessThanOrEqual(1);
+        expect(passo).toBeGreaterThan(0.3);
+        expect(passo).toBeLessThan(2.1);
       }
     }
   });
 
+  it('nessun pezzo registrato resta inutilizzato', () => {
+    const usati = new Set(CUE.flatMap((c) => [0, 1, 2, 3].flatMap((i) => [{ i }, { i, male: 1, verso: -1, ms: 20 }]).flatMap((o) => note(c, o).map((n) => n.pezzo))));
+    expect(Object.keys(INDICE).filter((k) => !usati.has(k as keyof typeof INDICE))).toEqual([]);
+  });
+
   it('un tocco, una tacca e un interruttore sono brevi: si ripetono spesso', () => {
-    for (const cue of ['tap', 'tacca', 'scatto'] as Cue[]) expect(Math.max(...prova(cue).map((s) => s.a)), cue).toBeLessThan(0.25);
+    for (const cue of ['tap', 'tacca', 'scatto'] as Cue[]) for (const { pezzo } of note(cue)) expect(INDICE[pezzo][1], cue).toBeLessThan(0.25);
   });
 
-  it('una stella malata non suona come una sana', () => {
-    for (const cue of ['stella', 'tocco'] as Cue[]) for (let i = 0; i < 4; i++) expect(prova(cue, { i, male: 1 }).length).not.toBe(prova(cue, { i, male: 0 }).length);
-    expect(SEGNO).toHaveLength(4);
+  it('una stella malata è stonata, e di più se sta peggio', () => {
+    for (const cue of ['stella', 'tocco'] as Cue[]) for (let i = 0; i < 4; i++) {
+      const stona = (male: number) => {
+        const v = note(cue, { i, male }).filter((n) => n.pezzo.startsWith(cue)).map((n) => n.passo ?? 1);
+        return Math.max(...v) / Math.min(...v);
+      };
+      expect(stona(0)).toBe(1);
+      expect(stona(0.5)).toBeGreaterThan(1.005);
+      expect(stona(1)).toBeGreaterThan(stona(0.5));
+      expect(note(cue, { i }).map((n) => n.pezzo)).toEqual([`${cue}${i}`]);
+    }
   });
 
-  it('più pronta la risposta, più acuta la nota', () => {
+  it('il cielo gira da una parte o dall’altra', () => {
+    expect(note('gira', { verso: 1 })).not.toEqual(note('gira', { verso: -1 }));
+  });
+
+  it('più pronta la risposta, più acuta la nota; quella che manca non è una nota', () => {
     const v = [1, 5, 12, 24, 44, 90, 200].map(notaRisposta);
     expect(v).toEqual([...v].sort((a, b) => b - a));
     expect(new Set(v).size).toBeGreaterThan(5);
+    expect(note('risposta').map((n) => n.pezzo)).toEqual(['manca']);
+  });
+
+  it('gli elementi della rete hanno note diverse, e le quattro punte fanno il segno di STARNET', () => {
+    expect(new Set(NOTE).size).toBe(ELEMENTI.length);
+    expect([6, 5, 7, 8].map((n) => NOTE[n])).toEqual(SEGNO);
   });
 });
 
@@ -49,6 +66,7 @@ describe('interruttore e riproduzione', () => {
     vi.resetModules();
     store = {};
     created = [];
+    scaricaFinta();
     vi.stubGlobal('localStorage', {
       getItem: (k: string) => store[k] ?? null,
       setItem: (k: string, v: string) => {
@@ -104,8 +122,19 @@ describe('interruttore e riproduzione', () => {
     expect((await import('../src/ui/sound')).soundOn()).toBe(true);
   });
 
+  /** Quello che fa la pagina appena si apre, più il primo gesto. */
+  async function pronti() {
+    const s = await import('../src/ui/sound');
+    s.audio();
+    await arrivano();
+    await s.unlockAudio();
+    return s;
+  }
+
   it('muti fino al primo gesto, poi suonano; lo stesso segnale non si accavalla', async () => {
-    const s = await import('../src/ui/sound'), accesi = () => created[0].sorgenti.length, quanti = prova('success').length;
+    const s = await import('../src/ui/sound'), accesi = () => created[0].sorgenti.length;
+    s.play('success');
+    await arrivano();
     s.play('success');
     expect(created).toHaveLength(1);
     expect(accesi()).toBe(0); // contesto ancora sospeso: nessun recupero più tardi
@@ -113,22 +142,27 @@ describe('interruttore e riproduzione', () => {
     await s.unlockAudio();
     expect(created[0].ctx.state).toBe('running');
     s.play('success');
-    expect(accesi()).toBe(quanti);
+    expect(accesi()).toBe(1);
     s.play('success'); // stesso istante: ignorato
-    expect(accesi()).toBe(quanti);
+    expect(accesi()).toBe(1);
     s.play('error'); // un altro segnale suona
-    expect(accesi()).toBe(quanti + prova('error').length);
+    expect(accesi()).toBe(2);
     created[0].ctx.currentTime += 0.5;
     s.play('success');
-    expect(accesi()).toBe(2 * quanti + prova('error').length);
+    expect(accesi()).toBe(3);
+  });
+
+  it('suona il pezzo giusto di suoni.ogg', async () => {
+    const s = await pronti();
+    s.play('complete');
+    const { nome, dentro, dura } = created[0].sorgenti[0];
+    expect([nome, dentro, dura]).toEqual(['suoni', ...INDICE.complete]);
   });
 
   it('le quattro stelle toccate dal raggio suonano tutte, anche se quasi insieme', async () => {
-    const s = await import('../src/ui/sound');
-    s.play('tap');
-    await s.unlockAudio();
+    const s = await pronti();
     for (let i = 0; i < 4; i++) s.play('tocco', { i });
-    expect(created[0].sorgenti).toHaveLength(4 * prova('tocco', { i: 0 }).length);
+    expect(created[0].sorgenti.map((x) => x.dentro)).toEqual([INDICE.tocco0[0], INDICE.tocco1[0], INDICE.tocco2[0], INDICE.tocco3[0]]);
   });
 
   it('riacceso, conferma con un tocco', async () => {
@@ -136,21 +170,25 @@ describe('interruttore e riproduzione', () => {
     const s = await import('../src/ui/sound');
     s.setSound(true);
     expect(store['polaris.sound']).toBe('on');
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(created[0].sorgenti).toHaveLength(prova('tap').length);
+    await arrivano();
+    expect(created[0].sorgenti.map((x) => x.dentro)).toEqual([INDICE.tap[0]]);
   });
 
-  it('se l’audio si rompe, l’app va avanti muta', async () => {
-    const s = await import('../src/ui/sound'), errore = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    s.play('tap');
-    await s.unlockAudio();
-    created[0].ctx.createConvolver = () => {
+  it('se i suoni non arrivano o l’audio si rompe, l’app va avanti muta', async () => {
+    const errore = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const s = await pronti();
+    created[0].ctx.createBufferSource = () => {
       throw new Error('rotto');
     };
     expect(() => s.play('tap')).not.toThrow();
     expect(() => s.play('success')).not.toThrow();
     expect(errore).toHaveBeenCalledTimes(1);
+
+    vi.resetModules();
+    scaricaFinta(true);
+    const t = await pronti();
+    expect(() => t.play('tap')).not.toThrow();
+    expect(errore).toHaveBeenCalledTimes(2);
     errore.mockRestore();
   });
 

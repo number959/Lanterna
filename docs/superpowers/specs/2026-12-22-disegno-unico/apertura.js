@@ -5,7 +5,8 @@ import { ELEMENTI } from '../../../../core/src/ui/apertura/modelli';
 import { musica } from '../../../../core/src/ui/apertura/musica';
 import { bande, BATTITO, CHIUSO, copioneVero, dolce, facciata, fotogramma, inScena, INIZI, LARGO, prosegui } from '../../../../core/src/ui/apertura/regia';
 import { creaRete } from '../../../../core/src/ui/apertura/rete';
-import { unlockAudio } from '../../../../core/src/ui/sound';
+import { carica } from '../../../../core/src/ui/audio/file';
+import { audio, soundOn, unlockAudio } from '../../../../core/src/ui/sound';
 
 /** L'analisi finta: una misura finita a ogni battito, in quest'ordine, poi la fine. In Polaris i tempi sono quelli veri. */
 const ORDINE = [0, 5, 3, 1, 4, 2, 7, 6, 8], TINTE = { fondo: '#020a18', marchio: '#fff', ciano: '#fff' };
@@ -78,11 +79,14 @@ export function apertura(el, { dove, arrivata }) {
       tempi = [];
       if (m > 22) qualita = Math.max(0.4, qualita * 0.75);
     }
-    passo(Math.min(100, Math.max(0, dt)) / 1000);
+    passo(Math.min(250, Math.max(0, dt)) / 1000);
     requestAnimationFrame(giro);
   };
   const pronta = () => {
     clearTimeout(attesa);
+    // La musica si prepara adesso: al tocco deve già esserci.
+    const suoni = soundOn() && audio();
+    if (suoni) for (const n of ['inizio', 'attesa', 'piena', 'finale']) carica(suoni, n).catch((e) => console.error(e));
     Object.assign(cv.style, { transform: '', opacity: 0 });
     el.style.opacity = '';
     el.classList.remove('via-tutto');

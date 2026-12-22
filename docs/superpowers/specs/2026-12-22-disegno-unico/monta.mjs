@@ -1,8 +1,22 @@
 // Mette insieme la pagina: `node monta.mjs <cartella>` ci scrive polaris-unico.html e anteprima.html, la copia per le prove.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 const qui = new URL('.', import.meta.url).pathname, dove = `${process.argv[2]}/`, core = new URL('../../../../core/', import.meta.url).pathname;
-const js = execFileSync(core + 'node_modules/.bin/esbuild', [qui + 'pagina.js', '--bundle', '--minify', `--alias:react=${qui}senza-react.js`, '--format=iife', '--target=es2020', '--charset=utf8'], { maxBuffer: 1e8 }).toString();
+// La colonna sonora sta dentro la pagina, in MP3: i telefoni più vecchi non aprono gli Ogg di Polaris.
+const mp3 = (n) => execFileSync('ffmpeg', ['-v', 'error', '-i', `${core}src/ui/audio/${n}.ogg`, '-c:a', 'libmp3lame', '-b:a', '160k', '-f', 'mp3', '-'], { maxBuffer: 1e8 }).toString('base64');
+const nastri = {
+  name: 'nastri',
+  setup(b) {
+    b.onResolve({ filter: /audio\/file$/ }, () => ({ path: 'nastri', namespace: 'pagina' }));
+    b.onLoad({ filter: /./, namespace: 'pagina' }, () => ({
+      contents: `const FILE = ${JSON.stringify(Object.fromEntries(['inizio', 'attesa', 'piena', 'finale', 'suoni'].map((n) => [n, mp3(n)])))}, pronti = {};
+export const carica = async (ctx, n) => (pronti[n] ??= ctx.decodeAudioData(Uint8Array.from(atob(FILE[n]), (c) => c.charCodeAt(0)).buffer));`,
+    }));
+  },
+};
+const { build } = createRequire(core)('esbuild');
+const js = (await build({ entryPoints: [qui + 'pagina.js'], bundle: true, minify: true, alias: { react: qui + 'senza-react.js' }, format: 'iife', target: 'es2020', charset: 'utf8', write: false, plugins: [nastri] })).outputFiles[0].text;
 const riga = (i) => `<section class="riga" data-i="${i}">
 <button type="button" class="capo" aria-expanded="false"><i class="segno"></i><span class="nome"></span><span class="detto"><b></b><small></small></span></button>
 <button type="button" class="tasto fatto" hidden>Fatto</button>
@@ -10,7 +24,7 @@ const riga = (i) => `<section class="riga" data-i="${i}">
 </section>`;
 const html = `<title>Polaris, un solo disegno</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="claude:search" content="Anteprima dell’interfaccia di STARNET Polaris con un disegno unico: la stella STARNET resta ferma come la stella polare e ogni pagina è una costellazione di quattro stelle che le gira attorno. Dove c’è un guasto la stella si gonfia e i fili si strappano. Si tocca una stella per volarci dentro e vedere i valori in diretta, con dati finti. Dentro ci sono le 32 idee e il Wi-Fi in diretta. Si apre con un film dal logo alla stella, con musica d’organo e orologio, e ogni gesto ha il suo suono.">
+<meta name="claude:search" content="Anteprima dell’interfaccia di STARNET Polaris con un disegno unico: la stella STARNET resta ferma come la stella polare e ogni pagina è una costellazione di quattro stelle che le gira attorno. Dove c’è un guasto la stella si gonfia e i fili si strappano. Si tocca una stella per volarci dentro e vedere i valori in diretta, con dati finti. Dentro ci sono le 32 idee e il Wi-Fi in diretta. Si apre con un film dal logo alla stella, con una musica epica di orchestra e coro veri, tamburi, macchine e radio spaziali, e ogni gesto ha il suo suono.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Saira:wght@250..800&display=swap">
@@ -72,6 +86,7 @@ ${[0, 1, 2, 3].map(riga).join('\n')}
 <h2>Dove sono finite le 32 idee</h2>
 <p>Tocca un’idea: ti porta nel punto della pagina dove si trova adesso.</p>
 <ol></ol>
+<p>Musica e suoni sono scritti per Polaris. Le voci del coro vengono da <a href="https://zenodo.org/records/1193957">VocalSet</a> di Wilkins, Seetharaman, Wahl e Pardo (<a href="https://creativecommons.org/licenses/by/4.0/deed.it">CC BY 4.0</a>), tagliate, accordate e mescolate; archi, ottoni e metalli dalle <a href="https://theremin.music.uiowa.edu/MIS.html">registrazioni dell’Università dell’Iowa</a>.</p>
 </section>
 <script>
 ${js.replace(/<\/script/g, '<\\/script')}</script>

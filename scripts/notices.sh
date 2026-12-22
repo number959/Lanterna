@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rigenera THIRD_PARTY_NOTICES.md con i testi di licenza originali di tutto
 # ciò che finisce dentro l'eseguibile (moduli Go e librerie JS incluse nel bundle)
-# e i crediti di dati, voce delle videoguide e programmi inclusi.
+# e i crediti di dati, voce delle videoguide, musica e programmi inclusi.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$PWD
@@ -155,6 +155,17 @@ EOF_NOMI
   # sintetica (scripts/narrazione). Voce, modello e licenza vengono dall'indice
   # delle registrazioni, così i crediti seguono la voce che c'è nel programma.
   node "$ROOT/scripts/narrazione/crediti.mjs"
+  # Musica e suoni: i brani sono scritti per Polaris, ma strumenti e voci sono registrazioni di altri (scripts/musica/registrazioni.py).
+  cat <<'EOF'
+## Registrazioni di strumenti e di voci nella musica e nei suoni (University of Iowa MIS; VocalSet, CC BY 4.0)
+
+La musica dell'apertura e i suoni dell'interfaccia (core/src/ui/audio/, cinque file Ogg Opus) sono scritti per STARNET Polaris e generati una volta da scripts/musica/genera.py. Nel programma ci sono soltanto i brani e i suoni finiti, non le registrazioni di partenza.
+
+Ottoni, archi, tam-tam e piatti vengono dalle «Musical Instrument Samples» dell'Università dell'Iowa, registrate da Lawrence Fritts (Electronic Music Studios, https://theremin.music.uiowa.edu/MIS.html), che il sito mette a disposizione con queste parole: "may be downloaded and used for any projects, without restrictions".
+
+Il coro viene da «VocalSet: A Singing Voice Dataset», versione 1.0, di Julia Wilkins, Prem Seetharaman, Alison Wahl e Bryan Pardo (https://zenodo.org/records/1193957, DOI 10.5281/zenodo.1193957), con licenza Creative Commons Attribuzione 4.0 Internazionale (CC BY 4.0, testo completo su https://creativecommons.org/licenses/by/4.0/legalcode). Le registrazioni sono state modificate: tagliate in note singole, accordate, prolungate, filtrate e mescolate tra loro e con altri suoni. Gli autori non hanno approvato Polaris né questo uso.
+
+EOF
   # Programmi inclusi nella cartella strumenti (scripts/strumenti.sh): copie
   # originali con i testi delle licenze nella loro sottocartella License.
   mit() {

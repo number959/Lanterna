@@ -135,7 +135,7 @@ export function Apertura({ stato, passi, onFase }: { stato: StatoApertura; passi
       if (dialogo) return void (prima = ora);
       const da = t, dt = prima ? Math.max(0, ora - prima) : 0;
       prima = ora;
-      t += Math.min(dt, 100) / 1000; // dopo una pausa (finestra ridotta a icona) il film riprende da dov'era
+      t += Math.min(dt, 250) / 1000; // dopo una pausa (finestra ridotta a icona) il film riprende da dov'era
       copione = prosegui(copione, t, vivo.current.passi.filter(finito).map((p) => p.id), vivo.current.stato === 'pronta');
       suona.avanza(copione, da, t);
 

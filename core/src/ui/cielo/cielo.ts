@@ -1,3 +1,4 @@
+import { BATTITO } from '../apertura/regia';
 import { STAR_LEFT, STAR_RIGHT } from '../brand-paths';
 import { disegna, type Disegno, type Stato } from './disegni';
 import { FIGURE, type Figura, type PaginaId, type Tono } from './figure';
@@ -14,6 +15,8 @@ export interface StellaScena {
   tono: Tono;
   /** Posto vuoto: la stella è spenta e non si apre. */
   vuota?: boolean;
+  /** Misurata ma non ancora giudicata: luce piena, senza colore. */
+  accesa?: boolean;
   disegno: Disegno | null;
 }
 export type Chiedi = (p: PaginaId) => readonly StellaScena[];
@@ -31,8 +34,12 @@ const PESO: Record<Tono, number> = { ok: 300, niente: 300, attesa: 300, attenzio
 const LUCE: Record<Tono, number> = { ok: 1, attenzione: 1, problema: 1, attesa: 0.3, niente: 0.4 };
 const RAD = Math.PI / 180;
 const d = dadi(33);
+/** Quando si svela la prima punta dopo l'apertura, in secondi: subito, con la prima nota del finale. Le altre seguono, una a battito. */
+const SVELA = 0.04;
 /** Quello che risponde `tocca` per la stella polare: riporta alla Panoramica. */
 export const CASA = 9;
+
+const luceDi = (c: StellaScena) => (c.vuota ? 0.3 : c.accesa ? 1 : LUCE[c.tono]);
 
 /** Punti a caso dentro una sagoma, sempre gli stessi: x, y, profondità, caso. */
 type Seme = [number, number, number, number];
@@ -83,7 +90,7 @@ class Viva {
     this.prima = info.map((c) => c.tono);
     this.m = info.map((c) => MALE[c.tono]);
     this.t = info.map((c) => CALDO[c.tono]);
-    this.l = info.map((c) => (c.vuota ? 0.3 : LUCE[c.tono]));
+    this.l = info.map(luceDi);
     this.lampo = [0, 0, 0, 0];
   }
   cura(info: readonly StellaScena[], dt: number, guarita: (i: number) => void) {
@@ -99,7 +106,7 @@ class Viva {
       this.prima![i] = c.tono;
       this.m[i] += (MALE[c.tono] - this.m[i]) * va;
       this.t[i] += (CALDO[c.tono] - this.t[i]) * va;
-      this.l[i] += ((c.vuota ? 0.3 : LUCE[c.tono]) - this.l[i]) * va;
+      this.l[i] += (luceDi(c) - this.l[i]) * va;
       this.lampo[i] = Math.max(0, this.lampo[i] - dt * 2);
     }
   }
@@ -339,7 +346,7 @@ export class Cielo {
     if (this.velo !== null) {
       const prima = this.velo, adesso = (this.velo += dt);
       info = info.map((q, i) => {
-        const t = 0.62 + 0.31 * i;
+        const t = SVELA + BATTITO * i;
         if (prima < t && adesso >= t) this.casa.lampo[i] = 1;
         return adesso < t ? { ...q, tono: 'ok' } : q;
       });
@@ -541,7 +548,7 @@ export class Cielo {
       const righe = vivo.cliente || !breve ? [nome] : [nome, breve], due = righe.length > 1, voluto = f.fig.s[i], largo = M.larga(righe) + r + 4;
       const stretto = voluto === 'l' ? p[0] - largo < da : voluto === 'r' && p[0] + largo > F.w - 12, lato = stretto ? (f.fig.n[i][1] > 0 ? 't' : 'b') : voluto;
       const [dx, dy, al]: [number, number, Verso] = lato === 'r' ? [r, due ? -4 : 5, 'left'] : lato === 'l' ? [-r, due ? -4 : 5, 'right'] : [0, lato === 'b' ? r + 13 : -r - (due ? 20 : 2), 'center'];
-      this.nomiQui[i] = M.scrivi([p[0] + dx, p[1] + dy], righe, f.t[i], (1 - Math.max(q.k, q.fila)) * (this.velo === null ? 1 : cl((this.velo - 0.7 - 0.31 * i) * 2.5)) * pronti, al);
+      this.nomiQui[i] = M.scrivi([p[0] + dx, p[1] + dy], righe, f.t[i], (1 - Math.max(q.k, q.fila)) * (this.velo === null ? 1 : cl((this.velo - SVELA - 0.1 - BATTITO * i) * 2.5)) * pronti, al);
     });
     // La stella polare riporta sempre a casa.
     const h = (1 - this.h) * (1 - K), p = F.dove(...this.polo);
