@@ -206,8 +206,8 @@ func dentro(p, dir string) bool {
 	return p == dir || strings.HasPrefix(p, strings.TrimSuffix(dir, sep)+sep)
 }
 
-// suFAT dice se il file system ha il limite dei 4 GB (§4.5 di motore.md): FAT32, FAT, FAT16, FAT12; exFAT no.
-func suFAT(fs string) bool {
+// SuFAT dice se il file system ha il limite dei 4 GB (§4.5 di motore.md): FAT32, FAT, FAT16, FAT12; exFAT no.
+func SuFAT(fs string) bool {
 	switch strings.ToUpper(fs) {
 	case "FAT32", "FAT", "FAT16", "FAT12":
 		return true
@@ -220,7 +220,7 @@ func suFAT(fs string) bool {
 // collegamenti né giunzioni. avanza riceve i file trovati e la cartella che sta leggendo.
 func Analizza(ctx context.Context, r Richiesta, cartella string, u sistema.Unita, amb Ambiente,
 	avanza func(trovati int64, corrente string)) (*Piano, error) {
-	a := &analisi{ctx: ctx, s: r.Selezione(), r: r, amb: amb, fat: suFAT(u.FS), avanza: avanza,
+	a := &analisi{ctx: ctx, s: r.Selezione(), r: r, amb: amb, fat: SuFAT(u.FS), avanza: avanza,
 		p: &Piano{Cartella: cartella, Nuova: r.Aggiorna == "", Unita: u}}
 	radici := a.s.Radici()
 	meccanico := false
@@ -369,10 +369,13 @@ func nellaCopia(dir string) map[string]fs.FileInfo {
 // GiaPresente dice se il file della copia (fi) è già quello del PC (§6 di motore.md): stessa dimensione e modifica
 // entro 2,01 s; su FAT anche con un'ora esatta di differenza, per l'ora legale.
 func GiaPresente(v Voce, fi fs.FileInfo, fat bool) bool {
-	if fi.IsDir() || fi.Size() != v.Byte {
-		return false
-	}
-	d := fi.ModTime().Sub(v.Modifica).Abs()
+	return !fi.IsDir() && fi.Size() == v.Byte && StessaData(fi.ModTime(), v.Modifica, fat)
+}
+
+// StessaData dice se due date di modifica sono ancora la stessa: entro 2,01 s, o con un'ora esatta di differenza se uno
+// dei due file sta su FAT, che non conosce l'ora legale.
+func StessaData(a, b time.Time, fat bool) bool {
+	d := a.Sub(b).Abs()
 	return d <= stessaOra || fat && (d-time.Hour).Abs() <= stessaOra
 }
 

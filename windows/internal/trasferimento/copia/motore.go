@@ -101,7 +101,7 @@ func Copia(ctx context.Context, p *Piano, r Richiesta, amb Ambiente, avanza func
 	if avanza == nil {
 		avanza = func(Avanzamento) {}
 	}
-	m := &motore{ctx: ctx, p: p, amb: amb, avanza: avanza, fat: suFAT(p.Unita.FS),
+	m := &motore{ctx: ctx, p: p, amb: amb, avanza: avanza, fat: SuFAT(p.Unita.FS),
 		unita: nomeUnita(filepath.Dir(p.Cartella)), rotte: map[string]Problema{}, stato: make([]copiato, len(p.File)),
 		res: &Risultato{Inizio: amb.Ora(), Impronte: map[string]string{}}}
 	m.creaCartelle()
