@@ -407,6 +407,27 @@ func TestPrimaIDati(t *testing.T) {
 	x.controllaPC(map[string]string{"Documents/a.txt": "abc"})
 }
 
+// Un disco che dice «esiste già» per ogni nome dà un errore su quel file: il ritorno non gira per sempre.
+func TestSempreOccupato(t *testing.T) {
+	const a = "C/Users/mario/Documents/a.txt"
+	x := nuovaProva(t, map[string]string{formato.NomeRapporto: rapportoVega, a: "abc"})
+	x.amb.Rinomina = func(string, string) error { return fs.ErrExist }
+	controllaFatti(t, x.ritorna(), map[string]string{a: "errore"})
+	x.controllaPC(map[string]string{})
+
+	w, dest := x.scrittore(), filepath.Join(x.d.Note["Documents"], "a.txt")
+	for i := range tentativi {
+		_, f, err := w.apriParziale(dest, false)
+		if err != nil {
+			t.Fatalf("parziale %d: %v", i+1, err)
+		}
+		f.Close()
+	}
+	if _, _, err := w.apriParziale(dest, false); !errors.Is(err, fs.ErrExist) {
+		t.Errorf("con %d parziali già lì: %v", tentativi, err)
+	}
+}
+
 // Senza la sua data il file torna lo stesso, e lo dice: al ritorno dopo sembrerà un altro file.
 func TestSenzaData(t *testing.T) {
 	x := nuovaProva(t, map[string]string{formato.NomeRapporto: rapportoVega, "C/Users/mario/Documents/a.txt": "abc"})

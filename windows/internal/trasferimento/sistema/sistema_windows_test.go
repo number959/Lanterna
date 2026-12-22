@@ -408,8 +408,20 @@ func TestRinominaWindows(t *testing.T) {
 }
 
 func TestCreaNuovoWindows(t *testing.T) {
-	provaCreaNuovo(t, t.TempDir())
-	provaCreaNuovo(t, cartellaLunga(t, t.TempDir()))
+	for _, dir := range []string{t.TempDir(), cartellaLunga(t, t.TempDir()), giunzioneProva(t)} {
+		provaCreaNuovo(t, dir)
+		provaCreaCartella(t, dir)
+	}
+}
+
+// giunzioneProva dà una giunzione verso una cartella nuova.
+func giunzioneProva(t *testing.T) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "giunzione")
+	if err := exec.Command("cmd", "/c", "mklink", "/J", dir, t.TempDir()).Run(); err != nil {
+		t.Fatalf("mklink /J: %v", err)
+	}
+	return dir
 }
 
 func TestServerRispondeWindows(t *testing.T) {

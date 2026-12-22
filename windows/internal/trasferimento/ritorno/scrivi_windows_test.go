@@ -145,7 +145,8 @@ func TestMaiSovrascrivereWindows(t *testing.T) {
 // Il ritorno non passa dai collegamenti nascosti che Windows mette nei profili. Quelli fatti dall'utente li segue.
 func TestGiunzioniWindows(t *testing.T) {
 	x := nuovaProva(t, map[string]string{formato.NomeRapporto: rapportoVega, "C/Users/mario/Menu Avvio/a.lnk": "menu",
-		"C/Users/mario/Documents/Immagini/b.jpg": "foto", "C/Users/mario/Documents/Miei/c.txt": "dell'utente"})
+		"C/Users/mario/Documents/Immagini/b.jpg": "foto", "C/Users/mario/Documents/Miei/c.txt": "dell'utente",
+		"C/Users/mario/Documents/Miei/Nuova/d.txt": "in fondo"})
 	x.amb.Giunzione = sistema.GiunzioneNascosta
 	documenti, altrove := x.d.Note["Documents"], filepath.Join(x.d.Profilo, "Altrove")
 	for link, dove := range map[string]string{filepath.Join(x.d.Profilo, "Menu Avvio"): filepath.Join(x.d.Profilo, "AppData", "Menu"),
@@ -164,7 +165,8 @@ func TestGiunzioniWindows(t *testing.T) {
 		}
 	}
 	controllaFatti(t, x.ritorna(), map[string]string{"C/Users/mario/Menu Avvio/a.lnk": "creato",
-		"C/Users/mario/Documents/Immagini/b.jpg": "creato", "C/Users/mario/Documents/Miei/c.txt": "creato"})
+		"C/Users/mario/Documents/Immagini/b.jpg": "creato", "C/Users/mario/Documents/Miei/c.txt": "creato",
+		"C/Users/mario/Documents/Miei/Nuova/d.txt": "creato"})
 	x.controllaPC(map[string]string{"Menu Avvio (dal PC vecchio)/a.lnk": "menu",
-		"Documents/Immagini (dal PC vecchio)/b.jpg": "foto", "Altrove/c.txt": "dell'utente"})
+		"Documents/Immagini (dal PC vecchio)/b.jpg": "foto", "Altrove/c.txt": "dell'utente", "Altrove/Nuova/d.txt": "in fondo"})
 }

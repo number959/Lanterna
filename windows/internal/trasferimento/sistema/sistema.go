@@ -6,7 +6,9 @@ package sistema
 
 import (
 	"errors"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -64,12 +66,40 @@ func PercorsoLungo(p string) string {
 // Con scritturaDiretta i dati vanno subito sul disco (O_SYNC, che su Windows è FILE_FLAG_WRITE_THROUGH).
 // shortcut: WRITE_THROUGH e non NO_BUFFERING, che vorrebbe blocchi allineati; da rivedere se la prova di velocità lo
 // chiede.
-func CreaNuovo(percorso string, scritturaDiretta bool) (*os.File, error) {
+func CreaNuovo(percorso string, scritturaDiretta bool) (f *os.File, err error) {
 	flag := os.O_CREATE | os.O_EXCL | os.O_WRONLY
 	if scritturaDiretta {
 		flag |= os.O_SYNC
 	}
-	return os.OpenFile(PercorsoLungo(percorso), flag, 0o666)
+	err = dallaCartellaVera(percorso, func(p string) (err error) {
+		f, err = os.OpenFile(PercorsoLungo(p), flag, 0o666)
+		return err
+	})
+	return f, err
+}
+
+// CreaCartella crea una cartella se il nome è libero: se c'è già dà un errore con fs.ErrExist.
+func CreaCartella(percorso string) error {
+	return dallaCartellaVera(percorso, func(p string) error { return os.Mkdir(PercorsoLungo(p), 0o777) })
+}
+
+// dallaCartellaVera chiama crea con percorso e, se risponde che c'è già ma lì non c'è niente, ancora una volta dalla
+// cartella vera. Un'anteprima di Windows 11 (build 26300) risponde così per ogni nome nuovo quando il percorso passa da una
+// giunzione.
+func dallaCartellaVera(percorso string, crea func(string) error) error {
+	err := crea(percorso)
+	if !errors.Is(err, fs.ErrExist) {
+		return err
+	}
+	if _, e := os.Lstat(PercorsoLungo(percorso)); !errors.Is(e, fs.ErrNotExist) {
+		return err
+	}
+	i := strings.LastIndexAny(percorso, `\/`) + 1
+	vera, e := cartellaVera(percorso[:i])
+	if e != nil {
+		return err
+	}
+	return crea(filepath.Join(vera, percorso[i:]))
 }
 
 // GiunzioneNascosta dice se percorso è uno dei collegamenti che Windows mette nel disco e in ogni profilo con i nomi di

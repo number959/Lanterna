@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"syscall"
 	"time"
 )
@@ -37,6 +38,7 @@ func AltroProfilo() string                           { return "" }
 func AccessoControllatoAttivo() bool                 { return false }
 func RiapriDaExplorer() error                        { return ErrNonDisponibile }
 func AvvioProcesso() time.Time                       { return avvio }
+func cartellaVera(dir string) (string, error)        { return filepath.EvalSymlinks(dir) }
 
 func RileggiSenzaCache(p string, h hash.Hash) (diretto bool, err error) {
 	f, err := os.Open(p)

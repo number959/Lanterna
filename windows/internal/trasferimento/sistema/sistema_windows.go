@@ -469,6 +469,25 @@ func RinominaSenzaSostituire(da, a string) error {
 	return windows.MoveFileEx(d, n, 0)
 }
 
+// cartellaVera è il percorso di una cartella senza i collegamenti che attraversa. filepath.EvalSymlinks lascia le giunzioni.
+func cartellaVera(dir string) (string, error) {
+	p, err := windows.UTF16PtrFromString(PercorsoLungo(dir))
+	if err != nil {
+		return "", err
+	}
+	h, err := windows.CreateFile(p, 0, condivisione, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_BACKUP_SEMANTICS, 0)
+	if err != nil {
+		return "", err
+	}
+	defer windows.CloseHandle(h)
+	buf := make([]uint16, windows.MAX_LONG_PATH)
+	n, err := windows.GetFinalPathNameByHandle(h, &buf[0], uint32(len(buf)), 0)
+	if err != nil {
+		return "", err
+	}
+	return windows.UTF16ToString(buf[:n]), nil
+}
+
 // AccessoControllatoAttivo dice se è acceso «Accesso alle cartelle controllato» di Sicurezza di Windows, che non lascia
 // scrivere i programmi che non conosce in Documenti, Immagini e nelle altre cartelle protette.
 func AccessoControllatoAttivo() bool {

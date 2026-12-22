@@ -74,6 +74,9 @@ type scrittore struct {
 	create map[string]string // cartella creata adesso → la sua nella copia
 }
 
+// tentativi è quanti nomi si provano prima di arrendersi: un disco che dice sempre «esiste già» non ferma il ritorno.
+const tentativi = 100
+
 func nuovoScrittore(c *Contenuto, s Scelte, dati string, amb AmbienteR, g *Giornale, letti func(int64)) *scrittore {
 	penna, _ := amb.InfoUnita(c.Copia.Percorso)
 	return &scrittore{c: c, s: s, dati: dati, amb: amb, g: g, letti: letti, fat: copia.SuFAT(penna.FS), create: map[string]string{}}
@@ -202,12 +205,12 @@ func (w *scrittore) scrivi(ctx context.Context, e *Elemento, dest string, buf []
 			return errVerifica
 		}
 	}
-	for {
+	for i := 1; ; i++ {
 		err := w.rinomina(parziale, arriva)
 		if err == nil {
 			break
 		}
-		if !errors.Is(err, fs.ErrExist) {
+		if !errors.Is(err, fs.ErrExist) || i == tentativi {
 			return err
 		}
 		// Nel frattempo il nome è stato preso, da un altro programma o da un altro file della copia.
@@ -281,7 +284,7 @@ func (w *scrittore) apriParziale(dest string, grande bool) (string, *os.File, er
 		}
 		p := nelPC(dir, formato.Accorcia(nome, 255-formato.Lunghezza(coda))+coda)
 		f, err := sistema.CreaNuovo(p, grande)
-		if errors.Is(err, fs.ErrExist) {
+		if errors.Is(err, fs.ErrExist) && i < tentativi {
 			continue
 		}
 		if err == nil {
@@ -313,7 +316,7 @@ func (w *scrittore) cartella(dir, rel string) error {
 			return err
 		}
 	}
-	if err := os.Mkdir(sistema.PercorsoLungo(dir), 0o777); err != nil {
+	if err := sistema.CreaCartella(dir); err != nil {
 		if errors.Is(err, fs.ErrExist) {
 			return nil // creata adesso per un altro file
 		}

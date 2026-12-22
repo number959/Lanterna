@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -153,6 +154,62 @@ func provaCreaNuovo(t *testing.T, dir string) {
 		if fi, err := os.Stat(PercorsoLungo(nuovo)); err != nil || !fi.ModTime().Equal(modifica) {
 			t.Errorf("data del file nuovo non rimessa (diretta %v)", diretta)
 		}
+	}
+}
+
+func TestCreaCartella(t *testing.T) { provaCreaCartella(t, t.TempDir()) }
+
+func provaCreaCartella(t *testing.T, dir string) {
+	t.Helper()
+	nuova := filepath.Join(dir, "nuova")
+	if err := CreaCartella(nuova); err != nil {
+		t.Fatalf("cartella nuova: errore %d", codice(err))
+	}
+	if err := CreaCartella(nuova); !errors.Is(err, fs.ErrExist) {
+		t.Errorf("cartella che c'è già: errore %d, voluto fs.ErrExist", codice(err))
+	}
+	if err := CreaCartella(filepath.Join(dir, "manca", "nuova")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("cartella in una che non c'è: errore %d, voluto fs.ErrNotExist", codice(err))
+	}
+	dentro := filepath.Join(nuova, "dentro.txt")
+	scrivi(t, dentro, "x")
+	if c := leggi(t, dentro); c != "x" {
+		t.Errorf("il file nella cartella nuova contiene %q", c)
+	}
+}
+
+// Un'anteprima di Windows 11 (build 26300) dice «esiste già» per ogni nome nuovo quando il percorso passa da una
+// giunzione: si riprova dalla cartella vera. Un nome occupato davvero resta occupato.
+func TestDallaCartellaVera(t *testing.T) {
+	dir := t.TempDir()
+	vera, link := filepath.Join(dir, "vera"), filepath.Join(dir, "link")
+	if err := errors.Join(os.Mkdir(vera, 0o777), os.Symlink(vera, link)); err != nil {
+		t.Fatalf("collegamento di prova: errore %d", codice(err))
+	}
+	giri := 0
+	crea := func(p string) error {
+		giri++
+		if strings.Contains(p, "link") {
+			return syscall.EEXIST
+		}
+		return os.Mkdir(p, 0o777)
+	}
+	for _, c := range []struct {
+		nome   string
+		voluto error
+		giri   int
+	}{{"nuova", nil, 2}, {"nuova", fs.ErrExist, 1}, {"manca/nuova", fs.ErrExist, 1}} {
+		giri = 0
+		if err := dallaCartellaVera(filepath.Join(link, c.nome), crea); !errors.Is(err, c.voluto) || giri != c.giri {
+			t.Errorf("%s: errore %d in %d giri, voluti %d", c.nome, codice(err), giri, c.giri)
+		}
+	}
+	if fi, err := os.Stat(filepath.Join(vera, "nuova")); err != nil || !fi.IsDir() {
+		t.Error("la cartella nuova non è in quella vera")
+	}
+	giri = 0
+	if err := dallaCartellaVera(filepath.Join(vera, "manca", "nuova"), crea); !errors.Is(err, fs.ErrNotExist) || giri != 1 {
+		t.Errorf("un altro errore: %d in %d giri", codice(err), giri)
 	}
 }
 
