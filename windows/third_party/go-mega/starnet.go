@@ -8,7 +8,9 @@ package mega
 //   - iv e mac del nodo letti sotto il mutex, perché un evento del server può riscriverli durante uno scaricamento;
 //   - una risposta «-N» del server dei file è un errore, non la chiave che chiude il caricamento;
 //   - Ferma fa finire il ciclo degli eventi;
-//   - attributi vuoti o tagliati danno EBADATTR: prima facevano cadere il programma.
+//   - attributi vuoti o tagliati danno EBADATTR: prima facevano cadere il programma;
+//   - una richiesta non riuscita dà il suo errore (anche StatoHTTP): prima si perdeva;
+//   - il ciclo degli eventi aspetta tra una richiesta e l'altra: a errori di fila ne faceva migliaia al secondo.
 
 import (
 	"bytes"
@@ -16,7 +18,11 @@ import (
 	"encoding/binary"
 	"slices"
 	"strconv"
+	"time"
 )
+
+// pausaEventi è l'attesa minima tra due richieste degli eventi; con gli errori raddoppia, fino a maxSleepTime.
+const pausaEventi = 300 * time.Millisecond
 
 // codiceNelCorpo riconosce la risposta «-N» con cui il server dei file segnala un errore.
 func codiceNelCorpo(b []byte) (int, bool) {
@@ -55,3 +61,8 @@ func (m *Mega) Logout() error {
 	_, err := m.api_request([]byte(`[{"a":"sml"}]`))
 	return err
 }
+
+// StatoHTTP è una risposta diversa da 200 dell'API o dei server dei file.
+type StatoHTTP int
+
+func (s StatoHTTP) Error() string { return "Http Status: " + strconv.Itoa(int(s)) }

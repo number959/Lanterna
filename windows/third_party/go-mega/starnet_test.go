@@ -4,6 +4,8 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"errors"
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -175,4 +177,72 @@ func TestNodoCambiatoMentreScarica(t *testing.T) {
 	}
 	close(basta)
 	<-fine
+}
+
+// Una richiesta non riuscita dice perché: nell'originale l'errore si perdeva e chi chiamava vedeva solo «unexpected end
+// of JSON input».
+func TestErroreVero(t *testing.T) {
+	for _, p := range []struct {
+		stato    int
+		hashcash string
+	}{{500, ""}, {402, ""}, {402, "1:300:x:y"}} {
+		m := server(t, func(w http.ResponseWriter, r *http.Request) {
+			if p.hashcash != "" {
+				w.Header().Set("X-Hashcash", p.hashcash)
+			}
+			w.WriteHeader(p.stato)
+		})
+		_, err := m.GetQuota()
+		var s StatoHTTP
+		if !errors.As(err, &s) || int(s) != p.stato {
+			t.Errorf("risposta %d %q: %v", p.stato, p.hashcash, err)
+		}
+	}
+	m := server(t, nil)
+	m.SetAPIUrl("http://127.0.0.1:1")
+	var rete *net.OpError
+	if _, err := m.GetQuota(); !errors.As(err, &rete) {
+		t.Errorf("server spento: %v", err)
+	}
+}
+
+// Il ciclo degli eventi non martella il server quando risponde male, e finisce con la sessione.
+func TestEventi(t *testing.T) {
+	for _, p := range []struct {
+		corpo  string
+		stato  int
+		finito bool
+	}{{"-3", 200, false}, {"[]", 200, false}, {`{"w":"SERVER/wait"}`, 200, false}, {"", 500, false}, {"-15", 200, true}, {"-16", 200, true}} {
+		t.Run(fmt.Sprint(p.stato, p.corpo), func(t *testing.T) {
+			t.Parallel()
+			var richieste atomic.Int32
+			m := server(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/sc" {
+					richieste.Add(1)
+				}
+				w.WriteHeader(p.stato)
+				w.Write([]byte(strings.ReplaceAll(p.corpo, "SERVER", "http://"+r.Host)))
+			})
+			fatto := make(chan struct{})
+			go func() {
+				m.pollEvents()
+				close(fatto)
+			}()
+			select {
+			case <-fatto:
+				if !p.finito {
+					t.Errorf("%q: il ciclo è finito da solo", p.corpo)
+				}
+			case <-time.After(1100 * time.Millisecond):
+				if p.finito {
+					t.Errorf("%q: il ciclo continua a sessione finita", p.corpo)
+				}
+			}
+			if n := richieste.Load(); n < 1 || n > 4 {
+				t.Errorf("%q %d: %d richieste in un secondo", p.corpo, p.stato, n)
+			}
+			m.Ferma()
+			<-fatto
+		})
+	}
 }

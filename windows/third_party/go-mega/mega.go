@@ -446,7 +446,8 @@ func (m *Mega) api_request(r []byte) (buf []byte, err error) {
 		}
 
 		// Create request
-		req, err := http.NewRequest("POST", url, bytes.NewBuffer(r))
+		var req *http.Request // STARNET: con «:=» l'errore restava nel ciclo e chi chiama riceveva nil
+		req, err = http.NewRequest("POST", url, bytes.NewBuffer(r))
 		if err != nil {
 			continue
 		}
@@ -460,7 +461,8 @@ func (m *Mega) api_request(r []byte) (buf []byte, err error) {
 
 		// Handle 402 Payment Required status with hashcash challenge
 		if resp.StatusCode == 402 {
-			sleepTime = minSleepTime // reset exp backoff time
+			err = StatoHTTP(resp.StatusCode) // STARNET
+			sleepTime = minSleepTime         // reset exp backoff time
 			hashCashHeader := resp.Header.Get("X-Hashcash")
 			if hashCashHeader == "" {
 				_ = resp.Body.Close()
@@ -509,6 +511,7 @@ func (m *Mega) api_request(r []byte) (buf []byte, err error) {
 
 		if resp.StatusCode != 200 {
 			// err must be not-nil on a continue
+			err = StatoHTTP(resp.StatusCode) // STARNET
 			_ = resp.Body.Close()
 			continue
 		}
@@ -1188,7 +1191,7 @@ func (d *Download) DownloadChunk(id int) (chunk []byte, err error) {
 			if resp.StatusCode == 200 {
 				break
 			}
-			err = errors.New("Http Status: " + resp.Status)
+			err = StatoHTTP(resp.StatusCode) // STARNET
 			_ = resp.Body.Close()
 		}
 		d.m.debugf("%s: Retry download chunk %d/%d: %v", d.src.name, retry, d.m.retries, err)
@@ -1547,7 +1550,7 @@ func (u *Upload) UploadChunk(id int, chunk []byte) (err error) {
 			if rsp.StatusCode == 200 {
 				break
 			}
-			err = errors.New("Http Status: " + rsp.Status)
+			err = StatoHTTP(rsp.StatusCode) // STARNET
 			_ = rsp.Body.Close()
 		}
 		u.m.debugf("%s: Retry upload chunk %d/%d: %v", u.name, retry, u.m.retries, err)
@@ -2018,18 +2021,19 @@ func (m *Mega) processDeleteNode(evRaw []byte) error {
 func (m *Mega) pollEvents() {
 	var err error
 	var resp *http.Response
-	sleepTime := minSleepTime // initial backoff time
+	sleepTime := pausaEventi
 	for {
-		if m.fermato.Load() { // STARNET
+		// STARNET: finisce con Ferma o con la sessione, e aspetta sempre un po' prima della richiesta seguente
+		if m.fermato.Load() || err == ESID || err == EBLOCKED {
 			return
 		}
 		if err != nil {
 			m.debugf("pollEvents: error from server", err)
-			backOffSleep(&sleepTime)
 		} else {
 			// reset sleep time to minimum on success
-			sleepTime = minSleepTime
+			sleepTime = pausaEventi
 		}
+		backOffSleep(&sleepTime)
 
 		url := fmt.Sprintf("%s/sc?sn=%s&sid=%s", m.baseurl, m.ssn, m.sid)
 		resp, err = m.client.Post(url, "application/xml", nil)
@@ -2040,11 +2044,13 @@ func (m *Mega) pollEvents() {
 
 		if resp.StatusCode != 200 {
 			m.logf("pollEvents: Error from server: %s", resp.Status)
+			err = StatoHTTP(resp.StatusCode) // STARNET
 			_ = resp.Body.Close()
 			continue
 		}
 
-		buf, err := io.ReadAll(resp.Body)
+		var buf []byte // STARNET: con «:=» gli errori da qui in giù non rallentavano il ciclo
+		buf, err = io.ReadAll(resp.Body)
 		if err != nil {
 			m.logf("pollEvents: Error reading body: %v", err)
 			_ = resp.Body.Close()
