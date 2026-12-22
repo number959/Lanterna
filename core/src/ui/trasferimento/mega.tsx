@@ -1,11 +1,13 @@
-import { CloudUpload, FileText, FolderOpen, List, LogIn, LogOut, RotateCw } from 'lucide-react';
+import { BookOpenText, CloudUpload, FileText, FolderOpen, List, LogIn, LogOut, RotateCw } from 'lucide-react';
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { thousands } from '../../engine/fmt';
 import { sizeText } from '../../engine/space';
 import type { Severity } from '../../engine/types';
+import { guideById } from '../../guides';
 import { HexLoader } from '../anim';
-import { SevIcon, Stat } from '../components';
+import { SevIcon, Stat, useOpenGuide } from '../components';
+import { BlockView } from '../guides';
 import { Modale } from '../modale';
 import { duration } from '../views';
 import { Allarme, Attenzione, Barra, DatiCopia, Distintivo, Interrompi, Nota, Passi, quando, Rifiuto, STATI, useApri, useTitolo } from './comuni';
@@ -26,6 +28,41 @@ const SU_MEGA: Record<CopiaMega['stato'], [Severity, string]> = {
   bloccato: ['crit', 'caricamento non avviato'],
   sconosciuto: ['unknown', 'caricamento: esito non noto'],
 };
+
+/** La guida in una finestra, come nel vecchio Vega: si legge anche mentre Polaris analizza, e l'email già scritta resta. */
+function Guida({ children }: { children: ReactNode }) {
+  const [aperta, setAperta] = useState(false);
+  const vai = useOpenGuide();
+  const chiudi = () => setAperta(false);
+  return (
+    <>
+      <button type="button" className="link-btn" onClick={() => setAperta(true)}>
+        <BookOpenText size={15} aria-hidden /> {children}
+      </button>
+      {aperta && (
+        <Modale titolo="Come funziona il caricamento su MEGA" icona={<BookOpenText size={20} aria-hidden />} onChiudi={chiudi} className="trasf-guida">
+          <div className="prose">
+            {guideById('trasferimento-mega')!.blocks.map((b, i) => (
+              <BlockView
+                key={i}
+                b={b}
+                onOpen={(id) => {
+                  chiudi();
+                  vai?.(id);
+                }}
+              />
+            ))}
+          </div>
+          <div className="speed-dialog-actions">
+            <button className="btn primary" onClick={chiudi}>
+              Ho capito
+            </button>
+          </div>
+        </Modale>
+      )}
+    </>
+  );
+}
 
 const nomeCartella = (percorso: string) => percorso.slice(percorso.lastIndexOf('\\') + 1);
 const suMega = (dove: string) => ['Cloud Drive', ...dove.split('/')].join(' › ');
@@ -164,6 +201,7 @@ function Accesso({ s, snap, info, dopo }: Omit<Vista, 'agente'>) {
           </li>
           <li>Copie con dati di pazienti o di altre persone vanno solo su un account che l'organizzazione è autorizzata a usare per quei dati.</li>
         </ul>
+        <Guida>Come funziona il caricamento</Guida>
       </section>
     </div>
   );
@@ -195,9 +233,13 @@ function Collegato({ s, snap, info, agente, dopo }: Vista) {
         </button>
       </section>
       <section className="card trasf-copie">
-        <h3 ref={titolo} tabIndex={-1}>
-          Scegli la copia da caricare
-        </h3>
+        <div className="card-head">
+          <h3 ref={titolo} tabIndex={-1}>
+            Scegli la copia da caricare
+          </h3>
+          <span className="spacer" />
+          <Guida>Come funziona</Guida>
+        </div>
         {copie.length ? (
           <>
             <p className="muted">Le copie presenti sulle unità collegate. Su MEGA ognuna va in una cartella sua, dentro STARNET Vega.</p>

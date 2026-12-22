@@ -42,7 +42,7 @@ export const uso: Guide[] = [
       { t: 'p', text: 'Ogni giudizio è una scheda: un clic la apre e mostra che cos\'è quel valore, come si legge (con le soglie usate), perché conta, i limiti della misura, le guide collegate e le azioni consigliate. È il modo più rapido per capire che cosa si sta guardando.' },
       { t: 'h', text: 'Se non c\'è un agente' },
       { t: 'p', text: 'Aprendo l\'interfaccia senza l\'agente (per esempio da un file o in un browser su un altro dispositivo) Polaris mostra dati dimostrativi, con l\'etichetta DEMO: una casa e un poliambulatorio. Gli strumenti che misurano (inventario, test di velocità) vengono simulati e lo dichiarano.' },
-      { t: 'note', kind: 'tip', title: 'I tuoi dati', text: 'Polaris non invia dati a nessuno: rapporti e risposte restano sul PC finché non scegli di esportarli. Per misurare la rete genera solo il traffico necessario: ping verso il router e verso tre resolver pubblici (Cloudflare 1.1.1.1, Google 8.8.8.8, Quad9 9.9.9.9), alcune richieste DNS, due pagine di prova HTTPS, la ricerca UPnP e il controllo di alcune porte note del solo router. Fa eccezione il test di velocità di Internet, che parte solo quando lo avvii e dopo il tuo consenso: M-Lab, che fornisce il server, pubblica il risultato con l\'indirizzo IP pubblico della connessione (vedi [[velocita-internet]]).' },
+      { t: 'note', kind: 'tip', title: 'I tuoi dati', text: 'Polaris non invia dati a nessuno: rapporti e risposte restano sul PC finché non scegli di esportarli. Per misurare la rete genera solo il traffico necessario: ping verso il router e verso tre resolver pubblici (Cloudflare 1.1.1.1, Google 8.8.8.8, Quad9 9.9.9.9), alcune richieste DNS, due pagine di prova HTTPS, la ricerca UPnP e il controllo di alcune porte note del solo router. Fanno eccezione due cose, che partono solo quando le avvii: il test di velocità di Internet, dopo il tuo consenso, perché M-Lab, che fornisce il server, pubblica il risultato con l\'indirizzo IP pubblico della connessione (vedi [[velocita-internet]]); e il caricamento di una copia sull\'account MEGA che indichi (vedi [[trasferimento-mega]]).' },
       { t: 'p', text: 'Per continuare: [[sezioni-del-programma]] descrive ogni sezione, [[piano-esportazioni]] il piano d\'azione e i rapporti.' },
     ],
   },
@@ -67,7 +67,7 @@ export const uso: Guide[] = [
         ['0', 'Guida', 'biblioteca, glossario, come leggere i valori', 'per capire e approfondire'],
       ] },
       { t: 'p', text: 'Con i tasti da 1 a 0 si passa da una sezione all\'altra; il tasto / apre la ricerca della guida. Sul telefono le sezioni sono nella barra in basso e la Guida è l\'icona a forma di libro in alto.' },
-      { t: 'p', text: 'In fondo al menu ci sono altre due pagine, senza un tasto: **Inventario tecnico**, che salva i dati dei PC di una struttura, e **Trasferimento dati**, che copia le cartelle di un PC su una penna USB o un disco esterno (vedi [[trasferimento-copia]]) e le rimette sul PC nuovo (vedi [[trasferimento-ritorno]]).' },
+      { t: 'p', text: 'In fondo al menu ci sono altre due pagine, senza un tasto: **Inventario tecnico**, che salva i dati dei PC di una struttura, e **Trasferimento dati**, che copia le cartelle di un PC su una penna USB o un disco esterno (vedi [[trasferimento-copia]]), le rimette sul PC nuovo (vedi [[trasferimento-ritorno]]) e può mandare una copia su MEGA (vedi [[trasferimento-mega]]).' },
       { t: 'h', text: 'La barra in alto' },
       { t: 'list', items: [
         '**Nuova analisi**: ripete tutte le misure (solo con l\'agente);',

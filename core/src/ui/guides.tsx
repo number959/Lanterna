@@ -153,7 +153,7 @@ function CodeBlock({ text, caption }: { text: string; caption?: string }) {
   );
 }
 
-function BlockView({ b, sec, onOpen }: { b: Block; sec?: number; onOpen: (id: string) => void }) {
+export function BlockView({ b, sec, onOpen }: { b: Block; sec?: number; onOpen: (id: string) => void }) {
   switch (b.t) {
     case 'p':
       return (
@@ -163,7 +163,7 @@ function BlockView({ b, sec, onOpen }: { b: Block; sec?: number; onOpen: (id: st
       );
     case 'h':
       return (
-        <h3 id={`sez-${sec}`} data-sec={sec} tabIndex={-1}>
+        <h3 id={sec === undefined ? undefined : `sez-${sec}`} data-sec={sec} tabIndex={-1}>
           {b.text}
         </h3>
       );

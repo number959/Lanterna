@@ -30,7 +30,8 @@ Ha una storia sua: non va unito agli altri branch. Si apre in una cartella a par
 STARNET Polaris è l'app di diagnostica di PC e rete di Giovanni, per Windows 10 e 11 a 64 bit. Lo stesso
 programma fa da finestra (`Polaris.exe`, con WebView2) e da riga di comando (`polaris-cli.exe report`, `serve`,
 `bench`, `speedtest`, `win11` e altri). L'interfaccia è servita su `127.0.0.1`, su una porta libera (`serve`
-usa la 8737 se manca `--port`). I dati restano sul PC, salvo il test di velocità con M-Lab, che sceglie l'utente.
+usa la 8737 se manca `--port`). I dati restano sul PC, salvo il test di velocità con M-Lab e
+il caricamento di una copia su MEGA, che sceglie l'utente.
 
 Principio (`docs/ARCHITETTURA.md`): **le sonde misurano, il nucleo interpreta.** L'agente Go (`windows/`)
 raccoglie solo dati grezzi in uno **Scan**; il motore TypeScript (`core/src/engine`) li spiega. L'exe esegue con
@@ -47,7 +48,7 @@ goja lo stesso `engine.js`, quindi il rapporto da riga di comando è uguale a qu
 |---|---|
 | `windows/cmd/lanterna/` | main dell'agente: finestra e comandi |
 | `windows/internal/` | `collect` (Scan), `engine` (goja), `server`, `gui`, `tools` (cassetta), sonde di rete (`probe`, `wlan`, `netdisc`, `snmp`...) e del PC (`pcinfo`, `procs`, `autoruns`, `bench`, `win11`...) |
-| `windows/internal/trasferimento/` | «Trasferimento dati»: `formato` (nomi, rapporto e impronte delle copie SalvaDati), `sistema` (chiamate a Windows), `copia` (albero, analisi, motore, rapporti), `ritorno` (lettura di una copia, piano, scrittura sul PC nuovo), `mega` (accesso, rete e caricamento; la pagina non c'è ancora) |
+| `windows/internal/trasferimento/` | «Trasferimento dati»: `formato` (nomi, rapporto e impronte delle copie SalvaDati), `sistema` (chiamate a Windows), `copia` (albero, analisi, motore, rapporti), `ritorno` (lettura di una copia, piano, scrittura sul PC nuovo), `mega` (accesso, rete, caricamento e rapporto) |
 | `windows/third_party/go-mega/` | copia di go-mega con le modifiche di STARNET, segnate `// STARNET` ed elencate in `starnet.go`; `replace` in `go.mod` |
 | `windows/winres/` | icona e `winres.json` (manifest e versione) |
 | `core/src/engine/` | motore senza DOM; `global.ts` è l'ingresso per goja |
@@ -117,6 +118,8 @@ Windows.
   `%LOCALAPPDATA%\STARNET Polaris`; accanto all'exe va solo il kit `strumenti-scaricati`, su richiesta.
 - **Rete e sistema.** Inventario e verifiche solo su richiesta e con conferma, verso indirizzi privati, senza
   scansioni di porte; le misure contattano anche resolver pubblici e `generate_204` (`README.md`, «Privacy e sicurezza»).
+  MEGA si contatta solo dalla scheda MEGA, dopo l'accesso fatto dall'utente: `g.api.mega.co.nz` e i server che indica. La
+  password non si scrive mai, nemmeno in errori e registri, e nessun test usa la rete vera di MEGA.
   PowerShell sempre tramite `winps`.
 - **Dipendenze e licenze.** Solo versioni pubblicate da almeno 14 giorni, anche per i programmi inclusi.
   `THIRD_PARTY_NOTICES.md` non si scrive a mano: si aggiorna `scripts/notices.sh` e si rigenera (la CI fallisce
@@ -204,11 +207,10 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   sezione `asset` separata) vale solo lì.
 - **Trasferimento dati** (il vecchio STARNET Vega dentro Polaris): progetto approvato da Giovanni il 21/12/2026 e piano in
   `docs/superpowers/` (`2026-12-21-trasferimento-dati`, compiti 1-28; recupero di Vega in `specs/2026-12-21-vega-recupero/`). Al
-  22/12/2026 la copia dal PC vecchio (compiti 1-14) è fatta e corretta dopo due revisioni; anche il ritorno sul PC nuovo
-  (16-22) è fatto. Per tutti e due manca la prova su un PC vero con una penna (compiti 15 e 22). Di MEGA ci sono go-mega
-  modificata, accesso, caricamento e prove col server finto (23-26), non ancora le API, la scheda e la guida (27-28). Provato
-  e non provato: `docs/VERIFICHE.md` §19. I punti cambiati nel
-  progetto approvato sono segnati «[revisione, 22/12]» e Giovanni non li ha ancora letti.
+  22/12/2026 sono fatti e rivisti la copia dal PC vecchio (compiti 1-14), il ritorno sul PC nuovo (16-22) e MEGA (23-28).
+  Mancano le prove su un PC vero con una penna (compiti 15 e 22) e con un account MEGA vero, dove accede solo Giovanni.
+  Provato e non provato: `docs/VERIFICHE.md` §19. I punti cambiati nel progetto approvato sono segnati «[revisione, 22/12]»
+  e Giovanni non li ha ancora letti.
 - **Apertura cinematografica** (chiesta da Giovanni il 21/12/2026): `core/src/ui/apertura/`, `docs/VERIFICHE.md` §20. Mai vista
   in WebView2 con una scheda grafica vera.
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la

@@ -1973,6 +1973,41 @@ guida: copiare i dati dal PC vecchio su una penna, riportarli sul PC nuovo e man
 - I collegamenti creati dall'utente si seguono: i file finiscono dove portano.
 - Se si preme «Interrompi» dopo l'ultimo file, prima del rapporto, l'esito dice «interrotto» anche se i file ci sono tutti.
 
+### Consegna 3: caricamento su MEGA
+
+**Cosa è nuovo.**
+- **Scheda «MEGA»**: accesso con email, password e codice a 6 cifre, elenco delle copie collegate, conferma, caricamento in quattro
+  fasi (analisi, prova di andata e ritorno, caricamento, controllo), esito con l'elenco di quello che è rimasto fuori, ripresa.
+- **Agente** (`windows/internal/trasferimento/mega/`) sopra **go-mega**, copiata in `windows/third_party/go-mega` con otto modifiche
+  elencate in `starnet.go`. Le cartelle su MEGA, il file di ripresa e il rapporto sono quelli del vecchio Vega: i suoi caricamenti a
+  metà si riprendono.
+- **Password** solo in memoria, il tempo dell'accesso. Chiudendo Polaris la sessione si chiude anche sul servizio.
+- **Guida** «Mandare una copia su MEGA», che si apre anche dalla scheda.
+
+**Verifiche fatte.** Nessuna prova ha mai contattato MEGA.
+- **Con un account in memoria**, che dà errori a comando: caricamento intero, ripresa (anche di un diario del vecchio Vega), rete che
+  cade per secondi e per più di dieci minuti, MEGA occupato, spazio finito, sessione chiusa, account bloccato, conferme perse, file che
+  cambia o si rovina sulla penna, copia di un altro PC con lo stesso nome, versioni precedenti, cartelle doppie, penna staccata.
+- **Con un server MEGA finto** che parla lo stesso protocollo, cifratura compresa: accesso con e senza codice, prova di calcolo, proxy,
+  caricamento intero, guasti a metà di un pezzo, conferma persa, uscita. Il caricamento intero gira anche su Windows nella CI, con un
+  percorso di più di 260 caratteri.
+- Ogni regola è stata provata al contrario: le prove vedono tutti i 200 errori messi apposta nell'agente.
+- **Interfaccia** in Chromium con la pagina servita da Polaris e le API finte: 1280 pixel nei due temi, 390 e 320. Tutte le fasi, accesso
+  rifiutato con il conto alla rovescia, codice, sessione scaduta, ripresa, guida. La password non resta nella pagina dopo il tentativo.
+
+**Avvertenze: cosa resta da provare.**
+- **MEGA con un account vero: non provato.** Si prova solo quando Giovanni accede lui, con un suo account di prova: caricamento,
+  ripresa dopo aver staccato la rete, uscita e controllo che la sessione sparisca dall'elenco di MEGA.
+- La rete di un'azienda con proxy o configurazione automatica, e un antivirus che controlla le connessioni.
+- Quanto dura una copia vera, con decine di migliaia di file.
+- Il ritorno da una copia riscaricata da MEGA.
+
+**Limiti noti.**
+- I file su MEGA portano la data del caricamento: una copia riscaricata da lì non ha più le date originali.
+- go-mega non è un programma ufficiale di MEGA: se il servizio cambia, il caricamento può smettere di funzionare fino a un aggiornamento.
+- Se Polaris si chiude proprio mentre un accesso sta finendo, la sessione può restare aperta: si chiude dal sito di MEGA.
+- Se un caricamento parte da un'altra finestra di Polaris, questa può non mostrarne l'esito; si vede nell'elenco delle copie.
+
 ## 20. Apertura cinematografica
 
 **Perché.** Giovanni ha chiesto, all'apertura dell'app, una transizione cinematografica col logo al centro che si apre, scansiona uno

@@ -87,7 +87,7 @@ COSA FA
   Active Directory, lettura SNMP in sola lettura di router e switch con le
   tue credenziali e inventario di un'altra rete attraverso il router; poi
   le porta nel test di segmentazione.
-  84 guide, con schemi animati e nove videoguide narrate in italiano,
+  85 guide, con schemi animati e nove videoguide narrate in italiano,
   spiegano come si usa il programma, il computer e la rete, dalle basi alle
   reti cliniche. Dalla versione 0.13.1 la voce delle videoguide e' una
   registrazione inclusa nel programma (voce sintetica): non serve una voce
@@ -136,6 +136,22 @@ TRASFERIMENTO DATI: IL RITORNO SUL PC NUOVO
   5. AVVIA IL RITORNO. Un file uguale si salta; uno diverso arriva accanto,
      con "(dal PC vecchio)" nel nome. Se si interrompe si puo' rifare.
   Alla fine il rapporto dice che cosa e' stato rimesso, che cosa no e perche'.
+
+TRASFERIMENTO DATI: MANDARE UNA COPIA SU MEGA
+  La scheda "MEGA" carica su un account MEGA una copia gia' fatta sulla penna.
+  Serve Internet. Va in Cloud Drive > STARNET Vega > nome della cartella della
+  copia; il resto dell'account non viene toccato e su MEGA Polaris non
+  cancella nulla.
+  1. ACCEDI con email e password e, se l'account ha la verifica in due
+     passaggi, con il codice a 6 cifre.
+  2. SCEGLI LA COPIA e conferma. Polaris controlla lo spazio, fa una prova di
+     andata e ritorno con un file piccolo, carica tre file alla volta e alla
+     fine controlla che ci siano tutti.
+  Se si interrompe, "Riprendi" carica solo quello che manca. Tanti file
+  piccoli sono lenti: una copia con decine di migliaia di file richiede ore.
+  La password serve solo a entrare e non viene scritta da nessuna parte;
+  quando chiudi Polaris esce da MEGA. Usa un account dedicato alle copie: la
+  password viene scritta su PC che non sono tuoi.
 
 REQUISITI
   - Windows 10 o 11, 64 bit.
@@ -272,11 +288,14 @@ PROGRAMMI SCARICATI E KIT
 
 PRIVACY
   Tutto resta su questo PC: Polaris non invia dati a nessun servizio esterno,
-  tranne il test di velocita' di Internet, che parte solo con il tuo
-  consenso: Measurement Lab (M-Lab) riceve e pubblica per sempre il
-  risultato con l'indirizzo IP pubblico della connessione, data, ora e nome
-  del programma. Polaris non salva ne' stampa l'IP. Informativa di M-Lab:
-  https://www.measurementlab.net/privacy/
+  tranne in due casi che decidi tu. Il test di velocita' di Internet, che
+  parte solo con il tuo consenso: Measurement Lab (M-Lab) riceve e pubblica
+  per sempre il risultato con l'indirizzo IP pubblico della connessione,
+  data, ora e nome del programma. Polaris non salva ne' stampa l'IP.
+  Informativa di M-Lab: https://www.measurementlab.net/privacy/
+  E il caricamento di una copia su MEGA: solo dalla sua scheda Polaris
+  contatta g.api.mega.co.nz e i server che MEGA indica, e i file partono
+  gia' cifrati con la chiave dell'account.
   Per misurare la rete contatta il tuo router, i resolver DNS pubblici
   1.1.1.1, 8.8.8.8 e 9.9.9.9 (ping e richieste DNS) e due indirizzi di prova
   (www.google.com/generate_204 e cp.cloudflare.com/generate_204).

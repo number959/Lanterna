@@ -33,7 +33,7 @@ servizi interni** e, con il tuo consenso ogni volta, misura la **velocità di In
 
 Funziona in casa come in uno studio, in un'azienda o in una **struttura sanitaria**: riconosce le reti con più access point e
 con dominio, censisce la sottorete, verifica la separazione tra le zone e i servizi critici e guida un'autovalutazione delle
-misure organizzative. Una biblioteca di **84 guide** in italiano, con schemi animati e **videoguide narrate in
+misure organizzative. Una biblioteca di **85 guide** in italiano, con schemi animati e **videoguide narrate in
 italiano**, spiega come usare il programma, il computer e la rete, dalle basi alle reti cliniche.
 
 Il nome nasce dal marchio STARNET: Polaris è la stella polare, quella che indica la direzione. Qui indica cosa sistemare per primo.
@@ -370,13 +370,22 @@ Per le cartelle degli altri utenti serve «Riavvia come amministratore», nella 
 - **Se lo spazio non basta** rimette i file che ci stanno e lascia sempre libero almeno 1 GB.
 - Parte solo se Polaris è aperto con l'utente entrato in Windows; altrimenti si riapre con quello giusto.
 
-Il caricamento su MEGA non c'è ancora.
+**MEGA**, per tenere una copia di riserva
+
+- Carica su un account MEGA una copia già fatta, in `Cloud Drive › STARNET Vega › <nome della cartella della copia>`. La password
+  serve solo a entrare e non si scrive da nessuna parte; alla chiusura di Polaris la sessione si chiude anche su MEGA.
+- **Prima di caricare** controlla lo spazio e fa una prova di andata e ritorno con un file piccolo. Alla fine controlla che ogni file
+  risulti su MEGA e ne riscarica alcuni per confrontarli.
+- **Su MEGA non cancella nulla**: se un file c'è già con un altro contenuto, quello di prima resta, con «(precedente <data>)» nel nome.
+- **Si riprende** da dove si era fermato, anche se il caricamento era del vecchio Vega.
+- Usa [go-mega](https://github.com/t3rm1n4l/go-mega), una libreria libera e non un programma ufficiale di MEGA: se MEGA cambia il
+  servizio, può smettere di funzionare finché Polaris non si aggiorna.
 
 ## Guide
 
 ![Guide](docs/img/guide.webp)
 
-84 guide in dieci capitoli (usare STARNET Polaris, il computer, trasferimento dati, fondamenti, Wi-Fi, rete cablata, servizi, sicurezza, reti
+85 guide in dieci capitoli (usare STARNET Polaris, il computer, trasferimento dati, fondamenti, Wi-Fi, rete cablata, servizi, sicurezza, reti
 complesse e sanità, diagnosi), un glossario di 251 voci e la ricerca unificata su guide, glossario, misure e azioni. La guida
 d'uso parte dai primi passi e arriva alla riga di comando e alla cassetta degli attrezzi; il capitolo sul computer spiega
 componenti, scheda tecnica, sensori in tempo reale, dischi HDD e SSD, attributi SMART, cosa occupa spazio e come liberarlo, test di velocità, memoria, avvio, aggiornamenti, antivirus e
@@ -479,8 +488,8 @@ PC con scheda Wi-Fi: [docs/VERIFICHE.md](docs/VERIFICHE.md).
 
 ## Privacy e sicurezza
 
-- Tutto resta sul PC: nessun dato viene inviato a servizi esterni, con una sola eccezione che decidi tu, il test di velocità di
-  Internet (vedi sotto).
+- Tutto resta sul PC: nessun dato viene inviato a servizi esterni, con due eccezioni che decidi tu, il test di velocità di
+  Internet e il caricamento di una copia su MEGA (vedi sotto).
 - **Test di velocità di Internet**: parte solo dopo il consenso, chiesto a ogni test. Measurement Lab riceve e pubblica per
   sempre, in un archivio aperto, il risultato con l'indirizzo IP pubblico della connessione, data, ora e nome del programma;
   Polaris non salva né stampa l'IP e non invia altri dati del PC. Con un IP fisso (studi, aziende, strutture sanitarie) il
@@ -495,8 +504,12 @@ PC con scheda Wi-Fi: [docs/VERIFICHE.md](docs/VERIFICHE.md).
   con `polaris-cli serve` è l'indirizzo completo scritto nel terminale. La pagina funziona anche nel browser (con `serve`, o sui PC
   senza WebView2), e lì c'è un limite: se Polaris è aperto come amministratore, un programma già in esecuzione sul PC, anche senza
   privilegi, può farsi dare dal browser il cookie della pagina e far copiare a Polaris le cartelle di altri utenti. Le impostazioni
-  della pagina stanno in `%LOCALAPPDATA%\STARNET Polaris`. Non usa Internet: se scegli di copiare anche i file solo online, li scarica
-  OneDrive.
+  della pagina stanno in `%LOCALAPPDATA%\STARNET Polaris`. La copia e il ritorno non usano Internet: se scegli di copiare anche i file
+  solo online, li scarica OneDrive.
+- **MEGA**: dalla scheda MEGA, e solo da lì, Polaris contatta `g.api.mega.co.nz` e i server che MEGA indica per i file e per gli
+  avvisi, con il proxy impostato in Windows. I file partono già cifrati con la chiave dell'account, e con loro i nomi dei file e delle cartelle. La password
+  sta solo in memoria, il tempo dell'accesso; l'email dell'account si scrive nella cartella della copia, in `Caricamento_MEGA.txt` e
+  `Caricamento_MEGA.stato`, per riprendere con lo stesso account.
 - La **mappa del Wi-Fi** contatta solo il router (se ha un indirizzo privato); gli access point della rete compaiono negli
   export con un alias e le reti vicine solo come conteggi.
 - I **file delle schermate blu** si leggono senza modificarli; dei driver si mostrano solo i nomi dei file e dai percorsi delle
@@ -515,7 +528,8 @@ PC con scheda Wi-Fi: [docs/VERIFICHE.md](docs/VERIFICHE.md).
   contenere nomi di persone), e i numeri di serie si scartano. Il produttore dal MAC si ricava dall'elenco incorporato, senza
   collegarsi a Internet.
 - Per le misure vengono contattati: il router, i resolver pubblici 1.1.1.1, 8.8.8.8 e 9.9.9.9, `www.google.com/generate_204` e
-  `cp.cloudflare.com/generate_204`; solo per il test di velocità, `locate.measurementlab.net` e il server di M-Lab che indica.
+  `cp.cloudflare.com/generate_204`; solo per il test di velocità, `locate.measurementlab.net` e il server di M-Lab che indica; solo
+  dalla scheda MEGA, gli indirizzi detti sopra.
 - I dati del computer si leggono senza modificare nulla; i test di velocità partono solo su richiesta, quello del disco con una
   conferma esplicita, lasciando almeno 2 GB liberi e cancellando il file di prova. Nei rapporti la cartella dell'utente è
   sostituita da `%USERPROFILE%`, i numeri di serie dei dischi non vengono letti e degli eventi si conservano solo origine,

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { agenteDemo, infoDemo } from '../src/demo/trasferimento';
+import { guideById } from '../src/guides';
 import { SchedaMega } from '../src/ui/trasferimento/mega';
 import { PaginaTrasferimento } from '../src/ui/trasferimento/pagina';
 import { megaDi, mandaSuMega } from '../src/ui/trasferimento/scelte-mega';
@@ -132,6 +133,13 @@ describe('accesso', () => {
       'Copie con dati di pazienti o di altre persone vanno solo su un account che l\'organizzazione è autorizzata a usare per quei dati.',
     ])
       expect(t).toContain(punto);
+  });
+
+  it('la guida si apre da prima dell\'accesso e dalle copie', async () => {
+    expect(guideById('trasferimento-mega')).toBeDefined();
+    const h = (await apri()).html();
+    expect(pulsante(h.split('Prima di accedere')[1], 'Come funziona il caricamento')).toBeDefined();
+    expect(pulsante((await dentro()).html(), 'Come funziona')).toBeDefined();
   });
 
   it('manda email, password e codice; la password non resta nello stato della scheda', async () => {
