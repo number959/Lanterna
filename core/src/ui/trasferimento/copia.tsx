@@ -1,8 +1,7 @@
-import { CloudUpload, Copy, FileText, FolderOpen, HardDrive, Network, RotateCw, TriangleAlert, Usb } from 'lucide-react';
 import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { thousands } from '../../engine/fmt';
 import { sizeText } from '../../engine/space';
-import { HexLoader } from '../anim';
+import { Caricamento } from '../anim';
 import { confermaLavoro } from '../api';
 import { SevIcon, Stat } from '../components';
 import { Modale } from '../modale';
@@ -67,7 +66,7 @@ function Scelta({ t, s, snap, agente, errore, dopo }: { t: Trasferimento; s: Sce
             <Allarme>{errori.cartelle}</Allarme>
           ) : (
             <p className="muted trasf-attesa">
-              <HexLoader size={18} /> Leggo le cartelle del PC…
+              <Caricamento size={18} /> Leggo le cartelle del PC…
             </p>
           )}
         </section>
@@ -83,7 +82,7 @@ function Scelta({ t, s, snap, agente, errore, dopo }: { t: Trasferimento; s: Sce
           <div className="card trasf-avvia">
             {errore && <Allarme>{errore}</Allarme>}
             <button className="btn primary" onClick={s.avvia} disabled={!agente || snap.avvio || !unita || vuota(snap.selezione)}>
-              {snap.avvio ? <HexLoader size={16} /> : <Copy size={16} aria-hidden />} Avvia la copia
+              {snap.avvio && <Caricamento size={16} />} Avvia la copia
             </button>
           </div>
         </div>
@@ -102,7 +101,7 @@ function Totale({ snap, unita }: { snap: IstantaneaScelte; unita?: Unita }) {
   if (!t)
     return (
       <p className="trasf-totale" role="status">
-        <HexLoader size={15} /> Conto i file delle cartelle scelte…
+        <Caricamento size={15} /> Conto i file delle cartelle scelte…
       </p>
     );
   const online = impostazioni.oneDrive;
@@ -134,7 +133,6 @@ function Totale({ snap, unita }: { snap: IstantaneaScelte; unita?: Unita }) {
   );
 }
 
-const ICONA_UNITA = { rimovibile: Usb, rete: Network, fisso: HardDrive, ram: HardDrive };
 
 function Destinazioni({ s, snap }: { s: Scelte; snap: IstantaneaScelte }) {
   const nome = useId();
@@ -143,13 +141,11 @@ function Destinazioni({ s, snap }: { s: Scelte; snap: IstantaneaScelte }) {
     <fieldset className="invt-scelte">
       <legend className="sr-only">Dove copiare</legend>
       {unita.map((u) => {
-        const Icona = ICONA_UNITA[u.tipo];
         const perche = u.sistema ? 'è il disco di Windows, la copia va fatta su un\'unità esterna.' : u.errore;
         return (
           <label key={u.radice} className={`invt-scelta${usabile(u) ? '' : ' rotta'}`}>
             {/* onClick: anche un clic sull'unità proposta è una scelta. */}
             <input type="radio" name={nome} value={u.radice} checked={u.radice === snap.unitaScelta} disabled={!usabile(u)} onChange={() => {}} onClick={() => s.scegliUnita(u.radice)} />
-            <Icona size={18} aria-hidden />
             <span>
               {nomeUnita(u)} {u.diPartenza && <span className="tag accent">Polaris è qui</span>}
               <small>
@@ -254,13 +250,13 @@ function CopiePresenti({ t, copie, agente }: { t: Trasferimento; copie: Copia[];
             <Distintivo di={STATI[c.chiave.stato]} />
             <div className="trasf-azioni">
               <button className="btn small" onClick={() => apri('copia', c.percorso)} disabled={!agente} title="Apre la cartella della copia">
-                <FolderOpen size={15} aria-hidden /> Apri
+                Apri
               </button>
               <button className="btn small" onClick={() => apri('rapporto', c.percorso)} disabled={!agente}>
-                <FileText size={15} aria-hidden /> Rapporto
+                Rapporto
               </button>
               <button className="btn small" onClick={() => mandaSuMega(t, agente, c.percorso)} title={c.mega?.quando ? `Ultimo caricamento: ${c.mega.quando}` : 'Manda questa copia su un account MEGA'}>
-                <CloudUpload size={15} aria-hidden /> MEGA
+                MEGA
               </button>
             </div>
           </li>
@@ -328,7 +324,7 @@ function Conferma({ t, avvisi }: { t: Trasferimento; avvisi: Avviso[] }) {
       .then(() => setRisposto(false));
   };
   return (
-    <Modale titolo="Prima di copiare, una cosa da sapere" icona={<TriangleAlert size={20} aria-hidden />} onChiudi={() => {}} clicFuori={false}>
+    <Modale titolo="Prima di copiare, una cosa da sapere" onChiudi={() => {}} clicFuori={false}>
       {avvisi.map((a) => (
         <div key={a.id} className="trasf-avviso">
           <h3>{a.titolo}</h3>
@@ -371,20 +367,20 @@ function Finita({ t, s, snap, esito: e, cartella, errore }: { t: Trasferimento; 
       <div className="trasf-azioni">
         {riprova && (
           <button className="btn primary" onClick={s.riprova} disabled={snap.avvio}>
-            {snap.avvio ? <HexLoader size={16} /> : <RotateCw size={16} aria-hidden />} {riprova}
+            {snap.avvio && <Caricamento size={16} />} {riprova}
           </button>
         )}
         <button className={`btn${riprova ? '' : ' primary'}`} onClick={() => apri('copia', cartella)}>
-          <FolderOpen size={16} aria-hidden /> Apri la copia
+          Apri la copia
         </button>
         <button className="btn" onClick={() => apri('rapporto', cartella)}>
-          <FileText size={16} aria-hidden /> Apri il rapporto
+          Apri il rapporto
         </button>
         <button className="btn" onClick={() => mandaSuMega(t, true, cartella)}>
-          <CloudUpload size={16} aria-hidden /> Carica su MEGA
+          Carica su MEGA
         </button>
         <button className="btn" onClick={s.nuova} disabled={snap.avvio}>
-          <Copy size={16} aria-hidden /> Nuova copia
+          Nuova copia
         </button>
       </div>
       <div className="stats">
@@ -403,7 +399,6 @@ function Finita({ t, s, snap, esito: e, cartella, errore }: { t: Trasferimento; 
       ))}
       {e.note.map((n) => (
         <div key={n.titolo} className="notice">
-          <SevIcon sev="info" size={18} />
           <div>
             <b>{n.titolo}</b>
             <p>{n.testo}</p>

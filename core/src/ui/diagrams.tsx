@@ -13,7 +13,6 @@ import {
   Power,
   Printer,
   RadioTower,
-  RotateCcw,
   Router,
   Server,
   ShieldAlert,
@@ -181,9 +180,9 @@ function Verdict({ at, ok, delay }: { at: Pt; ok: boolean; delay: number }) {
 function Osi({ still }: DProps) {
   const rows = [
     { t: 'Applicazione', s: 'HTTP, DNS, DICOM, HL7', l: 'L7–L5' },
-    { t: 'Trasporto', s: 'TCP e UDP · porte', l: 'L4' },
-    { t: 'Rete', s: 'IP · router e gateway', l: 'L3' },
-    { t: 'Collegamento e fisico', s: 'Ethernet, Wi-Fi · MAC', l: 'L2–L1' },
+    { t: 'Trasporto', s: 'TCP e UDP, porte', l: 'L4' },
+    { t: 'Rete', s: 'IP, router e gateway', l: 'L3' },
+    { t: 'Collegamento e fisico', s: 'Ethernet, Wi-Fi, MAC', l: 'L2–L1' },
   ];
   const Y = (i: number) => 40 + i * 56;
   const cy = (i: number) => Y(i) + 23;
@@ -328,10 +327,10 @@ function Dhcp({ still }: DProps) {
   const L = 110;
   const R = 530;
   const steps = [
-    { dir: 1, t: '1 · DISCOVER', s: 'in broadcast: c\'è un server DHCP?' },
-    { dir: -1, t: '2 · OFFER', s: 'ti propongo 192.168.1.20' },
-    { dir: 1, t: '3 · REQUEST', s: 'accetto 192.168.1.20 (ancora in broadcast)' },
-    { dir: -1, t: '4 · ACK', s: 'confermato: lease di 24 ore, gateway e DNS' },
+    { dir: 1, t: '1. DISCOVER', s: 'in broadcast: c\'è un server DHCP?' },
+    { dir: -1, t: '2. OFFER', s: 'ti propongo 192.168.1.20' },
+    { dir: 1, t: '3. REQUEST', s: 'accetto 192.168.1.20 (ancora in broadcast)' },
+    { dir: -1, t: '4. ACK', s: 'confermato: lease di 24 ore, gateway e DNS' },
   ];
   const Y = (i: number) => 98 + i * 52;
   const at = (i: number) => 0.45 + i * 0.75;
@@ -521,7 +520,7 @@ function Vlan({ still }: DProps) {
       {V.map((v, i) => (
         <m.line key={v.id} x1={trunkX[i]} x2={trunkX[i]} y1={60} y2={124} style={{ stroke: v.c }} className="d-trunk" variants={draw(0.35 + i * 0.08, 0.5)} />
       ))}
-      <m.text className="d-s" x={338} y={96} variants={fade(0.6)}>trunk 802.1Q · VLAN 10, 20, 30</m.text>
+      <m.text className="d-s" x={338} y={96} variants={fade(0.6)}>trunk 802.1Q, VLAN 10, 20, 30</m.text>
       <m.g variants={slide(0.15, 0, 8)}>
         <rect className="d-box" x={40} y={124} width={560} height={44} rx={10} />
         <text className="d-t" x={56} y={146}>Switch gestito</text>
@@ -686,7 +685,7 @@ function NetmapD({ still }: DProps) {
         Rete dell'ufficio
       </m.text>
       <m.text className="d-m" x={608} y={174} textAnchor="end" variants={fade(0.35)}>
-        192.168.1.0/24 · 5 dispositivi
+        192.168.1.0/24, 5 dispositivi
       </m.text>
       <m.line className="d-line" x1={320} x2={320} y1={inet[1] + 22} y2={gw[1] - 22} variants={draw(0.15, 0.3)} />
       <m.line className="d-line" x1={320} x2={320} y1={gw[1] + 22} y2={sw[1] - 19} variants={draw(0.3, 0.35)} />
@@ -717,7 +716,7 @@ function NetmapD({ still }: DProps) {
       {devs.map((d, i) => (
         <m.g key={d.t} variants={slide(0.85 + i * 0.08, 0, 10)}>
           {d.self && <circle cx={d.x} cy={devY} r={R + 7} fill="none" strokeWidth={2} style={{ stroke: 'var(--accent)', opacity: 0.6 }} />}
-          <circle cx={d.x} cy={devY} r={R} className="d-box" strokeDasharray={d.dashed ? '4 4' : undefined} style={{ fill: 'var(--surface)', stroke: d.c, strokeWidth: 1.8 }} />
+          <circle cx={d.x} cy={devY} r={R} className="d-box" strokeDasharray={d.dashed ? '4 4' : undefined} style={{ fill: 'var(--lastra)', stroke: d.c, strokeWidth: 1.8 }} />
           <Glyph I={d.I} x={d.x} y={devY} s={22} c={d.c} />
           <text className={d.self ? 'd-t d-acc-t' : 'd-t'} x={d.x} y={devY + R + 18} textAnchor="middle">
             {d.t}
@@ -729,7 +728,7 @@ function NetmapD({ still }: DProps) {
       ))}
       <g transform={`translate(${548 + R * 0.72} ${devY + R * 0.72})`}>
         <m.g variants={pop(1.5)}>
-          <circle r={7.5} strokeWidth={1.6} style={{ fill: 'var(--surface)', stroke: 'var(--warn)' }} />
+          <circle r={7.5} strokeWidth={1.6} style={{ fill: 'var(--lastra)', stroke: 'var(--warn)' }} />
           <text y={3.6} textAnchor="middle" style={{ fill: 'var(--warn)', font: '700 10px var(--font)' }}>
             ?
           </text>
@@ -750,7 +749,7 @@ function Lldp({ still }: DProps) {
   const fields = [
     { k: 'Switch', v: 'SW-PIANO2', s: 'nome e indirizzo', d: 2.45 },
     { k: 'Porta', v: '12', s: 'Gi1/0/12', d: 2.57 },
-    { k: 'VLAN dati', v: '30 · Uffici', s: 'VLAN della porta', d: 2.69 },
+    { k: 'VLAN dati', v: '30, Uffici', s: 'VLAN della porta', d: 2.69 },
     { k: 'VLAN voce', v: '40', s: 'LLDP-MED o CDP', d: 4.25 },
   ];
   const packets = [
@@ -770,7 +769,7 @@ function Lldp({ still }: DProps) {
         <text className="d-t" x={36} y={42}>Switch di piano</text>
         <text className="d-mono" x={272} y={42} textAnchor="end">SW-PIANO2</text>
         {Array.from({ length: 12 }, (_, i) => (
-          <rect key={i} x={px(i)} y={54} width={14} height={12} rx={2} strokeWidth={1} style={i === 11 ? { fill: mix('var(--accent)', 45), stroke: 'var(--accent)' } : { fill: 'var(--surface)', stroke: 'var(--line-strong)' }} />
+          <rect key={i} x={px(i)} y={54} width={14} height={12} rx={2} strokeWidth={1} style={i === 11 ? { fill: mix('var(--accent)', 45), stroke: 'var(--accent)' } : { fill: 'var(--lastra)', stroke: 'var(--line-strong)' }} />
         ))}
       </m.g>
       <m.path d={poly(path)} className="d-line" strokeWidth={2.2} style={{ stroke: 'var(--accent)' }} variants={draw(0.35, 0.7)} />
@@ -779,7 +778,7 @@ function Lldp({ still }: DProps) {
         porta 12
       </m.text>
       <m.g variants={pop(0.5)}>
-        <circle cx={pc[0]} cy={pc[1]} r={26} className="d-box" style={{ fill: 'var(--surface)', stroke: 'var(--p0)', strokeWidth: 1.8 }} />
+        <circle cx={pc[0]} cy={pc[1]} r={26} className="d-box" style={{ fill: 'var(--lastra)', stroke: 'var(--p0)', strokeWidth: 1.8 }} />
         <Glyph I={Monitor} x={pc[0]} y={pc[1]} s={24} c="var(--p0)" />
       </m.g>
       <m.g variants={fade(0.7)}>
@@ -808,7 +807,7 @@ function Lldp({ still }: DProps) {
         </m.g>
       ))}
       <m.g variants={pop(5.95)}>
-        <rect x={20} y={294} width={330} height={28} rx={14} strokeWidth={1.2} style={{ fill: 'var(--warn-bg)', stroke: 'var(--warn)' }} />
+        <rect x={20} y={294} width={330} height={28} rx={14} strokeWidth={1.2} style={{ fill: mix('var(--warn)', 13), stroke: 'var(--warn)' }} />
         <Glyph I={TriangleAlert} x={38} y={308} s={15} c="var(--warn)" />
         <text className="d-s" x={52} y={312} style={{ fill: 'var(--text)' }}>
           DTP attivo: la porta potrebbe diventare trunk
@@ -825,10 +824,10 @@ function InterVlan({ still }: DProps) {
   const BW = 206;
   const BH = 74;
   const box = {
-    srv: { t: 'Server', v: 10, s: '10.0.10.0/24 · server DHCP', c: 'var(--p2)', x: 16, y: 16 },
-    med: { t: 'Medicali', v: 60, s: '10.0.60.0/24 · ecografi', c: 'var(--p3)', x: 418, y: 16 },
-    uff: { t: 'Uffici', v: 30, s: '10.0.30.0/24 · postazioni', c: 'var(--accent)', x: 16, y: 236 },
-    osp: { t: 'Ospiti', v: 90, s: '10.0.90.0/24 · solo Internet', c: 'var(--p4)', x: 418, y: 236 },
+    srv: { t: 'Server', v: 10, s: '10.0.10.0/24, server DHCP', c: 'var(--p2)', x: 16, y: 16 },
+    med: { t: 'Medicali', v: 60, s: '10.0.60.0/24, ecografi', c: 'var(--p3)', x: 418, y: 16 },
+    uff: { t: 'Uffici', v: 30, s: '10.0.30.0/24, postazioni', c: 'var(--accent)', x: 16, y: 236 },
+    osp: { t: 'Ospiti', v: 90, s: '10.0.90.0/24, solo Internet', c: 'var(--p4)', x: 418, y: 236 },
   };
   const keys = Object.keys(box) as (keyof typeof box)[];
   const edgeOf = (k: keyof typeof box) => rectEdge(box[k].x, box[k].y, BW, BH, FWc);
@@ -925,7 +924,7 @@ function Snmp({ still }: DProps) {
       label="Il PC con Polaris fa domande in sola lettura a un router o a uno switch di livello 3, con la community o l'utente SNMPv3 indicati dal tecnico e non salvati. Il dispositivo risponde con le sue tabelle: l'elenco delle VLAN, la tabella ARP con indirizzi IP e MAC, gli indirizzi MAC visti su ogni porta e i vicini LLDP."
     >
       <m.g variants={pop(0)}>
-        <circle cx={pc[0]} cy={pc[1]} r={26} className="d-box" style={{ fill: 'var(--surface)', stroke: 'var(--p0)', strokeWidth: 1.8 }} />
+        <circle cx={pc[0]} cy={pc[1]} r={26} className="d-box" style={{ fill: 'var(--lastra)', stroke: 'var(--p0)', strokeWidth: 1.8 }} />
         <Glyph I={Monitor} x={pc[0]} y={pc[1]} s={24} c="var(--p0)" />
       </m.g>
       <m.text className="d-t" x={pc[0]} y={122} textAnchor="middle" variants={fade(0.1)}>
@@ -1009,7 +1008,7 @@ function Traceroute({ still }: DProps) {
       </m.text>
       <m.line className="d-line" x1={pcX} x2={hops[4].x} y1={Y} y2={Y} variants={draw(0.2, 0.6)} />
       <m.g variants={pop(0.05)}>
-        <circle cx={pcX} cy={Y} r={20} className="d-box" style={{ fill: 'var(--surface)', stroke: 'var(--p0)', strokeWidth: 1.8 }} />
+        <circle cx={pcX} cy={Y} r={20} className="d-box" style={{ fill: 'var(--lastra)', stroke: 'var(--p0)', strokeWidth: 1.8 }} />
         <Glyph I={Monitor} x={pcX} y={Y} s={20} c="var(--p0)" />
       </m.g>
       <m.text className="d-s" x={pcX} y={Y + 38} textAnchor="middle" variants={fade(0.1)}>
@@ -1021,7 +1020,7 @@ function Traceroute({ still }: DProps) {
         return (
           <g key={h.ip}>
             <m.g variants={pop(0.25 + i * 0.08)}>
-              <circle cx={h.x} cy={Y} r={dest ? 20 : 18} className="d-box" style={{ fill: 'var(--surface)', stroke: c, strokeWidth: 1.8 }} />
+              <circle cx={h.x} cy={Y} r={dest ? 20 : 18} className="d-box" style={{ fill: 'var(--lastra)', stroke: c, strokeWidth: 1.8 }} />
               <Glyph I={dest ? Server : Router} x={h.x} y={Y} s={dest ? 20 : 18} c={c} />
             </m.g>
             <m.text className="d-s" x={h.x} y={Y + 38} textAnchor="middle" variants={fade(0.3 + i * 0.08)}>
@@ -1081,7 +1080,7 @@ function UsbSpeed({ still }: DProps) {
   const port = (y: number, d: number) => (
     <m.g variants={slide(d, -10, 0)}>
       <rect className="d-box" x={24} y={y - 26} width={62} height={62} rx={10} />
-      <rect x={33} y={y - 8} width={44} height={18} rx={3} strokeWidth={1.4} style={{ fill: 'var(--surface)', stroke: 'var(--text-2)' }} />
+      <rect x={33} y={y - 8} width={44} height={18} rx={3} strokeWidth={1.4} style={{ fill: 'var(--lastra)', stroke: 'var(--text-2)' }} />
       <rect x={37} y={y - 4} width={36} height={6} rx={1.5} style={{ fill: 'var(--accent)' }} />
       <text className="d-m d-acc-t" x={55} y={y - 13} textAnchor="middle">SS</text>
       <text className="d-s" x={55} y={y + 52} textAnchor="middle">porta USB 3</text>
@@ -1175,14 +1174,14 @@ function RamTest({ still }: DProps) {
       label="La RAM come una barra di 16 GB: 6 GB usati da Windows e dai programmi, che da Windows non si possono provare; 2 GB di riserva lasciati liberi per Windows; 8 GB provati da Polaris, bloccati in RAM. Polaris scrive schemi di bit e li rilegge: un bit che torna diverso è un errore."
     >
       <m.text className="d-h" x={X0} y={24} variants={fade(0)}>
-        Memoria RAM · 16 GB
+        Memoria RAM, 16 GB
       </m.text>
       {segs.map((s, i) => (
         <Grow key={i} x={s.x} y={36} w={s.w} h={58} delay={0.1 + i * 0.25} dur={0.55} rx={i === 1 ? 0 : 8} style={{ fill: mix(s.c, s.pct), stroke: s.c, strokeWidth: 1.2 }} />
       ))}
       <m.g variants={fade(0.45)}>
         <text className="d-t" x={X0 + 14} y={60}>Windows e programmi</text>
-        <text className="d-s" x={X0 + 14} y={80} style={{ fill: 'var(--text-2)' }}>6 GB · non si provano da Windows</text>
+        <text className="d-s" x={X0 + 14} y={80} style={{ fill: 'var(--text-2)' }}>6 GB, non si provano da Windows</text>
       </m.g>
       <m.g variants={fade(0.7)}>
         <text className="d-t" x={X0 + 6 * GB + GB} y={60} textAnchor="middle">riserva</text>
@@ -1191,7 +1190,7 @@ function RamTest({ still }: DProps) {
       <m.g variants={fade(0.95)}>
         <Glyph I={Lock} x={X0 + 8 * GB + 22} y={55} s={16} c="var(--accent-text)" />
         <text className="d-t" x={X0 + 8 * GB + 36} y={60}>provata da Polaris</text>
-        <text className="d-s" x={X0 + 8 * GB + 14} y={80} style={{ fill: 'var(--text-2)' }}>8 GB · bloccata in RAM per il test</text>
+        <text className="d-s" x={X0 + 8 * GB + 14} y={80} style={{ fill: 'var(--text-2)' }}>8 GB, bloccata in RAM per il test</text>
       </m.g>
       <m.path className="d-line d-faint" d={`M${X0 + 8 * GB} 96 L40 142 M${X0 + W} 96 L600 142`} variants={draw(1.2, 0.4)} />
       <m.g variants={fade(1.3)}>
@@ -1218,7 +1217,7 @@ function RamTest({ still }: DProps) {
               height={26}
               rx={4}
               strokeWidth={wrong ? 2 : 0}
-              style={wrong ? { fill: 'var(--crit-bg)', stroke: 'var(--crit)' } : { fill: mix('var(--ok)', r === '1' ? 30 : 12) }}
+              style={wrong ? { fill: mix('var(--crit)', 13), stroke: 'var(--crit)' } : { fill: mix('var(--ok)', r === '1' ? 30 : 12) }}
             />
             <text className="d-bit" x={cx(i)} y={236} textAnchor="middle">{r}</text>
           </m.g>
@@ -1279,10 +1278,10 @@ function BootPhases({ still }: DProps) {
       ))}
       {slow.map((s, i) => (
         <g key={s.n}>
-          <Grow x={tx(s.from)} y={Y(s.row) + 3} w={(s.to - s.from) * K} h={20} delay={1.9 + i * 0.4} dur={0.35} rx={4} style={{ fill: 'var(--warn-bg)', stroke: 'var(--warn)', strokeWidth: 1.4 }} />
+          <Grow x={tx(s.from)} y={Y(s.row) + 3} w={(s.to - s.from) * K} h={20} delay={1.9 + i * 0.4} dur={0.35} rx={4} style={{ fill: mix('var(--warn)', 13), stroke: 'var(--warn)', strokeWidth: 1.4 }} />
           <g transform={`translate(${tx(s.from) + 12} ${Y(s.row) + 13})`}>
             <m.g variants={pop(2.2 + i * 0.4)}>
-              <circle r={8} strokeWidth={1.4} style={{ fill: 'var(--surface)', stroke: 'var(--warn)' }} />
+              <circle r={8} strokeWidth={1.4} style={{ fill: 'var(--lastra)', stroke: 'var(--warn)' }} />
               <text y={3.8} textAnchor="middle" style={{ fill: 'var(--warn)', font: '700 11px var(--font)' }}>
                 {s.n}
               </text>
@@ -1304,7 +1303,7 @@ function BootPhases({ still }: DProps) {
       {slow.map((s, i) => (
         <m.g key={s.n} variants={slide(2.5 + i * 0.4, 0, 8)}>
           <g transform={`translate(${32 + i * 304} 230)`}>
-            <circle r={9} strokeWidth={1.4} style={{ fill: 'var(--surface)', stroke: 'var(--warn)' }} />
+            <circle r={9} strokeWidth={1.4} style={{ fill: 'var(--lastra)', stroke: 'var(--warn)' }} />
             <text y={4} textAnchor="middle" style={{ fill: 'var(--warn)', font: '700 11px var(--font)' }}>
               {s.n}
             </text>
@@ -1322,7 +1321,7 @@ function BootPhases({ still }: DProps) {
 
 // ---------------------------------------------------------------- percorso di una stampa
 
-function Doc({ c = 'var(--text-2)', fill = 'var(--surface)', w = 1.4 }: { c?: string; fill?: string; w?: number }) {
+function Doc({ c = 'var(--text-2)', fill = 'var(--lastra)', w = 1.4 }: { c?: string; fill?: string; w?: number }) {
   return (
     <g>
       <path d="M-7 -9 H3 L7 -5 V9 H-7 Z" strokeWidth={w} strokeLinejoin="round" style={{ fill, stroke: c }} />
@@ -1371,7 +1370,7 @@ function PrintPath({ still }: DProps) {
       <m.g variants={fade(0.35)}>
         {['USB', 'rete TCP/IP', 'WSD'].map((p, i) => (
           <g key={p}>
-            <rect x={cxs[2] - 48} y={Y - 32 + i * 22} width={96} height={18} rx={9} strokeWidth={1} style={i === 1 ? { fill: mix('var(--accent)', 30), stroke: 'var(--accent)' } : { fill: 'var(--surface)', stroke: 'var(--line-strong)' }} />
+            <rect x={cxs[2] - 48} y={Y - 32 + i * 22} width={96} height={18} rx={9} strokeWidth={1} style={i === 1 ? { fill: mix('var(--accent)', 30), stroke: 'var(--accent)' } : { fill: 'var(--lastra)', stroke: 'var(--line-strong)' }} />
             <text className="d-m" x={cxs[2]} y={Y - 19 + i * 22} textAnchor="middle" style={{ fill: i === 1 ? 'var(--text)' : undefined }}>
               {p}
             </text>
@@ -1405,12 +1404,12 @@ function PrintPath({ still }: DProps) {
       )}
       <g transform={`translate(${slots[2]} ${Y})`}>
         <m.g variants={pop(still ? 0 : 5.3)}>
-          <Doc c="var(--crit)" fill="var(--crit-bg)" w={1.8} />
+          <Doc c="var(--crit)" fill={mix('var(--crit)', 13)} w={1.8} />
         </m.g>
       </g>
       <g transform={`translate(${slots[2] + 12} ${Y - 15})`}>
         <m.g variants={pop(still ? 0 : 5.45)}>
-          <circle r={7.5} strokeWidth={1.5} style={{ fill: 'var(--surface)', stroke: 'var(--crit)' }} />
+          <circle r={7.5} strokeWidth={1.5} style={{ fill: 'var(--lastra)', stroke: 'var(--crit)' }} />
           <text y={3.6} textAnchor="middle" style={{ fill: 'var(--crit)', font: '700 10px var(--font)' }}>
             !
           </text>
@@ -1424,7 +1423,7 @@ function PrintPath({ still }: DProps) {
         </g>
       ))}
       <m.g variants={pop(still ? 0 : 3.3)}>
-        <rect x={498} y={160} width={120} height={26} rx={13} strokeWidth={1.2} style={{ fill: 'var(--warn-bg)', stroke: 'var(--warn)' }} />
+        <rect x={498} y={160} width={120} height={26} rx={13} strokeWidth={1.2} style={{ fill: mix('var(--warn)', 13), stroke: 'var(--warn)' }} />
         <text className="d-s" x={558} y={177} textAnchor="middle" style={{ fill: 'var(--text)' }}>
           carta esaurita
         </text>
@@ -1435,7 +1434,7 @@ function PrintPath({ still }: DProps) {
         stato
       </m.text>
       <m.g variants={fade(still ? 0 : 7.4)}>
-        <rect x={110} y={196} width={262} height={28} rx={14} strokeWidth={1.2} style={{ fill: 'var(--crit-bg)', stroke: 'var(--crit)' }} />
+        <rect x={110} y={196} width={262} height={28} rx={14} strokeWidth={1.2} style={{ fill: mix('var(--crit)', 13), stroke: 'var(--crit)' }} />
         <text className="d-s" x={241} y={214} textAnchor="middle" style={{ fill: 'var(--text)' }}>
           un lavoro fermo in testa blocca la coda
         </text>
@@ -1492,11 +1491,11 @@ function MemtestUsb({ still }: DProps) {
       </m.g>
       <Grow x={346} y={202} w={262} h={12} delay={still ? 0 : 4.5} dur={still ? 0.01 : 2.4} rx={6} style={{ fill: 'var(--accent)' }} />
       <m.g variants={fade(still ? 0 : 6.9)}>
-        <text className="d-s d-ok-t" x={346} y={234}>passaggio 1 completato · 0 errori</text>
+        <text className="d-s d-ok-t" x={346} y={234}>passaggio 1 completato, 0 errori</text>
         <text className="d-s" x={346} y={252}>meglio lasciarlo lavorare tutta la notte</text>
       </m.g>
       <m.g variants={fade(still ? 0 : 1)}>
-        <rect x={16} y={166} width={300} height={96} rx={12} strokeWidth={1.2} style={{ fill: 'var(--warn-bg)', stroke: 'var(--warn)' }} />
+        <rect x={16} y={166} width={300} height={96} rx={12} strokeWidth={1.2} style={{ fill: mix('var(--warn)', 13), stroke: 'var(--warn)' }} />
         <Glyph I={ShieldAlert} x={36} y={186} s={18} c="var(--warn)" />
         <text className="d-t" x={52} y={191}>Avvio protetto</text>
         <text className="d-s" x={30} y={214} style={{ fill: 'var(--text-2)' }}>può rifiutare la chiavetta: si disattiva</text>
@@ -1556,7 +1555,7 @@ export function Diagram({ id, caption }: { id: DiagramId; caption: string }) {
         <span>{caption}</span>
         {!reduce && (
           <button className="btn small" onClick={() => setRun((r) => r + 1)} aria-label="Riproduci l'animazione del diagramma">
-            <RotateCcw size={14} aria-hidden /> Riproduci
+            Riproduci
           </button>
         )}
       </figcaption>

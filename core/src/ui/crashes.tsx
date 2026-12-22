@@ -1,4 +1,3 @@
-import { BookOpenText, MonitorX, RefreshCw, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { m } from 'motion/react';
 import { useState } from 'react';
 import { bugcheckInfo, CRASH_DUMP_TYPE, CRASH_LIMITED, crashRead, crashSetting, culpritHow, lastBugcheckEvent, noCulpritText, parseBugcheckEvent, sizeText } from '../engine';
@@ -83,7 +82,7 @@ function CrashItem({ d, title }: { d: CrashDump; title?: string }) {
       <div className="cert-head">
         <span className="cert-name">
           <strong>{title ?? when}</strong>
-          <span className="mono faint">{title ? `${d.file} · ${when}` : d.file}</span>
+          <span className="mono faint">{title ? `${d.file}, ${when}` : d.file}</span>
         </span>
         <span className={`sev ${badge.sev}`}>
           <SevIcon sev={badge.sev} size={14} />
@@ -121,9 +120,9 @@ function CrashItem({ d, title }: { d: CrashDump; title?: string }) {
             <div>
               <dt>File</dt>
               <dd>
-                {CRASH_DUMP_TYPE[d.dumpType ?? 'unknown']} · {sizeText(d.size)}
-                {d.build ? ` · build ${d.build}` : ''}
-                {d.machine ? ` · ${d.machine}` : ''}
+                {CRASH_DUMP_TYPE[d.dumpType ?? 'unknown']}, {sizeText(d.size)}
+                {d.build ? `, build ${d.build}` : ''}
+                {d.machine ? `, ${d.machine}` : ''}
               </dd>
             </div>
             {d.limited && (
@@ -209,7 +208,7 @@ export function CrashesCard({ scan, live, source, addCrashes }: ViewProps) {
           if (!addCrashes(r, target)) return;
           const n = r.dumps.filter(crashRead).length;
           if (r.needsAdmin && !n) toast('File delle schermate blu non leggibili: serve avviare Polaris come amministratore', 'warn');
-          else toast(n ? `Schermate blu rilette · ${n} ${n === 1 ? 'file' : 'file'}` : 'Schermate blu rilette · nessun file', 'ok');
+          else toast(n ? `Schermate blu rilette: ${n} ${n === 1 ? 'file' : 'file'}` : 'Schermate blu rilette, nessun file', 'ok');
         },
         (e) => setError(e instanceof Error ? e.message : String(e)),
       )
@@ -219,9 +218,6 @@ export function CrashesCard({ scan, live, source, addCrashes }: ViewProps) {
   return (
     <m.section variants={rise} className="card crash-card">
       <div className="card-head">
-        <h2 className="disk-title">
-          <MonitorX size={19} aria-hidden /> File delle schermate blu
-        </h2>
         <span className="sub">minidump letti da Polaris, come BlueScreenView</span>
       </div>
       <p className="muted" style={{ marginTop: 0 }}>
@@ -231,7 +227,6 @@ export function CrashesCard({ scan, live, source, addCrashes }: ViewProps) {
 
       {!c && (
         <div className="notice">
-          <TriangleAlert size={18} aria-hidden />
           <span>
             Questo rapporto non contiene la lettura dei file delle schermate blu: è stato creato con una versione precedente di Polaris oppure la lettura
             non è riuscita.{canRead ? ' Puoi leggerli ora.' : ''}
@@ -241,7 +236,6 @@ export function CrashesCard({ scan, live, source, addCrashes }: ViewProps) {
 
       {unfinished && (
         <div className="notice">
-          <TriangleAlert size={18} aria-hidden />
           <span>
             {c!.folder === 'ok' && c!.total > 0
               ? `Nella cartella dei minidump ci sono ${c!.total} file, ma la lettura non è finita in tempo durante l'analisi.`
@@ -253,7 +247,6 @@ export function CrashesCard({ scan, live, source, addCrashes }: ViewProps) {
 
       {c?.needsAdmin && (
         <div className="notice warn crash-admin">
-          <ShieldAlert size={18} aria-hidden />
           <span>
             <b>Per leggere i file delle schermate blu serve avviare Polaris come amministratore.</b> Chiudi Polaris, fai clic con il tasto destro su Polaris e
             scegli "Esegui come amministratore", poi ripeti l'analisi.{evData ? ' Intanto, qui sotto, ciò che dice il registro eventi.' : ''}
@@ -299,9 +292,9 @@ export function CrashesCard({ scan, live, source, addCrashes }: ViewProps) {
       {dumps.length > 0 && (
         <div style={{ marginTop: 18 }}>
           <h3>
-            Minidump · {c!.total} {c!.total === 1 ? 'file' : 'file'}
+            Minidump: {c!.total} {c!.total === 1 ? 'file' : 'file'}
             {c!.total > dumps.length ? `, letti i ${dumps.length} più recenti` : ''}
-            {c!.partial ? ' · lettura interrotta' : ''}
+            {c!.partial ? ', lettura interrotta' : ''}
           </h3>
           <ul className="cert-list crash-list" aria-label="File delle schermate blu, dal più recente">
             {shown.map((d, i) => (
@@ -324,7 +317,6 @@ export function CrashesCard({ scan, live, source, addCrashes }: ViewProps) {
 
       {error && (
         <div className="notice alert" role="alert" style={{ marginTop: 12 }}>
-          <TriangleAlert size={18} aria-hidden />
           <span>Lettura non riuscita: {error}</span>
         </div>
       )}
@@ -332,13 +324,12 @@ export function CrashesCard({ scan, live, source, addCrashes }: ViewProps) {
       <div className="crash-actions">
         {canRead && (
           <button className="btn small" onClick={refresh} disabled={busy}>
-            <RefreshCw size={15} className={busy ? 'spin' : undefined} aria-hidden />
             {busy ? 'Lettura in corso…' : c && !unfinished ? 'Rileggi i file' : 'Leggi i file'}
           </button>
         )}
         {openGuide && (
           <button className="link-btn" onClick={() => openGuide('minidump-schermate-blu')}>
-            <BookOpenText size={15} aria-hidden /> Come leggere i minidump
+            Come leggere i minidump
           </button>
         )}
       </div>

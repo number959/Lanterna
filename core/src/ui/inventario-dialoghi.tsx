@@ -1,7 +1,6 @@
-import { ClipboardList, RotateCw, Save } from 'lucide-react';
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { HexLoader } from './anim';
+import { Caricamento } from './anim';
 import { controlloInventario, rileggiPC } from './api';
 import type { ControlloInv, NomiInv, RichiestaSalva, StatoInventario, StrutturaInv } from './api';
 import { SevIcon, useToast } from './components';
@@ -132,7 +131,7 @@ export function ContenutoScelta({ stato, conNessuno, onScelta }: {
       <div className="speed-dialog-actions">
         <span className="spacer" />
         <button type="submit" className="btn primary" disabled={!pronto}>
-          {invio ? <HexLoader size={16} /> : null}
+          {invio && <Caricamento size={16} />}
           Continua
         </button>
       </div>
@@ -151,7 +150,7 @@ export function DialogoScelta({ inv, conNessuno, onChiudi }: { inv: Inventario; 
   const occupato = useRef(false);
   if (!stato) return null;
   return (
-    <Modale titolo={TITOLO_SCELTA} icona={<ClipboardList size={20} aria-hidden />} onChiudi={() => !occupato.current && onChiudi(false)} clicFuori={!stato.daScegliere}>
+    <Modale titolo={TITOLO_SCELTA} onChiudi={() => !occupato.current && onChiudi(false)} clicFuori={!stato.daScegliere}>
       <ContenutoScelta
         stato={stato}
         conNessuno={conNessuno}
@@ -266,13 +265,13 @@ export function ContenutoSalva({ stato, controllo, errore: erroreControllo = '',
 
   const riprova = (
     <button type="button" className="btn small" onClick={onRiprova} disabled={invio}>
-      <RotateCw size={14} aria-hidden /> Riprova
+      Riprova
     </button>
   );
   let riga: ReactNode;
   if (!controllo && erroreControllo) riga = <RigaStato testo={`Controllo non riuscito: ${erroreControllo}`} cls=" crit" icona={<SevIcon sev="crit" />}>{riprova}</RigaStato>;
   else if (lettura === 'errore') riga = <RigaStato testo={`Dati del PC non letti: ${controllo?.errore || stato.corrente.errore}`} cls=" crit" icona={<SevIcon sev="crit" />}>{riprova}</RigaStato>;
-  else if (!pronta) riga = <RigaStato testo="Leggo numeri di serie, programmi e stampanti…" cls="" icona={<HexLoader size={16} />} />;
+  else if (!pronta) riga = <RigaStato testo="Leggo numeri di serie, programmi e stampanti…" cls="" icona={<Caricamento size={16} />} />;
   else riga = <RigaStato testo={fraseEsito(controllo)} cls={doppione ? ' warn' : ' ok'} icona={<SevIcon sev={doppione ? 'warn' : 'ok'} />} />;
 
   return (
@@ -329,7 +328,7 @@ export function ContenutoSalva({ stato, controllo, errore: erroreControllo = '',
           Annulla
         </button>
         <button type="submit" className="btn primary" disabled={!puoi}>
-          {invio ? <HexLoader size={16} /> : <Save size={16} aria-hidden />}
+          {invio && <Caricamento size={16} />}
           OK, salva
         </button>
       </div>
@@ -384,7 +383,7 @@ export function DialogoSalva({ inv, onChiudi }: { inv: Inventario; onChiudi: () 
   if (!stato?.scelta) return null;
   const struttura = stato.scelta.nome;
   return (
-    <Modale titolo={titoloSalva(struttura)} icona={<Save size={20} aria-hidden />} onChiudi={() => !occupato.current && onChiudi()} clicFuori={false}>
+    <Modale titolo={titoloSalva(struttura)} onChiudi={() => !occupato.current && onChiudi()} clicFuori={false}>
       <ContenutoSalva
         stato={stato}
         controllo={controllo}

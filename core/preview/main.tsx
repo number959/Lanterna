@@ -2,22 +2,6 @@
 // componente dell'applicazione (src/ui/netmap.tsx), compilato in un'unica
 // pagina con scripts/preview-netmap.mjs. Il tema segue quello di chi guarda:
 // attributo data-theme della pagina che la ospita oppure preferenza di sistema.
-import '@radix-ui/colors/green.css';
-import '@radix-ui/colors/green-alpha.css';
-import '@radix-ui/colors/indigo.css';
-import '@radix-ui/colors/indigo-alpha.css';
-import '@radix-ui/colors/amber.css';
-import '@radix-ui/colors/amber-alpha.css';
-import '@radix-ui/colors/red.css';
-import '@radix-ui/colors/red-alpha.css';
-import '@radix-ui/colors/green-dark.css';
-import '@radix-ui/colors/green-dark-alpha.css';
-import '@radix-ui/colors/indigo-dark.css';
-import '@radix-ui/colors/indigo-dark-alpha.css';
-import '@radix-ui/colors/amber-dark.css';
-import '@radix-ui/colors/amber-dark-alpha.css';
-import '@radix-ui/colors/red-dark.css';
-import '@radix-ui/colors/red-dark-alpha.css';
 import '../src/ui/fonts.css';
 import '../src/ui/styles.css';
 import './preview.css';

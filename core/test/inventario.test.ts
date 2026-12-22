@@ -665,7 +665,7 @@ describe('pagina', () => {
     a.risposte['PUT api/inventario/nomi'] = { status: 400, body: { error: 'Scrivi il nome della postazione' } };
     inv.modifica('pc1', 'nome', '');
     await expect(inv.salvaModifiche()).rejects.toThrow();
-    expect(rendiPaginaInv(inv)).toContain('role="alert"><svg');
+    expect(rendiPaginaInv(inv)).toMatch(/class="notice alert[^"]*" role="alert"/);
     expect(rendiPaginaInv(inv)).toContain('<span>Scrivi il nome della postazione</span>');
     inv.annullaModifiche();
     expect(rendiPaginaInv(inv)).not.toContain('Scrivi il nome della postazione');

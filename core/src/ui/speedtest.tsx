@@ -1,4 +1,3 @@
-import { Check, Circle, CircleStop, ExternalLink, Gauge, Play, TriangleAlert } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
@@ -6,7 +5,7 @@ import { BLOAT_LABEL, mbpsText, primaryAdapter, SPEED_LEGAL_NOTE, speedBloat, sp
 import type { Scan, SpeedDir, SpeedServer, SpeedTest } from '../engine';
 import { simulatedSpeed } from '../demo/simulate';
 import { lossText } from '../engine/speedtest';
-import { HexLoader } from './anim';
+import { Caricamento } from './anim';
 import { Modale } from './modale';
 import { runSpeed, speedStatus, stopSpeed } from './api';
 import type { SpeedState } from './api';
@@ -76,7 +75,7 @@ export function ConsentDialog({ onCancel, onAccept }: { onCancel: () => void; on
   const [checked, setChecked] = useState(false);
   const id = useId();
   return (
-    <Modale titolo={CONSENT_TITLE} icona={<Gauge size={20} aria-hidden />} onChiudi={onCancel}>
+    <Modale titolo={CONSENT_TITLE} onChiudi={onCancel}>
       <div className="speed-consent">
         {CONSENT_TEXT.map((p, i) => (
           <p key={i}>{linkify(p)}</p>
@@ -95,7 +94,7 @@ export function ConsentDialog({ onCancel, onAccept }: { onCancel: () => void; on
           Annulla
         </button>
         <button className="btn primary" disabled={!checked} aria-describedby={`${id}-hint`} onClick={onAccept}>
-          <Play size={16} aria-hidden /> Avvia il test
+          Avvia il test
         </button>
       </div>
     </Modale>
@@ -254,7 +253,7 @@ function startSpeed(target: SpeedTargetRef, scan: Scan, addSpeed: ViewProps['add
     (r) => {
       if (!addSpeed(r, target)) return;
       const d = r.download;
-      toast(d ? `Test di velocità completato · ${mbpsText(d.mbps)} in download${r.upload?.mbps ? `, ${mbpsText(r.upload.mbps)} in upload` : ''}` : 'Test di velocità completato', 'ok', 'complete');
+      toast(d ? `Test di velocità completato: ${mbpsText(d.mbps)} in download${r.upload?.mbps ? `, ${mbpsText(r.upload.mbps)} in upload` : ''}` : 'Test di velocità completato', 'ok', 'complete');
     },
     (e) => {
       const msg = e instanceof Error ? e.message : String(e);
@@ -367,12 +366,9 @@ export function SpeedCard({ scan, live, source, addSpeed }: ViewProps) {
   };
 
   return (
-    <m.section variants={rise} className="card speed-card" style={{ marginTop: 16 }} aria-labelledby="speed-title">
+    <m.section variants={rise} className="card speed-card" style={{ marginTop: 16 }} aria-label="Velocità di Internet">
       <div className="card-head">
-        <h2 id="speed-title" className="disk-title">
-          <Gauge size={19} aria-hidden /> <span>Velocità di Internet</span>
-        </h2>
-        <span className="sub">{result ? `M-Lab · ${speedWhere(result.server)} · ${when(result.startedAt)}` : 'circa 30 secondi, solo su richiesta'}</span>
+        <span className="sub">{result ? `M-Lab, ${speedWhere(result.server)}, ${when(result.startedAt)}` : 'circa 30 secondi, solo su richiesta'}</span>
       </div>
       <p className="muted bench-desc">
         Misura download, upload e latenza, a riposo e con la linea piena, verso un server di Measurement Lab (M-Lab), un progetto senza scopo di lucro. Il test
@@ -388,13 +384,11 @@ export function SpeedCard({ scan, live, source, addSpeed }: ViewProps) {
       </p>
       {readOnly ? (
         <div className="notice" style={{ marginBottom: 14 }}>
-          <TriangleAlert size={18} aria-hidden />
           <span>Rapporto importato: qui si consulta il test fatto allora. Il test si esegue dall'agente, sul PC e nella rete da misurare.</span>
         </div>
       ) : (
         !live && (
           <div className="notice" style={{ marginBottom: 14 }}>
-            <TriangleAlert size={18} aria-hidden />
             <span>
               Senza agente il test è <b>simulato</b> sui dati dimostrativi: nessun traffico in rete e nessun dato inviato a M-Lab, per questo non chiede il consenso.
             </span>
@@ -409,7 +403,7 @@ export function SpeedCard({ scan, live, source, addSpeed }: ViewProps) {
             onClick={start}
             aria-describedby={busy ? undefined : dayDone ? 'speed-day' : waitSec > 0 ? 'speed-wait' : undefined}
           >
-            <Play size={16} className="nudge" aria-hidden /> {busy ? 'Test in corso…' : live ? (result ? 'Ripeti il test…' : 'Avvia il test…') : 'Simula il test'}
+            {busy ? 'Test in corso…' : live ? (result ? 'Ripeti il test…' : 'Avvia il test…') : 'Simula il test'}
           </button>
           {dayDone && !busy ? (
             <span id="speed-day" className="faint">
@@ -433,7 +427,7 @@ export function SpeedCard({ scan, live, source, addSpeed }: ViewProps) {
       <AnimatePresence initial={false}>{run && <SpeedProgressBox run={run} onStop={stop} autoFocus={focusStop} />}</AnimatePresence>
       {error && (
         <p className="space-error" role="alert">
-          <TriangleAlert size={15} aria-hidden /> {error}
+          {error}
         </p>
       )}
       {result && <SpeedResult r={result} wifi={wifi} headRef={resultHead} />}
@@ -474,7 +468,7 @@ function SpeedProgressBox({ run, onStop, autoFocus }: { run: SpeedRun; onStop: (
             const state = i < at ? 'done' : i === at ? 'current' : 'todo';
             return (
               <li key={p.id} data-state={state} aria-current={state === 'current' ? 'step' : undefined}>
-                {state === 'done' ? <Check size={15} aria-hidden /> : state === 'current' ? <HexLoader size={15} /> : <Circle size={13} aria-hidden />}
+                {state === 'current' ? <Caricamento size={15} /> : <span className={`tappa${state === 'done' ? ' accesa' : ''}`} aria-hidden />}
                 <span>{p.label}</span>
                 <span className="sr-only">{state === 'done' ? ' (fatta)' : state === 'current' ? ' (in corso)' : ' (da fare)'}</span>
               </li>
@@ -487,7 +481,7 @@ function SpeedProgressBox({ run, onStop, autoFocus }: { run: SpeedRun; onStop: (
           </span>
           <span className="faint">
             {transfer
-              ? `${run.phase === 'download' ? 'in download' : 'in upload'}${run.latencyMs !== undefined ? ` · latenza ${speedMs(run.latencyMs)}` : ''}${run.server ? ` · ${speedWhere(run.server)}` : ''}`
+              ? `${run.phase === 'download' ? 'in download' : 'in upload'}${run.latencyMs !== undefined ? `, latenza ${speedMs(run.latencyMs)}` : ''}${run.server ? `, ${speedWhere(run.server)}` : ''}`
               : run.phase === 'idle'
                 ? 'latenza a riposo, con la linea libera'
                 : 'M-Lab sceglie un server vicino'}
@@ -506,7 +500,7 @@ function SpeedProgressBox({ run, onStop, autoFocus }: { run: SpeedRun; onStop: (
         <div className="bench-live-row">
           <span className="faint">Non usare la rete durante il test: altri trasferimenti abbassano il risultato.</span>
           <button ref={stopRef} className="btn small" onClick={onStop}>
-            <CircleStop size={15} aria-hidden /> Interrompi
+            Interrompi
           </button>
         </div>
       </div>
@@ -527,7 +521,7 @@ function SpeedResult({ r, wifi, headRef }: { r: SpeedTest; wifi: boolean; headRe
   return (
     <div className="speed-result">
       <h3 ref={headRef} tabIndex={-1}>
-        Esito{r.simulated ? ' · simulazione' : ''}
+        Esito{r.simulated ? ', simulazione' : ''}
       </h3>
       <div className="stats speed-stats">
         <div className="stat">
@@ -607,7 +601,7 @@ function SpeedResult({ r, wifi, headRef }: { r: SpeedTest; wifi: boolean; headRe
       </dl>
       {[d?.error && `Download: ${speedErr(d.error)}.`, u?.error && `Upload: ${ok(u) ? '' : 'non riuscito, '}${speedErr(u.error)}.`].filter(Boolean).map((e) => (
         <p key={String(e)} className="speed-warn">
-          <TriangleAlert size={15} aria-hidden /> {e}
+          {e}
         </p>
       ))}
       {caveats.length > 0 && (
@@ -618,7 +612,6 @@ function SpeedResult({ r, wifi, headRef }: { r: SpeedTest; wifi: boolean; headRe
         </ul>
       )}
       <div className="notice speed-legal">
-        <TriangleAlert size={18} aria-hidden />
         <span>
           {SPEED_LEGAL_NOTE.split('www.misurainternet.it').map((part, i, all) => (
             <Fragment key={i}>
@@ -626,7 +619,6 @@ function SpeedResult({ r, wifi, headRef }: { r: SpeedTest; wifi: boolean; headRe
               {i < all.length - 1 && (
                 <a href="https://www.misurainternet.it/" target="_blank" rel="noreferrer noopener">
                   www.misurainternet.it
-                  <ExternalLink size={12} aria-hidden style={{ marginLeft: 3, verticalAlign: '-1px' }} />
                   <span className="sr-only"> (si apre in una nuova finestra)</span>
                 </a>
               )}

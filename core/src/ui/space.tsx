@@ -1,24 +1,11 @@
-import {
-  ChevronRight,
-  CircleStop,
-  CloudOff,
-  ExternalLink,
-  FileStack,
-  FolderSearch,
-  FolderTree,
-  Lock,
-  Map as MapIcon,
-  Play,
-  ShieldCheck,
-  TriangleAlert,
-} from 'lucide-react';
+import { ChevronRight, Lock } from 'lucide-react';
 import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { pctText, reclaimableBytes, sizeText, SPACE_CATEGORY_LABEL, SPACE_HINTS, SPACE_RISK_LABEL, unattributedBytes } from '../engine';
 import type { Scan, SpaceHint, SpaceNode, SpaceReport, SpaceRisk } from '../engine';
 import { simulatedSpace } from '../demo/space';
-import { Anim, HexLoader } from './anim';
+import { Caricamento } from './anim';
 import { openSpaceItem, runSpace, spaceStatus, stopSpace } from './api';
 import type { SpaceState } from './api';
 import { fmtNum, Segmented, Stat, TableWrap, thousands, useOpenGuide, useToast } from './components';
@@ -245,13 +232,11 @@ export function SpaceCard({ scan, live, source, addSpace }: ViewProps) {
     <>
       {readOnly ? (
         <div className="notice" style={{ marginBottom: 14 }}>
-          <TriangleAlert size={18} aria-hidden />
           <span>Rapporto importato: qui si consultano le analisi salvate. Le analisi si eseguono dall'agente, sul PC da analizzare.</span>
         </div>
       ) : (
         !live && (
           <div className="notice" style={{ marginBottom: 14 }}>
-            <TriangleAlert size={18} aria-hidden />
             <span>
               Senza agente l'analisi è <b>simulata</b> sui dati dimostrativi: serve a vedere come funziona.
             </span>
@@ -260,13 +245,7 @@ export function SpaceCard({ scan, live, source, addSpace }: ViewProps) {
       )}
       <m.section className="card space-card" initial={false}>
         <div className="card-head">
-          <h2 className="disk-title">
-            <Anim kind="pulse" on={running}>
-              <FolderSearch size={19} />
-            </Anim>{' '}
-            <span>Cosa occupa spazio</span>
-          </h2>
-          <span className="sub">{report ? `${report.drive} · ${when(report.startedAt)} · letta in ${seconds(report.durationMs)}` : 'da qualche secondo a qualche minuto'}</span>
+          <span className="sub">{report ? `${report.drive}, ${when(report.startedAt)}, letta in ${seconds(report.durationMs)}` : 'da qualche secondo a qualche minuto'}</span>
         </div>
         <p className="muted bench-desc">
           Legge l'elenco di file e cartelle con lo spazio che occupano, senza aprirli e senza cancellare nulla, come WizTree. I file di Windows con più nomi (per
@@ -290,7 +269,7 @@ export function SpaceCard({ scan, live, source, addSpace }: ViewProps) {
                   return (
                     <option key={c} value={c}>
                       {c}
-                      {v ? ` ${v.label ? `${v.label} · ` : ''}${thousands(v.sizeGB)} GB, liberi ${v.freeGB < 10 ? fmtNum(v.freeGB, 1) : thousands(v.freeGB)} GB` : ''}
+                      {v ? ` ${v.label ? `${v.label}, ` : ''}${thousands(v.sizeGB)} GB, liberi ${v.freeGB < 10 ? fmtNum(v.freeGB, 1) : thousands(v.freeGB)} GB` : ''}
                     </option>
                   );
                 })}
@@ -298,7 +277,7 @@ export function SpaceCard({ scan, live, source, addSpace }: ViewProps) {
             </label>
             {!readOnly && (
               <button className="btn primary" disabled={running} onClick={start}>
-                <Play size={16} className="nudge" aria-hidden /> {running ? 'Analisi in corso…' : report ? "Ripeti l'analisi" : live ? 'Analizza' : "Simula l'analisi"}
+                {running ? 'Analisi in corso…' : report ? "Ripeti l'analisi" : live ? 'Analizza' : "Simula l'analisi"}
               </button>
             )}
           </div>
@@ -310,7 +289,7 @@ export function SpaceCard({ scan, live, source, addSpace }: ViewProps) {
         <AnimatePresence initial={false}>{run && <SpaceProgressBox run={run} totalBytes={job.used ?? 0} onStop={stop} />}</AnimatePresence>
         {error && (
           <p className="space-error" role="alert">
-            <TriangleAlert size={15} aria-hidden /> {error}
+            {error}
           </p>
         )}
         {report && <SpaceResult key={`${report.drive}-${report.startedAt}`} report={report} canOpen={live && source === 'agent'} elevated={scan.agent.elevated} />}
@@ -347,10 +326,10 @@ function SpaceProgressBox({ run, totalBytes, onStop }: { run: SpaceRun; totalByt
         </div>
         <div className="bench-live-row">
           <span className="faint space-live">
-            <HexLoader size={16} /> {run.drive} · {thousands(run.dirs)} cartelle, {thousands(run.files)} file, {sizeText(run.alloc)}
+            <Caricamento size={16} /> {run.drive}, {thousands(run.dirs)} cartelle, {thousands(run.files)} file, {sizeText(run.alloc)}
           </span>
           <button className="btn small" onClick={onStop}>
-            <CircleStop size={15} aria-hidden /> Interrompi
+            Interrompi
           </button>
         </div>
       </div>
@@ -408,7 +387,6 @@ function SpaceResult({ report: r, canOpen, elevated }: { report: SpaceReport; ca
     <div className="space-result">
       {r.partial && (
         <div className="notice warn" style={{ margin: '4px 0 14px' }}>
-          <TriangleAlert size={18} aria-hidden />
           <span>Analisi interrotta prima della fine: i valori sono parziali.</span>
         </div>
       )}
@@ -455,7 +433,7 @@ function SpaceResult({ report: r, canOpen, elevated }: { report: SpaceReport; ca
               ))}
               <span className="faint space-crumb-size">
                 {sizeText(node.alloc)}
-                {node !== r.tree ? ` · ${pctText(node.alloc, r.allocBytes)} del totale` : ''}
+                {node !== r.tree ? `, ${pctText(node.alloc, r.allocBytes)} del totale` : ''}
               </span>
             </nav>
             <Treemap node={node} total={r.allocBytes} onPick={pick} />
@@ -509,7 +487,7 @@ function DriveBar({ r, unattr }: { r: SpaceReport; unattr: number }) {
             <i className={p.cls} aria-hidden /> {p.label} <b>{sizeText(p.v)}</b>
           </span>
         ))}
-        <span className="faint">su {sizeText(r.totalBytes)}{r.fs ? ` · ${r.fs}` : ''}</span>
+        <span className="faint">su {sizeText(r.totalBytes)}{r.fs ? `, ${r.fs}` : ''}</span>
       </figcaption>
     </figure>
   );
@@ -521,26 +499,20 @@ function DriveBar({ r, unattr }: { r: SpaceReport; unattr: number }) {
  * chiuse le cartelle riservate al sistema, perché l'agente non usa i
  * privilegi di backup.
  */
-export function spaceNotes(r: SpaceReport, unattr: number, used: number, elevated?: boolean): { icon: typeof Lock; text: string }[] {
-  const notes: { icon: typeof Lock; text: string }[] = [];
+export function spaceNotes(r: SpaceReport, unattr: number, used: number, elevated?: boolean): string[] {
+  const notes: string[] = [];
   if (r.linkedBytes)
-    notes.push({ icon: ShieldCheck, text: `${sizeText(r.linkedBytes)} di file di Windows con più nomi (collegamenti fisici, come tra WinSxS e System32) contati una volta sola: Esplora file li conta più volte.` });
+    notes.push(`${sizeText(r.linkedBytes)} di file di Windows con più nomi (collegamenti fisici, come tra WinSxS e System32) contati una volta sola: Esplora file li conta più volte.`);
   if (r.cloudFiles)
-    notes.push({ icon: CloudOff, text: `${thousands(r.cloudFiles)} file solo online (${sizeText(r.cloudBytes ?? 0)} nel cloud): non occupano spazio su questo disco e non sono stati scaricati.` });
+    notes.push(`${thousands(r.cloudFiles)} file solo online (${sizeText(r.cloudBytes ?? 0)} nel cloud): non occupano spazio su questo disco e non sono stati scaricati.`);
   if (r.denied)
-    notes.push({
-      icon: Lock,
-      text: `${thousands(r.denied)} ${r.denied === 1 ? 'cartella non leggibile' : 'cartelle non leggibili'} con i permessi attuali${r.deniedPaths?.length ? ` (per esempio ${r.deniedPaths.slice(0, 2).join(', ')})` : ''}${
+    notes.push(`${thousands(r.denied)} ${r.denied === 1 ? 'cartella non leggibile' : 'cartelle non leggibili'} con i permessi attuali${r.deniedPaths?.length ? ` (per esempio ${r.deniedPaths.slice(0, 2).join(', ')})` : ''}${
         elevated === false ? ': avviando Polaris come amministratore se ne leggono di più.' : elevated ? ': sono cartelle riservate al sistema.' : '.'
-      }`,
-    });
+      }`);
   if (r.errors)
-    notes.push({ icon: TriangleAlert, text: `${thousands(r.errors)} ${r.errors === 1 ? 'cartella non letta' : 'cartelle non lette'} per errori del disco o del file system.` });
+    notes.push(`${thousands(r.errors)} ${r.errors === 1 ? 'cartella non letta' : 'cartelle non lette'} per errori del disco o del file system.`);
   if (unattr > 0)
-    notes.push({
-      icon: FileStack,
-      text: `${sizeText(unattr)} (${pctText(unattr, used)} dell'occupato) non risultano nei file leggibili: cartelle protette, punti di ripristino e copie shadow, metadati del file system.`,
-    });
+    notes.push(`${sizeText(unattr)} (${pctText(unattr, used)} dell'occupato) non risultano nei file leggibili: cartelle protette, punti di ripristino e copie shadow, metadati del file system.`);
   return notes;
 }
 
@@ -550,9 +522,7 @@ function SpaceNotes({ r, unattr, used, elevated }: { r: SpaceReport; unattr: num
   return (
     <ul className="space-notes">
       {notes.map((n, i) => (
-        <li key={i}>
-          <n.icon size={15} aria-hidden /> <span>{n.text}</span>
-        </li>
+        <li key={i}>{n}</li>
       ))}
     </ul>
   );
@@ -726,13 +696,13 @@ function TreemapTip({ tip, parent, total, width, height }: { tip: Tip; parent: S
       <b>{item.label}</b>
       {n && n.path !== item.label && <span className="mono faint">{n.path}</span>}
       <span>
-        {sizeText(item.value)} · {pctText(item.value, parent.alloc)} di {parent.name}
-        {total > 0 && parent.alloc !== total ? ` · ${pctText(item.value, total)} del totale` : ''}
+        {sizeText(item.value)}, {pctText(item.value, parent.alloc)} di {parent.name}
+        {total > 0 && parent.alloc !== total ? `, ${pctText(item.value, total)} del totale` : ''}
       </span>
       {item.files !== undefined && (
         <span className="faint">
           {thousands(item.files)} file{n?.dirs ? `, ${thousands(n.dirs)} cartelle` : ''}
-          {n?.denied ? ' · in parte non leggibile' : ''}
+          {n?.denied ? ', in parte non leggibile' : ''}
         </span>
       )}
       {item.kind === 'more' && <span className="faint">Cartelle piccole riassunte in una voce.</span>}
@@ -779,14 +749,14 @@ function FolderTable({ node, canOpen, onPick, onOpen }: { node: SpaceNode; canOp
               <td className="space-name">
                 {it.kind === 'dir' && it.node?.children?.length ? (
                   <button className="link-btn" onClick={() => onPick(it.node!.id)}>
-                    <FolderTree size={14} aria-hidden /> {it.label}
+                    {it.label}
                   </button>
                 ) : (
                   <span>{it.label}</span>
                 )}
                 {it.node?.denied && (
                   <span className="tag" title="Alcune sottocartelle non sono leggibili con i permessi attuali">
-                    <Lock size={11} aria-hidden /> {it.value > 0 ? 'in parte non leggibile' : 'non leggibile'}
+                    {it.value > 0 ? 'in parte non leggibile' : 'non leggibile'}
                   </span>
                 )}
               </td>
@@ -802,11 +772,11 @@ function FolderTable({ node, canOpen, onPick, onOpen }: { node: SpaceNode; canOp
                 <td>
                   {it.kind === 'dir' && it.node ? (
                     <button className="btn small" onClick={() => onOpen(it.node!.id)} aria-label={`Apri ${it.label} in Esplora file`}>
-                      <ExternalLink size={14} aria-hidden /> Apri
+                      Apri
                     </button>
                   ) : it.kind === 'own' ? (
                     <button className="btn small" onClick={() => onOpen(node.id)} aria-label={`Apri ${node.name} in Esplora file`}>
-                      <ExternalLink size={14} aria-hidden /> Apri
+                      Apri
                     </button>
                   ) : null}
                 </td>
@@ -868,7 +838,7 @@ function FilesTable({ r, canOpen, onOpen }: { r: SpaceReport; canOpen: boolean; 
                   {canOpen && (
                     <td>
                       <button className="btn small" onClick={() => onOpen(f.id, true)} aria-label={`Mostra ${f.path.slice(cut + 1)} in Esplora file`}>
-                        <ExternalLink size={14} aria-hidden /> Mostra
+                        Mostra
                       </button>
                     </td>
                   )}
@@ -986,7 +956,7 @@ function HintRow({ h, total, canOpen, onShow, onOpen }: { h: SpaceHint; total: n
         <span className="mono">{sizeText(h.alloc)}</span>
         <span className="faint">
           {pctText(h.alloc, total)}
-          {h.files ? ` · ${thousands(h.files)} file` : ''}
+          {h.files ? `, ${thousands(h.files)} file` : ''}
         </span>
       </div>
       {h.path && <div className="mono faint sh-path">{h.path}</div>}
@@ -1001,11 +971,11 @@ function HintRow({ h, total, canOpen, onShow, onOpen }: { h: SpaceHint; total: n
       {h.nodeId !== undefined && (
         <div className="chip-actions">
           <button className="btn small" onClick={() => onShow(h.nodeId!)}>
-            <MapIcon size={14} aria-hidden /> Mostra nella mappa
+            Mostra nella mappa
           </button>
           {canOpen && (
             <button className="btn small" onClick={() => onOpen(h.nodeId!)}>
-              <ExternalLink size={14} aria-hidden /> Apri in Esplora file
+              Apri in Esplora file
             </button>
           )}
         </div>

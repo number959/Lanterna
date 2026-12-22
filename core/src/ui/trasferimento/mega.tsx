@@ -1,11 +1,10 @@
-import { BookOpenText, CloudUpload, FileText, FolderOpen, List, LogIn, LogOut, RotateCw } from 'lucide-react';
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { thousands } from '../../engine/fmt';
 import { sizeText } from '../../engine/space';
 import type { Severity } from '../../engine/types';
 import { guideById } from '../../guides';
-import { HexLoader } from '../anim';
+import { Caricamento } from '../anim';
 import { SevIcon, Stat, useOpenGuide } from '../components';
 import { BlockView } from '../guides';
 import { Modale } from '../modale';
@@ -37,10 +36,10 @@ function Guida({ children }: { children: ReactNode }) {
   return (
     <>
       <button type="button" className="link-btn" onClick={() => setAperta(true)}>
-        <BookOpenText size={15} aria-hidden /> {children}
+        {children}
       </button>
       {aperta && (
-        <Modale titolo="Come funziona il caricamento su MEGA" icona={<BookOpenText size={20} aria-hidden />} onChiudi={chiudi} className="trasf-guida">
+        <Modale titolo="Come funziona il caricamento su MEGA" onChiudi={chiudi} className="trasf-guida">
           <div className="prose">
             {guideById('trasferimento-mega')!.blocks.map((b, i) => (
               <BlockView
@@ -98,7 +97,7 @@ function Ferma({ s, agente, finito }: { s: SceltaMega; agente: boolean; finito?:
       ) : (
         !errore && (
           <p className="muted trasf-attesa">
-            <HexLoader size={18} /> Controllo il collegamento con MEGA…
+            <Caricamento size={18} /> Controllo il collegamento con MEGA…
           </p>
         )
       )}
@@ -168,7 +167,7 @@ function Accesso({ s, snap, info, dopo }: Omit<Vista, 'agente'>) {
         {snap.rifiuto && (snap.codice === 'chiesto' ? <Nota>{snap.rifiuto}</Nota> : <Allarme>{snap.rifiuto}</Allarme>)}
         <div className="trasf-azioni">
           <button type="submit" className="btn primary" disabled={entra || attesa > 0}>
-            {entra ? <HexLoader size={16} /> : <LogIn size={16} aria-hidden />} {entra ? 'Accesso in corso…' : attesa ? `Riprova tra ${attesa} s` : 'Accedi'}
+            {entra && <Caricamento size={16} />} {entra ? 'Accesso in corso…' : attesa ? `Riprova tra ${attesa} s` : 'Accedi'}
           </button>
           {entra && (
             <button type="button" className="btn" autoFocus onClick={s.annulla}>
@@ -230,7 +229,7 @@ function Collegato({ s, snap, info, agente, dopo }: Vista) {
           </div>
         )}
         <button className="btn" onClick={s.esci} disabled={!agente || snap.occupato}>
-          <LogOut size={16} aria-hidden /> Esci da MEGA
+          Esci da MEGA
         </button>
       </section>
       <section className="card trasf-copie">
@@ -260,11 +259,11 @@ function Collegato({ s, snap, info, agente, dopo }: Vista) {
                     <div className="trasf-azioni">
                       {c.mega && (
                         <button className="btn small" onClick={() => apri('rapporto-mega', c.percorso)} disabled={!agente} title="Il rapporto dell'ultimo caricamento">
-                          <FileText size={15} aria-hidden /> Rapporto
+                          Rapporto
                         </button>
                       )}
                       <button className={`btn small${fatta ? '' : ' primary'}`} onClick={() => s.scegli(c.percorso)}>
-                        <CloudUpload size={15} aria-hidden /> {fatta ? 'Aggiorna su MEGA' : c.mega ? 'Riprendi' : 'Carica su MEGA'}
+                        {fatta ? 'Aggiorna su MEGA' : c.mega ? 'Riprendi' : 'Carica su MEGA'}
                       </button>
                     </div>
                   </li>
@@ -288,7 +287,7 @@ function Conferma({ s, c, info, spento }: { s: SceltaMega; c: Copia; info: InfoM
   // Il vecchio SalvaDati metteva le copie in un'altra cartella: sullo stesso account si continua lì.
   const vecchia = c.mega?.account === info.email && c.mega.dove.startsWith('SalvaDati/') && c.mega.dove;
   return (
-    <Modale titolo="Caricare questa copia su MEGA?" icona={<CloudUpload size={20} aria-hidden />} onChiudi={() => s.scegli('')}>
+    <Modale titolo="Caricare questa copia su MEGA?" onChiudi={() => s.scegli('')}>
       <p>
         <b>{pc || c.nome}</b>, copia del {quando(c.data)}
         {totale && ` (${totale})`}
@@ -322,7 +321,7 @@ function Conferma({ s, c, info, spento }: { s: SceltaMega; c: Copia; info: InfoM
           Annulla
         </button>
         <button className="btn primary" onClick={s.carica} disabled={spento}>
-          <CloudUpload size={16} aria-hidden /> Carica su MEGA
+          Carica su MEGA
         </button>
       </div>
     </Modale>
@@ -423,19 +422,19 @@ function Finito({ s, snap, stato, esito: e }: { s: SceltaMega; snap: IstantaneaM
       <div className="trasf-azioni">
         {rifai && (
           <button className="btn primary" onClick={() => s.riprova(stato.cartella)} disabled={snap.occupato}>
-            {snap.occupato ? <HexLoader size={16} /> : fuori ? <LogIn size={16} aria-hidden /> : <RotateCw size={16} aria-hidden />} {fuori ? 'Accedi di nuovo e riprendi' : rifai}
+            {snap.occupato && <Caricamento size={16} />} {fuori ? 'Accedi di nuovo e riprendi' : rifai}
           </button>
         )}
         {e.rapporto && (
           <button className="btn" onClick={() => apri('rapporto-mega', stato.cartella)}>
-            <FileText size={16} aria-hidden /> Apri il rapporto del caricamento
+            Apri il rapporto del caricamento
           </button>
         )}
         <button className="btn" onClick={() => apri('copia', stato.cartella)}>
-          <FolderOpen size={16} aria-hidden /> Apri la cartella della copia
+          Apri la cartella della copia
         </button>
         <button className={`btn${rifai ? '' : ' primary'}`} onClick={() => s.scegli('')}>
-          <List size={16} aria-hidden /> Torna alle copie
+          Torna alle copie
         </button>
       </div>
       <div className="stats">
@@ -472,7 +471,6 @@ function Finito({ s, snap, stato, esito: e }: { s: SceltaMega; snap: IstantaneaM
       )}
       {e.note.map((n) => (
         <div key={n} className="notice">
-          <SevIcon sev="info" size={18} />
           <span>{n}</span>
         </div>
       ))}

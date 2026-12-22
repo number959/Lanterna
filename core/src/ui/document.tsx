@@ -1,10 +1,9 @@
-import { Download, FileText, Printer, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { m } from 'motion/react';
 import { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { documentParts, renderDocument } from '../engine';
 import type { Analysis, Scan } from '../engine';
-import { Anim } from './anim';
 import { ease, spring } from './motion';
 
 // Anteprima del documento stampabile sullo stato del PC. "Stampa o salva PDF"
@@ -67,17 +66,14 @@ export function DocumentPreview({
         exit={{ opacity: 0, y: 18, scale: 0.99, transition: { duration: 0.18, ease: ease.inOut } }}
       >
         <div className="pdoc-toolbar">
-          <Anim kind="draw">
-            <FileText size={18} />
-          </Anim>
           <b>Documento sullo stato del {scan.pc ? 'computer' : 'collegamento'}</b>
           <span className="spacer" />
           <span className="pdoc-actions">
             <button className="btn primary small" onClick={print}>
-              <Printer size={15} aria-hidden /> Stampa o salva PDF
+              Stampa o salva PDF
             </button>
             <button className="btn small" onClick={() => onSave(file, renderDocument(scan, analysis, { version, generated }), 'text/html;charset=utf-8')}>
-              <Download size={15} className="nudge" aria-hidden /> Scarica HTML
+              Scarica HTML
             </button>
           </span>
           <button className="btn small icon" onClick={onClose} aria-label="Chiudi l'anteprima">

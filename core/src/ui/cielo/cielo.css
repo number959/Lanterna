@@ -1,26 +1,23 @@
 /* La pagina di Polaris: il menu delle dodici costellazioni, il cielo, le parole accanto, i fogli sotto.
    Niente riquadri: fili, luce e aria. I giudizi si riconoscono dalla forma della stella, il colore li ripete. */
+/* Il fondo delle lastre e i colori stanno in styles.css. */
 :root {
-  --acceso: #5cc8ff; --filo: rgb(255 255 255 / 0.12); --lastra: #061530;
-  --bagliore: 0 0 8px var(--acceso), 0 0 18px var(--acceso);
-  --tono-ok: #7cc8ff; --tono-niente: #a9b8cd; --tono-attenzione: #fec783; --tono-problema: #ff967d;
   --bordo: max(18px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   --alto: env(safe-area-inset-top, 0px); --barra: calc(56px + env(safe-area-inset-bottom, 0px));
 }
-:root.light { --acceso: #0a6fc2; --filo: rgb(2 45 98 / 0.16); --lastra: #e7eef7; --bagliore: none; --tono-ok: #005a9c; --tono-niente: #526886; --tono-attenzione: #935600; --tono-problema: #bf282d; }
-[data-tono='ok'] { --tono: var(--tono-ok); }
-[data-tono='niente'], [data-tono='attesa'] { --tono: var(--tono-niente); }
-[data-tono='attenzione'] { --tono: var(--tono-attenzione); }
-[data-tono='problema'] { --tono: var(--tono-problema); }
+[data-tono='ok'] { --tono: var(--ok); }
+[data-tono='niente'], [data-tono='attesa'] { --tono: var(--unknown); }
+[data-tono='attenzione'] { --tono: var(--warn); }
+[data-tono='problema'] { --tono: var(--crit); }
 /* La luce rossa vale per tutto: gli occhi restano abituati al buio. */
 html.di-notte { filter: url(#rossa); }
 
 .menu, .barra, .prima, .indice { font: 400 16px/1.5 var(--font); }
 :is(.menu, .barra, .prima, .indice) :is(button, summary) { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; touch-action: manipulation; }
 :is(.menu, .barra, .prima, .indice) :is(p, h1, h2, ul) { margin: 0; padding: 0; }
-:is(.menu, .barra, .prima, .indice) :focus-visible { outline: 2px solid var(--acceso); outline-offset: 3px; border-radius: 0; }
+:is(.menu, .barra, .prima, .indice) :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 0; }
 :is(.menu, .barra, .prima) svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
-:is(.menu, .barra, .prima) svg:not(.brand-mark) :is(circle, .piena) { fill: currentColor; stroke: none; }
+:is(.menu, .barra, .prima) svg:not(.brand-mark) circle { fill: currentColor; stroke: none; }
 :is(.menu, .barra, .prima) .brand-mark { stroke: none; }
 :root:not(.light, .lite) :is(.segno, .voci, .linee) svg { filter: drop-shadow(0 0 4px currentColor); }
 .main { position: relative; padding-bottom: var(--barra); }
@@ -30,7 +27,7 @@ html.di-notte { filter: url(#rossa); }
 .tasto { position: relative; min-height: 44px; font-weight: 600; }
 :is(.menu, .prima) .tasto { padding: 0 8px; margin-left: -8px; }
 :is(.menu, .prima) :is(.tasto, .chi button)::after {
-  content: ''; position: absolute; left: 8px; right: 8px; bottom: 7px; height: 2px; background: var(--acceso); box-shadow: var(--bagliore);
+  content: ''; position: absolute; left: 8px; right: 8px; bottom: 7px; height: 2px; background: var(--accent); box-shadow: var(--bagliore);
 }
 .chi button::after { transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.3s var(--ease-out); }
 .chi button[aria-pressed='true']::after { transform: none !important; }
@@ -43,8 +40,8 @@ html.di-notte { filter: url(#rossa); }
 .leva { display: flex; align-items: center; gap: 10px; min-height: 48px; }
 .leva i { flex: none; width: 38px; height: 22px; border: 1.5px solid var(--text-2); position: relative; border-radius: 12px; }
 .leva i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 13px; height: 13px; border-radius: 50%; background: var(--text-2); transition: transform 0.25s; }
-.leva[aria-checked='true'] i { border-color: var(--acceso); }
-.leva[aria-checked='true'] i::after { background: var(--acceso); box-shadow: var(--bagliore); transform: translateX(16px); }
+.leva[aria-checked='true'] i { border-color: var(--accent); }
+.leva[aria-checked='true'] i::after { background: var(--accent); box-shadow: var(--bagliore); transform: translateX(16px); }
 .tendina { position: relative; }
 .tendina summary { display: inline-flex; align-items: center; list-style: none; }
 .tendina summary::-webkit-details-marker { display: none; }
@@ -67,10 +64,10 @@ html.di-notte { filter: url(#rossa); }
 /* ---- Le parole ---- */
 .parole { padding: 10px var(--bordo) 26px; scroll-margin-top: 54svh; }
 .testa { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
-.testa h1 { font: 600 17px/1.3 var(--display); font-stretch: 100%; letter-spacing: 0; color: var(--acceso); }
+.testa h1 { font: 600 17px/1.3 var(--display); font-stretch: 100%; letter-spacing: 0; color: var(--accent); }
 .dati { font-size: 14px; line-height: 20px; color: var(--text-2); }
 .dati:empty { display: none; }
-.prima .errore { margin-top: 10px; font-weight: 600; color: var(--tono-problema); max-width: 60ch; }
+.prima .errore { margin-top: 10px; font-weight: 600; color: var(--crit); max-width: 60ch; }
 .prima .adesso { margin-top: 10px; }
 .frase { font: 300 clamp(27px, 7.4vw, 40px) / 1.12 var(--display); font-stretch: 100%; text-wrap: pretty; }
 .adesso .perche { margin-top: 8px; max-width: 56ch; }
@@ -78,8 +75,8 @@ html.di-notte { filter: url(#rossa); }
 .adesso .fare { margin-top: 8px; font-weight: 600; max-width: 56ch; }
 
 .righe { margin: 18px calc(-1 * var(--bordo)) 0; }
-.riga { position: relative; border-top: 1px solid var(--filo); scroll-margin-top: calc(54svh + 6px); }
-.riga:last-child { border-bottom: 1px solid var(--filo); }
+.riga { position: relative; border-top: 1px solid var(--line); scroll-margin-top: calc(54svh + 6px); }
+.riga:last-child { border-bottom: 1px solid var(--line); }
 .riga.vuota { visibility: hidden; }
 .prima .capo { display: grid; grid-template-columns: 26px 1fr; gap: 0 16px; width: 100%; min-height: 56px; padding: 10px var(--bordo) 13px; align-items: start; }
 .segno { color: var(--tono); }
@@ -100,7 +97,7 @@ html.di-notte { filter: url(#rossa); }
 .altri .segno svg { width: 16px; height: 16px; margin-top: 2px; }
 .altri small { grid-column: 2; font-size: 14px; color: var(--text-2); }
 .altri small:empty { display: none; }
-.altri button:hover span:not(.segno, .sr-only) { text-decoration: underline; text-decoration-color: var(--acceso); text-underline-offset: 4px; }
+.altri button:hover span:not(.segno, .sr-only) { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
 
 /* La scala: i gradini del motore, con le parole, e la stella dove sta il valore. */
 .scala { position: relative; height: 62px; margin: 12px 0 4px; font-size: 14px; line-height: 18px; }
@@ -130,7 +127,7 @@ button.barra { position: fixed; z-index: 31; left: 0; right: 0; bottom: 0; displ
 }
 .col-menu .menu { visibility: visible; opacity: 1; transform: none; }
 .menu .voci button { display: grid; grid-template-columns: 52px 1fr; gap: 14px; align-items: center; width: 100%; min-height: 44px; color: var(--text-2); }
-.voci i { color: var(--tono-ok); }
+.voci i { color: var(--ok); }
 .voci svg { display: block; width: 52px; height: 31px; stroke-width: 1.1; }
 .voci svg [data-tono] { color: var(--tono); }
 .menu .voci button:hover { color: var(--text); }
@@ -139,7 +136,7 @@ button.barra { position: fixed; z-index: 31; left: 0; right: 0; bottom: 0; displ
 :root:not(.light) .voci button[aria-current] i { color: #fff; }
 .voci .batte { animation: batte 1s ease-in-out infinite alternate; }
 @keyframes batte { from { opacity: 0.45; } }
-.leve { margin-top: 4px; border-top: 1px solid var(--filo); display: flex; flex-wrap: wrap; align-items: center; column-gap: 26px; }
+.leve { margin-top: 4px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; column-gap: 26px; }
 .menu .tendina > div { position: static; padding: 0 0 12px 2px; max-width: none; }
 
 /* ---- I fogli ---- */
@@ -147,10 +144,10 @@ button.barra { position: fixed; z-index: 31; left: 0; right: 0; bottom: 0; displ
 .nota { max-width: 78ch; margin: 0 0 26px; color: var(--text-2); }
 .nota b { color: var(--text); }
 .indice { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 26px 40px; margin-bottom: 44px; }
-.indice h2 { font: 600 17px/1.3 var(--display); font-stretch: 100%; color: var(--acceso); }
+.indice h2 { font: 600 17px/1.3 var(--display); font-stretch: 100%; color: var(--accent); }
 .indice ul { list-style: none; margin-top: 4px !important; }
 .indice .tasto { width: 100%; font-weight: 400; }
-.indice .tasto:hover { text-decoration: underline; text-decoration-color: var(--acceso); text-underline-offset: 5px; }
+.indice .tasto:hover { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 5px; }
 .toasts { left: 12px; right: 12px; bottom: calc(var(--barra) + 12px); justify-items: stretch; }
 @media (max-width: 999px) {
   .invt-bar { position: static; margin: 0 var(--bordo) 24px; padding-inline: 0; }

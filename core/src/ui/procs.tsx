@@ -1,4 +1,3 @@
-import { BookOpenText, ListTree, RefreshCw, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { m } from 'motion/react';
 import { useMemo, useState } from 'react';
 import { fileSeverity, folderLabel, isLookalike, listeners, signatureLabel, userWritable } from '../engine';
@@ -292,7 +291,7 @@ function Row({ r, tree, elevated }: { r: ProcRow; tree: boolean; elevated: boole
   const listen = listenText(p.listen);
   const conns = connText(p.conns);
   const ports = remotePortsText(p.conns);
-  const desc = [f?.description, f?.company].filter((x, i, a) => !!x && a.indexOf(x) === i).join(' · ');
+  const desc = [f?.description, f?.company].filter((x, i, a) => !!x && a.indexOf(x) === i).join(', ');
   return (
     <tr className={[p.polaris ? 'proc-polaris' : '', r.ctx ? 'proc-ctx' : ''].filter(Boolean).join(' ') || undefined} data-sev={r.check.why.length ? r.check.sev : undefined}>
       <td className="proc-name" style={tree ? { paddingLeft: 14 + r.depth * 18 } : undefined}>
@@ -353,7 +352,7 @@ function Row({ r, tree, elevated }: { r: ProcRow; tree: boolean; elevated: boole
             {conns && (
               <span>
                 {conns}
-                {ports && <span className="faint"> · {ports}</span>}
+                {ports && <span className="faint">, {ports}</span>}
               </span>
             )}
           </>
@@ -405,7 +404,7 @@ export function ProcsCard({ scan, live, source, addProcs }: Pick<ViewProps, 'sca
       .then(
         (r) => {
           if (!addProcs(r, target)) return;
-          toast(`Processi aggiornati · ${plural(r.items.length, 'processo', 'processi')}`, 'ok');
+          toast(`Processi aggiornati: ${plural(r.items.length, 'processo', 'processi')}`, 'ok');
         },
         (e) => setError(readError(e)),
       )
@@ -432,17 +431,13 @@ export function ProcsCard({ scan, live, source, addProcs }: Pick<ViewProps, 'sca
   return (
     <m.section variants={rise} className="card procs-card">
       <div className="card-head">
-        <h2 className="disk-title">
-          <ListTree size={19} aria-hidden /> Processi in esecuzione
-        </h2>
         <span className="sub">
           {data ? `letti il ${whenText(data.at)}` : 'come Process Explorer e TCPView'}
-          {anyCpu && loadPct !== undefined ? ` · processore al ${fmtNum(loadPct)} % durante la misura` : ''}
+          {anyCpu && loadPct !== undefined ? `, processore al ${fmtNum(loadPct)} % durante la misura` : ''}
         </span>
         <span className="spacer" />
         {canRead && (
           <button className="btn small" onClick={refresh} disabled={busy}>
-            <RefreshCw size={15} className={busy ? 'spin' : undefined} aria-hidden />
             {busy ? 'Lettura in corso…' : data ? 'Aggiorna' : 'Leggi i processi'}
           </button>
         )}
@@ -450,7 +445,6 @@ export function ProcsCard({ scan, live, source, addProcs }: Pick<ViewProps, 'sca
 
       {!data && (
         <div className="notice">
-          <TriangleAlert size={18} aria-hidden />
           <span>
             Questo rapporto non contiene l'elenco dei processi con la firma digitale: è stato creato con una versione precedente di Polaris oppure la lettura
             non è riuscita.{canRead ? ' Puoi leggerli ora.' : ''}
@@ -469,7 +463,6 @@ export function ProcsCard({ scan, live, source, addProcs }: Pick<ViewProps, 'sca
 
           {!!data.unreadable && !data.elevated && (
             <div className="notice" style={{ marginTop: 12 }}>
-              <ShieldAlert size={18} aria-hidden />
               <span>
                 {plural(data.unreadable, 'processo di un altro account non si apre', 'processi di altri account non si aprono')} senza i permessi di
                 amministratore: se ne conoscono il nome, le porte e i servizi, non il file né la firma. Per verificarli tutti avvia Polaris come
@@ -480,7 +473,6 @@ export function ProcsCard({ scan, live, source, addProcs }: Pick<ViewProps, 'sca
           {/* connsRead falso non arriva nel JSON (omitempty): assente vuol dire non letto. */}
           {(data.partial || !data.connsRead) && (
             <div className="notice" style={{ marginTop: 12 }}>
-              <TriangleAlert size={18} aria-hidden />
               <span>
                 {data.partial ? 'La lettura non è finita in tempo: l\'elenco o le firme possono essere incompleti. ' : ''}
                 {!data.connsRead ? 'Le tabelle delle connessioni non si sono potute leggere: porte e connessioni non sono indicate.' : ''}
@@ -511,7 +503,7 @@ export function ProcsCard({ scan, live, source, addProcs }: Pick<ViewProps, 'sca
               ))}
             </div>
             <button className="chip proc-tree-toggle" role="switch" aria-checked={view.tree} onClick={() => setView({ ...view, tree: !view.tree })}>
-              <ListTree size={14} aria-hidden /> Albero dei processi
+              Albero dei processi
             </button>
           </div>
           <p className="sr-only" aria-live="polite">
@@ -557,7 +549,6 @@ export function ProcsCard({ scan, live, source, addProcs }: Pick<ViewProps, 'sca
 
       {error && (
         <div className="notice alert" role="alert" style={{ marginTop: 12 }}>
-          <TriangleAlert size={18} aria-hidden />
           <span>Lettura non riuscita: {error}</span>
         </div>
       )}
@@ -565,7 +556,7 @@ export function ProcsCard({ scan, live, source, addProcs }: Pick<ViewProps, 'sca
       <div className="crash-actions">
         {openGuide && (
           <button className="link-btn" onClick={() => openGuide('processi-firme')}>
-            <BookOpenText size={15} aria-hidden /> Come leggere firme, cartelle e connessioni
+            Come leggere firme, cartelle e connessioni
           </button>
         )}
       </div>

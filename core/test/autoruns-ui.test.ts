@@ -110,7 +110,6 @@ describe('conteggi e testi delle voci', () => {
 describe('scheda Avvio automatico', () => {
   it('demo di casa: voci di Microsoft contate, voci da controllare in cima, categorie lette in parte, schede con i conteggi', () => {
     const html = card(demoScan);
-    expect(html).toContain('Avvio automatico');
     expect(html).toContain('Le voci di Windows firmate da Microsoft non si elencano: sono 855');
     expect(html).toContain('aria-label="Voci da controllare"');
     expect(html.indexOf('AcmeShare')).toBeLessThan(html.indexOf('Categorie dell&#x27;avvio automatico'));

@@ -1,8 +1,7 @@
-import { ArrowLeftRight, Info, ShieldCheck, ShieldPlus } from 'lucide-react';
 import { m } from 'motion/react';
-import { HexLoader } from '../anim';
+import { Caricamento } from '../anim';
 import { riavviaAmministratore } from '../api';
-import { Segmented } from '../components';
+import { Segmented, SevIcon } from '../components';
 import { rise } from '../motion';
 import { Section } from '../views';
 import { Allarme, Nota, Riapertura } from './comuni';
@@ -50,9 +49,6 @@ export function PaginaTrasferimento({ t, agente }: { t: Trasferimento; agente: b
   return (
     <>
       <m.section variants={rise} className="card trasf-testa">
-        <span className="infra-mark" aria-hidden>
-          <ArrowLeftRight size={26} />
-        </span>
         <div className="trasf-titolo">
           <h2>Trasferimento dati</h2>
           {info && (
@@ -63,11 +59,11 @@ export function PaginaTrasferimento({ t, agente }: { t: Trasferimento; agente: b
         </div>
         {info?.amministratore ? (
           <p className="trasf-ammin">
-            <ShieldCheck size={16} aria-hidden /> Polaris è aperto come amministratore
+            <SevIcon sev="ok" /> Polaris è aperto come amministratore
           </p>
         ) : (
           info?.riavvio && (
-            <Riapertura agente={agente} chiedi={riavviaAmministratore} icona={<ShieldPlus size={16} aria-hidden />} title="Serve per copiare le cartelle degli altri utenti e i file protetti" titolo="Riapro Polaris come amministratore…">
+            <Riapertura agente={agente} chiedi={riavviaAmministratore} title="Serve per copiare le cartelle degli altri utenti e i file protetti" titolo="Riapro Polaris come amministratore…">
               Riavvia come amministratore
             </Riapertura>
           )
@@ -76,7 +72,6 @@ export function PaginaTrasferimento({ t, agente }: { t: Trasferimento; agente: b
       {errore && <Allarme>{errore}</Allarme>}
       {!agente && (
         <p className="notice">
-          <Info size={18} aria-hidden />
           <span>
             Questi sono <b>dati dimostrativi</b>: {dove}.
           </span>
@@ -99,7 +94,7 @@ export function PaginaTrasferimento({ t, agente }: { t: Trasferimento; agente: b
       ) : (
         !errore && (
           <p className="muted trasf-attesa">
-            <HexLoader size={18} /> Leggo le cartelle del PC…
+            <Caricamento size={18} /> Leggo le cartelle del PC…
           </p>
         )
       )}

@@ -1,9 +1,8 @@
-import { ClipboardList, FileSpreadsheet, FolderPlus, OctagonX, Radar, Repeat, Save, Undo2 } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { VistoInRete } from '../engine/inventario';
-import { HexLoader } from './anim';
+import { Caricamento } from './anim';
 import { aggiornaExcel, anteprimaRete, inventarioStato, reteInventario, runInventory, salvaNomi, salvaPC, salvaRete, scegliStruttura } from './api';
 import type { AnteprimaRete, EsitoSalva, NomiInv, ReteInventario, RichiestaSalva, RigaInv, StatoInventario } from './api';
 import { SevIcon, TableWrap, useToast } from './components';
@@ -240,7 +239,7 @@ interface RigaStato {
 }
 
 function statoPC(c: StatoInventario['corrente']): RigaStato {
-  if (c.lettura === 'in corso') return { cls: '', icona: <HexLoader size={16} />, testo: 'Lettura dei dati del PC in corso' };
+  if (c.lettura === 'in corso') return { cls: '', icona: <Caricamento size={16} />, testo: 'Lettura dei dati del PC in corso' };
   if (c.id) return { cls: ' ok', icona: <SevIcon sev="ok" />, testo: `Salvato come «${c.nome}» alle ${ora(c.salvato)}` };
   if (c.lettura === 'errore') return { cls: ' crit', icona: <SevIcon sev="crit" />, testo: `Errore: ${c.errore}` };
   return { cls: '', icona: <SevIcon sev="info" />, testo: 'Non ancora salvato' };
@@ -252,7 +251,7 @@ function statoExcel(e: StatoInventario['excel']): RigaStato & { aggiorna: boolea
     case 'aggiornato':
       return { cls: ' ok', icona: <SevIcon sev="ok" />, testo: `Excel aggiornato alle ${ora(e.quando)}`, aggiorna: false };
     case 'in corso':
-      return { cls: '', icona: <HexLoader size={16} />, testo: "Aggiornamento dell'Excel in corso", aggiorna: false };
+      return { cls: '', icona: <Caricamento size={16} />, testo: "Aggiornamento dell'Excel in corso", aggiorna: false };
     case 'aperto':
       return { cls: ' warn', icona: <SevIcon sev="warn" />, testo: "L'Excel è aperto: chiudilo e premi Aggiorna Excel", aggiorna: true };
     case 'errore':
@@ -312,11 +311,11 @@ export function InventarioBarra({ inv, inCorso, onSalva }: { inv: Inventario; in
       <Stato r={excel} />
       {excel.aggiorna && (
         <button className="btn small" onClick={aggiorna} disabled={aggiorno}>
-          <FileSpreadsheet size={15} aria-hidden /> Aggiorna Excel
+          Aggiorna Excel
         </button>
       )}
       <button className="btn small primary" onClick={onSalva} disabled={!stato.corrente.analisi || inCorso}>
-        <Save size={15} aria-hidden /> Salva questo PC…
+        Salva questo PC…
       </button>
     </section>
   );
@@ -392,7 +391,6 @@ export async function scansiona(struttura: string) {
 function Avviso({ testo }: { testo: string }) {
   return (
     <p className="notice alert invt-avviso" role="alert">
-      <OctagonX size={18} aria-hidden />
       <span>{testo}</span>
     </p>
   );
@@ -401,9 +399,6 @@ function Avviso({ testo }: { testo: string }) {
 function Intro({ titolo, children }: { titolo: ReactNode; children: ReactNode }) {
   return (
     <m.section variants={rise} className="card infra-intro">
-      <span className="infra-mark" aria-hidden>
-        <ClipboardList size={26} />
-      </span>
       <div style={{ minWidth: 0 }}>
         <h2>{titolo}</h2>
         {children}
@@ -435,7 +430,7 @@ export function InventarioView({ inv, agente }: { inv: Inventario; agente: boole
           <Avviso testo={errore} />
         ) : (
           <p className="muted invt-attesa">
-            <HexLoader size={18} /> Lettura dell'inventario…
+            <Caricamento size={18} /> Lettura dell'inventario…
           </p>
         )}
       </Intro>
@@ -493,7 +488,7 @@ function Crea({ inv, radice }: { inv: Inventario; radice: string }) {
           aria-describedby={err ? `${id}nota ${id}err` : `${id}nota`}
         />
         <button type="submit" className="btn primary" disabled={!nome.trim() || corso}>
-          {corso ? <HexLoader size={16} /> : <FolderPlus size={16} aria-hidden />} Crea
+          {corso && <Caricamento size={16} />} Crea
         </button>
       </div>
       <p id={`${id}nota`} className="faint">
@@ -554,10 +549,10 @@ function Struttura({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; st
         {(stato.errore || snap.errore) && <Avviso testo={stato.errore || snap.errore} />}
         <div className="invt-azioni">
           <button className="btn" onClick={() => setCambia(true)} disabled={scansioneInCorso}>
-            <Repeat size={16} aria-hidden /> Cambia struttura
+            Cambia struttura
           </button>
           <button className="btn primary" onClick={aggiorna} disabled={aggiorno || stato.excel.stato === 'in corso'}>
-            {aggiorno ? <HexLoader size={16} /> : <FileSpreadsheet size={16} aria-hidden />} Aggiorna Excel
+            {aggiorno && <Caricamento size={16} />} Aggiorna Excel
           </button>
           <Stato r={excel} />
         </div>
@@ -614,10 +609,10 @@ function Struttura({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; st
         {cambiate > 0 && (
           <div className="invt-azioni">
             <button className="btn primary" onClick={salvaNomiTabella} disabled={salvo}>
-              {salvo ? <HexLoader size={16} /> : <Save size={16} aria-hidden />} Salva le modifiche
+              {salvo && <Caricamento size={16} />} Salva le modifiche
             </button>
             <button className="btn" onClick={inv.annullaModifiche} disabled={salvo}>
-              <Undo2 size={16} aria-hidden /> Annulla le modifiche
+              Annulla le modifiche
             </button>
           </div>
         )}
@@ -663,10 +658,9 @@ function Rete({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; stato: 
             <span>{TESTO_AUTORIZZAZIONE}</span>
           </label>
           <button className="btn primary" onClick={() => void scansiona(struttura)} disabled={!autorizzato || !!fase || sc.salvo}>
-            <Radar size={16} className={fase ? 'spin' : undefined} aria-hidden />
             {fase ? 'Scansione in corso…' : 'Scansiona la rete'}
           </button>
-          <span className="faint" style={{ fontSize: 13 }}>
+          <span className="faint" style={{ fontSize: 14 }}>
             {autorizzato ? 'Una sottorete /24 richiede circa dieci secondi.' : "Conferma l'autorizzazione per avviare."}
           </span>
         </div>
@@ -684,7 +678,7 @@ function Rete({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; stato: 
                   <m.i initial={false} animate={{ scaleX: pct }} transition={spring.gentle} />
                 </div>
                 <span className="faint mono" aria-live="polite">
-                  {fase.phase === 'nomi' ? 'Nomi dei dispositivi' : 'Ping degli indirizzi'} · {fase.done}/{fase.total || '…'}
+                  {fase.phase === 'nomi' ? 'Nomi dei dispositivi' : 'Ping degli indirizzi'}, {fase.done}/{fase.total || '…'}
                 </span>
               </div>
             </m.div>
@@ -696,7 +690,7 @@ function Rete({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; stato: 
             <p>{testoAnteprima(attesa.anteprima)}</p>
             <div className="invt-azioni">
               <button className="btn primary" onClick={ok} disabled={sc.salvo}>
-                {sc.salvo ? <HexLoader size={16} /> : <Save size={16} aria-hidden />} OK, salva nell'inventario
+                {sc.salvo && <Caricamento size={16} />} OK, salva nell'inventario
               </button>
               <button className="btn" onClick={() => pubblica({ attesa: null })} disabled={sc.salvo}>
                 Annulla
@@ -713,7 +707,7 @@ function Rete({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; stato: 
       ) : (
         !snap.erroreRete && (
           <p className="muted invt-attesa">
-            <HexLoader size={18} /> Lettura della mappa…
+            <Caricamento size={18} /> Lettura della mappa…
           </p>
         )
       )}

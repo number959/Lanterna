@@ -1,8 +1,8 @@
-import { Pause, Play, RotateCw, TriangleAlert } from 'lucide-react';
+import { Pause, Play } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { PcData } from '../engine';
-import { HexLoader } from './anim';
+import { Caricamento } from './anim';
 import { cpuClock } from './api';
 import type { CpuClockSample } from './api';
 import { LiveChart } from './charts';
@@ -130,17 +130,16 @@ export function CoreClock({ pc, live, source }: { pc: PcData; live: boolean; sou
       </div>
       {st.error ? (
         <div className="tool-problem clock-error">
-          <TriangleAlert size={14} aria-hidden />
           <span>
             Misura non disponibile: {st.error}.{' '}
             <button className="link-btn" onClick={() => setRetry((r) => r + 1)}>
-              <RotateCw size={13} aria-hidden /> Riprova
+              Riprova
             </button>
           </span>
         </div>
       ) : !smp ? (
         <p className="clock-wait">
-          <HexLoader size={18} label="Prima lettura in corso" /> Prima lettura…
+          <Caricamento size={18} label="Prima lettura in corso" /> Prima lettura…
         </p>
       ) : (
         <>
@@ -148,7 +147,7 @@ export function CoreClock({ pc, live, source }: { pc: PcData; live: boolean; sou
             <p className="clock-big">
               <b>{ghz(smp.mhz)}</b> <span>GHz</span>
               <small>
-                media dei core{smp.perfPct ? ` · ${num(smp.perfPct)} % della base` : ''}
+                media dei core{smp.perfPct ? `, ${num(smp.perfPct)} % della base` : ''}
                 {smp.perfPct > 102 ? ' (turbo)' : ''}
               </small>
             </p>

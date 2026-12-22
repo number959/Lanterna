@@ -63,7 +63,7 @@ const elenco = (v: string[]) => (v.length > 1 ? `${v.slice(0, -1).join(', ')} e 
 const conta = (n: number, uno: string, tanti: string) => `${n} ${n === 1 ? uno : tanti}`;
 const cl = (v: number) => Math.min(1, Math.max(0, v));
 /** Le parole del motore come le scrive la pagina: apostrofo tipografico e segno meno vero. */
-export const bello = (t: string) => t.replace(/(\S)'/g, '$1’').replace(/(^|[ «(])-(?=\d)/g, '$1−');
+export const bello = (t: string) => t.replace(/ · /g, ', ').replace(/(\S)'/g, '$1’').replace(/(^|[ «(])-(?=\d)/g, '$1−');
 const frasetta = (t: string) => bello(grande(t)) + (/[.!?]$/.test(t) ? '' : '.');
 /** La prima frase di un giudizio, e il resto. */
 const taglia = (t: string): [string, string] => {

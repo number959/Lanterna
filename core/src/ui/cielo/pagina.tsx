@@ -6,7 +6,7 @@ import { Tendina } from './menu';
 import { Palco } from './palco';
 import { ScalaVista } from './scala';
 import { DI, Segno } from './segno';
-import type { Quadro, Stella } from './stelle';
+import { bello, type Quadro, type Stella } from './stelle';
 import './cielo.css';
 
 // La prima schermata di ogni pagina: il cielo, la frase che racconta la stella che sta peggio, le quattro risposte, i comandi.
@@ -186,8 +186,8 @@ function Riga({ s, su, colpo, casa, tecnico, apri, sopra, vai, apriGiudizio }: {
                 <li key={f.id}>
                   <button type="button" onClick={() => apriGiudizio(f.id)}>
                     <Segno tono={DI[f.severity]} info={f.severity === 'info'} />
-                    <span>{f.title}</span>
-                    <small>{f.value}</small>
+                    <span>{bello(f.title)}</span>
+                    <small>{bello(f.value)}</small>
                   </button>
                 </li>
               ))}

@@ -1,20 +1,50 @@
 // Prove della pagina vera in Chromium, con un agente finto. Prima `npm run build`, poi:
-//   NODE_PATH=$(npm root -g) node prove/cielo.cjs <misure [LxA]|gesti>
-//   NODE_PATH=$(npm root -g) node prove/cielo.cjs foto <L> <A> <cartella> pagina[:stella][+opzione]…   opzioni: demo, clinica, chiaro, cliente, fogli, buio, vuoto, attesa, errore, inventario
+//   NODE_PATH=$(npm root -g) node prove/cielo.cjs <misure [LxA]|fogli [LxA]|gesti>
+//   NODE_PATH=$(npm root -g) node prove/cielo.cjs foto <L> <A> <cartella> pagina[:stella][+opzione]…   opzioni: demo, clinica, chiaro, cliente, fogli, buio, vuoto, attesa, errore, inventario, dialogo, lavoro, esito, clic=<testo>
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), vm = require('vm');
 const CORE = path.join(__dirname, '..'), PAGINE = ['overview', 'pc', 'wifi', 'lan', 'internet', 'router', 'infra', 'plan', 'monitor', 'guide', 'inventario', 'trasferimento'];
 const TIPI = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.ogg': 'audio/ogg', '.json': 'application/json' };
 const sleep = (ms) => new Promise((f) => setTimeout(f, ms));
 
-/** Le due scansioni dimostrative, prese dai sorgenti. */
-const demo = (() => {
-  const r = require('esbuild').buildSync({ stdin: { contents: "export { demoScan as casa } from './src/demo/sample'; export { clinicScan as clinica } from './src/demo/clinic';", resolveDir: CORE, loader: 'ts' }, bundle: true, format: 'cjs', write: false });
+/** Le due scansioni dimostrative e l'agente finto del trasferimento, presi dai sorgenti. */
+const [demo, TRASF] = (() => {
+  const r = require('esbuild').buildSync({ stdin: { contents: "export { demoScan as casa } from './src/demo/sample'; export { clinicScan as clinica } from './src/demo/clinic'; export { agenteDemo, infoDemo } from './src/demo/trasferimento';", resolveDir: CORE, loader: 'ts' }, bundle: true, format: 'cjs', write: false });
   const m = { exports: {} };
   vm.runInNewContext(r.outputFiles[0].text, { module: m, exports: m.exports, console, Date, Math, Intl });
-  return JSON.parse(JSON.stringify({ casa: m.exports.casa, clinica: m.exports.clinica }));
+  return [JSON.parse(JSON.stringify({ casa: m.exports.casa, clinica: m.exports.clinica })), m.exports];
 })();
 const PASSI = [['base', 'Schede di rete e connessione'], ['pc', 'Computer: sistema, dischi ed eventi'], ['load', 'Computer: carico e processi'], ['wifi', 'Reti Wi-Fi e segnale'], ['internet', 'Internet, percorso e DNS'], ['router', 'Router e servizi']];
-const STRUTTURA = { id: 's1', nome: 'Studio di prova', cartella: 'C:\\Inventario\\Studio di prova', pc: 2, aggiornato: '2026-12-20T10:00:00Z', salvato: '2026-12-20T10:00:00Z', errore: '' };
+const STRUTTURA = { id: 's1', nome: 'Studio di prova', cartella: 'C:\\Inventario\\Studio di prova', pc: 3, aggiornato: '2026-12-20T10:00:00Z', salvato: '2026-12-20T10:00:00Z', errore: '' };
+const riga = (id, nome, stanza, utente, utenteRilevato, modello, seriale, salvato, corrente = false) => ({ id, nome, stanza, utente, utenteRilevato, note: '', nomeComputer: id.toUpperCase(), produttore: modello.split(' ')[0], modello: modello.split(' ').slice(1).join(' '), seriale, salvato, corrente });
+const PC = [riga('reception-01', 'Reception 1', 'Ingresso', '', 'segreteria', 'HP EliteDesk 800 G6', 'PROVA0001', '2026-12-20T09:12:00Z'), riga('amb-02', 'Ambulatorio 2', 'Ambulatorio 2', 'Dott.ssa Prova', 'medico2', 'LENOVO ThinkCentre M70q', 'PROVA0002', '2026-12-20T10:00:00Z'), riga('pc-prova', 'Ufficio', 'Primo piano', '', 'mario', 'LENOVO ThinkPad T14 Gen 3', 'PROVA0003', '2026-12-22T08:40:00Z', true)];
+const inventario = (si, dialogo) => ({ radice: 'C:\\Inventario', esiste: si, daScegliere: false, strutture: si ? [STRUTTURA, { ...STRUTTURA, id: 's2', nome: 'Casa di riposo di prova', pc: 14 }] : [], scelta: si ? STRUTTURA : null, pc: si ? PC : [], errore: '', corrente: { analisi: dialogo ? '2026-12-22T08:30:00Z' : '', lettura: 'pronta', errore: '', nonLetti: [], id: '', nome: '', salvato: '' }, excel: { stato: si ? 'aperto' : 'nessuno', file: 'Inventario.xlsx', quando: '2026-12-20T10:00:00Z', errore: '' }, rete: { scansioni: si ? 2 : 0, ultima: si ? { salvato: '2026-12-20T10:15:00Z', nomeComputer: 'AMB-02' } : null, firma: 'f', firmaScansioni: 'f' } });
+const RETE = { scan: demo.clinica, opzioni: {}, postazioni: { 'reception-01': { stato: 'visto', ip: '192.168.10.21', come: 'MAC' }, 'amb-02': { stato: 'non visto', ip: '', come: '' } }, dispositivi: 41, reti: ['192.168.10.0/24'], firma: 'f', firmaScansioni: 'f' };
+const CONTROLLO = { analisi: '2026-12-22T08:30:00Z', lettura: 'pronta', errore: '', nonLetti: [], esito: 'stesso-nome', altro: PC[0], nomi: { nome: 'Reception 1', stanza: 'Ingresso', utente: '', note: '' }, utenteRilevato: 'segreteria', nomeComputer: 'RECEPTION-01' };
+const COPIA = { cartella: 'E:\\SalvaDati_RECEPTION_2026-12-22_1030', trovati: 13234, corrente: 'C:\\Users\\mario\\Pictures\\2024\\Vacanze al mare con tutta la famiglia\\IMG_20240815_183211.jpg' };
+const LAVORI = {
+  lavoro: { tipo: 'copia', inCorso: true, stato: { ...COPIA, verifica: 'completa', fase: 'copia', avanzamento: { fase: 'copia', file: 3308, fileTotali: 13234, byte: 7.6e9, byteTotali: 30e9, corrente: COPIA.corrente, velocita: 41e6, restano: 540, errori: 2 } } },
+  esito: { tipo: 'copia', inCorso: false, stato: { ...COPIA, verifica: 'completa', fase: 'finita', corrente: '', esito: { testo: 'COMPLETATA CON ERRORI', titolo: 'Copia completata, ma 25 file non copiati', sotto: '', stato: 'avvisi', copiati: 13209, giaPresenti: 0, nonCopiati: 25, esclusi: 0, soloOnline: 346, byte: 28.8e9, rapporto: 'E:\\r.html', gruppi: [{ causa: { id: 'in-uso', numero: 1, titolo: 'File aperti da un programma', gravita: 'errore', perche: 'Un programma acceso sul PC li tiene aperti e non li lascia leggere a nessuno.', passi: ['Chiudi il programma che li usa: Outlook per la posta, il gestionale per gli archivi.', 'Premi «Riprova i file non copiati».'] }, file: 25, cartelle: 0, byte: 1.2e9, esempi: ['C:\\Users\\mario\\Documents\\File di Outlook\\archivio.pst'] }], note: [{ titolo: '346 file solo online su OneDrive non copiati', testo: 'Sul PC non occupano spazio: stanno nel cloud dell\'account di OneDrive.', voci: ['Accedi a OneDrive sul PC nuovo: ricompaiono da soli.'] }] } } },
+};
+
+/** Le risposte di /api/trasferimento, coi dati dimostrativi: non legge e non scrive niente. */
+async function trasferimento(q, u, stato) {
+  let s = '';
+  for await (const d of q) s += d;
+  const c = s ? JSON.parse(s) : {}, a = TRASF.agenteDemo, percorso = u.searchParams.get('percorso');
+  switch (`${q.method} ${u.pathname.slice('/api/trasferimento'.length)}`) {
+    case 'GET ': return { ...TRASF.infoDemo, lavoro: stato.lavoro ?? null };
+    case 'GET /unita': return a.unita();
+    case 'GET /copia/albero': return percorso ? a.figli(percorso) : a.albero();
+    case 'POST /copia/misure': return a.misure(c.percorsi);
+    case 'POST /copia/nome': return a.nome(c.unita, c.nome);
+    case 'GET /impostazioni': return a.impostazioni();
+    case 'GET /ritorno': return a.ritorno();
+    case 'POST /ritorno/leggi': return a.leggiCopia(c.copia);
+    case 'POST /ritorno/anteprima': return a.anteprima(c);
+    case 'GET /mega': return a.mega();
+  }
+  throw new Error('non previsto nella prova');
+}
 
 /** L'agente finto: `stato` si cambia dalla prova. Senza scansione risponde come un agente appena aperto. */
 function agente(stato) {
@@ -33,7 +63,10 @@ function agente(stato) {
         return json({ running: n < PASSI.length, steps: PASSI.map(([id, label], i) => ({ id, label, state: i < n ? 'done' : i === n ? 'running' : 'pending' })) });
       }
       if (p === 'api/ping') return json({ ms: u.searchParams.get('target') === 'gateway' ? 2 + Math.random() : 18 + 6 * Math.random() });
-      if (p === 'api/inventario') return json({ radice: 'C:\\Inventario', esiste: !!stato.inventario, daScegliere: false, strutture: stato.inventario ? [STRUTTURA] : [], scelta: stato.inventario ? STRUTTURA : null, pc: [], errore: '', corrente: { analisi: '', lettura: 'pronta', errore: '', nonLetti: [], id: '', nome: '', salvato: '' }, excel: { stato: 'nessuno', file: '', quando: '', errore: '' }, rete: { scansioni: 0, ultima: null, firma: '', firmaScansioni: '' } });
+      if (p === 'api/inventario') return json(inventario(!!stato.inventario, stato.dialogo));
+      if (p === 'api/inventario/rete') return json(RETE);
+      if (p === 'api/inventario/controllo') return json(CONTROLLO);
+      if (p.startsWith('api/trasferimento')) return trasferimento(q, u, stato).then(json, (e) => json({ error: e.message }, 422));
       return json({ error: 'non previsto nella prova' }, 404);
     }
     const f = path.join(CORE, 'dist', p || 'index.html');
@@ -77,15 +110,17 @@ function agente(stato) {
     fs.mkdirSync(dove, { recursive: true });
     for (const q of quali) {
       const [chi, ...op] = q.split('+'), [id, stella] = chi.split(':'), con = (x) => op.includes(x);
-      Object.assign(stato, { agente: !(con('demo') || con('clinica')), scan: con('vuoto') || con('attesa') || con('errore') ? null : demo.casa, fermo: con('attesa') ? 3 : undefined, errore: con('errore') ? 'PowerShell non risponde.' : undefined, inventario: con('inventario') });
+      Object.assign(stato, { agente: !(con('demo') || con('clinica')), scan: con('vuoto') || con('attesa') || con('errore') ? null : demo.casa, fermo: con('attesa') ? 3 : undefined, errore: con('errore') ? 'PowerShell non risponde.' : undefined, inventario: con('inventario'), dialogo: con('dialogo'), lavoro: LAVORI[op.find((x) => LAVORI[x])] });
       const p = await apri(+w, +h, { mosso: con('mosso'), senza: con('buio'), chiaro: con('chiaro'), preferenze: { ...(con('clinica') && { 'polaris.demo': 'clinic' }), ...(con('cliente') && { 'polaris.tecnico': false }) } });
       await vai(p, id);
       if (stella !== undefined) await p.evaluate((i) => document.querySelectorAll('.capo')[i].click(), +stella);
       await sleep(con('mosso') ? 6000 : 700);
       if (con('fogli')) await p.evaluate(() => document.querySelector('#fogli').scrollIntoView()), await sleep(500);
+      for (const x of op.filter((x) => x.startsWith('clic='))) await p.getByText(x.slice(5), { exact: true }).last().click(), await sleep(900);
       if (con('menu')) await p.click('.barra'), await sleep(500);
       if (con('altro')) await p.click('.leve summary'), await sleep(300);
-      const f = path.join(dove, `${w}-${q.replace(/[:+]/g, '-')}.png`);
+      if (con('intera')) await sleep(1500);
+      const f = path.join(dove, `${w}-${q.replace(/[^\w-]+/g, '-')}.png`);
       await p.screenshot({ path: f, fullPage: con('intera') });
       console.log(f);
       await p.context().close();
@@ -141,6 +176,61 @@ function agente(stato) {
         await p.click('.barra');
         const q = await p.evaluate(() => [...document.querySelectorAll('.app .prima button, .menu button, .menu summary, .barra')].filter((e) => e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden' && (e.offsetHeight < 44 || e.offsetWidth < 44)).map((e) => `${(e.textContent || e.className).slice(0, 18)} ${e.offsetWidth}x${e.offsetHeight}`));
         vero(`${w}x${h} bersagli per il dito`, !q.length, q.slice(0, 6).join(', '));
+      }
+      await p.context().close();
+    }
+  }
+  // Le schede, tutte aperte: niente che esce di lato, testi leggibili (contrasto WCAG 2.1 AA e grandezza), bersagli per il dito.
+  if (parte === 'fogli') {
+    const quali = resto[0] ? [resto[0].split('x').map(Number)] : [[390, 844], [1000, 640], [1320, 880]];
+    for (const [w, h] of quali) for (const [quale, scan] of Object.entries(demo)) for (const chiaro of [false, true]) {
+      Object.assign(stato, { scan, inventario: true });
+      const p = await apri(w, h, { chiaro, hasTouch: w < 1000 });
+      for (const id of PAGINE) {
+        await vai(p, id);
+        const r = await p.evaluate(async (dito) => {
+          const attimo = () => new Promise((f) => setTimeout(f, 120)), cx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }), memo = {}, out = new Set();
+          const rgba = (c) => (memo[c] ??= (() => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const [r, g, b, a] = cx.getImageData(0, 0, 1, 1).data; return [r, g, b, a / 255]; })());
+          const sopra = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])), L = (c) => c.map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+          const fondo = (e) => { const pila = []; for (let x = e; x; x = x.parentElement) { const c = rgba(getComputedStyle(x).backgroundColor); if (c[3]) pila.push(c); if (c[3] === 1) break; } return pila.reduceRight((b, a) => sopra(a, b), [255, 255, 255]); };
+          const gira = (c) => { const [r, g, b] = c.map((v) => 255 - v); return [[-0.574, 1.43, 0.144], [0.426, 0.43, 0.144], [0.426, 1.43, -0.856]].map((m) => Math.min(255, Math.max(0, m[0] * r + m[1] * g + m[2] * b))); }, chiaro = document.documentElement.classList.contains('light');
+          const chi = (e) => `${e.tagName.toLowerCase()}.${String(e.className.baseVal ?? e.className).split(' ').slice(0, 2).join('.')} «${e.textContent.trim().slice(0, 28)}»`;
+          const guarda = (dove) => {
+            if (document.documentElement.scrollWidth > innerWidth) out.add(`${dove}: la pagina sborda di ${document.documentElement.scrollWidth - innerWidth}`);
+            const zona = document.querySelector('#fogli'), largo = zona.getBoundingClientRect().right;
+            const w = document.createTreeWalker(zona, NodeFilter.SHOW_TEXT), righe = [];
+            for (let n = w.nextNode(); n; n = w.nextNode()) {
+              const e = n.parentElement; if (!n.data.trim() || e.closest('.sr-only, script, style, option, [hidden], .pdoc-sheet')) continue;
+              const g = document.createRange(); g.selectNodeContents(n); const q = g.getBoundingClientRect(); if (!q.width || !q.height) continue;
+              const s = getComputedStyle(e), svg = e instanceof SVGElement; if (s.visibility === 'hidden') continue;
+              let o = 1, sta = false;
+              for (let x = e; x; x = x.parentElement) { const t = getComputedStyle(x); o *= x.style.opacity ? 1 : +t.opacity; sta ||= /sticky|fixed/.test(t.position); } // la dissolvenza d'ingresso non conta
+              // Per le sovrapposizioni: quello che si vede davvero, senza ciò che resta apposta sopra la pagina mentre scorre.
+              const box = s.overflow === 'visible' ? null : e.getBoundingClientRect();
+              if (!svg && !sta && !e.closest('.nm-stage, .treemap, .table-wrap, .tx-canvas')) for (const x of g.getClientRects()) if (!box || x.top < box.bottom - 2) righe.push([box ? { top: x.top, bottom: x.bottom, left: Math.max(x.left, box.left), right: Math.min(x.right, box.right) } : x, e]);
+              if (!svg && !e.closest('.table-wrap, .diagram-stage, .nm-stage, .tx, .treemap, .code-block, [data-scorre]') && q.right > largo + 1) out.add(`${dove}: esce di ${Math.round(q.right - largo)}: ${chi(e)}`);
+              const px = parseFloat(s.fontSize); if (!svg && px < 13.4 && !e.closest('.nm-stage, .treemap')) out.add(`${dove}: ${px}px: ${chi(e)}`);
+              const neg = e.closest('.negativo'), c = rgba(svg ? s.fill : s.color), f = neg ? [2, 10, 24] : fondo(svg ? e.ownerSVGElement.parentElement : e), v = sopra([...c.slice(0, 3), c[3] * o], f), esce = neg && chiaro ? gira : (x) => x, a = L(esce(v)), b = L(esce(f)), k = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+              const serve = px >= 24 || (px >= 18.6 && +s.fontWeight >= 700) ? 3 : 4.5;
+              if (k < serve - 0.02 && !e.closest('button:disabled, [aria-disabled=true], .tm-tile, .iso, .tx-chip-t, .nm-pkt-t, .nm-node.dim')) out.add(`${dove}: contrasto ${k.toFixed(2)}: ${chi(e)}`);
+            }
+            // Nessun testo sopra un altro.
+            righe.sort((a, b) => a[0].top - b[0].top);
+            righe.forEach(([a, e], i) => { for (let j = i + 1; j < righe.length && righe[j][0].top < a.bottom - 6; j++) { const [b, f] = righe[j]; if (e !== f && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3) out.add(`${dove}: testi sovrapposti: ${chi(e)} e ${chi(f)}`); } });
+            if (dito) for (const e of zona.querySelectorAll('button, summary, select, input:not([type=checkbox], [type=radio]), a.btn')) { const q = e.getBoundingClientRect(); if (q.width && q.height && getComputedStyle(e).display !== 'inline' && !e.closest('.nm-stage, .treemap, p, td, th, [hidden]') && (q.height < 43.5 || q.width < 24)) out.add(`${dove}: bersaglio ${Math.round(q.width)}x${Math.round(q.height)}: ${chi(e)}`); }
+          };
+          const apriTutto = async () => { for (const d of document.querySelectorAll('#fogli details')) d.open = true; for (const b of [...document.querySelectorAll('#fogli .finding-head')].slice(0, 2)) b.click(); await attimo(); };
+          await attimo(); await apriTutto(); guarda('pagina');
+          for (const t of [...document.querySelectorAll('.trasf-schede [role=tab]')].slice(1)) { t.click(); await attimo(); await attimo(); await apriTutto(); guarda(t.textContent); }
+          const capi = document.querySelectorAll('.capo');
+          for (let i = 0; i < capi.length; i++) {
+            if (capi[i].disabled || document.querySelector('.prima').dataset.pag === 'overview') continue;
+            document.querySelectorAll('.capo')[i].click(); await attimo(); await apriTutto(); guarda(`stella ${i}`);
+            document.querySelectorAll('.capo')[i].click(); await attimo();
+          }
+          return [...out];
+        }, w < 1000);
+        vero(`${w}x${h} ${quale} ${chiaro ? 'chiaro' : 'scuro'} ${id}`, !r.length, `(${r.length})\n   ` + r.slice(0, 14).join('\n   '));
       }
       await p.context().close();
     }

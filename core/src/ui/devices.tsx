@@ -1,4 +1,3 @@
-import { AppWindow, MonitorCog, ShieldCheck } from 'lucide-react';
 import { m } from 'motion/react';
 import { Fragment, useState } from 'react';
 import { dateIt, deviceClassText, deviceProblemDetail, deviceProblemText, deviceSeverity, driverText, symbolicDate, thirdPartyDrivers } from '../engine';
@@ -41,7 +40,7 @@ function ProblemRow({ d }: { d: DeviceInfo }) {
           {deviceClassText(d.class)}
           {d.hardwareId ? (
             <>
-              {' · '}
+              {', '}
               <span className="mono">{d.hardwareId}</span>
             </>
           ) : null}
@@ -156,16 +155,13 @@ export function DevicesCard({ pc, live, now }: { pc: PcData; live: boolean; now:
   return (
     <m.section variants={rise} className="card devices-card">
       <div className="card-head">
-        <h2 className="disk-title">
-          <MonitorCog size={19} aria-hidden /> Gestione dispositivi
-        </h2>
         <span className="sub">
           {dev.total} dispositivi presenti{problems.length ? `, ${problems.length} con problemi` : ', nessun problema'}
         </span>
         <span className="spacer" />
         {live && (
           <button className="btn small" onClick={open}>
-            <AppWindow size={15} aria-hidden /> Apri Gestione dispositivi
+            Apri Gestione dispositivi
           </button>
         )}
       </div>
@@ -200,7 +196,7 @@ export function DevicesCard({ pc, live, now }: { pc: PcData; live: boolean; now:
         vecchi, e Polaris non li valuta per età. La data dei driver di terze parti è quella dichiarata dal produttore.
       </p>
       <h3 className="dev-h">
-        <ShieldCheck size={16} aria-hidden /> Firma dei driver
+        Firma dei driver
       </h3>
       <Signing dev={dev} pc={pc} />
       <p className="faint card-foot">

@@ -1,21 +1,4 @@
-import {
-  BookOpenText,
-  Building2,
-  ChevronDown,
-  ClipboardCheck,
-  FileSpreadsheet,
-  ListPlus,
-  Lock,
-  Plus,
-  Radar,
-  RotateCcw,
-  ScanSearch,
-  ShieldCheck,
-  Trash2,
-  TriangleAlert,
-  Unplug,
-  Waypoints,
-} from 'lucide-react';
+import { ChevronDown, Trash2 } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
@@ -25,7 +8,6 @@ import { simulatedInventory, simulatedReach } from '../demo/simulate';
 import { guideById } from '../guides';
 import { download, inventoryStatus, runInventory, runReach } from './api';
 import { onReachProposal } from './reachbus';
-import { KIND_ICON, kindColor } from './netmap';
 import type { InventoryProgress } from './api';
 import { SevIcon, Stat, TableWrap, fmtNum, sevColor, useOpenGuide, useToast } from './components';
 import { useLocalState } from './hooks';
@@ -50,11 +32,7 @@ export function RegoleReti() {
   const guides = ['inventario-documentazione', 'segmentazione', 'certificati-servizi-interni', 'analisi-reti-grandi'].map(guideById).filter((g) => g !== undefined);
   return (
     <section className="card infra-intro">
-      <span className="infra-mark" aria-hidden>
-        <Building2 size={26} />
-      </span>
       <div style={{ minWidth: 0 }}>
-        <h2>Strumenti per reti complesse</h2>
         <p className="muted">
           Inventario della sottorete, test di segmentazione, verifica dei servizi critici, certificati dei servizi interni e autovalutazione delle misure
           organizzative: le analisi che servono in uno studio, in un'azienda o in una struttura sanitaria. Ripetile da ogni zona della rete ed esporta ogni volta
@@ -62,21 +40,20 @@ export function RegoleReti() {
         </p>
         <ul className="infra-rules" aria-label="Regole di sicurezza delle analisi">
           <li>
-            <Lock size={14} aria-hidden /> Solo su tua richiesta
+            Solo su tua richiesta
           </li>
           <li>
-            <ShieldCheck size={14} aria-hidden /> Solo indirizzi privati
+            Solo indirizzi privati
           </li>
           <li>
-            <Waypoints size={14} aria-hidden /> Ritmo prudente
+            Ritmo prudente
           </li>
           <li>
-            <Unplug size={14} aria-hidden /> Nessuna scansione di porte
+            Nessuna scansione di porte
           </li>
         </ul>
         {openGuide && (
           <p className="plan-guides">
-            <BookOpenText size={14} aria-hidden />
             <span>Approfondisci:</span>
             {guides.map((g) => (
               <button key={g.id} className="link-btn" onClick={() => openGuide(g.id)}>
@@ -141,7 +118,7 @@ type HostFilter = 'all' | 'unnamed' | 'random' | 'arp';
 function hostNote(h: InventoryHost): string {
   return [h.self && 'questo PC', h.gateway && 'gateway', h.randomMac && 'MAC casuale o virtuale', h.rttMs === undefined && !h.self && 'visto solo tramite ARP']
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
 }
 
 /** Dispositivi della mappa della rete per indirizzo: il tipo è lo stesso nella mappa, nell'elenco e nel CSV. */
@@ -161,11 +138,9 @@ function inventoryCsv(inv: Inventory, kinds: Map<string, MapNode>): string {
 /** Tipo riconosciuto del dispositivo, con la sua icona e il motivo nel suggerimento. */
 function KindCell({ node }: { node?: MapNode }) {
   const kind = node?.kind ?? 'unknown';
-  const Icon = KIND_ICON[kind];
   const why = node?.reasons.join('; ') ?? '';
   return (
     <span className="kind-cell" title={why ? `${KIND_LABEL[kind]}: ${why}` : KIND_LABEL[kind]}>
-      <Icon size={15} aria-hidden style={{ color: kindColor(kind) }} />
       <span>{KIND_LABEL[kind]}</span>
       {node && !node.self && node.confidence === 'bassa' && kind !== 'unknown' && <span className="faint">?</span>}
     </span>
@@ -203,7 +178,7 @@ export function InventoryCard({ scan, live, source, setInfra }: ViewProps) {
       return;
     }
     setInfra({ inventory: r });
-    toast(`Inventario completato · ${r.hosts.filter((h) => !h.self).length} dispositivi`, 'ok', 'complete');
+    toast(`Inventario completato: ${r.hosts.filter((h) => !h.self).length} dispositivi`, 'ok', 'complete');
   };
   const fail = (e: Error) => {
     setError(e.message);
@@ -250,12 +225,9 @@ export function InventoryCard({ scan, live, source, setInfra }: ViewProps) {
   return (
     <m.section variants={rise} className="card">
       <div className="card-head">
-        <h2 style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-          <ScanSearch size={19} aria-hidden /> Dispositivi della sottorete
-        </h2>
         {inv && (
           <span className="sub mono">
-            {inv.subnet} · {fmtWhen(inv.startedAt)}
+            {inv.subnet}, {fmtWhen(inv.startedAt)}
           </span>
         )}
         <span className="spacer" />
@@ -264,7 +236,7 @@ export function InventoryCard({ scan, live, source, setInfra }: ViewProps) {
             className="btn small"
             onClick={() => download(`polaris-inventario-${inv.subnet.replace(/[/.]/g, '-')}.csv`, inventoryCsv(inv, kinds), 'text/csv;charset=utf-8')}
           >
-            <FileSpreadsheet size={15} aria-hidden /> Esporta CSV
+            Esporta CSV
           </button>
         )}
       </div>
@@ -276,14 +248,12 @@ export function InventoryCard({ scan, live, source, setInfra }: ViewProps) {
 
       {source === 'file' ? (
         <div className="notice">
-          <TriangleAlert size={18} aria-hidden />
           <span>Rapporto importato: qui si consultano i risultati salvati. L'inventario si esegue dall'agente, sulla rete a cui è collegato il PC.</span>
         </div>
       ) : (
         <>
           {!live && (
             <div className="notice" style={{ marginBottom: 14 }}>
-              <TriangleAlert size={18} aria-hidden />
               <span>
                 Senza agente l'inventario è <b>simulato</b> sui dati dimostrativi: serve a vedere come funziona.
               </span>
@@ -296,10 +266,9 @@ export function InventoryCard({ scan, live, source, setInfra }: ViewProps) {
               <span>{TESTO_AUTORIZZAZIONE}</span>
             </label>
             <button className="btn primary" onClick={start} disabled={!authorized || !!phase} aria-describedby="inv-hint">
-              <Radar size={16} className={phase ? 'spin' : undefined} aria-hidden />
               {phase ? 'Inventario in corso…' : inv ? "Ripeti l'inventario" : live ? "Avvia l'inventario" : "Simula l'inventario"}
             </button>
-            <span id="inv-hint" className="faint" style={{ fontSize: 13 }}>
+            <span id="inv-hint" className="faint" style={{ fontSize: 14 }}>
               {authorized ? 'Una sottorete /24 richiede circa dieci secondi.' : "Conferma l'autorizzazione per avviare."}
             </span>
           </div>
@@ -327,7 +296,7 @@ export function InventoryCard({ scan, live, source, setInfra }: ViewProps) {
                 <m.i initial={false} animate={{ scaleX: pct }} transition={spring.gentle} />
               </div>
               <span className="faint mono" aria-live="polite">
-                {phase.phase === 'nomi' ? 'Nomi dei dispositivi' : 'Ping degli indirizzi'} · {phase.done}/{phase.total || '…'}
+                {phase.phase === 'nomi' ? 'Nomi dei dispositivi' : 'Ping degli indirizzi'}, {phase.done}/{phase.total || '…'}
               </span>
             </div>
           </m.div>
@@ -336,7 +305,6 @@ export function InventoryCard({ scan, live, source, setInfra }: ViewProps) {
 
       {error && (
         <div className="notice alert" role="alert" style={{ marginTop: 14 }}>
-          <TriangleAlert size={18} aria-hidden />
           <span>{error}</span>
         </div>
       )}
@@ -353,7 +321,6 @@ export function InventoryCard({ scan, live, source, setInfra }: ViewProps) {
           </div>
           {inv.note && (
             <p className="notice" style={{ marginTop: 12 }}>
-              <TriangleAlert size={18} aria-hidden />
               <span>{inv.note}</span>
             </p>
           )}
@@ -420,7 +387,7 @@ export function InventoryCard({ scan, live, source, setInfra }: ViewProps) {
               </tbody>
             </table>
           </TableWrap>
-          <p className="faint" style={{ fontSize: 13, marginBottom: 0 }}>
+          <p className="faint" style={{ fontSize: 14, marginBottom: 0 }}>
             Il produttore si ricava dai primi tre byte del MAC con gli elenchi pubblici dell'IEEE; i MAC casuali non lo indicano.
           </p>
         </>
@@ -553,8 +520,8 @@ export function ReachCard({ scan, live, source, setInfra }: ViewProps) {
         : await new Promise<ReturnType<typeof simulatedReach>>((ok) => setTimeout(() => ok(simulatedReach(scan, targets)), 900));
       setInfra({ reach: res });
       const bad = res.results.filter((r) => !r.ok).length;
-      if (bad) toast(`Verifiche completate · ${bad} da controllare`, 'warn');
-      else toast('Verifiche completate · tutto come previsto', 'ok', 'complete');
+      if (bad) toast(`Verifiche completate: ${bad} da controllare`, 'warn');
+      else toast('Verifiche completate: tutto come previsto', 'ok', 'complete');
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setError(msg);
@@ -569,7 +536,7 @@ export function ReachCard({ scan, live, source, setInfra }: ViewProps) {
     <m.section variants={rise} className="card" ref={cardRef} id="reach-card">
       <div className="card-head">
         <h2 style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-          <ShieldCheck size={19} aria-hidden /> Che cosa deve rispondere da questa rete
+          Che cosa deve rispondere da questa rete
         </h2>
       </div>
       <p className="muted" style={{ marginTop: 0 }}>
@@ -580,7 +547,6 @@ export function ReachCard({ scan, live, source, setInfra }: ViewProps) {
 
       {source === 'file' ? (
         <div className="notice">
-          <TriangleAlert size={18} aria-hidden />
           <span>Rapporto importato: qui si consultano gli esiti salvati. Le verifiche si eseguono dall'agente, dalla zona di rete in cui si trova il PC.</span>
         </div>
       ) : (
@@ -663,7 +629,7 @@ export function ReachCard({ scan, live, source, setInfra }: ViewProps) {
               onClick={() => setRows([...rows, { key: ++seq.current, label: '', host: '', port: '', expect: 'reachable' }])}
               disabled={rows.length >= MAX_TARGETS}
             >
-              <Plus size={15} aria-hidden /> Aggiungi destinazione
+              Aggiungi destinazione
             </button>
             <button
               className="btn small"
@@ -676,11 +642,10 @@ export function ReachCard({ scan, live, source, setInfra }: ViewProps) {
                 )
               }
             >
-              <ListPlus size={15} aria-hidden /> Esempi per strutture sanitarie
+              Esempi per strutture sanitarie
             </button>
             <span className="spacer" />
             <button className="btn primary" onClick={run} disabled={busy || !rows.length}>
-              <Radar size={16} className={busy ? 'spin' : undefined} aria-hidden />
               {busy ? 'Verifica in corso…' : live ? 'Esegui le verifiche' : 'Simula le verifiche'}
             </button>
           </div>
@@ -691,7 +656,6 @@ export function ReachCard({ scan, live, source, setInfra }: ViewProps) {
           )}
           {error && (
             <div className="notice alert" role="alert" style={{ marginTop: 12 }}>
-              <TriangleAlert size={18} aria-hidden />
               <span>{error}</span>
             </div>
           )}
@@ -701,9 +665,9 @@ export function ReachCard({ scan, live, source, setInfra }: ViewProps) {
       {reach && reach.results.length > 0 && (
         <div style={{ marginTop: 20 }}>
           <h3>
-            Esito · {okCount}/{reach.results.length} come previsto · {fmtWhen(reach.startedAt)}
-            {reach.from ? ` · da ${reach.from}` : ''}
-            {!live ? ' · simulazione' : ''}
+            Esito: {okCount}/{reach.results.length} come previsto, {fmtWhen(reach.startedAt)}
+            {reach.from ? `, da ${reach.from}` : ''}
+            {!live ? ', simulazione' : ''}
           </h3>
           <TableWrap label="Esito delle verifiche">
             <table>
@@ -723,7 +687,7 @@ export function ReachCard({ scan, live, source, setInfra }: ViewProps) {
                     <tr key={i}>
                       <td>
                         {r.label && <div>{r.label}</div>}
-                        <div className="mono faint" style={{ fontSize: 13 }}>
+                        <div className="mono faint" style={{ fontSize: 14 }}>
                           {r.host}
                           {r.port ? `:${r.port}` : ' (ping)'}
                           {r.ip && r.ip !== r.host ? ` → ${r.ip}` : ''}
@@ -829,9 +793,6 @@ export function AssessmentCard({ assessment, go }: ViewProps) {
   return (
     <m.section variants={rise} className="card">
       <div className="card-head">
-        <h2 style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-          <ClipboardCheck size={19} aria-hidden /> Misure organizzative
-        </h2>
         <span className="sub">
           {answered} di {ASSESS_QUESTIONS.length} risposte
         </span>
@@ -850,7 +811,7 @@ export function AssessmentCard({ assessment, go }: ViewProps) {
               setConfirm(false);
             }}
           >
-            <RotateCcw size={15} aria-hidden /> {confirm ? 'Conferma: azzera tutto' : 'Azzera'}
+            {confirm ? 'Conferma: azzera tutto' : 'Azzera'}
           </button>
         )}
       </div>
@@ -861,7 +822,6 @@ export function AssessmentCard({ assessment, go }: ViewProps) {
       </p>
       {assessment.readOnly && (
         <div className="notice" style={{ marginBottom: 14 }}>
-          <TriangleAlert size={18} aria-hidden />
           <span>Risposte del rapporto importato: si possono consultare ma non modificare.</span>
         </div>
       )}
@@ -918,7 +878,6 @@ export function AssessmentCard({ assessment, go }: ViewProps) {
                     </ol>
                     {openGuide && guide && (
                       <p className="plan-guides assess-foot">
-                        <BookOpenText size={14} aria-hidden />
                         <span>Approfondisci:</span>
                         <button className="link-btn" onClick={() => openGuide(guide.id)}>
                           {guide.title}
@@ -932,7 +891,7 @@ export function AssessmentCard({ assessment, go }: ViewProps) {
           );
         })}
       </m.div>
-      <p className="faint" style={{ fontSize: 13, marginBottom: 0 }}>
+      <p className="faint" style={{ fontSize: 14, marginBottom: 0 }}>
         Aree e domande riprendono le guide della biblioteca; i riferimenti normativi citati vanno verificati sui testi ufficiali.
       </p>
     </m.section>

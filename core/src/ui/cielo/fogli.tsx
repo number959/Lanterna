@@ -153,7 +153,7 @@ export function Indice({ p, pagina }: { p: ViewProps; pagina: PaginaFogli }) {
   if (!(pagina in STELLE)) return null;
   return (
     <nav className="indice" aria-label="Tabelle e strumenti di questa pagina">
-      {STELLE[pagina as PaginaAnalisi].map((s) => (
+      {STELLE[pagina as PaginaAnalisi].filter((s) => fogliDi(p, pagina, s.id).length).map((s) => (
         <div key={s.id}>
           <h2>{s.nome}</h2>
           <ul>
@@ -175,7 +175,7 @@ export function Fogli({ p, pagina, stella }: { p: ViewProps; pagina: PaginaFogli
   const stelle: StellaId[] = stella ? [stella] : stella === undefined && pagina in STELLE ? STELLE[pagina as PaginaAnalisi].map((x) => x.id) : [];
   const giudizi = p.analysis.findings.filter((f) => stelle.some((s) => s === frase(f.id)?.[0]));
   return (
-    <m.div className="fogli" initial={false} animate="show">
+    <m.div initial={false} animate="show">
       {giudizi.length > 0 && (
         <Section title="Tutti i giudizi">
           <FindingList findings={giudizi} onAction={(id) => p.go('plan', id)} />

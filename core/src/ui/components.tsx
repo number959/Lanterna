@@ -1,21 +1,12 @@
-import {
-  ArrowRight,
-  BookOpenText,
-  CircleCheck,
-  CircleHelp,
-  ChevronDown,
-  Info,
-  OctagonX,
-  TriangleAlert,
-  type LucideIcon,
-  type LucideProps,
-} from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { AnimatePresence, m, useReducedMotion, useSpring, useTransform } from 'motion/react';
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
-import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode, SVGProps } from 'react';
 import { ACTIONS, METRICS } from '../engine';
 import type { Finding, Severity } from '../engine';
 import { guidesForMetric } from '../guides';
+import { DI, Forma } from './cielo/segno';
+import { bello } from './cielo/stelle';
 import { ease, rise, spring, stagger } from './motion';
 import { play } from './sound';
 import type { Cue } from './suoni';
@@ -32,18 +23,10 @@ export const SEV_LABEL: Record<Severity, string> = {
   unknown: 'Non misurato',
 };
 
-const SEV_ICON: Record<Severity, LucideIcon> = {
-  ok: CircleCheck,
-  info: Info,
-  warn: TriangleAlert,
-  crit: OctagonX,
-  unknown: CircleHelp,
-};
-
-export function SevIcon({ sev, size = 16, ...rest }: { sev: Severity; size?: number } & LucideProps) {
-  const I = SEV_ICON[sev];
-  return <I size={size} strokeWidth={2.1} aria-hidden {...rest} />;
-}
+/** Il giudizio si riconosce dalla forma della sua stella, la stessa del cielo. */
+export const SevIcon = ({ sev, size = 16, ...p }: { sev: Severity; size?: number } & SVGProps<SVGSVGElement>) => (
+  <Forma tono={DI[sev]} info={sev === 'info'} width={size} height={size} strokeWidth={size < 20 ? 2.4 : 1.5} {...p} />
+);
 
 export function SevBadge({ sev }: { sev: Severity }) {
   return (
@@ -72,17 +55,6 @@ export function AnimatedNumber({ value, decimals = 0, suffix = '' }: { value: nu
   return <m.span>{text}</m.span>;
 }
 
-/** Aggiunge l'effetto luce che segue il puntatore (classe .spot) senza ri-renderizzare. */
-export function spotHandlers() {
-  return {
-    onPointerMove: (e: PointerEvent<HTMLElement>) => {
-      const r = e.currentTarget.getBoundingClientRect();
-      e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`);
-      e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`);
-    },
-  };
-}
-
 /** Scheda di un valore misurato: verdetto sempre visibile, spiegazione completa che si apre. */
 export function FindingCard({ f, onAction }: { f: Finding; onAction?: (id: string) => void }) {
   const [open, setOpen] = useState(false);
@@ -98,10 +70,10 @@ export function FindingCard({ f, onAction }: { f: Finding; onAction?: (id: strin
           <span className="sr-only">{SEV_LABEL[f.severity]}</span>
         </span>
         <span>
-          <span className="finding-title">{f.title}</span>
-          <span className="finding-verdict">{f.verdict}</span>
+          <span className="finding-title">{bello(f.title)}</span>
+          <span className="finding-verdict">{bello(f.verdict)}</span>
         </span>
-        <span className="finding-value">{f.value}</span>
+        <span className="finding-value">{bello(f.value)}</span>
         <m.span className="chev" animate={{ rotate: open ? 180 : 0 }} transition={spring.snappy}>
           <ChevronDown size={18} aria-hidden />
         </m.span>
@@ -161,7 +133,6 @@ export function FindingCard({ f, onAction }: { f: Finding; onAction?: (id: strin
                     {f.actions.map((a) => (
                       <button key={a} className="btn small" onClick={() => onAction?.(a)}>
                         {ACTIONS[a].title}
-                        <ArrowRight className="arrow" size={15} aria-hidden />
                       </button>
                     ))}
                   </div>
@@ -173,7 +144,6 @@ export function FindingCard({ f, onAction }: { f: Finding; onAction?: (id: strin
                   <div className="chip-actions">
                     {guides.map((g) => (
                       <button key={g.id} className="btn small" onClick={() => openGuide(g.id)}>
-                        <BookOpenText size={14} aria-hidden />
                         {g.title}
                       </button>
                     ))}
@@ -300,7 +270,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               animate={{ opacity: 1, y: 0, scale: 1, transition: spring.smooth }}
               exit={{ opacity: 0, x: 24, transition: { duration: 0.2, ease: ease.inOut } }}
             >
-              {t.kind === 'error' ? <OctagonX size={18} aria-hidden /> : t.kind === 'warn' ? <TriangleAlert size={18} aria-hidden /> : <CircleCheck size={18} aria-hidden />}
+              <SevIcon sev={t.kind === 'error' ? 'crit' : t.kind} size={18} />
               {t.text}
             </m.div>
           ))}

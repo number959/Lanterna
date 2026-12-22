@@ -1,4 +1,4 @@
-import { Copy, FileBadge, Lightbulb, Plus, Radar, Trash2, TriangleAlert } from 'lucide-react';
+import { Copy, Trash2 } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CERT_MAX_TARGETS, CERT_TRUST_TEXT, certExpiryText, certFailHint, certIssues, certNormalize, certSeverity, certWhere, dateIt } from '../engine';
@@ -207,9 +207,9 @@ export function CertsCard({ scan, live, source, addCerts }: ViewProps) {
           const bad = sevs.filter((s) => s === 'crit' || s === 'warn').length;
           const failed = sevs.filter((s) => s === 'unknown').length;
           const tail = failed ? `, ${failed} non ${failed === 1 ? 'controllato' : 'controllati'}` : '';
-          if (bad) toast(`Certificati controllati · ${bad} da sistemare${tail}`, 'warn');
+          if (bad) toast(`Certificati controllati: ${bad} da sistemare${tail}`, 'warn');
           else if (failed) toast(`Certificati controllati${tail}`, 'warn');
-          else toast('Certificati controllati · nessun problema', 'ok', 'complete');
+          else toast('Certificati controllati: nessun problema', 'ok', 'complete');
         },
         (e) => {
           const msg = e instanceof Error ? e.message : String(e);
@@ -233,11 +233,6 @@ export function CertsCard({ scan, live, source, addCerts }: ViewProps) {
 
   return (
     <m.section variants={rise} className="card certs-card">
-      <div className="card-head">
-        <h2 style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-          <FileBadge size={19} aria-hidden /> Servizi con connessione cifrata
-        </h2>
-      </div>
       <p className="muted" style={{ marginTop: 0 }}>
         Indica i servizi della rete locale che usano una connessione cifrata (gestionale, PACS, NAS, pannello del router, posta): Polaris si collega, legge il
         certificato durante la negoziazione TLS e chiude, senza inviare dati né credenziali. Vedi scadenza, nomi, emittente, versione di TLS e se questo PC lo
@@ -246,14 +241,12 @@ export function CertsCard({ scan, live, source, addCerts }: ViewProps) {
 
       {source === 'file' ? (
         <div className="notice">
-          <TriangleAlert size={18} aria-hidden />
           <span>Rapporto importato: qui si consultano i certificati controllati allora. Il controllo si esegue dall'agente, dalla rete in cui si trova il PC.</span>
         </div>
       ) : (
         <>
           {!live && (
             <div className="notice" style={{ marginBottom: 4 }}>
-              <TriangleAlert size={18} aria-hidden />
               <span>
                 Senza agente il controllo è <b>simulato</b> sui dati dimostrativi: serve a vedere come funziona.
               </span>
@@ -345,20 +338,19 @@ export function CertsCard({ scan, live, source, addCerts }: ViewProps) {
 
           <div className="reach-actions">
             <button className="btn small" onClick={() => setRows([...rows, { key: ++seq.current, label: '', host: '', port: '' }])} disabled={rows.length >= CERT_MAX_TARGETS}>
-              <Plus size={15} aria-hidden /> Aggiungi servizio
+              Aggiungi servizio
             </button>
             {suggestions.length > 0 && (
               <button className="btn small" onClick={() => setRows([...rows, ...toRows(suggestions)].slice(0, CERT_MAX_TARGETS))} disabled={rows.length >= CERT_MAX_TARGETS}>
-                <Lightbulb size={15} aria-hidden /> Aggiungi i suggerimenti ({suggestions.length})
+                Aggiungi i suggerimenti ({suggestions.length})
               </button>
             )}
             <span className="spacer" />
             <button className="btn primary" onClick={run} disabled={busy || !rows.length}>
-              <Radar size={16} className={busy ? 'spin' : undefined} aria-hidden />
               {busy ? 'Controllo in corso…' : live ? 'Controlla i certificati' : 'Simula il controllo'}
             </button>
           </div>
-          <p className="faint" style={{ fontSize: 13, margin: '8px 0 0' }}>
+          <p className="faint" style={{ fontSize: 14, margin: '8px 0 0' }}>
             Suggerimenti: il pannello del router e i servizi delle verifiche che rispondono su una porta cifrata. Il controllo dura qualche secondo per servizio,
             al massimo due minuti.
           </p>
@@ -369,7 +361,6 @@ export function CertsCard({ scan, live, source, addCerts }: ViewProps) {
           )}
           {error && (
             <div className="notice alert" role="alert" style={{ marginTop: 12 }}>
-              <TriangleAlert size={18} aria-hidden />
               <span>{error}</span>
             </div>
           )}
@@ -379,17 +370,17 @@ export function CertsCard({ scan, live, source, addCerts }: ViewProps) {
       {certs?.results?.length ? (
         <div style={{ marginTop: 20 }}>
           <h3>
-            Esito · {certs.results.length} {certs.results.length === 1 ? 'servizio' : 'servizi'}
-            {counts.crit ? ` · ${counts.crit} con problemi` : ''}
-            {counts.warn ? ` · ${counts.warn} da sistemare` : ''} · {fmtWhen(certs.checkedAt)}
-            {!live && source !== 'file' ? ' · simulazione' : ''}
+            Esito: {certs.results.length} {certs.results.length === 1 ? 'servizio' : 'servizi'}
+            {counts.crit ? `, ${counts.crit} con problemi` : ''}
+            {counts.warn ? `, ${counts.warn} da sistemare` : ''}, {fmtWhen(certs.checkedAt)}
+            {!live && source !== 'file' ? ', simulazione' : ''}
           </h3>
           <ul className="cert-list">
             {certs.results.map((r, i) => (
               <CertItem key={`${certKey(r)}-${i}`} r={r} />
             ))}
           </ul>
-          <p className="faint" style={{ fontSize: 13, marginBottom: 0 }}>
+          <p className="faint" style={{ fontSize: 14, marginBottom: 0 }}>
             Attendibilità come la vede Windows su questo PC e per questo utente, con i soli certificati già presenti: il controllo non scarica nulla. Prima di
             rendere attendibile un certificato, confronta l'impronta con quella che ti dà l'amministratore del dispositivo.
           </p>
@@ -460,7 +451,7 @@ function CertItem({ r }: { r: CertResult }) {
               <dd>
                 {certExpiryText(r.daysLeft)}
                 {r.notAfter ? `, il ${dateIt(r.notAfter)}` : ''}
-                {r.lifetimeDays ? <span className="faint"> · durata {thousands(r.lifetimeDays)} giorni</span> : null}
+                {r.lifetimeDays ? <span className="faint">, durata {thousands(r.lifetimeDays)} giorni</span> : null}
               </dd>
             </div>
             <div>
@@ -476,13 +467,13 @@ function CertItem({ r }: { r: CertResult }) {
               <dd>
                 {r.tlsVersion || 'TLS'}
                 {r.starttls ? ' dopo STARTTLS' : ''}
-                {r.cipher ? <span className="mono faint"> · {r.cipher}</span> : null}
+                {r.cipher ? <span className="mono faint">, {r.cipher}</span> : null}
               </dd>
             </div>
             <div>
               <dt>Chiave e firma</dt>
               <dd>
-                {[r.keyType && `${r.keyType}${r.keyBits ? ` ${r.keyBits} bit` : ''}`, r.sigAlg].filter(Boolean).join(' · ') || '—'}
+                {[r.keyType && `${r.keyType}${r.keyBits ? ` ${r.keyBits} bit` : ''}`, r.sigAlg].filter(Boolean).join(', ') || '—'}
               </dd>
             </div>
             <div>

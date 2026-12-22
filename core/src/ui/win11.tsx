@@ -1,5 +1,3 @@
-import { BookOpenText, CircleCheck, CircleHelp, CircleMinus, CircleX, Globe, MonitorCheck, TriangleAlert } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
 import { m } from 'motion/react';
 import { useState, useSyncExternalStore } from 'react';
 import { dateIt, WIN11_CHECK_BUTTON, WIN11_STATUS_LABEL, win11CpuRule, win11Requirements } from '../engine';
@@ -68,7 +66,7 @@ const subscribe = (f: () => void) => {
 };
 const useRunning = () => useSyncExternalStore(subscribe, () => running, () => running);
 
-const STATUS_ICON: Record<Win11Status, LucideIcon> = { ok: CircleCheck, fail: CircleX, unknown: CircleHelp, na: CircleMinus };
+const STATUS_SEV: Record<Win11Status, Severity> = { ok: 'ok', fail: 'warn', unknown: 'unknown', na: 'unknown' };
 const STATUS_TONE: Record<Win11Status, string> = { ok: 'c-ok', fail: 'c-warn', unknown: 'c-unknown', na: 'faint' };
 
 const whenText = (iso?: string) => {
@@ -134,9 +132,9 @@ function ListResult({ l }: { l: Win11CPUCheck }) {
       </p>
       <p className="faint">
         {listSourceText(l)}
-        {l.at ? ` · confronto del ${whenText(l.at)}` : ''}
-        {l.rows ? ` · ${l.rows} righe nell'elenco` : ''}
-        {l.cpu ? ` · processore confrontato: ${l.cpu}` : ''}.
+        {l.at ? `, confronto del ${whenText(l.at)}` : ''}
+        {l.rows ? `, ${l.rows} righe nell'elenco` : ''}
+        {l.cpu ? `, processore confrontato: ${l.cpu}` : ''}.
       </p>
     </div>
   );
@@ -186,9 +184,6 @@ export function Win11Card({ scan, analysis, live, source, addWin11List }: Pick<V
   return (
     <m.section variants={rise} className="card win11-card">
       <div className="card-head">
-        <h2 className="disk-title">
-          <MonitorCheck size={19} aria-hidden /> Requisiti di Windows 11
-        </h2>
         <span className="sub">come Controllo integrità PC</span>
         <span className="spacer" />
         {f && (
@@ -205,29 +200,26 @@ export function Win11Card({ scan, analysis, live, source, addWin11List }: Pick<V
       </p>
 
       <ul className="w11-list" aria-label="Requisiti di Windows 11">
-        {reqs.map((r) => {
-          const I = STATUS_ICON[r.status];
-          return (
-            <li key={r.id} className="w11-row" data-status={r.status}>
-              <span className={`w11-ico ${STATUS_TONE[r.status]}`}>
-                <I size={20} strokeWidth={2.1} aria-hidden />
-              </span>
-              <div className="w11-body">
-                <div className="w11-head">
-                  <b>{r.label}</b>
-                  <span className={`w11-status ${STATUS_TONE[r.status]}`}>{WIN11_STATUS_LABEL[r.status]}</span>
-                </div>
-                <span className="mono w11-value">{r.value}</span>
-                {r.detail && <p className="faint w11-detail">{r.detail}</p>}
+        {reqs.map((r) => (
+          <li key={r.id} className="w11-row" data-status={r.status}>
+            <span className={`w11-ico ${STATUS_TONE[r.status]}`}>
+              <SevIcon sev={STATUS_SEV[r.status]} size={20} />
+            </span>
+            <div className="w11-body">
+              <div className="w11-head">
+                <b>{r.label}</b>
+                <span className={`w11-status ${STATUS_TONE[r.status]}`}>{WIN11_STATUS_LABEL[r.status]}</span>
               </div>
-            </li>
-          );
-        })}
+              <span className="mono w11-value">{r.value}</span>
+              {r.detail && <p className="faint w11-detail">{r.detail}</p>}
+            </div>
+          </li>
+        ))}
       </ul>
 
       <div className="w11-official">
         <h3 className="dev-h">
-          <Globe size={16} aria-hidden /> Elenco ufficiale dei processori supportati
+          Elenco ufficiale dei processori supportati
         </h3>
         {list ? (
           <ListResult l={list} />
@@ -240,14 +232,12 @@ export function Win11Card({ scan, analysis, live, source, addWin11List }: Pick<V
         )}
         {error && (
           <div className="notice alert" role="alert" style={{ margin: '10px 0' }}>
-            <TriangleAlert size={18} aria-hidden />
             <span>Confronto non riuscito: {error}</span>
           </div>
         )}
         {canCheck && (
           <div className="w11-check">
             <button className="btn small" onClick={check} disabled={busy} aria-describedby="w11-check-note">
-              <Globe size={15} className={busy ? 'spin' : undefined} aria-hidden />
               {busy ? 'Lettura dell\'elenco in corso…' : list ? 'Controlla di nuovo nell\'elenco ufficiale Microsoft' : WIN11_CHECK_BUTTON}
             </button>
             <p id="w11-check-note" className="faint">
@@ -263,7 +253,7 @@ export function Win11Card({ scan, analysis, live, source, addWin11List }: Pick<V
       <div className="crash-actions">
         {openGuide && (
           <button className="link-btn" onClick={() => openGuide('requisiti-windows-11')}>
-            <BookOpenText size={15} aria-hidden /> Come si leggono i requisiti
+            Come si leggono i requisiti
           </button>
         )}
       </div>

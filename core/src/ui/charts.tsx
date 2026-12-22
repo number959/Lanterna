@@ -156,9 +156,9 @@ export function SpectrumChart({ networks, band, mySsid }: { networks: Bss[]; ban
       setHover(n.bssid);
       setTip({
         lines: [
-          `${n.ssid || '(rete nascosta)'}${n.ssid === mySsid ? ' · la tua rete' : ''}`,
-          `canale ${n.channel} · ${n.widthMhz} MHz · ${n.rssiDbm} dBm`,
-          `${n.phy ?? ''}${n.security ? ' · ' + n.security.protocol.toUpperCase() : ''}`.trim(),
+          `${n.ssid || '(rete nascosta)'}${n.ssid === mySsid ? ', la tua rete' : ''}`,
+          `canale ${n.channel}, ${n.widthMhz} MHz, ${n.rssiDbm} dBm`,
+          `${n.phy ?? ''}${n.security ? ', ' + n.security.protocol.toUpperCase() : ''}`.trim(),
         ],
       });
     }
@@ -241,7 +241,7 @@ export function SpectrumChart({ networks, band, mySsid }: { networks: Bss[]; ban
                   transition={{ ...spring.smooth, delay: entered ? 0 : 0.5 + i * 0.03 }}
                 >
                   {/* Targhetta del colore di fondo: il nome resta leggibile sopra le curve. */}
-                  <rect x={pos.x - pos.w / 2} y={pos.y - 10.5} width={pos.w} height={14} rx={4} fill="var(--surface)" fillOpacity={0.88} />
+                  <rect x={pos.x - pos.w / 2} y={pos.y - 10.5} width={pos.w} height={14} rx={4} fill="var(--lastra)" fillOpacity={0.88} />
                   <text x={pos.x} y={pos.y} textAnchor="middle" style={{ fill: colorOf.get(n.bssid), fontWeight: mine ? 700 : 500 }}>
                     {(n.ssid || '(nascosta)').slice(0, 18)}
                   </text>
@@ -277,6 +277,7 @@ export function SpectrumChart({ networks, band, mySsid }: { networks: Bss[]; ban
 export function ChannelLoad({ advice }: { advice: ChannelAdvice }) {
   const [ref, w] = useWidth<HTMLDivElement>();
   const reduce = useReducedMotion();
+  const luci = useId().replace(/:/g, '');
   const h = 180;
   const pad = { l: 8, r: 8, t: 24, b: 36 };
   const n = advice.scores.length;
@@ -289,31 +290,40 @@ export function ChannelLoad({ advice }: { advice: ChannelAdvice }) {
     <div ref={ref}>
       {w > 0 && (
         <svg className="chart" width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`Interferenza stimata per canale, banda ${advice.band} GHz`}>
+          <defs>
+            <pattern id={luci} width={7} height={7} patternUnits="userSpaceOnUse" y={h - pad.b}>
+              <circle cx={3.5} cy={3.5} r={2.2} fill="#fff" />
+            </pattern>
+            <mask id={`${luci}m`}>
+              <rect width={w} height={h} fill={`url(#${luci})`} />
+            </mask>
+          </defs>
           {advice.scores.map((s, i) => {
             const rec = s.channel === advice.recommended;
             const cur = isCur(s);
             const fill = rec ? 'var(--ok)' : s.load > 66 ? 'var(--crit)' : s.load > 33 ? 'var(--warn)' : 'var(--info)';
-            const top = y(Math.max(s.load, 2));
+            const top = h - pad.b - Math.max(1, Math.round((h - pad.b - y(s.load)) / 7)) * 7;
             const cx = pad.l + i * bw + bw / 2;
+            // Colonne di luci: base e misure sul passo dei punti, così nessuno resta tagliato.
+            const largo = Math.max(1, Math.round((bw * 0.68) / 7)) * 7, x = Math.round((cx - largo / 2) / 7) * 7;
             return (
               <g key={s.label}>
-                <m.rect
-                  x={pad.l + i * bw + bw * 0.16}
-                  y={top}
-                  width={bw * 0.68}
-                  height={h - pad.b - top}
-                  rx={5}
-                  fill={fill}
-                  fillOpacity={rec ? 0.9 : 0.5}
-                  stroke={cur ? 'var(--accent)' : 'none'}
-                  strokeWidth={cur ? 2.5 : 0}
-                  style={{ originY: 1, transformBox: 'fill-box' }}
-                  initial={{ scaleY: reduce ? 1 : 0 }}
-                  animate={{ scaleY: 1 }}
-                  transition={{ ...spring.smooth, delay: reduce ? 0 : 0.1 + i * 0.035 }}
-                >
-                  <title>{`Canale ${s.label}: interferenza ${s.load}/100, ${s.networks} reti${s.dfs ? ' (DFS)' : ''}`}</title>
-                </m.rect>
+                <g mask={`url(#${luci}m)`}>
+                  <m.rect
+                    x={x}
+                    y={top}
+                    width={largo}
+                    height={h - pad.b - top}
+                    fill={fill}
+                    style={{ originY: 1, transformBox: 'fill-box' }}
+                    initial={{ scaleY: reduce ? 1 : 0 }}
+                    animate={{ scaleY: 1 }}
+                    transition={{ ...spring.smooth, delay: reduce ? 0 : 0.1 + i * 0.035 }}
+                  >
+                    <title>{`Canale ${s.label}: interferenza ${s.load}/100, ${s.networks} reti${s.dfs ? ' (DFS)' : ''}`}</title>
+                  </m.rect>
+                </g>
+                {cur && <line x1={x} x2={x + largo} y1={h - pad.b + 2} y2={h - pad.b + 2} stroke="var(--accent)" strokeWidth={2} />}
                 <m.text
                   x={cx}
                   y={top - 7}
@@ -327,8 +337,8 @@ export function ChannelLoad({ advice }: { advice: ChannelAdvice }) {
                 <text x={cx} y={h - pad.b + 16} textAnchor="middle" style={rec ? { fill: 'var(--ok)', fontWeight: 700 } : cur ? { fill: 'var(--accent-text)', fontWeight: 700 } : undefined}>
                   {s.label}
                 </text>
-                {(rec || cur) && (
-                  <text x={cx} y={h - 4} textAnchor="middle" style={{ fill: rec ? 'var(--ok)' : 'var(--accent-text)', fontSize: 10, fontWeight: 600 }}>
+                {(rec || cur) && bw > 60 && (
+                  <text x={cx} y={h - 4} textAnchor="middle" style={{ fill: rec ? 'var(--ok)' : 'var(--accent-text)', fontSize: 12, fontWeight: 600 }}>
                     {rec && cur ? 'attuale ✓' : rec ? 'consigliato' : 'attuale'}
                   </text>
                 )}
@@ -530,7 +540,7 @@ export function LiveChart({
                       return (
                         <g>
                           <circle cx={cx} cy={cy} r={9} fill={s.color} opacity={0.18} />
-                          <circle cx={cx} cy={cy} r={4} fill={s.color} stroke="var(--surface)" strokeWidth={2} />
+                          <circle cx={cx} cy={cy} r={4} fill={s.color} stroke="var(--lastra)" strokeWidth={2} />
                         </g>
                       );
                     })()}
@@ -558,7 +568,7 @@ export function HBars({ items, unit = 'ms' }: { items: { label: string; value: n
           <span className="bar" style={{ display: 'block' }}>
             {it.value !== null && (
               <m.i
-                style={{ background: it.highlight ? 'linear-gradient(90deg, var(--accent-2), var(--accent))' : undefined }}
+                style={{ background: it.highlight ? 'var(--accent)' : undefined }}
                 initial={{ scaleX: reduce ? it.value / max : 0 }}
                 animate={{ scaleX: it.value / max }}
                 transition={{ ...spring.gentle, delay: reduce ? 0 : 0.15 + i * 0.06 }}

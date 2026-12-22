@@ -1,19 +1,3 @@
-import {
-  ArrowLeft,
-  ArrowRight,
-  BookOpenText,
-  CircleCheckBig,
-  Clock,
-  Copy,
-  Gauge,
-  Lightbulb,
-  ListTree,
-  Network,
-  ScanSearch,
-  Search,
-  Stethoscope,
-  TriangleAlert,
-} from 'lucide-react';
 import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -21,7 +5,7 @@ import { ACTIONS, CATEGORY_LABELS, METRIC_LIST, stepLine, stepsText } from '../e
 import type { Analysis, Category, Finding } from '../engine';
 import { CHAPTERS, GLOSSARY, GUIDES, VIDEOS, chapterOf, fold, guideById, guidesForAction, guidesForMetric, guidesOf, headingsOf, neighbours, parseInline, readingMinutes, search } from '../guides';
 import type { Block, Guide, GlossaryTerm, Level, NoteKind, SearchHit } from '../guides';
-import { Segmented, SevIcon, TableWrap, spotHandlers, useToast } from './components';
+import { Segmented, SevIcon, TableWrap, useToast } from './components';
 import { Diagram } from './diagrams';
 import { VideoBlock } from './videoguide';
 import { useLocalState } from './hooks';
@@ -58,10 +42,10 @@ function parseFocus(f?: string): Route {
 const same = (a: Route, b: Route) => a.tab === b.tab && a.article === b.article && a.term === b.term && a.metric === b.metric && a.action === b.action;
 
 const LEVEL: Record<Level, string> = { base: 'Base', intermedio: 'Intermedio', avanzato: 'Avanzato' };
-const NOTE: Record<NoteKind, { icon: typeof Lightbulb; title: string }> = {
-  tip: { icon: Lightbulb, title: 'Consiglio' },
-  warn: { icon: TriangleAlert, title: 'Attenzione' },
-  clinic: { icon: Stethoscope, title: 'In una struttura sanitaria' },
+const NOTE: Record<NoteKind, string> = {
+  tip: 'Consiglio',
+  warn: 'Attenzione',
+  clinic: 'In una struttura sanitaria',
 };
 
 const termAnchor = (t: string) => `gl-${fold(t).replace(/[^a-z0-9]+/g, '-')}`;
@@ -147,7 +131,6 @@ function CodeBlock({ text, caption }: { text: string; caption?: string }) {
         <code>{text}</code>
       </pre>
       <button className="btn small copy" onClick={copy} aria-label={`Copia: ${caption ?? 'comandi'}`} title="Copia">
-        <Copy size={14} aria-hidden />
       </button>
     </figure>
   );
@@ -204,15 +187,14 @@ export function BlockView({ b, sec, onOpen }: { b: Block; sec?: number; onOpen: 
         </figure>
       );
     case 'note': {
-      const n = NOTE[b.kind];
-      const I = n.icon;
+      const titolo = b.title ?? NOTE[b.kind];
       return (
-        <aside className={`callout ${b.kind}`} aria-label={b.title ?? n.title}>
+        <aside className={`callout ${b.kind}`} aria-label={titolo}>
           <span className="callout-icon">
-            <I size={17} aria-hidden />
+            <SevIcon sev={b.kind === 'warn' ? 'warn' : 'info'} size={18} />
           </span>
           <div>
-            <strong className="callout-title">{b.title ?? n.title}</strong>
+            <strong className="callout-title">{titolo}</strong>
             <p>
               <Rich text={b.text} onOpen={onOpen} />
             </p>
@@ -240,18 +222,17 @@ function GuideCard({ g, read, onOpen }: { g: Guide; read: boolean; onOpen: (id: 
     <m.button
       className="guide-card spot"
       onClick={() => onOpen(g.id)}
-      {...spotHandlers()}
       variants={{ hidden: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: ease.out } } }}
       whileTap={{ scale: 0.985 }}
     >
       <span className="gc-meta">
         <LevelTag level={g.level} />
         <span className="gc-min">
-          <Clock size={12.5} aria-hidden /> {readingMinutes(g)} min
+          {readingMinutes(g)} min
         </span>
         {read && (
           <span className="gc-read" title="Già letta">
-            <CircleCheckBig size={15} aria-hidden />
+            <SevIcon sev="ok" size={15} />
             <span className="sr-only">già letta</span>
           </span>
         )}
@@ -276,19 +257,19 @@ function LibraryHome({ read, last, onOpen }: { read: string[]; last?: string; on
           </p>
           <div className="lib-paths">
             <button className="btn primary" onClick={() => onOpen(resume?.id ?? 'primi-passi')}>
-              <BookOpenText size={17} aria-hidden /> {resume ? `Continua: ${resume.title}` : 'Come si usa'}
+              {resume ? `Continua: ${resume.title}` : 'Come si usa'}
             </button>
             <button className="btn" onClick={() => onOpen('pc-lento-metodo')}>
-              <Gauge size={17} aria-hidden /> PC lento
+              PC lento
             </button>
             <button className="btn" onClick={() => onOpen('come-funziona-una-rete')}>
-              <Network size={17} aria-hidden /> Basi della rete
+              Basi della rete
             </button>
             <button className="btn" onClick={() => onOpen('rete-clinica-architettura')}>
-              <Stethoscope size={17} aria-hidden /> Percorso per cliniche
+              Percorso per cliniche
             </button>
             <button className="btn" onClick={() => onOpen('metodo-diagnosi')}>
-              <ScanSearch size={17} aria-hidden /> Metodo di diagnosi
+              Metodo di diagnosi
             </button>
           </div>
         </div>
@@ -395,7 +376,7 @@ function Reader({ g, analysis, onOpen, onBack, backLabel, onMetric, onAction }: 
       <article className="article" aria-labelledby="article-title">
         <nav className="crumbs" aria-label="Percorso">
           <button className="link-btn" onClick={onBack}>
-            <ArrowLeft size={15} aria-hidden /> {backLabel}
+            {backLabel}
           </button>
           <span aria-hidden="true">/</span>
           <span>{ch.title}</span>
@@ -406,14 +387,14 @@ function Reader({ g, analysis, onOpen, onBack, backLabel, onMetric, onAction }: 
           <div className="article-meta">
             <LevelTag level={g.level} />
             <span className="tag">
-              <Clock size={12.5} aria-hidden /> {readingMinutes(g)} min di lettura
+              {readingMinutes(g)} min di lettura
             </span>
           </div>
         </header>
         {heads.length > 2 && (
           <details className="toc-inline">
             <summary>
-              <ListTree size={16} aria-hidden /> In questa guida
+              In questa guida
             </summary>
             <ol>
               {heads.map((h, i) => (
@@ -460,7 +441,6 @@ function Reader({ g, analysis, onOpen, onBack, backLabel, onMetric, onAction }: 
                   <button key={id} className="btn small" onClick={() => onAction(id)}>
                     {ACTIONS[id].title}
                     {planIds.has(id) && <span className="tag accent">nel tuo piano</span>}
-                    <ArrowRight className="arrow" size={14} aria-hidden />
                   </button>
                 ))}
               </div>
@@ -471,13 +451,13 @@ function Reader({ g, analysis, onOpen, onBack, backLabel, onMetric, onAction }: 
         <nav className="article-nav" aria-label="Altre guide">
           {prev ? (
             <button className="an-btn" onClick={() => onOpen(prev.id)}>
-              <span className="an-k"><ArrowLeft size={14} aria-hidden /> Precedente</span>
+              <span className="an-k">Precedente</span>
               <span className="an-t">{prev.title}</span>
             </button>
           ) : <span />}
           {next ? (
             <button className="an-btn next" onClick={() => onOpen(next.id)}>
-              <span className="an-k">Successiva <ArrowRight size={14} aria-hidden /></span>
+              <span className="an-k">Successiva</span>
               <span className="an-t">{next.title}</span>
             </button>
           ) : <span />}
@@ -600,10 +580,9 @@ function Reference({ analysis: a, metric, action, onOpen }: { analysis: Analysis
   const guideLinks = (gs: Guide[]) =>
     gs.length > 0 && (
       <p className="ref-guides">
-        <BookOpenText size={14} aria-hidden />
         {gs.slice(0, 3).map((x, i) => (
           <Fragment key={x.id}>
-            {i > 0 && ' · '}
+            {i > 0 && ', '}
             <a className="glink" href={`#guida-${x.id}`} onClick={(e) => { e.preventDefault(); onOpen(x.id); }}>{x.title}</a>
           </Fragment>
         ))}
@@ -643,7 +622,7 @@ function Reference({ analysis: a, metric, action, onOpen }: { analysis: Analysis
                       </div>
                     )}
                     <p style={{ marginBottom: 0 }}><b>Perché conta.</b> <span className="muted">{mm.why}</span></p>
-                    {mm.limits && <p className="faint" style={{ fontSize: 13.5, marginBottom: 0 }}><b>Limiti:</b> {mm.limits}</p>}
+                    {mm.limits && <p className="faint" style={{ fontSize: 14, marginBottom: 0 }}><b>Limiti:</b> {mm.limits}</p>}
                     {guideLinks(guidesForMetric(mm.id))}
                   </section>
                 );
@@ -657,11 +636,11 @@ function Reference({ analysis: a, metric, action, onOpen }: { analysis: Analysis
         {Object.values(ACTIONS).map((x) => (
           <details key={x.id} id={`a-${x.id}`} tabIndex={-1} className={`card ${target === `a-${x.id}` ? 'focused' : ''}`} open={target === `a-${x.id}` ? true : undefined}>
             <summary>
-              <ArrowRight size={16} className="c-ok" aria-hidden /> {x.title}
+              {x.title}
             </summary>
             <p className="muted">{x.why}</p>
             <ol className="steps">{x.steps.map((s, i) => <li key={i}>{stepLine(s)}</li>)}</ol>
-            {x.check && <p className="faint" style={{ fontSize: 13.5 }}><b>Come verificare:</b> {x.check}</p>}
+            {x.check && <p className="faint" style={{ fontSize: 14 }}><b>Come verificare:</b> {x.check}</p>}
             {guideLinks(guidesForAction(x.id))}
           </details>
         ))}
@@ -716,7 +695,7 @@ function Results({ q, hits, onPick }: { q: string; hits: Hit[]; onPick: (h: Hit)
         {hits.map((h) => {
           const key = h.kind === 'guide' ? `g${h.guide.id}` : h.kind === 'term' ? `t${h.term.term}` : `${h.kind}${h.id}`;
           const kind = h.kind === 'guide' ? chapterOf(h.guide.chapter).title : h.kind === 'term' ? 'Glossario' : h.kind === 'metric' ? 'Misura' : 'Azione';
-          const title = h.kind === 'guide' ? h.guide.title : h.kind === 'term' ? h.term.term + (h.term.full ? ` · ${h.term.full}` : '') : h.label;
+          const title = h.kind === 'guide' ? h.guide.title : h.kind === 'term' ? h.term.term + (h.term.full ? `, ${h.term.full}` : '') : h.label;
           const text = h.kind === 'guide' ? (h.snippet ?? h.guide.summary) : h.kind === 'term' ? h.term.def : h.text;
           return (
             <li key={key}>
@@ -802,11 +781,10 @@ export function GuideView({ analysis, focus, go }: ViewProps) {
     <>
       <m.div className="guide-bar" variants={{ hidden: { opacity: 0, y: 14 }, show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: ease.out } } }}>
         <div className="search-wrap">
-          <Search size={18} aria-hidden />
           <input
             className="search"
             type="search"
-            placeholder="Cerca in guide, glossario e misure: VLAN, DICOM, roaming, dBm…"
+            placeholder="Cerca in guide, glossario e misure"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
@@ -823,8 +801,8 @@ export function GuideView({ analysis, focus, go }: ViewProps) {
           label="Sezioni della guida"
           onChange={(t) => navigate({ tab: t })}
           options={[
-            { id: 'guide', label: `Guide · ${GUIDES.length}` },
-            { id: 'glossario', label: `Glossario · ${GLOSSARY.length}` },
+            { id: 'guide', label: `Guide (${GUIDES.length})` },
+            { id: 'glossario', label: `Glossario (${GLOSSARY.length})` },
             { id: 'misure', label: 'Misure e azioni' },
           ]}
         />

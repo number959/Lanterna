@@ -85,7 +85,7 @@ describe('pagina del trasferimento', () => {
 
   it('un errore del server, con icona e testo', async () => {
     const html = await rendi({ error: 'La pagina non ha la chiave di Polaris: chiudi Polaris e riaprilo.' }, 403);
-    expect(html).toMatch(/role="alert"[^>]*>\s*<svg.*La pagina non ha la chiave di Polaris: chiudi Polaris e riaprilo\./);
+    expect(html).toMatch(/class="notice alert[^"]*" role="alert"[^>]*>.*La pagina non ha la chiave di Polaris: chiudi Polaris e riaprilo\./);
     expect(html).not.toContain('Leggo le cartelle');
   });
 

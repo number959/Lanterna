@@ -107,7 +107,7 @@ describe('le quattro stelle di ogni pagina', () => {
     expect(stella(demoScan, 'pc', 'avvio')).toMatchObject({ titolo: 'Parte piano', sotto: '1 min 42 s', v: 102 });
     expect(stella(demoScan, 'wifi', 'canale')).toMatchObject({ titolo: 'È diviso con altre reti', breve: '3 reti' });
     expect(stella(demoScan, 'router', 'difese').sotto).toBe('Acceso per dominio e reti pubbliche, spento per reti private');
-    expect(stella(demoScan, 'wifi', 'segnale').sotto).toBe('Bagno: −79 dBm · debole');
+    expect(stella(demoScan, 'wifi', 'segnale').sotto).toBe('Bagno: −79 dBm, debole');
     expect(stella(demoScan, 'wifi', 'protezione').sotto).toBe('Protezione frame di gestione: assente');
     expect(stella(demoScan, 'lan', 'apparecchi')).toMatchObject({ tono: 'ok', titolo: 'Ce ne sono 12', sotto: 'Rispondono tutti' });
     expect(stella(clinicScan, 'router', 'porte')).toMatchObject({ tono: 'ok', titolo: 'Nessuna di troppo', sotto: 'Aperta la 443' });

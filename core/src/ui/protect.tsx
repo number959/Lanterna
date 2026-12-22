@@ -1,4 +1,3 @@
-import { AppWindow, KeyRound, Lock, Printer as PrinterIcon, UserRound } from 'lucide-react';
 import { m } from 'motion/react';
 import { Fragment } from 'react';
 import { dateIt, ENC_PROTECTOR, encText, isRealPrinter, printerProblems, printerText } from '../engine';
@@ -22,7 +21,7 @@ function OpenButton({ tool, label, done, live }: { tool: string; label: string; 
       .catch((e) => toast(e instanceof Error ? e.message : String(e), 'error'));
   return (
     <button className="btn small" onClick={open}>
-      <AppWindow size={15} aria-hidden /> {label}
+      {label}
     </button>
   );
 }
@@ -53,13 +52,10 @@ export function ProtectionCard({ pc, findings, live }: { pc: PcData; findings: F
   return (
     <m.section variants={rise} className="card protect-card">
       <div className="card-head">
-        <h2 className="disk-title">
-          <Lock size={19} aria-hidden /> Protezione dei dati e degli accessi
-        </h2>
         <span className="sub">cifratura, ripristino, backup, account e accesso al PC</span>
       </div>
       <h3 className="dev-h">
-        <KeyRound size={16} aria-hidden /> Cifratura e copie dei dati
+        Cifratura e copie dei dati
       </h3>
       <dl className="kv hw-kv">
         <Row k="Cifratura del disco di sistema" f={f('pc.encryption')} fallback={enc ? (enc.read === 'absent' ? 'BitLocker non presente' : 'non letta') : undefined} />
@@ -68,14 +64,14 @@ export function ProtectionCard({ pc, findings, live }: { pc: PcData; findings: F
             <dt>Protezioni della chiave</dt>
             <dd>
               {os.protectors.map((p) => ENC_PROTECTOR[p] ?? p).join(', ')}
-              {os.recoveryKeyId ? ` · identificativo della chiave di ripristino ${os.recoveryKeyId}…` : ''}
+              {os.recoveryKeyId ? `, identificativo della chiave di ripristino ${os.recoveryKeyId}…` : ''}
             </dd>
           </>
         )}
         {others.length > 0 && (
           <>
             <dt>Altri dischi</dt>
-            <dd>{others.map((v) => `${v.letter} ${encText(v)}`).join(' · ')}</dd>
+            <dd>{others.map((v) => `${v.letter} ${encText(v)}`).join(', ')}</dd>
           </>
         )}
         <Row k="Punti di ripristino" f={f('pc.restore')} fallback={rp && rp.read === 'denied' ? 'si leggono da amministratore' : undefined} />
@@ -91,7 +87,7 @@ export function ProtectionCard({ pc, findings, live }: { pc: PcData; findings: F
         )}
       </dl>
       <h3 className="dev-h">
-        <UserRound size={16} aria-hidden /> Account e accesso al PC
+        Account e accesso al PC
       </h3>
       <dl className="kv hw-kv">
         <Row k="Account locali" f={f('pc.accounts')} />
@@ -99,7 +95,7 @@ export function ProtectionCard({ pc, findings, live }: { pc: PcData; findings: F
           <>
             <dt>Account predefiniti</dt>
             <dd>
-              Administrator integrato {acc.local.some((x) => x.kind === 'builtin-admin' && x.enabled) ? 'attivo' : 'disattivato'} · Guest{' '}
+              Administrator integrato {acc.local.some((x) => x.kind === 'builtin-admin' && x.enabled) ? 'attivo' : 'disattivato'}, Guest{' '}
               {acc.local.some((x) => x.kind === 'guest' && x.enabled) ? 'attivo' : 'disattivato'}
             </dd>
           </>
@@ -130,12 +126,9 @@ export function PrintersCard({ pc, live }: { pc: PcData; live: boolean }) {
   return (
     <m.section variants={rise} className="card printers-card">
       <div className="card-head">
-        <h2 className="disk-title">
-          <PrinterIcon size={19} aria-hidden /> Stampanti
-        </h2>
         <span className="sub">
           servizio di stampa {sp ? (sp.running ? 'in esecuzione' : sp.start === 'disabled' ? 'disattivato' : 'fermo') : 'non letto'}
-          {pr.connections ? ` · ${pr.connections === 1 ? 'una condivisa' : `${pr.connections} condivise`} da altri computer` : ''}
+          {pr.connections ? `, ${pr.connections === 1 ? 'una condivisa' : `${pr.connections} condivise`} da altri computer` : ''}
         </span>
         <span className="spacer" />
         <OpenButton tool="printers" label="Apri Stampanti e scanner" done="Stampanti e scanner aperto" live={live} />

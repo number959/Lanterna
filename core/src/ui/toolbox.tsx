@@ -1,12 +1,12 @@
-import { AppWindow, Check, CircleCheck, CircleDashed, Download, ExternalLink, OctagonX, PackageCheck, ShieldCheck, Sparkles, Trash2, TriangleAlert, Usb, Wrench, X } from 'lucide-react';
+import { Trash2, X } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
 import { CATEGORY_LABEL, TOOLS, WINDOWS_TOOLS } from '../tools';
 import type { Tool, ToolCategory } from '../tools';
-import { Anim, HexLoader, Skeleton } from './anim';
+import { Caricamento, Skeleton } from './anim';
 import { cancelFetch, fetchTool, openTool, prepareKit, removeTool, toolsStatus } from './api';
 import type { FetchState, PortableState, ToolsState } from './api';
-import { Segmented, useToast } from './components';
+import { SevIcon, Segmented, useToast } from './components';
 import { cascade, rise, spring } from './motion';
 import type { ViewProps } from './views';
 
@@ -150,7 +150,6 @@ export function Toolbox({ live, source }: Pick<ViewProps, 'live' | 'source'>) {
   return (
     <>
       <m.div variants={rise} className="notice" style={{ marginBottom: 14 }}>
-        <Wrench size={18} aria-hidden />
         <span>
           Gli strumenti di Windows si aprono da qui. CrystalDiskInfo, CrystalDiskMark, BlueScreenView e UsbTreeView sono inclusi in Polaris: copie
           originali del produttore, verificate con l&apos;impronta SHA-256, che si aprono con un clic. Gli altri programmi non sono nel pacchetto (per
@@ -165,7 +164,7 @@ export function Toolbox({ live, source }: Pick<ViewProps, 'live' | 'source'>) {
       <m.section variants={rise} className="card">
         <div className="card-head">
           <h2 className="disk-title">
-            <AppWindow size={19} aria-hidden /> Strumenti di Windows
+            Strumenti di Windows
           </h2>
         </div>
         {!live && <p className="faint tool-hint">{readOnly ? 'Rapporto importato: gli strumenti si aprono dal PC dove gira l\'agente.' : 'Nella demo gli strumenti non si aprono: serve l\'agente su Windows.'}</p>}
@@ -275,33 +274,29 @@ export function ToolCard({
           {loading && (t.included || t.portable || t.installs) && <Skeleton w={118} h={22} r={11} />}
           {included && (
             <span className="sev ok">
-              <Anim kind="pop">
-                <PackageCheck size={13} />
-              </Anim>{' '}
+              <SevIcon sev="ok" size={13} />
               Incluso in Polaris {bundled.version}
             </span>
           )}
           {bundled?.problem && (
             <span className="sev warn">
-              <TriangleAlert size={13} aria-hidden /> Copia inclusa alterata
+              <SevIcon sev="warn" size={13} /> Copia inclusa alterata
             </span>
           )}
           {ready && (
             <span className={`sev ${dl.expired ? 'warn' : 'ok'}`} title={dl.kit ? 'Copia nel kit accanto a Polaris' : dl.date ? `Scaricato il ${new Date(dl.date).toLocaleDateString('it-IT')}` : undefined}>
-              <Anim kind="pop">{dl.expired ? <TriangleAlert size={13} /> : dl.kit ? <Usb size={13} /> : <ShieldCheck size={13} />}</Anim>{' '}
+              <SevIcon sev={dl.expired ? 'warn' : 'ok'} size={13} />
               {dl.expired ? 'Scaduto: riscaricalo' : `${dl.kit ? 'Nel kit' : 'Pronto'}${dl.version ? ` ${dl.version}` : ''}`}
             </span>
           )}
           {dl?.problem && (
             <span className="sev warn">
-              <TriangleAlert size={13} aria-hidden /> Copia scaricata alterata
+              <SevIcon sev="warn" size={13} /> Copia scaricata alterata
             </span>
           )}
           {installed && (
             <span className="sev ok">
-              <Anim kind="pop">
-                <Check size={13} />
-              </Anim>{' '}
+              <SevIcon sev="ok" size={13} />
               Installato{installed.version ? ` ${installed.version}` : ''}
             </span>
           )}
@@ -316,7 +311,6 @@ export function ToolCard({
       <p className="faint tool-license">Licenza: {t.license}</p>
       {t.polaris && (
         <p className="tool-polaris">
-          <Sparkles size={14} aria-hidden />{' '}
           <span>
             {compact ? 'Polaris lo fa già: ' : ''}
             {t.polaris}
@@ -342,13 +336,11 @@ export function ToolCard({
       )}
       {bundled?.problem && (
         <p className="tool-problem">
-          <TriangleAlert size={14} aria-hidden />
           <span>Copia inclusa: {bundled.problem}. Riscarica il pacchetto di Polaris dalla fonte originale.</span>
         </p>
       )}
       {dl?.problem && (
         <p className="tool-problem">
-          <TriangleAlert size={14} aria-hidden />
           <span>Copia scaricata: {dl.problem}.</span>
         </p>
       )}
@@ -363,9 +355,6 @@ export function ToolCard({
             animate={{ opacity: 1, height: 'auto', transition: spring.smooth }}
             exit={{ opacity: 0, height: 0, transition: { duration: 0.18 } }}
           >
-            <Anim kind="draw">
-              <ShieldCheck size={18} />
-            </Anim>
             <span>
               {reveal ? (
                 <>
@@ -385,7 +374,7 @@ export function ToolCard({
             </span>
             <span className="chip-actions">
               <button className="btn primary small" onClick={startFetch}>
-                <Download size={15} className="nudge" aria-hidden /> {reveal ? 'Scarica' : 'Scarica e apri'}
+                {reveal ? 'Scarica' : 'Scarica e apri'}
               </button>
               <button className="btn small" onClick={() => setConfirm(false)}>
                 Annulla
@@ -404,22 +393,22 @@ export function ToolCard({
             aria-label={reveal ? `Mostra il file di ${t.name}` : `Apri ${t.name}`}
             title={included ? `Avvia la copia inclusa in Polaris (${bundled.version})` : reveal ? 'Apre la cartella con il file scaricato' : ready ? 'Verifica la firma e avvia la copia scaricata' : 'Avvia la versione installata su questo PC'}
           >
-            {opening ? <HexLoader size={15} /> : <AppWindow size={15} aria-hidden />}{' '}
+            {opening && <Caricamento size={15} />}{' '}
             {opening ? (ready && !included && !reveal ? 'Verifica della firma…' : 'Apertura…') : reveal ? 'Mostra il file' : 'Apri'}
           </button>
         )}
         {live && t.portable && fetchable && !included && !fetching && !confirm && (!ready || dl.expired) && (
           <button className="btn small primary-soft" onClick={() => setConfirm((c) => !c)} disabled={busyElsewhere} aria-expanded={confirm} title={busyElsewhere ? 'Attendi la fine dell\'altro download' : undefined}>
-            <Download size={15} className="nudge" aria-hidden /> {dl ? 'Riscarica' : reveal ? 'Scarica' : 'Scarica e apri'}
+            {dl ? 'Riscarica' : reveal ? 'Scarica' : 'Scarica e apri'}
           </button>
         )}
         {live ? (
           <button className="btn small" onClick={() => onOpen(t.id, 'site', t.name)} aria-label={`Sito ufficiale di ${t.name}`}>
-            <ExternalLink size={15} className="nudge" aria-hidden /> Sito ufficiale
+            Sito ufficiale
           </button>
         ) : (
           <a className="btn small" href={t.site} target="_blank" rel="noopener noreferrer" aria-label={`Sito ufficiale di ${t.name} (si apre in una nuova scheda)`}>
-            <ExternalLink size={15} className="nudge" aria-hidden /> Sito ufficiale
+            Sito ufficiale
           </a>
         )}
         {live && dl && !fetching && (
@@ -449,13 +438,7 @@ function FetchProgress({ t, fetch }: { t: Tool; fetch: FetchState }) {
       exit={{ opacity: 0, height: 0, transition: { duration: 0.2 } }}
     >
       <div className="tool-fetch-row">
-        {verifying ? (
-          <HexLoader size={18} />
-        ) : (
-          <Anim kind="bounce">
-            <Download size={17} />
-          </Anim>
-        )}
+        <Caricamento size={18} />
         <span aria-live="polite">
           {verifying ? (
             <>{t.portable?.signer ? `Verifica della firma di ${t.portable.signer}…` : 'Verifica dell\'impronta…'}</>
@@ -532,9 +515,6 @@ function KitPanel({ found, live }: { found: Found; live: boolean }) {
     <m.section variants={rise} className="card kit-card">
       <div className="card-head">
         <h2 className="disk-title">
-          <Anim kind="draw">
-            <Usb size={19} />
-          </Anim>{' '}
           Kit per i PC senza Internet
         </h2>
         <span className="spacer" />
@@ -579,7 +559,7 @@ function KitPanel({ found, live }: { found: Found; live: boolean }) {
         {choosing && !running ? (
           <>
             <button className="btn primary small" onClick={start} disabled={!chosen.length || otherBusy}>
-              <Download size={15} className="nudge" aria-hidden /> Scarica nel kit ({chosen.length}, circa {mb.toLocaleString('it-IT')} MB)
+              Scarica nel kit ({chosen.length}, circa {mb.toLocaleString('it-IT')} MB)
             </button>
             <button className="btn small" onClick={() => setChoosing(false)}>
               Annulla
@@ -594,7 +574,7 @@ function KitPanel({ found, live }: { found: Found; live: boolean }) {
               aria-expanded={choosing}
               title={otherBusy ? "Attendi la fine dell'altro download" : undefined}
             >
-              <Usb size={15} aria-hidden /> {inKit.length ? 'Aggiorna il kit' : 'Prepara il kit'}
+              {inKit.length ? 'Aggiorna il kit' : 'Prepara il kit'}
             </button>
           )
         )}
@@ -624,9 +604,7 @@ function KitProgress({ fetch, list }: { fetch: FetchState; list: Tool[] }) {
       exit={{ opacity: 0, height: 0, transition: { duration: 0.2 } }}
     >
       <div className="tool-fetch-row">
-        <Anim kind="bounce">
-          <Download size={17} />
-        </Anim>
+        <Caricamento size={18} />
         <span aria-live="polite">
           {cur ? `${cur.name} (${pos} di ${items.length})` : 'Preparazione del kit'}
           {pct !== undefined && pct >= 100 ? ': verifica della firma…' : `: ${mb(fetch.done)}${fetch.total > 0 ? ` di ${mb(fetch.total)}` : ''} MB`}
@@ -656,17 +634,7 @@ function KitProgress({ fetch, list }: { fetch: FetchState; list: Tool[] }) {
           const state = fetch.ready?.includes(t.id) ? 'ok' : fetch.failed?.[t.id] ? 'crit' : t.id === fetch.tool ? 'run' : 'wait';
           return (
             <li key={t.id} className={`kit-step ${state}`}>
-              {state === 'ok' ? (
-                <Anim kind="pop">
-                  <CircleCheck size={15} />
-                </Anim>
-              ) : state === 'crit' ? (
-                <OctagonX size={15} aria-hidden />
-              ) : state === 'run' ? (
-                <HexLoader size={15} />
-              ) : (
-                <CircleDashed size={15} aria-hidden />
-              )}
+              {state === 'run' ? <Caricamento size={15} /> : <SevIcon sev={state === 'wait' ? 'unknown' : state} size={15} />}
               <span>
                 {t.name}
                 <span className="sr-only">{state === 'ok' ? ': pronto' : state === 'crit' ? ': non riuscito' : state === 'run' ? ': in corso' : ': in attesa'}</span>
@@ -690,7 +658,6 @@ function KitResult({ fetch }: { fetch: FetchState }) {
       animate={{ opacity: 1, height: 'auto', transition: spring.smooth }}
       exit={{ opacity: 0, height: 0, transition: { duration: 0.18 } }}
     >
-      {failed.length || fetch.error ? <TriangleAlert size={18} aria-hidden /> : <PackageCheck size={18} aria-hidden />}
       <span>
         {fetch.error ? `${fetch.error}. ` : ''}
         {ready.length ? `Nel kit, scaricati e verificati: ${ready.map(name).join(', ')}.` : 'Nessun programma scaricato.'}
@@ -718,15 +685,12 @@ export function ToolShortcut({ id, live, text }: { id: string; live: boolean; te
   const reveal = !!t.portable?.reveal && !included && !found.installed[id];
   return (
     <m.div className="tool-shortcut" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
-      <Anim kind="draw">
-        <PackageCheck size={18} />
-      </Anim>
       <span>
         <b>{t.name}</b> {text}
-        {included ? ` · incluso in Polaris ${inc.version}` : downloaded ? ` · ${dl.kit ? 'nel kit' : 'scaricato'} dal sito ufficiale${dl.version ? `, versione ${dl.version}` : ''}` : ' · installato su questo PC'}
+        {included ? `, incluso in Polaris ${inc.version}` : downloaded ? `, ${dl.kit ? 'nel kit' : 'scaricato'} dal sito ufficiale${dl.version ? `, versione ${dl.version}` : ''}` : ', installato su questo PC'}
       </span>
       <button className="btn small" onClick={() => open(id, 'app', t.name, reveal)}>
-        <AppWindow size={15} aria-hidden /> {reveal ? `Mostra il file di ${t.name}` : `Apri ${t.name}`}
+        {reveal ? `Mostra il file di ${t.name}` : `Apri ${t.name}`}
       </button>
     </m.div>
   );

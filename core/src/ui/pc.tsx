@@ -1,24 +1,3 @@
-import {
-  BookOpenText,
-  CircleStop,
-  Cpu,
-  Eye,
-  Gauge as GaugeIcon,
-  HardDrive,
-  History,
-  Lock,
-  Monitor,
-  Play,
-  RefreshCw,
-  ScanSearch,
-  ScrollText,
-  Search,
-  ShieldAlert,
-  ShieldCheck,
-  Trash2,
-  TriangleAlert,
-  Usb,
-} from 'lucide-react';
 import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { Fragment, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -54,7 +33,6 @@ import { benchStatus, defenderStatus, runBench, runDefender, stopBench, stopDefe
 import type { BenchRequest, DefenderAction, DefenderResult } from './api';
 import { Segmented, SevIcon, Stat, TableWrap, fmtNum, sevColor, useOpenGuide, useToast } from './components';
 import { useWidth } from './hooks';
-import { Anim } from './anim';
 import { CoreClock } from './clock';
 import { useSpaceRun } from './space';
 import { cascade, ease, rise, spring } from './motion';
@@ -90,7 +68,6 @@ const MEDIA: Record<PhysicalDisk['media'], string> = { ssd: 'SSD', hdd: 'Disco m
 /** Quello che la lettura del PC ha da dire su se stessa: dati mancanti, permessi. */
 export const NotePc = ({ scan }: ViewProps) => (
   <div className="notice">
-    <TriangleAlert size={18} aria-hidden />
     {scan.pc ? (
       <ul style={{ margin: 0, paddingLeft: 18 }}>
         {scan.pc.notes!.map((n, i) => (
@@ -116,26 +93,22 @@ export function PcIntro({ scan }: { scan: Scan }) {
   ].filter(Boolean);
   return (
     <m.section variants={rise} className="card infra-intro">
-      <span className="infra-mark" aria-hidden>
-        <Monitor size={26} />
-      </span>
       <div style={{ minWidth: 0 }}>
         <h2>{scan.agent.host ?? 'Questo computer'}</h2>
-        <p className="muted">{parts.length ? parts.join(' · ') : 'Dati del computer non disponibili.'}</p>
+        <p className="muted">{parts.length ? parts.join(', ') : 'Dati del computer non disponibili.'}</p>
         <ul className="infra-rules" aria-label="Come vengono raccolti i dati">
           <li>
-            <Eye size={14} aria-hidden /> Solo letture, nessuna impostazione modificata
+            Solo letture, nessuna impostazione modificata
           </li>
           <li>
-            <Lock size={14} aria-hidden /> I dati restano sul PC
+            I dati restano sul PC
           </li>
           <li>
-            <GaugeIcon size={14} aria-hidden /> Test di velocità solo su richiesta
+            Test di velocità solo su richiesta
           </li>
         </ul>
         {openGuide && guides.length > 0 && (
           <p className="plan-guides">
-            <BookOpenText size={14} aria-hidden />
             <span>Approfondisci:</span>
             {guides.map((g) => (
               <button key={g.id} className="link-btn" onClick={() => openGuide(g.id)}>
@@ -185,15 +158,15 @@ function VolumeBar({ v, finding }: { v: Volume; finding?: Finding }) {
         <b className="mono">{v.letter}</b>
         <span className="vol-name">
           {v.label || (v.system ? 'Windows' : 'Volume')}
-          {v.fs ? ` · ${v.fs}` : ''}
-          {v.kind === 'removable' ? ' · rimovibile' : ''}
+          {v.fs ? `, ${v.fs}` : ''}
+          {v.kind === 'removable' ? ', rimovibile' : ''}
         </span>
         <span className={`mono vol-free c-${sev === 'ok' || sev === 'unknown' ? 'unknown' : sev}`}>
           {gb(v.freeGB)} liberi su {gb(v.sizeGB)}
         </span>
       </div>
       <span className="meter vol-meter" role="img" aria-label={`${v.letter} occupato al ${Math.round(used * 100)} %`}>
-        <m.i style={{ background: sev === 'ok' || sev === 'unknown' ? 'linear-gradient(90deg, var(--primary-b), var(--primary-a))' : sevColor(sev) }} initial={{ scaleX: reduce ? used : 0 }} animate={{ scaleX: used }} transition={spring.gentle} />
+        <m.i style={{ background: sev === 'ok' || sev === 'unknown' ? 'var(--accent)' : sevColor(sev) }} initial={{ scaleX: reduce ? used : 0 }} animate={{ scaleX: used }} transition={spring.gentle} />
       </span>
     </div>
   );
@@ -212,7 +185,7 @@ export function DisksGrid({ pc, findings, elevated }: { pc: PcData; findings: Fi
         <m.section variants={rise} className="card">
           <div className="card-head">
             <h2 className="disk-title">
-              <HardDrive size={19} aria-hidden /> {disks.length ? 'Altre unità' : 'Unità'}
+              {disks.length ? 'Altre unità' : 'Unità'}
             </h2>
           </div>
           {orphan.map((v) => (
@@ -236,12 +209,11 @@ function DiskCard({ d, finding, vols, volFinding, elevated }: { d: PhysicalDisk;
   const wearSev: Severity = wear === undefined ? 'unknown' : wear >= 90 ? 'crit' : wear >= 70 ? 'warn' : 'ok';
   const uncorrected = r && (r.readUncorrected !== undefined || r.writeUncorrected !== undefined) ? (r.readUncorrected ?? 0) + (r.writeUncorrected ?? 0) : undefined;
   const hasData = !!r || !!nv || (d.smart ?? []).length > 0;
-  const Icon = isUsbDisk(d) ? Usb : HardDrive;
   return (
     <m.section variants={rise} className="card disk-card" style={{ ['--disk-tint' as string]: sevColor(sev) }}>
       <div className="card-head">
         <h2 className="disk-title">
-          <Icon size={19} aria-hidden /> <span>{d.name}</span>
+          {d.name}
         </h2>
         <span className="spacer" />
         <span className={`sev ${sev}`} title="Stato secondo Windows e i dati SMART, come in CrystalDiskInfo">
@@ -377,7 +349,7 @@ function SmartTable({ d }: { d: PhysicalDisk }) {
   return (
     <details ref={ref} className="smart-box" open={flagged > 0 || undefined}>
       <summary>
-        <ScrollText size={15} aria-hidden /> Attributi SMART ({attrs.length})
+        Attributi SMART ({attrs.length})
         {flagged > 0 && <span className="tag smart-flag">{flagged} da guardare</span>}
       </summary>
       {narrow ? (
@@ -473,7 +445,7 @@ function NVMeLog({ nv }: { nv: NVMeHealth }) {
   return (
     <details className="smart-box" open={warns.length > 0 || nv.mediaErrors > 0 || undefined}>
       <summary>
-        <ScrollText size={15} aria-hidden /> Registro di salute NVMe
+        Registro di salute NVMe
       </summary>
       <dl className="kv disk-kv smart-kv">
         {rows.map(([k, v, s]) => (
@@ -662,7 +634,7 @@ function SamplesChart({ samples, total = 20, label }: { samples: number[]; total
           <span key={i} className="s-col">
             {v !== undefined && (
               <m.i
-                style={{ background: sev === 'ok' ? 'linear-gradient(180deg, var(--primary-a), var(--primary-b))' : sevColor(sev) }}
+                style={{ background: sev === 'ok' ? 'var(--accent)' : sevColor(sev) }}
                 initial={{ scaleY: 0 }}
                 animate={{ scaleY: v / max }}
                 transition={spring.snappy}
@@ -750,10 +722,10 @@ function BenchProgress({ run, onStop }: { run: BenchRun; onStop: () => void }) {
         <div className="bench-live-row">
           <span className="faint" aria-live="polite">
             {PHASE_LABEL[run.phase] ?? run.phase}
-            {run.value !== undefined && run.value > 0 ? ` · ${mbs(run.value)}` : ''}
+            {run.value !== undefined && run.value > 0 ? `, ${mbs(run.value)}` : ''}
           </span>
           <button className="btn small" onClick={onStop}>
-            <CircleStop size={15} aria-hidden /> Interrompi
+            Interrompi
           </button>
         </div>
         {run.kind === 'cpu' && run.phase === 'multi' && <SamplesChart samples={run.samples ?? []} label="Velocità secondo per secondo con tutti i thread" />}
@@ -845,13 +817,11 @@ export function BenchCard({ parte, scan, live, source, analysis, addBench }: Vie
     <>
       {readOnly ? (
         <div className="notice" style={{ marginBottom: 14 }}>
-          <TriangleAlert size={18} aria-hidden />
           <span>Rapporto importato: qui si consultano i test salvati. I test si eseguono dall'agente, sul PC da analizzare.</span>
         </div>
       ) : (
         !live && (
           <div className="notice" style={{ marginBottom: 14 }}>
-            <TriangleAlert size={18} aria-hidden />
             <span>
               Senza agente i test sono <b>simulati</b> sui dati dimostrativi: servono a vedere come funzionano.
             </span>
@@ -861,12 +831,6 @@ export function BenchCard({ parte, scan, live, source, analysis, addBench }: Vie
       {parte === 'cpu' ? (
         <section className="card bench-panel">
           <div className="card-head">
-            <h2 className="disk-title">
-              <Anim kind="pulse" on={run?.kind === 'cpu'}>
-                <Cpu size={19} />
-              </Anim>{' '}
-              Processore
-            </h2>
             <span className="sub">circa 25 secondi</span>
             <span className="spacer" />
             {cpuFinding && (
@@ -883,7 +847,7 @@ export function BenchCard({ parte, scan, live, source, analysis, addBench }: Vie
           {!readOnly && (
             <div className="infra-start">
               <button className="btn primary" disabled={busy} onClick={() => start({ kind: 'cpu' })}>
-                <Play size={16} className="nudge" aria-hidden /> {run?.kind === 'cpu' ? 'Test in corso…' : cpu ? 'Ripeti il test' : live ? 'Avvia il test' : 'Simula il test'}
+                {run?.kind === 'cpu' ? 'Test in corso…' : cpu ? 'Ripeti il test' : live ? 'Avvia il test' : 'Simula il test'}
               </button>
             </div>
           )}
@@ -901,7 +865,7 @@ export function BenchCard({ parte, scan, live, source, analysis, addBench }: Vie
                   <SamplesChart samples={cpu.samples} total={cpu.samples.length} label="Velocità secondo per secondo con tutti i thread" />
                   <p className="faint bench-axis">
                     <span>Secondo per secondo con tutti i thread</span>
-                    <span>{when(cpu.startedAt)}{cpu.onAC === false ? ' · a batteria' : ''}</span>
+                    <span>{when(cpu.startedAt)}{cpu.onAC === false ? ', a batteria' : ''}</span>
                   </p>
                 </>
               )}
@@ -909,7 +873,7 @@ export function BenchCard({ parte, scan, live, source, analysis, addBench }: Vie
           )}
           {cpuHist.length > 0 && (
             <BenchHistoryList
-              rows={cpuHist.map((h) => ({ at: h.startedAt, text: `${mbs(h.singleMBs)} · ${mbs(h.multiMBs)} · alla fine ${mbs(h.sustainedMBs)}` }))}
+              rows={cpuHist.map((h) => ({ at: h.startedAt, text: `${mbs(h.singleMBs)}, ${mbs(h.multiMBs)}, alla fine ${mbs(h.sustainedMBs)}` }))}
               onClear={() => writeHistory(histKey, { ...readHistory(histKey), cpu: cpu ? [cpu] : [] })}
             />
           )}
@@ -917,12 +881,6 @@ export function BenchCard({ parte, scan, live, source, analysis, addBench }: Vie
       ) : (
         <section className="card bench-panel">
           <div className="card-head">
-            <h2 className="disk-title">
-              <Anim kind="blink" on={run?.kind === 'disk'}>
-                <HardDrive size={19} />
-              </Anim>{' '}
-              Disco
-            </h2>
             <span className="sub">fino a 50 secondi</span>
             <span className="spacer" />
             {diskFinding && (
@@ -944,7 +902,7 @@ export function BenchCard({ parte, scan, live, source, analysis, addBench }: Vie
                   const d = scan.pc?.disks?.find((x) => x.id !== undefined && x.id === v.disk);
                   return (
                     <option key={v.letter} value={v.letter}>
-                      {v.letter} {v.label || (v.system ? 'Windows' : '')} · {d ? `${d.media === 'hdd' ? 'HDD' : d.media === 'ssd' ? 'SSD' : 'unità'}${d.bus ? ` ${d.bus}` : ''}` : v.kind === 'removable' ? 'rimovibile' : 'disco'} · {gb(v.freeGB)} liberi
+                      {v.letter} {v.label || (v.system ? 'Windows' : '')}, {d ? `${d.media === 'hdd' ? 'HDD' : d.media === 'ssd' ? 'SSD' : 'unità'}${d.bus ? ` ${d.bus}` : ''}` : v.kind === 'removable' ? 'rimovibile' : 'disco'}, {gb(v.freeGB)} liberi
                     </option>
                   );
                 })}
@@ -961,9 +919,9 @@ export function BenchCard({ parte, scan, live, source, analysis, addBench }: Vie
                 </span>
               </label>
               <button className="btn primary" disabled={busy || !consent || lowSpace} onClick={() => start({ kind: 'disk', drive, confirm: true })}>
-                <Play size={16} className="nudge" aria-hidden /> {run?.kind === 'disk' ? 'Test in corso…' : diskRes ? 'Ripeti il test' : live ? 'Avvia il test' : 'Simula il test'}
+                {run?.kind === 'disk' ? 'Test in corso…' : diskRes ? 'Ripeti il test' : live ? 'Avvia il test' : 'Simula il test'}
               </button>
-              {lowSpace && <span className="faint" style={{ fontSize: 13 }}>Servono almeno 2 GB liberi su {drive}.</span>}
+              {lowSpace && <span className="faint" style={{ fontSize: 14 }}>Servono almeno 2 GB liberi su {drive}.</span>}
             </div>
           )}
           <AnimatePresence initial={false}>{run?.kind === 'disk' && <BenchProgress run={run} onStop={stop} />}</AnimatePresence>
@@ -972,7 +930,7 @@ export function BenchCard({ parte, scan, live, source, analysis, addBench }: Vie
               <DiskGrid res={diskRes} />
               <p className="faint bench-axis">
                 <span>
-                  File di {diskRes.fileMB} MB{diskRes.note ? ` · ${diskRes.note}` : ''}
+                  File di {diskRes.fileMB} MB{diskRes.note ? `, ${diskRes.note}` : ''}
                 </span>
                 <span>{when(diskRes.startedAt)}</span>
               </p>
@@ -982,7 +940,7 @@ export function BenchCard({ parte, scan, live, source, analysis, addBench }: Vie
             <BenchHistoryList
               rows={diskHist.map((h) => ({
                 at: h.startedAt,
-                text: `${h.seqQ8ReadMBs !== undefined ? `Q8 ${mbs(h.seqQ8ReadMBs)} · ` : ''}lettura ${mbs(h.seqReadMBs)} · scrittura ${mbs(h.seqWriteMBs)} · 4K ${mbs(h.rndReadMBs)}`,
+                text: `${h.seqQ8ReadMBs !== undefined ? `Q8 ${mbs(h.seqQ8ReadMBs)}, ` : ''}lettura ${mbs(h.seqReadMBs)}, scrittura ${mbs(h.seqWriteMBs)}, 4K ${mbs(h.rndReadMBs)}`,
               }))}
               onClear={() => {
                 const h = readHistory(histKey);
@@ -994,7 +952,6 @@ export function BenchCard({ parte, scan, live, source, analysis, addBench }: Vie
       )}
       {error && (
         <div className={`notice ${/interrott/i.test(error) ? '' : 'alert'}`} role="alert" style={{ marginTop: 14 }}>
-          <TriangleAlert size={18} aria-hidden />
           <span>{/interrott/i.test(error) ? 'Test interrotto: il file temporaneo, se c\'era, è stato cancellato.' : error}</span>
         </div>
       )}
@@ -1006,10 +963,10 @@ function BenchHistoryList({ rows, onClear }: { rows: { at: string; text: string 
   return (
     <div className="bench-hist">
       <div className="bench-hist-head">
-        <History size={14} aria-hidden /> Prove precedenti su questo PC
+        Prove precedenti su questo PC
         <span className="spacer" />
         <button className="link-btn" onClick={onClear}>
-          <Trash2 size={13} aria-hidden /> Cancella
+          Cancella
         </button>
       </div>
       <ul>
@@ -1041,7 +998,6 @@ export function StartupCard({ items }: { items: StartupItem[] }) {
   return (
     <m.section variants={rise} className="card">
       <div className="card-head">
-        <h2>Programmi all'avvio</h2>
         <span className="sub">
           {on} attivi{items.length > on ? `, ${items.length - on} disattivati` : ''}
         </span>
@@ -1094,7 +1050,6 @@ export function ProcessesCard({ pc }: { pc: PcData }) {
   return (
     <m.section variants={rise} className="card">
       <div className="card-head">
-        <h2>Processi più pesanti</h2>
         {pc.cpu?.loadPct !== undefined && <span className="sub">processore al {fmtNum(pc.cpu.loadPct)} % durante la misura</span>}
       </div>
       {list.length ? (
@@ -1194,9 +1149,6 @@ export function EventsCard({ pc }: { pc: PcData }) {
   return (
     <m.section variants={rise} className="card">
       <div className="card-head">
-        <h2 className="disk-title">
-          <ScrollText size={19} aria-hidden /> Registro di sistema
-        </h2>
         <span className="sub">spegnimenti, schermate blu, errori di disco e hardware</span>
       </div>
       {ev.length === 0 ? (
@@ -1406,7 +1358,7 @@ export function DefenderCard({ scan, live, source, analysis, patchPc }: ViewProp
     <m.section variants={rise} className="card defender-card">
       <div className="card-head">
         <h2 className="disk-title">
-          {mode === 'on' ? <ShieldCheck size={19} aria-hidden /> : <ShieldAlert size={19} aria-hidden />} Microsoft Defender
+          Microsoft Defender
         </h2>
         <span className="spacer" />
         {pill && (
@@ -1433,44 +1385,34 @@ export function DefenderCard({ scan, live, source, analysis, patchPc }: ViewProp
             rows={[
               ['Protezione in tempo reale', d.realTime ? 'attiva' : 'disattivata', d.realTime || mode === 'passive' ? undefined : 'warn'],
               ['Protezione da manomissioni', d.tamperProtected === undefined ? undefined : d.tamperProtected ? 'attiva' : 'disattivata', d.tamperProtected === false ? 'info' : undefined],
-              ['Firme', d.signatureVersion ? `${d.signatureVersion} · ${ago(d.signatureAgeDays, d.signatureUpdated)}` : undefined, (d.signatureAgeDays ?? 0) > 7 ? 'warn' : undefined],
+              ['Firme', d.signatureVersion ? `${d.signatureVersion}, ${ago(d.signatureAgeDays, d.signatureUpdated)}` : undefined, (d.signatureAgeDays ?? 0) > 7 ? 'warn' : undefined],
               ['Ultima scansione rapida', ago(d.quickScanAgeDays, d.quickScanEnd)],
               ['Ultima scansione completa', ago(d.fullScanAgeDays, d.fullScanEnd)],
-              ['Motore e piattaforma', d.engineVersion ? `${d.engineVersion}${d.productVersion ? ` · ${d.productVersion}` : ''}` : undefined],
+              ['Motore e piattaforma', d.engineVersion ? `${d.engineVersion}${d.productVersion ? `, ${d.productVersion}` : ''}` : undefined],
             ]}
           />
           {!readOnly && (
             <div className="defender-actions">
               {!live && (
-                <p className="faint" style={{ margin: 0, fontSize: 13 }}>
+                <p className="faint" style={{ margin: 0, fontSize: 14 }}>
                   Senza agente le operazioni sono <b>simulate</b>.
                 </p>
               )}
               <div className="chip-actions">
                 <button className="btn primary" disabled={!!run || benchBusy} onClick={() => start('quick')}>
-                  <Anim kind="sweep" on={run?.action === 'quick'}>
-                    <ScanSearch size={16} />
-                  </Anim>{' '}
                   Scansione rapida
                 </button>
                 <button className="btn" disabled={!!run || benchBusy} onClick={() => setConfirmFull(true)} aria-expanded={confirmFull}>
-                  <Anim kind="sweep" on={run?.action === 'full'}>
-                    <Search size={16} />
-                  </Anim>{' '}
                   Scansione completa
                 </button>
                 <button className="btn" disabled={!!run || benchBusy} onClick={() => start('update')}>
-                  <Anim kind="spin" on={run?.action === 'update'}>
-                    <RefreshCw size={16} />
-                  </Anim>{' '}
                   Aggiorna le firme
                 </button>
               </div>
-              {benchBusy && !run && <span className="faint" style={{ fontSize: 13 }}>Attendi la fine del test di velocità.</span>}
+              {benchBusy && !run && <span className="faint" style={{ fontSize: 14 }}>Attendi la fine del test di velocità.</span>}
               <AnimatePresence initial={false}>
                 {confirmFull && !run && (
                   <m.div key="confirm" className="notice defender-confirm" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-                    <TriangleAlert size={18} aria-hidden />
                     <span>La scansione completa controlla tutti i file: può durare da mezz&apos;ora a qualche ora e rallenta il PC. Puoi continuare a usarlo e interromperla quando vuoi.</span>
                     <span className="chip-actions">
                       <button className="btn primary small" onClick={() => start('full')}>
@@ -1490,11 +1432,11 @@ export function DefenderCard({ scan, live, source, analysis, patchPc }: ViewProp
                   </div>
                   <div className="bench-live-row">
                     <span className="faint" aria-live="polite">
-                      {DEF_LABEL[run.action]} in corso · {mmss(now - run.startedAt)}
+                      {DEF_LABEL[run.action]} in corso, {mmss(now - run.startedAt)}
                     </span>
                     {run.action !== 'update' && (
                       <button className="btn small" onClick={stop}>
-                        <CircleStop size={15} aria-hidden /> Interrompi
+                        Interrompi
                       </button>
                     )}
                   </div>
@@ -1502,7 +1444,6 @@ export function DefenderCard({ scan, live, source, analysis, patchPc }: ViewProp
               )}
               {msg && !run && (
                 <div className={`notice ${msg.error ? 'alert' : ''}`} role="status">
-                  {msg.error ? <TriangleAlert size={18} aria-hidden /> : <ShieldCheck size={18} aria-hidden />}
                   <span>{msg.text}</span>
                 </div>
               )}
@@ -1521,11 +1462,11 @@ export function DefenderCard({ scan, live, source, analysis, patchPc }: ViewProp
           )}
         </h3>
         {threats === undefined || threats === null ? (
-          <p className="faint" style={{ margin: 0, fontSize: 13 }}>
+          <p className="faint" style={{ margin: 0, fontSize: 14 }}>
             Cronologia non leggibile da questo account: si legge avviando Polaris come amministratore.
           </p>
         ) : threats.length === 0 ? (
-          <p className="faint" style={{ margin: 0, fontSize: 13 }}>
+          <p className="faint" style={{ margin: 0, fontSize: 14 }}>
             Nessuna minaccia nella cronologia di Defender.
           </p>
         ) : (
@@ -1535,13 +1476,13 @@ export function DefenderCard({ scan, live, source, analysis, patchPc }: ViewProp
               return (
                 <li key={i} className={bad ? 'bad' : undefined}>
                   <div className="threat-head">
-                    {bad ? <SevIcon sev="crit" size={14} /> : <ShieldCheck size={14} aria-hidden />}
+                    <SevIcon sev={bad ? 'crit' : 'ok'} size={14} />
                     <b className="mono">{t.name}</b>
                   </div>
                   <span className="faint">
-                    gravità {THREAT_SEVERITY[t.severity]} · {THREAT_STATUS[t.status]}
-                    {t.active ? ' · ancora attiva' : ''}
-                    {t.detected ? ` · ${dateIt(t.detected)}` : ''}
+                    gravità {THREAT_SEVERITY[t.severity]}, {THREAT_STATUS[t.status]}
+                    {t.active ? ', ancora attiva' : ''}
+                    {t.detected ? `, ${dateIt(t.detected)}` : ''}
                   </span>
                 </li>
               );
@@ -1606,7 +1547,7 @@ export function displayText(d: Display): string {
     native ? `${native} nativa${inUse && inUse !== native ? `, in uso ${inUse}` : ''}` : inUse,
     d.bitsPerColor ? `${d.bitsPerColor} bit per colore` : '',
   ].filter(Boolean);
-  return parts.length ? parts.join(' · ') : 'dimensioni non dichiarate';
+  return parts.length ? parts.join(', ') : 'dimensioni non dichiarate';
 }
 
 /** Coppie etichetta-valore; le voci senza valore non si mostrano. */
@@ -1648,7 +1589,7 @@ export function HardwareCard({ pc, live, source, initialTab = 'cpu' }: { pc: PcD
     <m.section variants={rise} className="card hw-card">
       <div className="card-head hw-head">
         <h2 className="disk-title">
-          <Cpu size={19} aria-hidden /> <span>{[hw.vendor, hw.model].filter(Boolean).join(' ') || 'Questo computer'}</span>
+          <span>{[hw.vendor, hw.model].filter(Boolean).join(' ') || 'Questo computer'}</span>
         </h2>
         {hw.chassis && <span className="tag">{CHASSIS[hw.chassis]}</span>}
       </div>
@@ -1663,7 +1604,7 @@ export function HardwareCard({ pc, live, source, initialTab = 'cpu' }: { pc: PcD
                 ['Processore', pc.cpu?.name],
                 ['Nome in codice', codeNameRow(c, pc.cpu?.name)],
                 ['Produttore', cpuVendor(c?.vendor) || undefined],
-                ['Famiglia, modello, stepping', c?.family ? `${c.family} · ${c.model ?? '?'} (0x${(c.model ?? 0).toString(16).toUpperCase()}) · ${c.stepping ?? '?'}` : undefined],
+                ['Famiglia, modello, stepping', c?.family ? `${c.family}, ${c.model ?? '?'} (0x${(c.model ?? 0).toString(16).toUpperCase()}), ${c.stepping ?? '?'}` : undefined],
                 ['Zoccolo', c?.socket],
                 ['Core', c ? [coreLayout(c), c.threads ? `${c.threads} thread` : ''].filter(Boolean).join(', ') : undefined],
                 ['Processori fisici', c?.packages && c.packages > 1 ? String(c.packages) : undefined],
@@ -1724,8 +1665,8 @@ export function HardwareCard({ pc, live, source, initialTab = 'cpu' }: { pc: PcD
                     <b>{moduleText(x)}</b>
                     {(memVendor(x.vendor) || x.part) && (
                       <span className="faint">
-                        {[memVendor(x.vendor), x.part].filter(Boolean).join(' · ')}
-                        {x.voltageMV ? ` · ${fmtNum(x.voltageMV / 1000, 2)} V` : ''}
+                        {[memVendor(x.vendor), x.part].filter(Boolean).join(', ')}
+                        {x.voltageMV ? `, ${fmtNum(x.voltageMV / 1000, 2)} V` : ''}
                       </span>
                     )}
                   </li>
@@ -1855,7 +1796,7 @@ export function SystemDetails({ pc }: { pc: PcData }) {
               <dt>Memoria</dt>
               <dd>
                 {gb(pc.memory.totalMB / 1024)}, liberi {gb(pc.memory.availableMB / 1024)}
-                {pc.memory.commitLimitMB ? ` · impegnati ${gb((pc.memory.commitMB ?? 0) / 1024)} su ${gb(pc.memory.commitLimitMB / 1024)}` : ''}
+                {pc.memory.commitLimitMB ? `, impegnati ${gb((pc.memory.commitMB ?? 0) / 1024)} su ${gb(pc.memory.commitLimitMB / 1024)}` : ''}
               </dd>
             </>
           )}
@@ -1864,7 +1805,7 @@ export function SystemDetails({ pc }: { pc: PcData }) {
               <dt>Scheda video</dt>
               <dd>
                 {g.name}
-                {g.driverVersion ? ` · driver ${g.driverVersion}` : ''}
+                {g.driverVersion ? `, driver ${g.driverVersion}` : ''}
                 {g.driverDate ? ` del ${dateIt(g.driverDate)}` : ''}
               </dd>
             </Fragment>
@@ -1883,7 +1824,7 @@ export function SystemDetails({ pc }: { pc: PcData }) {
               <dt>Alimentazione</dt>
               <dd>
                 {pc.power.onAC === undefined ? 'non nota' : pc.power.onAC ? 'collegato alla corrente' : 'a batteria'}
-                {pc.power.batterySaver ? ' · risparmio batteria attivo' : ''}
+                {pc.power.batterySaver ? ', risparmio batteria attivo' : ''}
               </dd>
             </>
           )}
@@ -1892,8 +1833,8 @@ export function SystemDetails({ pc }: { pc: PcData }) {
               <dt>Batteria</dt>
               <dd>
                 {b.chargePct !== undefined ? `carica al ${b.chargePct} %` : ''}
-                {health !== undefined ? `${b.chargePct !== undefined ? ' · ' : ''}salute ${fmtNum(health)} %` : ''}
-                {b.cycles ? ` · ${thousands(b.cycles)} cicli` : ''}
+                {health !== undefined ? `${b.chargePct !== undefined ? ', ' : ''}salute ${fmtNum(health)} %` : ''}
+                {b.cycles ? `, ${thousands(b.cycles)} cicli` : ''}
               </dd>
             </>
           )}
@@ -1902,7 +1843,7 @@ export function SystemDetails({ pc }: { pc: PcData }) {
               <dt>Antivirus</dt>
               <dd>
                 {avs.length
-                  ? avs.map((a) => `${a.name}: ${a.enabled ? (a.upToDate === false ? 'attivo, non aggiornato' : 'attivo') : 'disattivato'}`).join(' · ')
+                  ? avs.map((a) => `${a.name}: ${a.enabled ? (a.upToDate === false ? 'attivo, non aggiornato' : 'attivo') : 'disattivato'}`).join(', ')
                   : 'nessuno registrato'}
               </dd>
             </>
@@ -1912,7 +1853,7 @@ export function SystemDetails({ pc }: { pc: PcData }) {
               <dt>Ultimo aggiornamento</dt>
               <dd>
                 {pc.updates.lastInstalled ? dateIt(pc.updates.lastInstalled) : 'non rilevato'}
-                {pc.updates.lastKB ? ` · ${pc.updates.lastKB}` : ''}
+                {pc.updates.lastKB ? `, ${pc.updates.lastKB}` : ''}
               </dd>
               <dt>Riavvio in sospeso</dt>
               <dd>{pc.updates.pendingReboot ? `sì (${(pc.updates.rebootReasons ?? []).join(', ') || 'motivo non indicato'})` : 'no'}</dd>

@@ -1,9 +1,9 @@
-import { Check, ChevronRight, Files, Folder, HardDrive, Link2, Lock, Minus, User } from 'lucide-react';
+import { ChevronRight, Folder, HardDrive, Link2, Lock, User } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { memo, useId, useState, useSyncExternalStore } from 'react';
 import { thousands } from '../../engine/fmt';
 import { sizeText } from '../../engine/space';
-import { HexLoader } from '../anim';
+import { Caricamento } from '../anim';
 import { SevIcon } from '../components';
 import type { IstantaneaScelte, Scelte } from './scelte';
 import { cartellaInclusa, chiave, daContare, statoCasella, statoSciolti } from './selezione';
@@ -131,7 +131,7 @@ function Contenuto({ s, percorso, profilo }: { s: Scelte; percorso: string; prof
   if (!f)
     return (
       <p className="trasf-detto muted">
-        <HexLoader size={14} /> Leggo la cartella…
+        <Caricamento size={14} /> Leggo la cartella…
       </p>
     );
   if ('errore' in f)
@@ -160,7 +160,6 @@ function Contenuto({ s, percorso, profilo }: { s: Scelte; percorso: string; prof
           <div className="trasf-riga" title="I file che stanno direttamente in questa cartella, non nelle sottocartelle">
             <span className="trasf-apri" />
             <Casella stato={inclusi ? 'true' : 'false'} etichetta="Includi i file sciolti" id={id} onClick={() => s.spuntaSciolti(percorso, !inclusi)} />
-            <Files size={17} aria-hidden />
             <span className="trasf-testo">
               <span id={id}>File sciolti in questa cartella</span>
             </span>
@@ -175,7 +174,7 @@ function Contenuto({ s, percorso, profilo }: { s: Scelte; percorso: string; prof
 function Casella({ stato, etichetta, id, ...p }: { stato: 'true' | 'false' | 'mixed'; etichetta: string; id: string; disabled?: boolean; onClick: () => void }) {
   return (
     <button type="button" className="trasf-casella" role="checkbox" aria-checked={stato} aria-label={etichetta} aria-describedby={id} {...p}>
-      <span>{stato === 'true' ? <Check size={14} strokeWidth={3} aria-hidden /> : stato === 'mixed' ? <Minus size={14} strokeWidth={3} aria-hidden /> : null}</span>
+      <span />
     </button>
   );
 }

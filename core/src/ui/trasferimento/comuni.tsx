@@ -1,11 +1,10 @@
-import { Check, Circle, CircleDot, Info, OctagonX, Square, TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { thousands } from '../../engine/fmt';
 import { dateIt } from '../../engine/pc';
 import { sizeText } from '../../engine/space';
 import type { Severity } from '../../engine/types';
-import { HexLoader } from '../anim';
+import { Caricamento } from '../anim';
 import { apriInWindows } from '../api';
 import { SevIcon, Stat } from '../components';
 import { Progress } from '../discovery';
@@ -36,7 +35,7 @@ export const quantita = ({ file, byte }: { file: number; byte: number }) => `${t
 /** Finestra per un'azione non riuscita. */
 export function Rifiuto({ titolo, testo, onChiudi }: { titolo: string; testo: string; onChiudi: () => void }) {
   return (
-    <Modale titolo={titolo} icona={<OctagonX size={20} aria-hidden />} onChiudi={onChiudi}>
+    <Modale titolo={titolo} onChiudi={onChiudi}>
       <p>{testo}</p>
       <div className="speed-dialog-actions">
         <button className="btn primary" onClick={onChiudi}>
@@ -50,7 +49,6 @@ export function Rifiuto({ titolo, testo, onChiudi }: { titolo: string; testo: st
 export function Allarme({ children }: { children: ReactNode }) {
   return (
     <p className="notice alert" role="alert">
-      <OctagonX size={18} aria-hidden />
       <span>{children}</span>
     </p>
   );
@@ -59,7 +57,6 @@ export function Allarme({ children }: { children: ReactNode }) {
 export function Attenzione({ children }: { children: ReactNode }) {
   return (
     <p className="notice warn" role="status">
-      <TriangleAlert size={18} aria-hidden />
       <span>{children}</span>
     </p>
   );
@@ -68,7 +65,6 @@ export function Attenzione({ children }: { children: ReactNode }) {
 export function Nota({ children }: { children: ReactNode }) {
   return (
     <p className="notice" role="status">
-      <Info size={18} aria-hidden />
       <span>{children}</span>
     </p>
   );
@@ -111,7 +107,7 @@ export const DatiCopia = ({ c }: { c: Copia }) => (
 );
 
 /** Pulsante che apre un altro Polaris e chiude questo. */
-export function Riapertura({ agente, chiedi, icona, title, titolo, children }: { agente: boolean; chiedi: () => Promise<unknown>; icona: ReactNode; title?: string; /** Finestra d'attesa. */ titolo: string; children: ReactNode }) {
+export function Riapertura({ agente, chiedi, title, titolo, children }: { agente: boolean; chiedi: () => Promise<unknown>; title?: string; /** Finestra d'attesa. */ titolo: string; children: ReactNode }) {
   const [stato, setStato] = useState<'fermo' | 'chiede' | 'riapre'>('fermo');
   const [errore, setErrore] = useState('');
   const riapri = async () => {
@@ -127,7 +123,7 @@ export function Riapertura({ agente, chiedi, icona, title, titolo, children }: {
   return (
     <>
       <button className="btn" onClick={riapri} disabled={!agente || stato !== 'fermo'} title={title}>
-        {stato === 'fermo' ? icona : <HexLoader size={16} />} {children}
+        {stato !== 'fermo' && <Caricamento size={16} />} {children}
       </button>
       {stato === 'riapre' && (
         <Modale titolo={titolo} onChiudi={() => {}} clicFuori={false}>
@@ -167,7 +163,7 @@ export function Passi({ nomi, ora, etichetta, gira = true }: { nomi: string[]; o
         const come = i < ora ? 'done' : i === ora ? 'current' : 'todo';
         return (
           <li key={p} data-state={come} aria-current={come === 'current' ? 'step' : undefined}>
-            {come === 'done' ? <Check size={15} aria-hidden /> : come === 'todo' ? <Circle size={13} aria-hidden /> : gira ? <HexLoader size={15} /> : <CircleDot size={15} aria-hidden />}
+            {come === 'current' && gira ? <Caricamento size={15} /> : <span className={`tappa${come === 'todo' ? '' : ' accesa'}`} aria-hidden />}
             <span>{p}</span>
             <span className="sr-only">{come === 'done' ? ' (fatto)' : come === 'current' ? ' (in corso)' : ' (da fare)'}</span>
           </li>
@@ -205,7 +201,7 @@ export function Interrompi({ t, titolo, continua, children }: { t: Trasferimento
     <>
       {/* aria-disabled, non disabled: il fuoco della tastiera resta sul pulsante. */}
       <button className="btn" onClick={() => !interrompe && setChiede(true)} aria-disabled={interrompe}>
-        {interrompe ? <HexLoader size={15} /> : <Square size={15} aria-hidden />} Interrompi
+        {interrompe && <Caricamento size={15} />} Interrompi
       </button>
       {chiede && !interrompe && (
         <Modale titolo={titolo} onChiudi={() => setChiede(false)}>
@@ -221,7 +217,7 @@ export function Interrompi({ t, titolo, continua, children }: { t: Trasferimento
                 void t.interrompi();
               }}
             >
-              <Square size={15} aria-hidden /> Interrompi
+              Interrompi
             </button>
           </div>
         </Modale>

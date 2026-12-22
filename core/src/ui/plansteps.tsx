@@ -1,4 +1,3 @@
-import { AppWindow, ClipboardCopy, Monitor, PackageSearch, Router, ShieldAlert, Smartphone } from 'lucide-react';
 import { m } from 'motion/react';
 import { useCallback, useId, useMemo } from 'react';
 import { asStep, stepCmd, stepText, stepVars, windowsMajor } from '../engine';
@@ -136,22 +135,22 @@ function StepBody({ s, win, live, scan, vars, textId }: { s: ActionStep; win?: W
         <span className="plan-step-tags">
           {s.admin && (
             <span className="tag warn-soft">
-              <ShieldAlert size={12} aria-hidden /> serve l&apos;amministratore
+              serve l&apos;amministratore
             </span>
           )}
           {s.where === 'router' && (
             <span className="tag">
-              <Router size={12} aria-hidden /> sul router
+              sul router
             </span>
           )}
           {s.where === 'device' && (
             <span className="tag">
-              <Smartphone size={12} aria-hidden /> sul dispositivo
+              sul dispositivo
             </span>
           )}
           {s.only && !win && (
             <span className="tag">
-              <Monitor size={12} aria-hidden /> solo Windows {s.only}
+              solo Windows {s.only}
             </span>
           )}
         </span>
@@ -161,7 +160,7 @@ function StepBody({ s, win, live, scan, vars, textId }: { s: ActionStep; win?: W
           <span className="plan-cmd">
             <code>{cmd}</code>
             <button className="btn small" onClick={() => copy(cmd)} aria-label={`Copia il comando ${cmd}`}>
-              <ClipboardCopy size={14} aria-hidden /> Copia
+              Copia
             </button>
           </span>
           <span className="faint plan-step-note">{s.admin ? CMD_HOW_ADMIN : CMD_HOW}</span>
@@ -170,7 +169,7 @@ function StepBody({ s, win, live, scan, vars, textId }: { s: ActionStep; win?: W
       {tool && live && (
         <span className="chip-actions plan-step-open">
           <button className="btn small primary-soft" onClick={() => openWin(tool.id, tool.name)}>
-            <AppWindow size={14} aria-hidden /> Apri {tool.name}
+            Apri {tool.name}
           </button>
         </span>
       )}
@@ -178,7 +177,7 @@ function StepBody({ s, win, live, scan, vars, textId }: { s: ActionStep; win?: W
         (live && privateIPv4(gw) ? (
           <span className="chip-actions plan-step-open">
             <button className="btn small primary-soft" onClick={openRouter}>
-              <Router size={14} aria-hidden /> Apri il pannello del router
+              Apri il pannello del router
             </button>
           </span>
         ) : gw && privateIPv4(gw) ? (
@@ -254,7 +253,7 @@ export function PlanApps({ action, live, go }: { action: Action; live: boolean; 
   return (
     <div className="plan-apps">
       <p className="plan-apps-title">
-        <PackageSearch size={14} aria-hidden /> <span>Programmi utili per questa azione</span>
+        <span>Programmi utili per questa azione</span>
       </p>
       <div className="plan-apps-grid">
         {apps.map((t) => (

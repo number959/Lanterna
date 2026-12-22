@@ -1,4 +1,3 @@
-import { AppWindow } from 'lucide-react';
 import { dateIt, failedUpdates, lastQualityUpdate, memDiagPending, wuErrorText } from '../engine';
 import type { PcData, ServiceState, Severity, UpdateEntry, Volume } from '../engine';
 import { openTool } from './api';
@@ -34,7 +33,7 @@ function OpenButton({ tool, label, done, live }: { tool: string; label: string; 
       .catch((e) => toast(e instanceof Error ? e.message : String(e), 'error'));
   return (
     <button className="btn small" onClick={open}>
-      <AppWindow size={15} aria-hidden /> Apri {label}
+      Apri {label}
     </button>
   );
 }
@@ -59,7 +58,7 @@ function UpdatesPart({ pc, now, live }: { pc: PcData; now: number; live: boolean
         <dt>Servizio Windows Update</dt>
         <dd className={wu?.start === 'disabled' ? 'c-crit' : undefined}>
           {wu ? `avvio ${START[wu.start]}${wu.running ? ', in esecuzione' : ''}` : 'non letto'}
-          {u.policy?.managed ? ' · gestito dall\'organizzazione' : u.policy?.noAutoUpdate ? ' · aggiornamenti automatici spenti dai criteri' : ''}
+          {u.policy?.managed ? ', gestito dall\'organizzazione' : u.policy?.noAutoUpdate ? ', aggiornamenti automatici spenti dai criteri' : ''}
         </dd>
         {u.pendingReboot && (
           <>

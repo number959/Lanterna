@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Clapperboard, FileText, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Volume2, VolumeX } from 'lucide-react';
 import { m, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
@@ -320,7 +320,7 @@ export function VideoPlayer({ video }: { video: VideoGuide }) {
         </m.div>
         <p className="vg-caption" aria-live="polite">
           <span className="vg-scene">
-            {cur.si + 1}/{video.scenes.length} · {scene.title}
+            Scena {cur.si + 1} di {video.scenes.length}: {scene.title}
           </span>
           {cur.t}
         </p>
@@ -334,11 +334,11 @@ export function VideoPlayer({ video }: { video: VideoGuide }) {
         </button>
         {playing ? (
           <button className="btn small primary" onClick={pause} aria-label="Pausa">
-            <Pause size={16} aria-hidden /> Pausa
+            Pausa
           </button>
         ) : (
           <button className="btn small primary" onClick={play} aria-label={ended ? 'Guarda di nuovo' : pos ? 'Riprendi' : 'Guarda la videoguida'}>
-            {ended ? <RotateCcw size={16} aria-hidden /> : <Play size={16} aria-hidden />} {ended ? 'Di nuovo' : pos ? 'Riprendi' : 'Guarda'}
+            {ended ? 'Di nuovo' : pos ? 'Riprendi' : 'Guarda'}
           </button>
         )}
         <button className="btn small icon" onClick={() => goScene(Math.min(video.scenes.length - 1, cur.si + 1))} disabled={cur.si + 1 >= video.scenes.length} aria-label="Scena successiva">
@@ -372,7 +372,7 @@ export function VideoPlayer({ video }: { video: VideoGuide }) {
           </select>
         </label>
         <button className={`btn small${prefs.transcript ? ' on' : ''}`} onClick={() => update({ transcript: !prefs.transcript })} aria-pressed={prefs.transcript}>
-          <FileText size={15} aria-hidden /> Testo
+          Testo
         </button>
       </div>
       <ol className="vg-chapters" aria-label="Scene">
@@ -423,16 +423,13 @@ export function VideoBlock({ id }: { id: string }) {
   if (open) return <VideoPlayer video={v} />;
   return (
     <button className="vg-poster" onClick={() => setOpen(true)}>
-      <span className="vg-poster-icon" aria-hidden>
-        <Clapperboard size={22} />
-      </span>
+      <span className="vg-poster-icon" aria-hidden />
       <span className="vg-poster-text">
         <b>Videoguida: {v.title}</b>
         <span className="faint">
-          {v.summary} · {v.scenes.length} scene, circa {videoMinutes(v)} {videoMinutes(v) === 1 ? 'minuto' : 'minuti'}, con la narrazione in italiano
+          {v.summary} Sono {v.scenes.length} scene, circa {videoMinutes(v)} {videoMinutes(v) === 1 ? 'minuto' : 'minuti'}, con la narrazione in italiano.
         </span>
       </span>
-      <Play size={18} aria-hidden />
     </button>
   );
 }

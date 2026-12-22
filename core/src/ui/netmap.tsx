@@ -9,8 +9,6 @@ import {
   Laptop,
   Layers,
   Lightbulb,
-  List,
-  LocateFixed,
   Maximize2,
   Monitor,
   Network,
@@ -20,12 +18,10 @@ import {
   Printer,
   RadioTower,
   Router,
-  Search,
   Server,
   Smartphone,
   Tablet,
   Tv,
-  Waypoints,
   X,
   ZoomIn,
   ZoomOut,
@@ -122,11 +118,10 @@ const KIND_COLOR: Partial<Record<DeviceKind, string>> = {
 const GROUP_COLOR = { rete: 'var(--accent)', server: 'var(--p2)', postazioni: 'var(--p0)', periferiche: 'var(--p4)', altro: 'var(--text-3)' } as const;
 export const kindColor = (k: DeviceKind) => KIND_COLOR[k] ?? GROUP_COLOR[KIND_GROUP[k]];
 
-// Colori dei disegni nella console blu notte (mappa e traffico passo passo):
-// tinte chiare per gruppo, contrasto ≥ 7:1 sul fondo.
+// Colori dei disegni sul fondo di notte (.negativo): tinte chiare per gruppo, contrasto ≥ 7:1.
 const CONSOLE_KIND: Partial<Record<DeviceKind, string>> = { medical: '#ffadc4', camera: '#ffbf9a', voip: '#8fe3d1', iot: '#a8e6a1' };
 const CONSOLE_GROUP = { rete: '#9fd8ff', server: '#cbb5ff', postazioni: '#c6d3e8', periferiche: '#ffd59a', altro: '#a9b9d3' } as const;
-export const consoleColor = (k: DeviceKind) => CONSOLE_KIND[k] ?? CONSOLE_GROUP[KIND_GROUP[k]];
+const consoleColor = (k: DeviceKind) => CONSOLE_KIND[k] ?? CONSOLE_GROUP[KIND_GROUP[k]];
 
 /** Etichetta e colore dei pacchetti di un percorso, come nel traffico passo passo. */
 function flowTag(f: MapFlow): string {
@@ -962,13 +957,10 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
   ) : null;
   for (const k of [...maskDelays.current.keys()]) if (!maskUsed.has(k)) maskDelays.current.delete(k);
   return (
-    <div className={`netmap console${compact ? ' compact' : ''}`}>
+    <div className={`netmap${compact ? ' compact' : ''}`}>
       {!compact && (
         <div className="nm-toolbar" role="toolbar" aria-label="Comandi della mappa">
-          <label className="nm-search">
-            <Search size={15} aria-hidden />
-            <input type="search" placeholder="Cerca nome, IP o produttore" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Cerca nella mappa" />
-          </label>
+          <input type="search" className="field nm-search" placeholder="Cerca nome, IP o produttore" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Cerca nella mappa" />
           <span className="spacer" />
           <button className="btn small icon" onClick={() => zoomAt(1.25)} aria-label="Ingrandisci" title="Ingrandisci (+)">
             <ZoomIn size={16} aria-hidden />
@@ -985,7 +977,7 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
             </button>
           )}
           <button className={`btn small${list ? ' on' : ''}`} onClick={() => setList((l) => !l)} aria-pressed={list}>
-            <List size={15} aria-hidden /> Elenco
+            Elenco
           </button>
         </div>
       )}
@@ -1003,7 +995,7 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
                 onClick={() => setHidden((h) => (off ? h.filter((x) => x !== k) : [...h, k]))}
                 title={off ? `Mostra ${KIND_PLURAL[k].toLowerCase()}` : `Nascondi ${KIND_PLURAL[k].toLowerCase()}`}
               >
-                <Icon size={14} color={consoleColor(k)} aria-hidden /> {KIND_PLURAL[k]} <b>{map.counts[k]}</b>
+                <Icon size={16} color={kindColor(k)} aria-hidden /> {KIND_PLURAL[k]} <b>{map.counts[k]}</b>
               </button>
             );
           })}
@@ -1015,7 +1007,7 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
       ) : (
         <div className="nm-stage" ref={wrapRef} style={{ height }}>
           <svg
-            className={`nm-canvas${live ? ' live' : ''}`}
+            className={`nm-canvas negativo${live ? ' live' : ''}`}
             role="group"
             aria-label={`Mappa della rete: ${map.nodes.length} elementi in ${counts} ${counts === 1 ? 'zona' : 'zone'}. Usa Tab per scegliere un dispositivo; + e − per lo zoom, 0 per adattare, frecce per spostarti, Esc per chiudere i dettagli.`}
             tabIndex={0}
@@ -1109,15 +1101,13 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
               </m.aside>
             )}
           </AnimatePresence>
-          {!compact && <p className="nm-hint faint">Trascina per spostarti · Ctrl + rotella o due dita per lo zoom · tocca un dispositivo per i dettagli</p>}
+          {!compact && <p className="nm-hint faint">Trascina per spostarti, Ctrl + rotella o due dita per lo zoom, tocca un dispositivo per i dettagli</p>}
         </div>
       )}
 
       {!list && !compact && flows.length > 0 && (
         <div className="nm-flows" role="group" aria-label="Percorsi del traffico di questo PC">
-          <span className="nm-flows-title">
-            <Waypoints size={15} aria-hidden /> Percorsi del traffico
-          </span>
+          <span className="nm-flows-title">Percorsi del traffico</span>
           {flows.map((f) => (
             <button
               key={f.id}
@@ -1129,9 +1119,11 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
               }}
               title={f.note}
             >
-              <i className="nm-flow-dot" style={{ background: flowColor(f) }} aria-hidden />
-              {f.label}
-              {f.kind === 'blocked' && <span className="faint"> · bloccato{f.sev === 'ok' ? ' (giusto)' : ' NO'}</span>}
+              <i className="nm-flow-dot negativo" style={{ background: flowColor(f) }} aria-hidden />
+              <span>
+                {f.label}
+                {f.kind === 'blocked' && <span className="faint">{f.sev === 'ok' ? ', bloccato come deve' : ', non bloccato'}</span>}
+              </span>
             </button>
           ))}
         </div>
@@ -1161,13 +1153,13 @@ function NodeDetails({ map, n, path, onClose }: { map: NetworkMap; n: MapNode; p
   return (
     <>
       <div className="nm-panel-head">
-        <span className="nm-panel-icon" style={{ color: consoleColor(n.kind) }}>
+        <span style={{ color: kindColor(n.kind) }}>
           <Icon size={22} aria-hidden />
         </span>
         <div>
           <b>{n.self ? `${n.label} (questo PC)` : n.label}</b>
           <span className="faint">
-            {KIND_LABEL[n.kind]} · {CONF_TEXT[n.confidence]}
+            {KIND_LABEL[n.kind]}, {CONF_TEXT[n.confidence]}
           </span>
         </div>
         <button className="btn small icon" onClick={onClose} aria-label="Chiudi i dettagli">
@@ -1245,7 +1237,7 @@ function NodeDetails({ map, n, path, onClose }: { map: NetworkMap; n: MapNode; p
       )}
       {path.length > 1 && (
         <p className="nm-path">
-          <LocateFixed size={14} aria-hidden /> {pathText(map, path)}
+          {pathText(map, path)}
         </p>
       )}
     </>
@@ -1258,31 +1250,31 @@ function Legend() {
       <summary>Legenda</summary>
       <ul>
         <li>
-          <svg width="40" height="10" aria-hidden>
+          <svg width="40" height="10" aria-hidden className="negativo">
             <line x1="2" x2="38" y1="5" y2="5" className="nm-link nm-cable" />
           </svg>{' '}
           cavo o collegamento diretto
         </li>
         <li>
-          <svg width="40" height="10" aria-hidden>
+          <svg width="40" height="10" aria-hidden className="negativo">
             <line x1="2" x2="38" y1="5" y2="5" className="nm-link nm-wifi" />
           </svg>{' '}
           Wi-Fi
         </li>
         <li>
-          <svg width="40" height="10" aria-hidden>
+          <svg width="40" height="10" aria-hidden className="negativo">
             <line x1="2" x2="38" y1="5" y2="5" className="nm-link nm-routed" />
           </svg>{' '}
           traffico tra reti, attraverso il router o il firewall
         </li>
         <li>
-          <svg width="40" height="10" aria-hidden>
+          <svg width="40" height="10" aria-hidden className="negativo">
             <line x1="2" x2="38" y1="5" y2="5" className="nm-link nm-cable inferred" />
           </svg>{' '}
           collegamento dedotto, non misurato
         </li>
         <li>
-          <svg width="40" height="14" aria-hidden className="nm-legend-lanes">
+          <svg width="40" height="14" aria-hidden className="nm-legend-lanes negativo">
             <line x1="2" x2="38" y1="4" y2="4" className="nm-lane" />
             <line x1="2" x2="38" y1="10" y2="10" className="nm-lane res" />
             <polygon points="27,1 33,4 27,7" className="nm-arrow" />
@@ -1291,12 +1283,12 @@ function Legend() {
           percorso scelto: corsia di andata (richiesta, con l'etichetta del protocollo) e di ritorno (risposta)
         </li>
         <li>
-          <span className="nm-legend-dot" style={{ background: 'var(--accent)' }} /> pacchetti del percorso scelto ·{' '}
-          <span className="nm-legend-dot" style={{ background: 'var(--p2)' }} /> percorso bloccato come previsto ·{' '}
-          <span className="nm-legend-dot" style={{ background: 'var(--crit)' }} /> problema
+          <span className="nm-legend-dot negativo" style={{ background: 'var(--c-https)' }} /> pacchetti del percorso scelto,{' '}
+          <span className="nm-legend-dot negativo" style={{ background: 'var(--c-blocked)' }} /> percorso bloccato come previsto,{' '}
+          <span className="nm-legend-dot negativo" style={{ background: 'var(--c-crit)' }} /> problema
         </li>
         <li>
-          <span className="nm-legend-q">?</span> tipo riconosciuto con pochi indizi: da verificare · ellisse tratteggiata a terra: dispositivo dedotto · etichetta sul pacchetto: il protocollo (HTTPS, DNS, TCP con la porta, PING) e la destinazione
+          <span className="nm-legend-q">?</span> tipo riconosciuto con pochi indizi, da verificare; ellisse tratteggiata a terra: dispositivo dedotto; etichetta sul pacchetto: il protocollo (HTTPS, DNS, TCP con la porta, PING) e la destinazione
         </li>
       </ul>
     </details>
@@ -1317,7 +1309,7 @@ export function NetMapList({ map, hidden = [], query = '' }: { map: NetworkMap; 
       {zones.map((z) => {
         const all = map.nodes.filter((n) => n.segment === z.id);
         const seg = map.segments.find((s) => s.id === z.id);
-        const caption = `${z.label}${seg?.vlan && !z.label.includes(`VLAN ${seg.vlan}`) ? ` · VLAN ${seg.vlan}` : ''}${seg?.subnet && seg.kind === 'local' ? ` · ${seg.subnet}` : ''}`;
+        const caption = `${z.label}${seg?.vlan && !z.label.includes(`VLAN ${seg.vlan}`) ? ` · VLAN ${seg.vlan}` : ''}${seg?.subnet && seg.kind === 'local' ? ` · ${seg.subnet}` : ''}`.replace(/ · /g, ', ');
         if (!all.length) {
           if (!seg) return null;
           return (
@@ -1352,11 +1344,11 @@ export function NetMapList({ map, hidden = [], query = '' }: { map: NetworkMap; 
                     <tr key={n.id}>
                       <td>
                         <Icon size={15} color={kindColor(n.kind)} aria-hidden /> {n.self ? `${n.label} (questo PC)` : n.label}
-                        {sev && <span className={`c-${n.sev}`}> · {sev}</span>}
+                        {sev && <span className={`c-${n.sev}`}>, {sev}</span>}
                       </td>
                       <td>
                         {KIND_LABEL[n.kind]}
-                        <span className="faint"> · {n.confidence}</span>
+                        <span className="faint">, {n.confidence}</span>
                       </td>
                       <td className="mono">{n.ip ?? '—'}</td>
                       <td>{n.vendor ?? '—'}</td>

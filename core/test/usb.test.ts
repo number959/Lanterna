@@ -131,7 +131,7 @@ describe('catalogo, guida, documento e scheda', () => {
     expect(html).not.toMatch(/USB\\(VID|ROOT_HUB)/);
     const card = renderToStaticMarkup(createElement(UsbCard, { pc: s.pc!, live: false }));
     expect(card).toContain('4 dispositivi su 1 controller');
-    expect(card).toContain('Porta 5 · interna');
+    expect(card).toContain('Porta 5, interna');
     expect(card).toContain('Logitech USB Receiver');
     expect(card).toContain('USB 3 (xHCI)');
     const c = clone(clinicScan);

@@ -1,10 +1,9 @@
-import { ArrowLeft, ArrowRight, FileText, FolderInput, FolderOpen, RotateCw, TriangleAlert, UserRound } from 'lucide-react';
 import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { thousands } from '../../engine/fmt';
 import { sizeText } from '../../engine/space';
 import type { Severity } from '../../engine/types';
-import { HexLoader } from '../anim';
+import { Caricamento } from '../anim';
 import { riapriConUtente } from '../api';
 import { SevIcon, Stat } from '../components';
 import { Modale } from '../modale';
@@ -67,13 +66,13 @@ function Testa({ snap, dopo, titolo, children }: { snap: IstantaneaRitorno; dopo
 
 const Indietro = ({ s, snap }: { s: SceltaRitorno; snap: IstantaneaRitorno }) => (
   <button className="btn" onClick={s.indietro} disabled={snap.attesa === 'avvio'}>
-    <ArrowLeft size={16} aria-hidden /> Indietro
+    Indietro
   </button>
 );
 
 const Avanti = ({ s, pronto }: { s: SceltaRitorno; pronto: boolean }) => (
   <button className="btn primary" onClick={s.avanti} disabled={!pronto}>
-    Avanti <ArrowRight size={16} aria-hidden />
+    Avanti 
   </button>
 );
 
@@ -91,7 +90,7 @@ function Scegli({ s, snap, agente, errore, dopo }: Passo) {
           <Allarme>{info.motivo}</Allarme>
           {info.riapri && (
             <div className="trasf-azioni">
-              <Riapertura agente={agente} chiedi={riapriConUtente} icona={<UserRound size={16} aria-hidden />} titolo="Riapro Polaris con l'utente di Windows…">
+              <Riapertura agente={agente} chiedi={riapriConUtente} titolo="Riapro Polaris con l'utente di Windows…">
                 Riapri Polaris con l'utente di Windows
               </Riapertura>
             </div>
@@ -120,7 +119,7 @@ function Scegli({ s, snap, agente, errore, dopo }: Passo) {
       ) : (
         !snap.erroreCopie && (
           <p className="muted trasf-attesa">
-            <HexLoader size={18} /> Cerco le copie sulle unità collegate…
+            <Caricamento size={18} /> Cerco le copie sulle unità collegate…
           </p>
         )
       )}
@@ -228,7 +227,7 @@ function Controlla({ s, snap, agente, errore, dopo }: Passo) {
         ))}
         {!p && !errore && (
           <p className="muted trasf-attesa">
-            <HexLoader size={18} /> Guardo che cosa c'è già su questo PC…
+            <Caricamento size={18} /> Guardo che cosa c'è già su questo PC…
           </p>
         )}
       </section>
@@ -249,26 +248,26 @@ function Controlla({ s, snap, agente, errore, dopo }: Passo) {
             ))}
             {!p && !attesa ? (
               <button className="btn" onClick={s.avanti}>
-                <RotateCw size={16} aria-hidden /> Riprova
+                Riprova
               </button>
             ) : (
               p && attesa === 'anteprima' && (
                 <p className="muted trasf-attesa" role="status">
-                  <HexLoader size={16} /> Rifaccio i conti…
+                  <Caricamento size={16} /> Rifaccio i conti…
                 </p>
               )
             )}
             <div className="trasf-azioni">
               <Indietro s={s} snap={snap} />
               <button className="btn primary" onClick={s.avvia} disabled={!agente || !p?.riepiloghi.some(daFare) || !!attesa || p.domande.length > 0}>
-                {attesa === 'avvio' ? <HexLoader size={16} /> : <FolderInput size={16} aria-hidden />} Avvia il ritorno
+                {attesa === 'avvio' && <Caricamento size={16} />} Avvia il ritorno
               </button>
             </div>
           </div>
         </div>
       </div>
       {snap.chiede && p && (
-        <Modale titolo="Lo spazio non basta" icona={<TriangleAlert size={20} aria-hidden />} onChiudi={s.annullaAvvio} clicFuori={false}>
+        <Modale titolo="Lo spazio non basta" onChiudi={s.annullaAvvio} clicFuori={false}>
           {dischi(p.riepiloghi)
             .filter((d) => !d.basta)
             .map((d) => (
@@ -484,21 +483,21 @@ function Finito({ s, esito: e, errore }: { s: SceltaRitorno; esito: EsitoRitorno
       <div className="trasf-azioni">
         {!bene && (
           <button className="btn primary" onClick={s.rifai}>
-            <RotateCw size={16} aria-hidden /> Rifai il ritorno
+            Rifai il ritorno
           </button>
         )}
         {e.dati && (
           <button className={`btn${bene ? ' primary' : ''}`} onClick={() => apri('dati')}>
-            <FolderOpen size={16} aria-hidden /> Apri Dati dal PC vecchio
+            Apri Dati dal PC vecchio
           </button>
         )}
         {e.rapporto && (
           <button className="btn" onClick={() => apri('rapporto-ritorno')}>
-            <FileText size={16} aria-hidden /> Apri il rapporto
+            Apri il rapporto
           </button>
         )}
         <button className="btn" onClick={s.nuovo}>
-          <FolderInput size={16} aria-hidden /> Nuovo ritorno
+          Nuovo ritorno
         </button>
       </div>
       <div className="stats">

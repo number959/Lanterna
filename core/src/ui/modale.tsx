@@ -60,9 +60,8 @@ export function posizioneFuoco(items: HTMLElement[], attivo: Element | null, ind
  * testo mette il fuoco sul riquadro (tabIndex -1): il testo si seleziona e
  * il dialogo non scorre.
  */
-export function Modale({ titolo, icona, onChiudi, children, className, clicFuori = true }: {
+export function Modale({ titolo, onChiudi, children, className, clicFuori = true }: {
   titolo: ReactNode;
-  icona?: ReactNode;
   onChiudi: () => void;
   children: ReactNode;
   className?: string;
@@ -133,9 +132,7 @@ export function Modale({ titolo, icona, onChiudi, children, className, clicFuori
         initial={{ opacity: 0, y: 18, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1, transition: spring.smooth }}
       >
-        <h2 id={`${id}-title`} ref={title} tabIndex={-1}>
-          {icona} {titolo}
-        </h2>
+        <h2 id={`${id}-title`} ref={title} tabIndex={-1}>{titolo}</h2>
         {children}
       </m.div>
     </div>,

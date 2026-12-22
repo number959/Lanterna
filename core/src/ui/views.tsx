@@ -1,4 +1,4 @@
-import { AppWindow, BookOpenText, ExternalLink, FileSpreadsheet, ListChecks, Pause, Play, RotateCcw, TriangleAlert, Wifi } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -23,6 +23,7 @@ import type { SurveyTargetRef } from './wifimap';
 import type { SpeedTargetRef } from './speedtest';
 import { cascade, ease, rise, spring, stagger } from './motion';
 import { PlanApps, PlanSteps, planWinNote, toolFor } from './plansteps';
+import { bello } from './cielo/stelle';
 
 export type View = 'overview' | 'pc' | 'wifi' | 'lan' | 'internet' | 'router' | 'infra' | 'plan' | 'monitor' | 'guide' | 'inventario' | 'trasferimento';
 
@@ -152,7 +153,6 @@ export function TuttiIGiudizi({ analysis: a, go }: ViewProps) {
 export function MisureNonRiuscite({ scan }: ViewProps) {
   return (
     <div className="notice">
-      <TriangleAlert size={18} aria-hidden />
       <ul style={{ margin: 0, paddingLeft: 18 }}>
         {scan.errors.map((e, i) => (
           <li key={i}><b>{e.probe}</b>: {e.message}</li>
@@ -219,9 +219,9 @@ function NetworksTable({ nets, mySsid }: { nets: Bss[]; mySsid?: string }) {
               <td className="mono">{b.widthMhz ? `${b.widthMhz} MHz` : '—'}</td>
               <td>{phyLabel(b.phy, b.band)}</td>
               <td className={`c-${secSev(b)}`}>
-                {b.security ? `${b.security.protocol.toUpperCase()}${b.security.pairwise.includes('TKIP') ? ' (TKIP)' : ''}${b.security.wps ? ' · WPS' : ''}` : '—'}
+                {b.security ? `${b.security.protocol.toUpperCase()}${b.security.pairwise.includes('TKIP') ? ' (TKIP)' : ''}${b.security.wps ? ', WPS' : ''}` : '—'}
               </td>
-              <td className="mono">{b.bssLoad ? `${b.bssLoad.utilizationPct} % · ${b.bssLoad.stations} disp.` : '—'}</td>
+              <td className="mono">{b.bssLoad ? `${b.bssLoad.utilizationPct} %, ${b.bssLoad.stations} disp.` : '—'}</td>
               <td className="mono faint">{b.bssid}</td>
             </tr>
           ))}
@@ -262,14 +262,13 @@ function OwnApsCard({ nets, me, ssid }: { nets: Bss[]; me?: Bss; ssid: string })
       b === better && 'si riceve molto meglio',
     ]
       .filter(Boolean)
-      .join(' · ');
+      .join(', ');
   return (
     <m.section variants={rise} className="card" style={{ marginTop: 16 }}>
       <div className="card-head">
-        <h2>Access point della rete "{ssid}"</h2>
         <span className="sub">
-          almeno {aps} AP · {radios.filter((b) => !odd(b)).length} radio ricevute da qui
-          {radios.some(odd) ? ` · ${radios.filter(odd).length} con protezione diversa` : ''}
+          almeno {aps} AP, {radios.filter((b) => !odd(b)).length} radio ricevute da qui
+          {radios.some(odd) ? `, ${radios.filter(odd).length} con protezione diversa` : ''}
         </span>
       </div>
       <TableWrap label="Access point della tua rete">
@@ -284,9 +283,9 @@ function OwnApsCard({ nets, me, ssid }: { nets: Bss[]; me?: Bss; ssid: string })
                 <tr key={b.bssid} className={b === me ? 'mine' : ''}>
                   <td className="mono">{b.bssid}</td>
                   <td>{b.band.replace('.', ',')} GHz</td>
-                  <td className="mono">{b.channel}{b.widthMhz ? ` · ${b.widthMhz} MHz` : ''}</td>
+                  <td className="mono">{b.channel}{b.widthMhz ? `, ${b.widthMhz} MHz` : ''}</td>
                   <td className={`mono c-${b.rssiDbm >= -67 ? 'ok' : b.rssiDbm >= -75 ? 'warn' : 'crit'}`}>{b.rssiDbm} dBm</td>
-                  <td className="mono">{b.bssLoad ? `${b.bssLoad.utilizationPct} % · ${b.bssLoad.stations} disp.` : '—'}</td>
+                  <td className="mono">{b.bssLoad ? `${b.bssLoad.utilizationPct} %, ${b.bssLoad.stations} disp.` : '—'}</td>
                   <td>
                     {r ? (
                       <span className="roam" role="img" aria-label={`802.11k ${r.k ? 'sì' : 'no'}, 802.11v ${r.v ? 'sì' : 'no'}, 802.11r ${r.r ? 'sì' : 'no'}`}>
@@ -306,7 +305,7 @@ function OwnApsCard({ nets, me, ssid }: { nets: Bss[]; me?: Bss; ssid: string })
           </tbody>
         </table>
       </TableWrap>
-      <p className="faint" style={{ fontSize: 13, marginBottom: 0 }}>
+      <p className="faint" style={{ fontSize: 14, marginBottom: 0 }}>
         Roaming: k = elenco degli AP vicini, v = suggerimento dell'AP migliore, r = passaggio rapido. Il numero di AP è una stima: ogni AP ha di solito una radio per
         banda, e reti diverse con lo stesso nome vengono raggruppate insieme.
       </p>
@@ -340,7 +339,7 @@ function OpenLocation() {
       .catch((e) => toast(e instanceof Error ? e.message : String(e), 'error'));
   return (
     <button className="btn small primary-soft" onClick={open}>
-      <AppWindow size={14} aria-hidden /> Apri le impostazioni della posizione
+      Apri le impostazioni della posizione
     </button>
   );
 }
@@ -352,7 +351,6 @@ export const miaRadio = ({ wifi }: Scan) => wifi?.networks.find((b) => b.connect
 export function WifiFermo({ scan: { wifi }, live }: ViewProps) {
   return (
     <div className="notice">
-      <Wifi size={18} aria-hidden />
       <span>{!wifi ? 'Questa sonda non ha raccolto dati Wi-Fi.' : wifi.error ? `Wi-Fi non disponibile: ${wifi.error}` : 'Il dispositivo non è collegato a una rete Wi-Fi.'}</span>
       {live && wifi?.error?.includes(LOCATION_MARK) && <OpenLocation />}
     </div>
@@ -370,11 +368,11 @@ export function Collegamento({ scan, analysis: a }: ViewProps) {
         <span className="sub mono">{conn.bssid}</span>
       </div>
       <div className="stats">
-        <Stat k="Segnale" v={f('wifi.rssi')?.value ?? '—'} sev={f('wifi.rssi')?.severity} />
+        <Stat k="Segnale" v={bello(f('wifi.rssi')?.value ?? '—')} sev={f('wifi.rssi')?.severity} />
         <Stat k="Qualità (Windows)" v={conn.signalQuality !== undefined ? `${conn.signalQuality} %` : '—'} />
-        <Stat k="Velocità radio" v={f('wifi.linkrate')?.value ?? '—'} sev={f('wifi.linkrate')?.severity} />
-        <Stat k="Banda / canale" v={f('wifi.band')?.value ?? '—'} sev={f('wifi.band')?.severity} />
-        <Stat k="Larghezza" v={f('wifi.width')?.value ?? '—'} sev={f('wifi.width')?.severity} />
+        <Stat k="Velocità radio" v={bello(f('wifi.linkrate')?.value ?? '—')} sev={f('wifi.linkrate')?.severity} />
+        <Stat k="Banda / canale" v={bello(f('wifi.band')?.value ?? '—')} sev={f('wifi.band')?.severity} />
+        <Stat k="Larghezza" v={bello(f('wifi.width')?.value ?? '—')} sev={f('wifi.width')?.severity} />
         <Stat k="Standard" v={phyLabel(conn.phy, miaRadio(scan)?.band ?? conn.band)} sev={f('wifi.phy')?.severity} />
       </div>
       {rssi !== undefined && <SignalMeter rssi={rssi} />}
@@ -422,7 +420,6 @@ export function RouterCambiato({ gwMacChange }: ViewProps) {
   const when = new Date(change.prevAt).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
   return (
     <div className="notice warn">
-      <TriangleAlert size={18} aria-hidden />
       <span>
         <b>Il MAC del router è cambiato</b> rispetto all'analisi del {when}: prima <span className="mono">{change.prev}</span>, ora{' '}
         <span className="mono">{change.now}</span>. Se il router non è stato sostituito o riconfigurato, verifica: un dispositivo che si spaccia per il router (ARP
@@ -557,7 +554,7 @@ export function Latenza({ scan }: ViewProps) {
     <section className="card">
       <div className="stats" style={{ marginBottom: 14 }}>
         {net.targets.map((t) => (
-          <Stat key={t.target} k={`${t.label ?? t.target} (${t.target})${t.method === 'tcp' ? ' · TCP' : ''}`}>
+          <Stat key={t.target} k={`${t.label ?? t.target} (${t.target})${t.method === 'tcp' ? ', TCP' : ''}`}>
             {t.received ? (
               <>
                 {t.avgMs !== undefined && t.avgMs >= 1 ? <AnimatedNumber value={t.avgMs} decimals={t.avgMs < 10 ? 1 : 0} suffix=" ms" /> : fmtMs(t.avgMs)}
@@ -587,7 +584,6 @@ export function Percorso({ scan }: ViewProps) {
   return (
     <section className="card">
       <div className="card-head">
-        <h2>Percorso verso {net.traceTarget ?? 'Internet'}</h2>
         <span className="sub">ogni riga è un router attraversato; il primo è il tuo</span>
       </div>
       <div className="hops">
@@ -617,7 +613,6 @@ export function TempiDns({ scan }: ViewProps) {
   return (
     <section className="card">
       <div className="card-head">
-        <h2>DNS: tempo per tradurre un nome</h2>
         <span className="sub">in evidenza il DNS in uso; più corto è meglio</span>
       </div>
       <HBars
@@ -657,7 +652,7 @@ export function IlRouter({ scan }: ViewProps) {
       ) : (
         <p className="muted">Nessun gateway rilevato.</p>
       )}
-      <p className="faint" style={{ fontSize: 13, marginBottom: 0 }}>STARNET Polaris interroga solo il gateway della rete a cui sei collegato, senza autenticarsi.</p>
+      <p className="faint" style={{ fontSize: 14, marginBottom: 0 }}>STARNET Polaris interroga solo il gateway della rete a cui sei collegato, senza autenticarsi.</p>
     </section>
   );
 }
@@ -667,7 +662,7 @@ export function ServiziRouter({ scan, analysis: a }: ViewProps) {
   return (
     <section className="card">
       {g?.ports ? (
-        <m.div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }} initial="hidden" animate="show" variants={cascade(0.03, 0.2)}>
+        <m.div className="chip-actions" initial="hidden" animate="show" variants={cascade(0.03, 0.2)}>
           {g.ports.map((p) => {
             const f = a.findings.find((x) => x.id === `router.port.${p.port}`);
             const sev: Severity = p.open ? f?.severity ?? 'info' : 'unknown';
@@ -693,7 +688,7 @@ export function ServiziRouter({ scan, analysis: a }: ViewProps) {
 
 export const FirewallPc = ({ scan }: ViewProps) => (
   <section className="card">
-    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+    <div className="chip-actions">
       {scan.firewall!.profiles.map((p) => (
         <span key={p.name} className={`sev ${p.enabled === null ? 'unknown' : p.enabled ? 'ok' : p.active ? 'crit' : 'warn'}`}>
           <SevIcon sev={p.enabled === null ? 'unknown' : p.enabled ? 'ok' : p.active ? 'crit' : 'warn'} size={14} />
@@ -784,18 +779,17 @@ export function PlanView({ analysis: a, focus, scan, live, go, rescan }: ViewPro
   return (
     <>
       <m.section variants={rise} className="card plan-progress">
-        <ListChecks size={22} className="c-ok" aria-hidden />
-        <div style={{ minWidth: 0 }}>
+        <div style={{ flex: '1 1 420px' }}>
           <div style={{ fontWeight: 650 }}>
             <AnimatedNumber value={completed} /> di {a.plan.length} azioni completate
           </div>
-          <div className="faint" style={{ fontSize: 13 }}>
+          <div className="faint" style={{ fontSize: 14 }}>
             Ordinate per gravità, impatto e facilità. {planWinNote(windowsMajor(scan), live)} Dopo le modifiche esegui una nuova analisi.
           </div>
         </div>
         {live && rescan && (
           <button className="btn small" onClick={rescan}>
-            <RotateCcw size={14} aria-hidden /> Nuova analisi
+            Nuova analisi
           </button>
         )}
         <span className="meter" aria-hidden>
@@ -826,10 +820,9 @@ export function PlanView({ analysis: a, focus, scan, live, go, rescan }: ViewPro
                   <span className="spacer" />
                   <SevBadge sev={p.severity} />
                 </div>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <span className="tag">impatto {p.action.impact}</span>
-                  <span className="tag">difficoltà {p.action.effort}</span>
-                </div>
+                <span className="tag">
+                  impatto {p.action.impact}, difficoltà {p.action.effort}
+                </span>
                 <AnimatePresence initial={false}>
                   {!isDone && (
                     <m.div
@@ -843,7 +836,6 @@ export function PlanView({ analysis: a, focus, scan, live, go, rescan }: ViewPro
                       <PlanSteps action={p.action} scan={scan} live={live} />
                       {p.action.check && (
                         <p className="plan-check">
-                          <ListChecks size={14} aria-hidden />
                           <span>
                             <b>Come verificare.</b> {p.action.check}
                           </span>
@@ -855,7 +847,6 @@ export function PlanView({ analysis: a, focus, scan, live, go, rescan }: ViewPro
                         const extra = (ACTION_TOOLS[p.action.id] ?? []).filter((id) => !inSteps.includes(id)).map((id) => toolFor(id, windowsMajor(scan))).filter((w) => !!w);
                         return live && extra.length > 0 ? (
                           <p className="plan-tools">
-                            <AppWindow size={14} aria-hidden />
                             <span>{inSteps.length ? 'Apri anche:' : 'Apri:'}</span>
                             {extra.map((w) => (
                               <button key={w!.id} className="btn small" onClick={() => launch(w!.id, w!.name)}>
@@ -868,7 +859,6 @@ export function PlanView({ analysis: a, focus, scan, live, go, rescan }: ViewPro
                       <PlanApps action={p.action} live={live} go={go} />
                       {openGuide && guidesForAction(p.action.id).length > 0 && (
                         <p className="plan-guides">
-                          <BookOpenText size={14} aria-hidden />
                           <span>Approfondisci:</span>
                           {guidesForAction(p.action.id).slice(0, 3).map((g) => (
                             <button key={g.id} className="link-btn" onClick={() => openGuide(g.id)}>{g.title}</button>
@@ -880,7 +870,7 @@ export function PlanView({ analysis: a, focus, scan, live, go, rescan }: ViewPro
                 </AnimatePresence>
                 <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', marginTop: 12 }}>
                   <Check checked={isDone} label={isDone ? 'Fatto' : 'Segna come fatto'} onChange={() => setDone(isDone ? done.filter((d) => d !== p.action.id) : [...done, p.action.id])} />
-                  <span className="faint" style={{ fontSize: 13 }}>Risolve: {p.findings.map((id) => titles.get(id)?.title ?? id).join(' · ')}</span>
+                  <span className="faint" style={{ fontSize: 14 }}>Risolve: {p.findings.map((id) => titles.get(id)?.title ?? id).join(', ')}</span>
                 </div>
               </div>
             </m.section>
@@ -967,7 +957,7 @@ export function MonitorView({ scan, monitor }: ViewProps) {
           <dt>95° percentile</dt><dd>{fmtMs(st.p95)}</dd>
           <dt>Massimo</dt><dd>{st.max === undefined ? '—' : `${fmtMs(st.max)} alle ${clock(st.maxAt as number)}`}</dd>
           <dt>Persi</dt><dd className={st.lostPct > 2 ? 'c-crit' : st.lostPct > 0 ? 'c-warn' : undefined}>{`${fmtNum(st.lostPct, st.lostPct > 0 && st.lostPct < 10 ? 1 : 0)} %`}</dd>
-          <dt>Interruzioni</dt><dd>{st.outages ? `${st.outages} · ${duration(st.outageSec)} in totale` : 'nessuna'}</dd>
+          <dt>Interruzioni</dt><dd>{st.outages ? `${st.outages}, ${duration(st.outageSec)} in totale` : 'nessuna'}</dd>
         </dl>
       </div>
     );
@@ -975,32 +965,19 @@ export function MonitorView({ scan, monitor }: ViewProps) {
   return (
     <>
       <m.section variants={rise} className="card">
-        <div className="card-head">
-          <h2 style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <AnimatePresence initial={false}>
-              {running && <m.span key="dot" className="live-dot" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={spring.snappy} />}
-            </AnimatePresence>
-            Monitor in tempo reale
-          </h2>
-          <span className="sub">
-            un ping al secondo verso il router{scan.gateway ? ` (${scan.gateway.ip})` : ''} e verso Internet; il grafico mostra gli ultimi {WINDOW} secondi
-          </span>
-          <span className="spacer" />
+        <p className="muted" style={{ margin: '0 0 6px' }}>
+          Un ping al secondo verso il router{scan.gateway ? ` (${scan.gateway.ip})` : ''} e verso Internet; il grafico mostra gli ultimi {WINDOW} secondi.
+        </p>
+        <div className="chip-actions" style={{ marginBottom: 12 }}>
           <button className="btn small" onClick={running ? pause : start} aria-pressed={!running}>
-            <AnimatePresence mode="popLayout" initial={false}>
-              <m.span key={running ? 'p' : 'r'} style={{ display: 'flex' }} initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={spring.snappy}>
-                {running ? <Pause size={15} aria-hidden /> : <Play size={15} aria-hidden />}
-              </m.span>
-            </AnimatePresence>
             {running ? 'Pausa' : 'Riprendi'}
           </button>
           <button className="btn small" onClick={reset}>
-            <RotateCcw size={15} aria-hidden /> Azzera
+            Azzera
           </button>
         </div>
         {!live && (
           <div className="notice" style={{ marginBottom: 12 }}>
-            <TriangleAlert size={18} aria-hidden />
             Modalità demo: i valori sono simulati. Avvia Polaris.exe per misurare la tua rete.
           </div>
         )}
@@ -1026,7 +1003,7 @@ export function MonitorView({ scan, monitor }: ViewProps) {
       <Section title="Riepilogo della sessione">
         <m.section variants={rise} className="card">
           <div className="card-head">
-            <h2>{first ? `Dalle ${clock(first)} · ${duration(((last as number) - first) / 1000 + 1)} · ${samples.length} misure` : 'In attesa delle prime misure'}</h2>
+            <h2>{first ? `Dalle ${clock(first)}, ${duration(((last as number) - first) / 1000 + 1)}, ${samples.length} misure` : 'In attesa delle prime misure'}</h2>
             <span className="spacer" />
             <button
               className="btn small"
@@ -1034,10 +1011,10 @@ export function MonitorView({ scan, monitor }: ViewProps) {
               onClick={() => {
                 const name = `polaris-monitor-${new Date(first ?? Date.now()).toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv`;
                 download(name, monitorCsv(samples), 'text/csv;charset=utf-8');
-                toast(`Download avviato · ${name}`);
+                toast(`Download avviato: ${name}`);
               }}
             >
-              <FileSpreadsheet size={15} aria-hidden /> Esporta CSV
+              Esporta CSV
             </button>
           </div>
           <div className="grid cols-2">
@@ -1058,7 +1035,7 @@ export function MonitorView({ scan, monitor }: ViewProps) {
           ) : (
             <p className="faint" style={{ margin: 0 }}>Nessun picco né interruzione finora. Picco: valore oltre 2,5 volte il tipico della sessione; interruzione: almeno tre ping persi di fila.</p>
           )}
-          <p className="faint" style={{ fontSize: 13, marginBottom: 0 }}>
+          <p className="faint" style={{ fontSize: 14, marginBottom: 0 }}>
             La sessione continua anche mentre consulti le altre sezioni (fino a 12 ore). Per seguire un problema intermittente lascia il monitor attivo durante
             l'orario critico ed esporta il CSV: ogni riga ha l'ora e i due tempi di risposta.
           </p>

@@ -62,7 +62,7 @@ describe('barra dell\'unità', () => {
 });
 
 describe('note sotto la barra', () => {
-  const texts = (r: SpaceReport, elevated?: boolean) => spaceNotes(r, 0, r.totalBytes - r.freeBytes, elevated).map((n) => n.text);
+  const texts = (r: SpaceReport, elevated?: boolean) => spaceNotes(r, 0, r.totalBytes - r.freeBytes, elevated);
   it('consiglia l\'amministratore solo se Polaris non lo è', () => {
     const r = { ...base, denied: 3, deniedPaths: ['C:\\System Volume Information'] };
     expect(texts(r, false)[0]).toMatch(/come amministratore/);

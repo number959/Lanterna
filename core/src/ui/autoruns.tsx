@@ -1,4 +1,3 @@
-import { AppWindow, ArrowRight, BookOpenText, Rocket, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { m } from 'motion/react';
 import { useState } from 'react';
 import {
@@ -147,7 +146,7 @@ export function entryDetails(e: AutorunEntry): string[] {
       push(e.scope && SCOPE[e.scope]);
   }
   const f = entryFile(e);
-  if (f?.description || f?.company) push([f.description, f.company].filter((x, i, a) => !!x && a.indexOf(x) === i).join(' · '));
+  if (f?.description || f?.company) push([f.description, f.company].filter((x, i, a) => !!x && a.indexOf(x) === i).join(', '));
   return out;
 }
 
@@ -197,7 +196,7 @@ function IssueList({ issues }: { issues: AutorunIssue[] }) {
       {issues.map((x, i) => {
         const e = x.entry;
         const f = entryFile(e);
-        const where = e.command || f?.path || (e.category === 'browser' ? `${browserLabel(e.browser)}${e.extId ? ` · ${e.extId}` : ''}` : e.location);
+        const where = e.command || f?.path || (e.category === 'browser' ? `${browserLabel(e.browser)}${e.extId ? `, ${e.extId}` : ''}` : e.location);
         return (
           <li key={`${e.category}-${e.name}-${i}`} className="cert-item" data-sev={x.severity}>
             <div className="cert-head">
@@ -288,7 +287,7 @@ function EntriesTable({ cat, entries, flagged }: { cat: AutorunCategory; entries
                     )}
                   </td>
                   <td>{st.on ? <span className="tag accent">{st.text}</span> : <span className="tag">{st.text}</span>}</td>
-                  <td className="ar-details">{det.length ? det.join(' · ') : <span className="faint">—</span>}</td>
+                  <td className="ar-details">{det.length ? det.join(', ') : <span className="faint">—</span>}</td>
                 </tr>
               );
             })}
@@ -324,7 +323,6 @@ function CategoryPart({ data, cat, flagged, scan, showTitle }: { data: AutorunsD
       </p>
       {denied && (
         <div className="notice" style={{ margin: '8px 0 10px' }}>
-          <ShieldAlert size={18} aria-hidden />
           {data.elevated ? (
             <span>
               Alcune voci di questa categoria non si sono potute leggere nemmeno da amministratore (protette)
@@ -374,9 +372,6 @@ export function AutorunsCard({ scan, analysis, live, source, go, initialTab }: P
   return (
     <m.section variants={rise} className="card autoruns-card">
       <div className="card-head">
-        <h2 className="disk-title">
-          <Rocket size={19} aria-hidden /> Avvio automatico
-        </h2>
         <span className="sub">tutto ciò che parte da solo, come Autoruns</span>
       </div>
       <p className="muted" style={{ marginTop: 0 }}>
@@ -389,7 +384,6 @@ export function AutorunsCard({ scan, analysis, live, source, go, initialTab }: P
 
       {denied.length > 0 && (
         <div className="notice" style={{ marginBottom: 12 }}>
-          <ShieldAlert size={18} aria-hidden />
           {data.elevated ? (
             <span>
               Anche da amministratore {denied.length === 1 ? 'una categoria si legge' : 'alcune categorie si leggono'} solo in parte (
@@ -406,7 +400,6 @@ export function AutorunsCard({ scan, analysis, live, source, go, initialTab }: P
       )}
       {data.partial && (
         <div className="notice" style={{ marginBottom: 12 }}>
-          <TriangleAlert size={18} aria-hidden />
           <span>La lettura non è finita in tempo durante l'analisi: l'elenco può essere incompleto.</span>
         </div>
       )}
@@ -465,17 +458,17 @@ export function AutorunsCard({ scan, analysis, live, source, go, initialTab }: P
       <div className="crash-actions">
         {planAction && (
           <button className="btn small" onClick={() => go('plan', planAction)}>
-            Passi nel piano d'azione <ArrowRight size={15} aria-hidden />
+            Passi nel piano d'azione 
           </button>
         )}
         {live && source === 'agent' && (
           <button className="btn small" onClick={openStartup}>
-            <AppWindow size={15} aria-hidden /> Apri App di avvio
+            Apri App di avvio
           </button>
         )}
         {openGuide && (
           <button className="link-btn" onClick={() => openGuide('avvio-automatico')}>
-            <BookOpenText size={15} aria-hidden /> Come leggere l'avvio automatico
+            Come leggere l'avvio automatico
           </button>
         )}
       </div>

@@ -1,7 +1,6 @@
 import { m, useReducedMotion } from 'motion/react';
 import { useId } from 'react';
 import { CYAN_FRAME, CYAN_STAR, FRAME, LETTERS, LOGO_VIEWBOX, STAR_LEFT, STAR_RIGHT, SYMBOL_VIEWBOX } from './brand-paths';
-import { AnimatedNumber } from './components';
 import { ease, spring } from './motion';
 
 // Marchio STARNET e forme che ne derivano.
@@ -110,64 +109,4 @@ export function hexPath(cx: number, cy: number, r: number) {
     return `${(cx + r * Math.cos(a)).toFixed(2)},${(cy + r * Math.sin(a)).toFixed(2)}`;
   });
   return `M${pts.join(' L')} Z`;
-}
-
-const scoreColor = (s: number) => (s >= 85 ? 'var(--ok)' : s >= 70 ? 'var(--info)' : s >= 50 ? 'var(--warn)' : 'var(--crit)');
-
-/**
- * Punteggio come la cornice del logo: l'anello esagonale si riempie dal vertice
- * alto in senso orario, proprio come il tratto ciano del marchio.
- */
-export function HexGauge({ score, size = 214 }: { score: number; size?: number }) {
-  const gid = useId().replace(/:/g, '');
-  const reduce = useReducedMotion();
-  const c = size / 2;
-  const r = size / 2 - 12;
-  const color = scoreColor(score);
-  const outer = hexPath(c, c, r);
-  const inner = hexPath(c, c, r - 19);
-  return (
-    <div className="gauge" style={{ width: size, height: size }} role="img" aria-label={`Punteggio ${score} su 100`}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-        <defs>
-          <linearGradient id={`${gid}-g`} x1="1" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={color} />
-            <stop offset="1" stopColor={color} stopOpacity="0.7" />
-          </linearGradient>
-        </defs>
-        <path d={inner} fill="none" stroke="var(--line-strong)" strokeWidth={1} />
-        <path d={outer} fill="none" stroke="var(--surface-3)" strokeWidth={14} strokeLinejoin="round" />
-        <m.path
-          d={outer}
-          fill="none"
-          stroke={`url(#${gid}-g)`}
-          strokeWidth={14}
-          strokeLinejoin="round"
-          strokeLinecap="round"
-          initial={{ pathLength: reduce ? score / 100 : 0 }}
-          animate={{ pathLength: score / 100 }}
-          transition={{ ...spring.gentle, delay: 0.15 }}
-        />
-        {Array.from({ length: 6 }, (_, i) => {
-          const a = ((-90 + i * 60) * Math.PI) / 180;
-          return <circle key={i} cx={c + (r - 19) * Math.cos(a)} cy={c + (r - 19) * Math.sin(a)} r={2} fill="var(--line-strong)" />;
-        })}
-      </svg>
-      <div className="gauge-num" aria-hidden="true">
-        <strong>
-          <AnimatedNumber value={score} />
-        </strong>
-        <span className="of">su 100</span>
-      </div>
-    </div>
-  );
-}
-
-/** Stella a quattro punte stilizzata (decorazioni e indicatori, non il marchio). */
-export function Sparkle({ size = 12, className }: { size?: number; className?: string }) {
-  return (
-    <svg className={className} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 0 C12.9 7.6 16.4 11.1 24 12 C16.4 12.9 12.9 16.4 12 24 C11.1 16.4 7.6 12.9 0 12 C7.6 11.1 11.1 7.6 12 0 Z" fill="currentColor" />
-    </svg>
-  );
 }

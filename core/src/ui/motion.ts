@@ -1,9 +1,8 @@
 import type { Transition, Variants } from 'motion/react';
 
 // Linguaggio del movimento di STARNET Polaris: "una stella che si accende".
-// Gli elementi entrano salendo appena e rischiarandosi, con una curva che
-// decelera a lungo (nessun rimbalzo gratuito); le interazioni dirette usano
-// molle fisiche, così seguono il gesto e si possono interrompere a metà.
+// Gli elementi si rischiarano dove sono, senza spostarsi; le interazioni dirette
+// usano molle fisiche, così seguono il gesto e si possono interrompere a metà.
 // Tempi: micro 150-200 ms, transizioni 300-450 ms, dati 600-1200 ms.
 
 export const ease = {
@@ -22,10 +21,10 @@ export const spring = {
   gentle: { type: 'spring', stiffness: 90, damping: 20, mass: 1 } satisfies Transition,
 };
 
-/** Elemento singolo che entra: sale di poco e si accende. */
+/** Elemento singolo che entra: si accende. */
 export const rise: Variants = {
-  hidden: { opacity: 0, y: 14 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: ease.out } },
+  hidden: { opacity: 0 },
+  show: { opacity: 1, transition: { duration: 0.55, ease: ease.out } },
 };
 
 /** Contenitore che fa entrare i figli in sequenza. */

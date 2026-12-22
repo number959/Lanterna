@@ -569,7 +569,7 @@ function Shell() {
       show(data, 'file');
       setError(null);
       go('overview');
-      toast(`Rapporto importato${data.agent.host ? ` · ${data.agent.host}` : ''}`);
+      toast(`Rapporto importato${data.agent.host ? `: ${data.agent.host}` : ''}`);
     } catch (e) {
       toast(`Importazione non riuscita: ${e instanceof Error ? e.message : e}`, 'error');
     }
@@ -579,7 +579,7 @@ function Shell() {
   const closeDoc = useCallback(() => setDocOpen(false), []);
   const save = (name: string, content: string, type: string) => {
     download(name, content, type);
-    toast(`Download avviato · ${name}`);
+    toast(`Download avviato: ${name}`);
   };
   const onTheme = (t: ThemePref) => (e: MouseEvent<HTMLButtonElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -669,7 +669,7 @@ function Shell() {
       {!coperta && <a className="skip-link" href="#main">Vai al contenuto</a>}
       <svg className="sr-only" aria-hidden="true">
         <filter id="rossa" colorInterpolationFilters="sRGB">
-          <feColorMatrix values=".53 .53 .28 0 0  .05 .05 .02 0 0  .01 .02 .01 0 0  0 0 0 1 0" />
+          <feColorMatrix values=".58 .58 .31 0 0  .055 .055 .022 0 0  .011 .022 .011 0 0  0 0 0 1 0" />
         </filter>
       </svg>
       <div className={`app${conMenu ? ' col-menu' : ''}`} {...(coperta ? { inert: '' } : {})}>

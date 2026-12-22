@@ -1,5 +1,3 @@
-import { AppWindow, Bluetooth, Cable, Camera, CreditCard, HardDrive, Headphones, Keyboard, Network, Printer, Smartphone, Split, Usb } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
 import { m } from 'motion/react';
 import { deviceProblemText, USB_CONTROLLER, USB_KIND, USB_STATUS, usbDeviceLabel, usbDevices, usbPortProblems, usbSlow, usbSpeedText } from '../engine';
 import type { PcData, Severity, UsbController, UsbDevice, UsbHub, UsbPort } from '../engine';
@@ -12,19 +10,6 @@ import { rise } from './motion';
 // annidate (leggibili anche da uno screen reader), sempre aperte: di solito
 // sono pochi dispositivi. Le porte vuote non sono elencate.
 
-const KIND_ICON: Record<string, LucideIcon> = {
-  storage: HardDrive,
-  phone: Smartphone,
-  printer: Printer,
-  network: Network,
-  camera: Camera,
-  audio: Headphones,
-  bluetooth: Bluetooth,
-  smartcard: CreditCard,
-  input: Keyboard,
-  serial: Cable,
-  hub: Split,
-};
 
 interface PortProps {
   port: UsbPort;
@@ -48,22 +33,20 @@ function portState(p: PortProps): { sev: Severity; text: string } | null {
 
 function PortItem(p: PortProps) {
   const d = p.port.device;
-  const Icon = (d && KIND_ICON[d.kind]) || Usb;
   const state = portState(p);
-  const where = [`Porta ${p.port.index}`, p.port.typeC ? 'USB-C' : '', p.port.visible === false ? 'interna' : ''].filter(Boolean).join(' · ');
+  const where = [`Porta ${p.port.index}`, p.port.typeC ? 'USB-C' : '', p.port.visible === false ? 'interna' : ''].filter(Boolean).join(', ');
   const fast = d && (d.speed === 'super' || d.speed === 'super-plus');
   return (
     <li>
       <div className="usb-row">
         <span className="usb-port">{where}</span>
-        <Icon size={16} aria-hidden className="usb-ic" />
         <span className="usb-name">
           <b>{d ? usbDeviceLabel(d) : 'Nessun dispositivo riconosciuto'}</b>
           {d && (
             <span className="faint">
-              {USB_KIND[d.kind] ?? USB_KIND.other} · <span className="mono">{d.vid}:{d.pid}</span>
-              {d.usb ? ` · dichiara USB ${d.usb}` : ''}
-              {d.hub?.busPowered ? ' · senza alimentatore' : ''}
+              {USB_KIND[d.kind] ?? USB_KIND.other}, <span className="mono">{d.vid}:{d.pid}</span>
+              {d.usb ? `, dichiara USB ${d.usb}` : ''}
+              {d.hub?.busPowered ? ', senza alimentatore' : ''}
             </span>
           )}
         </span>
@@ -102,9 +85,6 @@ export function UsbCard({ pc, live }: { pc: PcData; live: boolean }) {
   return (
     <m.section variants={rise} className="card usb-card">
       <div className="card-head">
-        <h2 className="disk-title">
-          <Usb size={19} aria-hidden /> Dispositivi USB
-        </h2>
         <span className="sub">
           {usb.read === 'ok'
             ? `${devices.length} ${devices.length === 1 ? 'dispositivo' : 'dispositivi'} su ${usb.controllers.length} controller${problems.length ? `, ${problems.length} ${problems.length === 1 ? 'porta in errore' : 'porte in errore'}` : ''}`
@@ -115,7 +95,7 @@ export function UsbCard({ pc, live }: { pc: PcData; live: boolean }) {
         <span className="spacer" />
         {live && (
           <button className="btn small" onClick={open}>
-            <AppWindow size={15} aria-hidden /> Apri Gestione dispositivi
+            Apri Gestione dispositivi
           </button>
         )}
       </div>

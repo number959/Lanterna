@@ -131,7 +131,7 @@ describe('scheda Requisiti di Windows 11', () => {
     s.pc!.win11List = failed;
     const html = card(s, true, 'agent');
     expect(html).not.toContain('Pagina letta da');
-    expect(html).toContain('Pagina di learn.microsoft.com non letta · confronto del');
+    expect(html).toContain('Pagina di learn.microsoft.com non letta, confronto del');
     s.pc!.win11List = { ...failed, source: '', cpu: 'VIA Nano' };
     expect(card(s, true, 'agent')).not.toMatch(/da {2}il|letta da {2}/);
   });
@@ -186,11 +186,11 @@ describe('scheda tecnica: nome in codice, chipset, schermi', () => {
     expect(renderToStaticMarkup(createElement('div', null, chipsetRow(clinicScan.pc!.hardware!)))).toMatch(/Q670|serie 600|700/);
     const gpu = renderToStaticMarkup(createElement(HardwareCard, { pc: demoScan.pc!, live: false, source: 'demo', initialTab: 'gpu' }));
     expect(gpu).toContain('Schermo integrato');
-    expect(gpu).toContain('15,6 pollici · 1920 × 1080 · 8 bit per colore');
+    expect(gpu).toContain('15,6 pollici, 1920 × 1080, 8 bit per colore');
     expect(gpu).toContain('WDDM 2.9');
     expect(displayText({})).toBe('dimensioni non dichiarate');
     // Risoluzione nativa e, se diversa, quella in uso.
-    expect(displayText({ width: 800, height: 600, nativeWidth: 1920, nativeHeight: 1080, diagonalIn: 15.6 })).toBe('15,6 pollici · 1920 × 1080 nativa, in uso 800 × 600');
+    expect(displayText({ width: 800, height: 600, nativeWidth: 1920, nativeHeight: 1080, diagonalIn: 15.6 })).toBe('15,6 pollici, 1920 × 1080 nativa, in uso 800 × 600');
     expect(displayText({ width: 1920, height: 1080, nativeWidth: 1920, nativeHeight: 1080 })).toBe('1920 × 1080 nativa');
     // Rapporto e documento: la risoluzione in uso e, se diversa, la nativa.
     expect(displaysText([{ width: 1920, height: 1080, nativeWidth: 2560, nativeHeight: 1440, diagonalIn: 14, bitsPerColor: 8, internal: true }])).toBe('14,0" 1920×1080 (nativa 2560×1440) 8 bit per colore integrato');

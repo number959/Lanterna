@@ -1,32 +1,11 @@
-import {
-  Activity,
-  BatteryMedium,
-  ChevronDown,
-  Cpu,
-  Download,
-  Eye,
-  EyeOff,
-  Gpu,
-  HardDrive,
-  MemoryStick,
-  Network,
-  OctagonAlert,
-  Pause,
-  Play,
-  RotateCcw,
-  RotateCw,
-  Thermometer,
-  TriangleAlert,
-} from 'lucide-react';
 import { m } from 'motion/react';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import type { LucideIcon } from 'lucide-react';
 import type { Scan } from '../engine';
-import { HexLoader } from './anim';
+import { Caricamento } from './anim';
 import { download, readSensors } from './api';
 import type { SensorGroup, SensorKind, SensorReading, SensorSnapshot } from './api';
 import { LiveChart } from './charts';
-import { TableWrap, useToast } from './components';
+import { SevIcon, TableWrap, useToast } from './components';
 import { useLocalState } from './hooks';
 import { rise } from './motion';
 import type { ViewProps } from './views';
@@ -406,7 +385,6 @@ export function simulateSensors(scan: Scan, t: number, now = Date.UTC(2026, 9, 3
 
 // ---------------------------------------------------------------- interfaccia
 
-const ICONS: Record<SensorKind, LucideIcon> = { cpu: Cpu, thermal: Thermometer, gpu: Gpu, memory: MemoryStick, disk: HardDrive, network: Network, battery: BatteryMedium, system: Activity };
 
 type Mode = 'live' | 'demo' | 'off';
 
@@ -543,10 +521,9 @@ function SummaryTiles({ s }: { s: SensorsState }) {
 /** Icona e testo per i lettori di schermo: il livello non si affida al solo colore. */
 function LevelIcon({ lvl }: { lvl: Level }) {
   if (lvl === 'ok') return null;
-  const Icon = lvl === 'crit' ? OctagonAlert : TriangleAlert;
   return (
     <>
-      <Icon size={13} aria-hidden className={`c-${lvl} lvl-icon`} />
+      <SevIcon sev={lvl} size={13} className={`c-${lvl} lvl-icon`} />
       <span className="sr-only">{lvl === 'crit' ? 'allarme: ' : 'attenzione: '}</span>
     </>
   );
@@ -555,7 +532,6 @@ function LevelIcon({ lvl }: { lvl: Level }) {
 function GroupTable({ g, s, detail, tick }: { g: SensorsState['groups'][number]; s: SensorsState; detail: boolean; tick: number }) {
   const [open, setOpen] = useState(true);
   const [charts, setCharts] = useState<Set<string>>(new Set());
-  const Icon = ICONS[g.kind] ?? Activity;
   const rows = g.ids.map((id) => s.stats[id]).filter((x): x is SensorStat => !!x);
   const shown = rows.filter((x) => detail || !x.detail);
   const hidden = rows.length - shown.length;
@@ -571,8 +547,6 @@ function GroupTable({ g, s, detail, tick }: { g: SensorsState['groups'][number];
     <div className="sensor-group">
       <h3 className="sensor-group-head">
         <button className="link-btn" aria-expanded={open} aria-controls={tableId} onClick={() => setOpen((o) => !o)}>
-          <ChevronDown size={15} aria-hidden className={open ? 'chev open' : 'chev'} />
-          <Icon size={15} aria-hidden />
           <span>{g.name}</span>
         </button>
         {g.sub && <span className="faint">{g.sub}</span>}
@@ -664,9 +638,6 @@ export function SensorsCard({ scan, live, source }: { scan: Scan; live: boolean;
   if (mode === 'off') {
     return (
       <m.section variants={rise} className="card sensors-card">
-        <div className="card-head">
-          <h2>Sensori in tempo reale</h2>
-        </div>
         <p className="faint" style={{ margin: 0 }}>
           I sensori si leggono dal vivo solo con l&apos;agente sul PC: un rapporto importato non li contiene.
         </p>
@@ -682,31 +653,29 @@ export function SensorsCard({ scan, live, source }: { scan: Scan; live: boolean;
     <m.section variants={rise} className="card sensors-card">
       <div className="card-head sensors-head">
         <span className={`live-dot${paused || error ? ' off' : ''}`} aria-hidden="true" />
-        <h2>Sensori in tempo reale</h2>
         {mode === 'demo' && <span className="tag">simulati</span>}
         <span className="spacer" />
         <div className="sensors-actions">
           <button className="btn small" onClick={() => setPaused((p) => !p)} aria-pressed={paused} disabled={!!error}>
-            {paused ? <Play size={15} aria-hidden /> : <Pause size={15} aria-hidden />} Pausa
+            Pausa
           </button>
           <button className="btn small" onClick={reset} disabled={s.tick === 0}>
-            <RotateCcw size={15} aria-hidden /> Azzera minimi e massimi
+            Azzera minimi e massimi
           </button>
           <button className="btn small" onClick={() => setDetail(!detail)} aria-pressed={detail}>
-            {detail ? <EyeOff size={15} aria-hidden /> : <Eye size={15} aria-hidden />} Dettagli
+            Dettagli
           </button>
           <button className="btn small" onClick={exportCsv} disabled={s.log.length === 0}>
-            <Download size={15} aria-hidden /> Esporta CSV
+            Esporta CSV
           </button>
         </div>
       </div>
       {error && (
         <div className="tool-problem clock-error">
-          <TriangleAlert size={14} aria-hidden />
           <span>
             Lettura non disponibile: {error}.{' '}
             <button className="link-btn" onClick={() => setRetry((r) => r + 1)}>
-              <RotateCw size={13} aria-hidden /> Riprova
+              Riprova
             </button>
           </span>
         </div>
@@ -714,14 +683,14 @@ export function SensorsCard({ scan, live, source }: { scan: Scan; live: boolean;
       {s.tick === 0 ? (
         !error && (
           <p className="clock-wait">
-            <HexLoader size={18} label="Prima lettura in corso" /> Prima lettura…
+            <Caricamento size={18} label="Prima lettura in corso" /> Prima lettura…
           </p>
         )
       ) : (
         <>
           <SummaryTiles s={s} />
           <p className="faint sensors-since">
-            Minimo, massimo e media dalle {timeIt(s.since)} · {s.log.length === 1 ? '1 lettura' : `${s.log.length} letture`} nel registro (al massimo un&apos;ora) · tocca un
+            Minimo, massimo e media dalle {timeIt(s.since)}, {s.log.length === 1 ? '1 lettura' : `${s.log.length} letture`} nel registro (al massimo un&apos;ora), tocca un
             sensore per il suo grafico
           </p>
           {s.groups.map((g) => (

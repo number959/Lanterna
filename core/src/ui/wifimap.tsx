@@ -1,4 +1,3 @@
-import { CircleStop, LocateFixed, MapPinned, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -20,7 +19,7 @@ import type { RoomResult, Scan, Severity, SurveyAliases, SurveySample, WifiSurve
 import { simulatedSample } from '../demo/survey';
 import { runSurvey, stopSurvey, surveyStatus } from './api';
 import type { SurveyState } from './api';
-import { HexLoader } from './anim';
+import { Caricamento } from './anim';
 import { fmtNum, SevIcon, useOpenGuide, useToast } from './components';
 import { ease, spring } from './motion';
 import type { ViewProps } from './views';
@@ -289,7 +288,7 @@ function startSurvey(
       // Si conserva sotto la rete su cui è stata fatta, anche se il rapporto mostrato ora è un altro.
       if (target.live && s.ssid === target.ssid) writeStored(storeKey(target), mergeSample(readStored(target), s));
       if (!addSurvey(s, target)) return;
-      toast(`Misura di «${s.room}» completata · ${dbmText(s.medianDbm)} dBm, ${rssiWord(s.medianDbm)}`, 'ok', 'complete');
+      toast(`Misura di «${s.room}» completata: ${dbmText(s.medianDbm)} dBm, ${rssiWord(s.medianDbm)}`, 'ok', 'complete');
     },
     (e) => {
       const msg = e instanceof Error ? e.message : String(e);
@@ -409,10 +408,7 @@ export function WifiMapCard({ scan, analysis, go, live, source, addSurvey, setSu
   return (
     <m.section className="card wifimap-card" initial={false}>
       <div className="card-head">
-        <h2 className="wifimap-title">
-          <MapPinned size={19} aria-hidden /> <span>Mappa del Wi-Fi per stanza</span>
-        </h2>
-        <span className="sub">{rooms.length ? `${rooms.length} ${rooms.length === 1 ? 'stanza' : 'stanze'} · misure fatte con questo PC` : 'circa 15 secondi per stanza'}</span>
+        <span className="sub">{rooms.length ? `${rooms.length} ${rooms.length === 1 ? 'stanza' : 'stanze'}, misure fatte con questo PC` : 'circa 15 secondi per stanza'}</span>
       </div>
       <p className="muted wifimap-desc">
         Vai nelle stanze in cui si lavora, scrivi il nome del locale e premi Misura qui: per circa 15 secondi Polaris legge il segnale che il PC riceve e
@@ -430,14 +426,12 @@ export function WifiMapCard({ scan, analysis, go, live, source, addSurvey, setSu
 
       {readOnly ? (
         <div className="notice">
-          <TriangleAlert size={18} aria-hidden />
           <span>Rapporto importato: qui si consultano le stanze misurate allora. Le misure si fanno con l'agente, nel posto da misurare.</span>
         </div>
       ) : (
         <>
           {!live && (
             <div className="notice" style={{ marginBottom: 12 }}>
-              <TriangleAlert size={18} aria-hidden />
               <span>
                 Senza agente la misura è <b>simulata</b> sui dati dimostrativi, con i secondi accelerati: serve a vedere come funziona.
               </span>
@@ -497,7 +491,7 @@ export function WifiMapCard({ scan, analysis, go, live, source, addSurvey, setSu
               <span>Alla fine, una scansione delle reti (circa 4 secondi)</span>
             </label>
             <button type="submit" className="btn primary" disabled={!!run}>
-              <LocateFixed size={16} aria-hidden /> {run ? 'Misura in corso…' : live ? 'Misura qui' : 'Simula la misura qui'}
+              {run ? 'Misura in corso…' : live ? 'Misura qui' : 'Simula la misura qui'}
             </button>
           </form>
           <p className="faint wifimap-note">
@@ -511,7 +505,7 @@ export function WifiMapCard({ scan, analysis, go, live, source, addSurvey, setSu
           <AnimatePresence initial={false}>{run && <SurveyProgressBox key="progress" run={run} onStop={stop} />}</AnimatePresence>
           {error && (
             <p className="space-error" role="alert">
-              <TriangleAlert size={15} aria-hidden /> {error}
+              {error}
             </p>
           )}
         </>
@@ -522,7 +516,6 @@ export function WifiMapCard({ scan, analysis, go, live, source, addSurvey, setSu
           <h3>Stanze, dalla più debole alla più forte</h3>
           {ssids.length > 1 && (
             <p className="notice warn" style={{ marginTop: 0 }}>
-              <TriangleAlert size={18} aria-hidden />
               <span>Le misure non sono tutte sulla stessa rete ({ssids.join(', ')}): confronta solo le stanze della stessa rete.</span>
             </p>
           )}
@@ -547,7 +540,7 @@ export function WifiMapCard({ scan, analysis, go, live, source, addSurvey, setSu
                         <button className="link-btn" onClick={() => go('plan', p.action.id)}>
                           {p.action.title}
                         </button>
-                        {names.length > 0 && <span className="faint"> · {names.join(', ')}</span>}
+                        {names.length > 0 && <span className="faint">, {names.join(', ')}</span>}
                       </span>
                     </li>
                   );
@@ -613,12 +606,12 @@ function SurveyProgressBox({ run, onStop }: { run: SurveyRun; onStop: () => void
         </div>
         <div className="bench-live-row">
           <span className="faint space-live">
-            <HexLoader size={16} /> {run.room} · {scanning ? 'scansione delle reti…' : `${done}/${run.seconds} s`}
-            {run.pings > 0 ? ` · router: ${run.replies} risposte su ${run.pings} ping` : ''}
-            {run.roams > 0 ? ` · ${run.roams} ${run.roams === 1 ? 'cambio' : 'cambi'} di access point` : ''}
+            <Caricamento size={16} /> {run.room}, {scanning ? 'scansione delle reti…' : `${done}/${run.seconds} s`}
+            {run.pings > 0 ? `, router: ${run.replies} risposte su ${run.pings} ping` : ''}
+            {run.roams > 0 ? `, ${run.roams} ${run.roams === 1 ? 'cambio' : 'cambi'} di access point` : ''}
           </span>
           <button className="btn small" onClick={onStop}>
-            <CircleStop size={15} aria-hidden /> Interrompi
+            Interrompi
           </button>
         </div>
       </div>
@@ -670,12 +663,12 @@ function RoomItem({
         <span className="wifimap-room-name">
           <strong>{name}</strong>
           <span className="faint">
-            {n > 1 ? `${n} punti, conta il peggiore · ` : ''}
+            {n > 1 ? `${n} punti, conta il peggiore, ` : ''}
             {when(s.startedAt)}
           </span>
         </span>
         <span className="wifimap-room-dbm">
-          <b>{dbmText(s.medianDbm)}</b> dBm · {rssiWord(s.medianDbm)}
+          <b>{dbmText(s.medianDbm)}</b> dBm, {rssiWord(s.medianDbm)}
         </span>
         <span className={`sev ${r.severity}`}>
           <SevIcon sev={r.severity} size={14} />
@@ -700,7 +693,7 @@ function RoomItem({
           <SampleFacts key={x.startedAt} s={x} alias={alias} answering={r.answering} label={n > 1 ? `Punto ${i + 1}${x === s ? ', il peggiore' : ''}` : undefined}>
             {!readOnly && n > 1 && (
               <button className="btn small" onClick={() => onRemove(name, x.startedAt)} disabled={busy}>
-                <Trash2 size={14} aria-hidden /> Rimuovi questo punto
+                Rimuovi questo punto
               </button>
             )}
           </SampleFacts>
@@ -719,10 +712,10 @@ function RoomItem({
       {!readOnly && (
         <div className="wifimap-room-actions">
           <button className="btn small" onClick={() => onAnother(name)} disabled={busy}>
-            <Plus size={14} aria-hidden /> Misura un altro punto<span className="sr-only"> di {name}</span>
+            Misura un altro punto<span className="sr-only"> di {name}</span>
           </button>
           <button className="btn small" onClick={() => onRemove(name)} disabled={busy}>
-            <Trash2 size={14} aria-hidden /> Rimuovi la stanza<span className="sr-only"> {name}</span>
+            Rimuovi la stanza<span className="sr-only"> {name}</span>
           </button>
         </div>
       )}
@@ -751,20 +744,17 @@ function SampleFacts({ s, alias, answering, label, children }: { s: SurveySample
         <div>
           <dt>Segnale</dt>
           <dd>
-            mediana {dbmText(s.medianDbm)} dBm, minimo {s.minDbm}, cali (10° percentile) {s.p10Dbm}, escursione {s.spreadDb} dB · {s.rssi.length} letture in{' '}
-            {s.seconds} s{s.stuck ? ' · valori fermi' : ''}
-            {s.estimated ? ' · stimati dalla qualità del segnale di Windows' : ''}
+            mediana {dbmText(s.medianDbm)} dBm, minimo {s.minDbm}, cali (10° percentile) {s.p10Dbm}, escursione {s.spreadDb} dB, {s.rssi.length} letture in{' '}
+            {s.seconds} s{s.stuck ? ', valori fermi' : ''}
+            {s.estimated ? ', stimati dalla qualità del segnale di Windows' : ''}
           </dd>
         </div>
         <div>
           <dt>Radio</dt>
           <dd>
-            {[radioText(s), s.phy].filter(Boolean).join(' · ') || '—'}
+            {[radioText(s), s.phy].filter(Boolean).join(', ') || '—'}
             {s.rxMbps || s.txMbps ? (
-              <span className="faint">
-                {' '}
-                · ricezione {s.rxMbps ?? '—'} Mbit/s, trasmissione {s.txMbps ?? '—'} Mbit/s
-              </span>
+              <span className="faint">, ricezione {s.rxMbps ?? '—'} Mbit/s, trasmissione {s.txMbps ?? '—'} Mbit/s</span>
             ) : null}
           </dd>
         </div>
@@ -821,7 +811,7 @@ function SampleFacts({ s, alias, answering, label, children }: { s: SurveySample
                 sc.utilizationPct !== undefined ? `canale occupato al ${sc.utilizationPct} %${sc.stations !== undefined ? ` con ${sc.stations} dispositivi` : ''} (dichiarato dall'access point)` : '',
               ]
                 .filter(Boolean)
-                .join(' · ')}
+                .join(', ')}
               {(sc.alternatives ?? []).map((a) => (
                 <span key={a.bssid} className="wifimap-alt">
                   Altro access point della stessa rete: {bandText(a.band)} canale {a.channel}, {a.rssiDbm} dBm, {ap(a.bssid)}

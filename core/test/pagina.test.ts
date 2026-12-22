@@ -10,7 +10,7 @@ import { STELLE, type PaginaAnalisi } from '../src/ui/cielo/frasi';
 import { Menu } from '../src/ui/cielo/menu';
 import { Prima } from '../src/ui/cielo/pagina';
 import { PAROLA } from '../src/ui/cielo/segno';
-import { quadro, quadroAttesa, quadroVuoto, type Quadro } from '../src/ui/cielo/stelle';
+import { bello, quadro, quadroAttesa, quadroVuoto, type Quadro } from '../src/ui/cielo/stelle';
 
 const errore = console.error;
 beforeAll(() => void vi.spyOn(console, 'error').mockImplementation((...a) => void (/useLayoutEffect/.test(String(a[0])) || errore(...a))));
@@ -79,7 +79,7 @@ describe('la prima schermata', () => {
           if (x.scala) expect(dentro, dove).toMatch(/role="img" aria-label="[^"]*(buono|fino a|da )/);
           else expect(dentro, dove).not.toContain('class="scala"');
           if (x.azione) expect(dentro, dove).toContain('Apri il passo del piano');
-          for (const f of x.giudizi.slice(x.tono === 'niente' ? 0 : 1)) expect(dentro, `${dove}: ${f.title}`).toContain(f.title);
+          for (const f of x.giudizi.slice(x.tono === 'niente' ? 0 : 1)) expect(dentro, `${dove}: ${f.title}`).toContain(bello(f.title));
         });
     }
   });

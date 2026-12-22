@@ -1,10 +1,9 @@
-import { AlertTriangle, ArrowLeftRight, Check, ChevronDown, ChevronLeft, ChevronRight, Info, Pause, Play, RotateCcw, Waypoints, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
-import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { buildNetworkMap, KIND_LABEL, packetTime, trafficScenarios, trafficSize } from '../engine';
 import type { Analysis, DeviceKind, MapNode, NetworkMap, PacketProto, Scan, TrafficPacket, TrafficScenario, TrafficStep } from '../engine';
-import { BrandSymbol } from './brand';
 import { useWidth } from './hooks';
 import { IsoDevice, isoTop } from './isoart';
 import {
@@ -72,7 +71,6 @@ export function TrafficExplorer({ scan, analysis }: { scan: Scan; analysis: Anal
 
 function Explorer({ map, scenarios }: { map: NetworkMap; scenarios: TrafficScenario[] }) {
   const reduce = useReducedMotion();
-  const uid = useId();
   const byId = useMemo(() => new Map(map.nodes.map((n) => [n.id, n])), [map]);
   const [sid, setSid] = useState(scenarios[0]?.id ?? '');
   const sc = scenarios.find((s) => s.id === sid) ?? scenarios[0];
@@ -84,7 +82,6 @@ function Explorer({ map, scenarios }: { map: NetworkMap; scenarios: TrafficScena
   const [seen, setSeen] = useState<string[]>([]);
   const [stageRef, stageW] = useWidth<HTMLDivElement>();
   const tableRef = useRef<HTMLDivElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
 
   const entries = useMemo<Entry[]>(() => (sc ? timeline(sc) : []), [sc]);
   const w = Math.max(300, Math.floor(stageW) || 0);
@@ -137,18 +134,8 @@ function Explorer({ map, scenarios }: { map: NetworkMap; scenarios: TrafficScena
     else if (row.offsetTop < wrap.scrollTop + 30) wrap.scrollTop = Math.max(0, row.offsetTop - 30);
   }, [sentUpTo]);
 
-  // Anche il passo in corso resta visibile nell'elenco, che scorre da solo.
-  useEffect(() => {
-    const list = listRef.current;
-    const btn = list?.querySelector<HTMLElement>('.tx-step.on');
-    if (!list || !btn || list.scrollHeight <= list.clientHeight) return;
-    const top = btn.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
-    if (top + btn.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + btn.offsetHeight - list.clientHeight + 4;
-    else if (top < list.scrollTop) list.scrollTop = Math.max(0, top - 4);
-  }, [stepIdx, sid]);
-
   const ended = cur.i >= entries.length - 1 && cur.t >= 1;
-  // Le scene viste fino in fondo, per l'avanzamento in alto.
+  // Le scene viste fino in fondo hanno la stella accesa nell'elenco.
   useEffect(() => {
     if (ended && sc && seen.indexOf(sc.id) < 0) setSeen((v) => [...v, sc.id]);
   }, [ended, sc, seen]);
@@ -197,51 +184,20 @@ function Explorer({ map, scenarios }: { map: NetworkMap; scenarios: TrafficScena
       <p className="sr-only" aria-live="polite" aria-atomic="true">
         {`${sc.title}, passo ${stepIdx + 1} di ${sc.steps.length}: ${step.title}`}
       </p>
-      <div className="tx-top">
-        <div className="tx-brand">
-          <BrandSymbol size={26} />
-          <span>
-            <b>Polaris</b>
-            <span>traffico passo passo</span>
-          </span>
-        </div>
-        <div className="tx-now">
-          <span className="tx-h">In corso</span>
-          <b>{sc.title}</b>
-          <span>
-            Passo {stepIdx + 1}/{sc.steps.length} · {step.title}
-          </span>
-        </div>
-        <div className="tx-prog">
-          <span className="tx-prog-h">
-            <span className="tx-h">Scene viste</span>
-            <b>
-              {seen.length}/{scenarios.length}
-            </b>
-          </span>
-          <span className="tx-bar" aria-hidden>
-            <i style={{ width: `${(100 * seen.length) / scenarios.length}%` }} />
-          </span>
-        </div>
-      </div>
       <div className="tx-grid">
-        {/* Scene e passi */}
         <div className="tx-side">
-          <div className="tx-h" id={`${uid}-scenes`}>
-            Scene
-          </div>
           <div className="tx-cats" role="group" aria-label="Tipo di scena">
             {(['tutte', 'rete', 'app', 'sicurezza'] as const).map((c) => {
               const n = c === 'tutte' ? scenarios.length : scenarios.filter((x) => CAT_OF[x.id] === c).length;
               if (!n) return null;
               return (
-                <button type="button" key={c} aria-pressed={cat === c} className={cat === c ? 'on' : ''} onClick={() => setCat(c)}>
-                  {CAT_LABEL[c]} <b>{n}</b>
+                <button type="button" key={c} aria-pressed={cat === c} className="chip" onClick={() => setCat(c)}>
+                  {CAT_LABEL[c]} {n}
                 </button>
               );
             })}
           </div>
-          <ul className="tx-scenes" ref={listRef} aria-labelledby={`${uid}-scenes`}>
+          <ul className="tx-scenes" aria-label="Scene">
             {scenarios
               .filter((x) => cat === 'tutte' || CAT_OF[x.id] === cat)
               .map((s) => {
@@ -249,32 +205,29 @@ function Explorer({ map, scenarios }: { map: NetworkMap; scenarios: TrafficScena
                 const done = seen.indexOf(s.id) >= 0;
                 return (
                   <li key={s.id}>
-                    <button type="button" className={`tx-scene${on ? ' on' : ''}`} aria-expanded={on} aria-current={on ? 'true' : undefined} onClick={() => pick(s.id)}>
-                      <span className={`tx-sdot${done ? ' done' : on ? ' cur' : ''}`} aria-hidden />
-                      <span className="tx-scene-txt">
+                    <button type="button" className="tx-scene" aria-expanded={on} aria-current={on ? 'true' : undefined} onClick={() => pick(s.id)}>
+                      <span className={`tappa${done ? ' accesa' : ''}`} aria-hidden />
+                      <span>
                         <span className="tx-scene-t">{s.title}</span>
-                        <span className="tx-scene-s">{s.subtitle}</span>
+                        <span className="tx-scene-s">
+                          {s.subtitle}
+                          {done && <span className="sr-only">, già vista</span>}
+                        </span>
                       </span>
-                      {on ? <ChevronDown size={15} aria-hidden /> : <ChevronRight size={15} aria-hidden />}
                     </button>
                     {on && (
                       <ol className="tx-steps" aria-label={`Passi di «${s.title}»`}>
-                        {s.steps.map((st, i) => {
-                          const sdone = i < stepIdx || (ended && i === stepIdx);
-                          return (
-                            <li key={st.id}>
-                              <button type="button" className={`tx-step${i === stepIdx ? ' on' : ''}`} onClick={() => goStep(i)} aria-current={i === stepIdx ? 'step' : undefined}>
-                                <span className={`tx-dot${sdone ? ' done' : i === stepIdx ? ' cur' : ''}`} aria-hidden>
-                                  {sdone ? <Check size={11} strokeWidth={3} /> : i + 1}
-                                </span>
-                                <span className="tx-step-txt">
-                                  <span className="tx-step-t">{st.title}</span>
-                                  <span className="tx-step-s">{st.subtitle}</span>
-                                </span>
-                              </button>
-                            </li>
-                          );
-                        })}
+                        {s.steps.map((st, i) => (
+                          <li key={st.id}>
+                            <button type="button" className="tx-step" onClick={() => goStep(i)} aria-current={i === stepIdx ? 'step' : undefined}>
+                              <span className={`tappa${i <= stepIdx ? ' accesa' : ''}`} aria-hidden />
+                              <span>
+                                <span className="tx-step-t">{st.title}</span>
+                                <span className="tx-step-s">{st.subtitle}</span>
+                              </span>
+                            </button>
+                          </li>
+                        ))}
                       </ol>
                     )}
                   </li>
@@ -283,22 +236,21 @@ function Explorer({ map, scenarios }: { map: NetworkMap; scenarios: TrafficScena
           </ul>
         </div>
 
-        {/* Palco */}
         <div className="tx-stage" onKeyDown={onKey}>
           <div className="tx-stage-h">
-            <div className="tx-views" role="group" aria-label="Vista">
-              <button type="button" aria-pressed={view === 'rete'} className={view === 'rete' ? 'on' : ''} onClick={() => setView('rete')}>
-                <Waypoints size={13} aria-hidden /> Rete
+            <div role="group" aria-label="Vista">
+              <button type="button" className="chip" aria-pressed={view === 'rete'} onClick={() => setView('rete')}>
+                Rete
               </button>
-              <button type="button" aria-pressed={view === 'sequenza'} className={view === 'sequenza' ? 'on' : ''} onClick={() => setView('sequenza')}>
-                <ArrowLeftRight size={13} aria-hidden /> Sequenza
+              <button type="button" className="chip" aria-pressed={view === 'sequenza'} onClick={() => setView('sequenza')}>
+                Sequenza
               </button>
             </div>
-            <span className="tx-clock mono" aria-hidden>
-              {pkt ? `${packetTime(pkt.t)} · ${pkt.no}/${packets.length}` : `${sentUpTo}/${packets.length}`}
+            <span className="tx-clock" aria-hidden>
+              {pkt ? `${packetTime(pkt.t)}, pacchetto ${pkt.no} di ${packets.length}` : `${sentUpTo} di ${packets.length} pacchetti`}
             </span>
           </div>
-          <div className={`tx-canvas${view === 'rete' ? ' iso' : ''}${playing ? ' playing' : ''}`} ref={stageRef}>
+          <div className={`tx-canvas negativo${playing ? ' playing' : ''}`} ref={stageRef}>
             {view === 'rete' ? (
               <IsoView sc={sc} scene={scene} node={node} entries={entries} at={Math.min(cur.i, entries.length - 1)} pkt={pkt} prog={prog} w={w} h={h} site={site} typed={typed} reduce={!!reduce} speed={speed} />
             ) : (
@@ -306,27 +258,18 @@ function Explorer({ map, scenarios }: { map: NetworkMap; scenarios: TrafficScena
             )}
           </div>
           <div className="tx-controls">
-            <label className="tx-speed">
-              <span className="sr-only">Velocità</span>
-              <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
-                <option value={0.5}>0,5×</option>
-                <option value={1}>1×</option>
-                <option value={2}>2×</option>
-              </select>
-            </label>
-            <button type="button" className="tx-btn" onClick={() => stepIdx > 0 && goStep(stepIdx - 1)} aria-disabled={stepIdx === 0} aria-label="Passo precedente">
-              <ChevronLeft size={17} aria-hidden />
-            </button>
-            <button type="button" className="tx-btn primary" onClick={toggle}>
-              {playing ? <Pause size={15} aria-hidden /> : ended ? <RotateCcw size={15} aria-hidden /> : <Play size={15} aria-hidden />}
+            <button type="button" className="btn primary" onClick={toggle}>
               {playing ? 'Pausa' : ended ? 'Di nuovo' : started ? 'Riprendi' : 'Riproduci'}
             </button>
-            <button type="button" className="tx-btn" onClick={() => stepIdx < sc.steps.length - 1 && goStep(stepIdx + 1)} aria-disabled={stepIdx >= sc.steps.length - 1} aria-label="Passo successivo">
-              <ChevronRight size={17} aria-hidden />
+            <button type="button" className="btn icon" onClick={() => stepIdx > 0 && goStep(stepIdx - 1)} aria-disabled={stepIdx === 0} aria-label="Passo precedente">
+              <ChevronLeft size={19} aria-hidden />
+            </button>
+            <button type="button" className="btn icon" onClick={() => stepIdx < sc.steps.length - 1 && goStep(stepIdx + 1)} aria-disabled={stepIdx >= sc.steps.length - 1} aria-label="Passo successivo">
+              <ChevronRight size={19} aria-hidden />
             </button>
             <button
               type="button"
-              className="tx-btn"
+              className="btn icon"
               onClick={() => {
                 setCur({ i: 0, t: 0 });
                 setPlaying(false);
@@ -334,68 +277,65 @@ function Explorer({ map, scenarios }: { map: NetworkMap; scenarios: TrafficScena
               aria-disabled={!started}
               aria-label="Ricomincia dall'inizio"
             >
-              <RotateCcw size={15} aria-hidden />
+              <RotateCcw size={17} aria-hidden />
             </button>
-            <span className="tx-keys" aria-hidden>
-              ← → passi
+            <select className="field tx-speed" aria-label="Velocità" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
+              <option value={0.5}>0,5×</option>
+              <option value={1}>1×</option>
+              <option value={2}>2×</option>
+            </select>
+            <span className="tx-keys faint" aria-hidden>
+              Tasti ← e → per i passi
             </span>
           </div>
         </div>
 
-        {/* Dettagli del passo */}
         <div className="tx-detail">
-          <div className="tx-h">
+          <p className="faint">
             Passo {stepIdx + 1} di {sc.steps.length}
-          </div>
+          </p>
           <h3 className="tx-title">{step.title}</h3>
-          <p className="tx-sub">{step.subtitle}</p>
-          <p className="tx-text">{step.detail}</p>
+          <p>{step.detail}</p>
           {pkt && (
-            <div className="tx-pkt" style={{ borderColor: PROTO_COLOR[pkt.proto] }}>
+            <div className="tx-pkt">
               <div className="tx-pkt-h">
-                <span className="tx-chip" style={{ background: PROTO_COLOR[pkt.proto] }}>
-                  {pkt.label}
-                </span>
-                <span className="tx-pkt-dir">
+                <span className="tx-luce negativo" style={{ background: PROTO_COLOR[pkt.proto] }} aria-hidden />
+                <b>{pkt.label}</b>
+                <span className="muted">
                   {clip(nameOf(node(pkt.hops[0]), pkt.src), 18)} → {clip(nameOf(endNode, pkt.dst), 18)}
                 </span>
               </div>
-              <div className="tx-pkt-info mono">{pkt.info}</div>
+              <div className="tx-pkt-info">{pkt.info}</div>
               <div className="tx-pkt-meta">
-                Pacchetto {pkt.no} di {packets.length} · {pkt.proto} · {trafficSize(pkt.size)}
-                {note && (
-                  <span className={`tx-stop ${note.sev}`}>
-                    {pkt.stopAt !== undefined ? <X size={12} strokeWidth={3} aria-hidden /> : <AlertTriangle size={12} strokeWidth={2.6} aria-hidden />} {note.text}
-                  </span>
-                )}
+                Pacchetto {pkt.no} di {packets.length}, {pkt.proto}, {trafficSize(pkt.size)}
+                {note && <span className={`tx-stop ${note.sev}`}>{note.text}</span>}
               </div>
             </div>
           )}
           {step.fields.length > 0 && (
-            <dl className="tx-fields">
+            <dl className="kv">
               {step.fields.map((f) => (
-                <div key={f.k}>
+                <Fragment key={f.k}>
                   <dt>{f.k}</dt>
                   <dd>{f.v}</dd>
-                </div>
+                </Fragment>
               ))}
             </dl>
           )}
         </div>
 
-        {/* Pacchetti */}
         <div className="tx-table">
           <div className="tx-table-h">
-            <span className="tx-h">Pacchetti</span>
+            <h3>Pacchetti</h3>
             <span className="tx-legend">
               {[...new Set(packets.map((p) => p.proto))].map((pr) => (
                 <span key={pr}>
-                  <i style={{ background: PROTO_COLOR[pr] }} aria-hidden /> {pr}
+                  <i className="tx-luce negativo" style={{ background: PROTO_COLOR[pr] }} aria-hidden /> {pr}
                 </span>
               ))}
             </span>
           </div>
-          <div className="tx-table-wrap" ref={tableRef} tabIndex={0} role="region" aria-label="Pacchetti della scena">
+          <div className="table-wrap" ref={tableRef} tabIndex={0} role="region" aria-label="Pacchetti della scena">
             <table>
               <caption className="sr-only">Pacchetti di «{sc.title}» fino al passo in corso</caption>
               <thead>
@@ -412,29 +352,27 @@ function Explorer({ map, scenarios }: { map: NetworkMap; scenarios: TrafficScena
               <tbody>
                 {packets
                   .filter((p) => p.no <= sentUpTo)
-                  .map((p) => (
-                    <tr key={p.no} className={p === pkt ? 'cur' : undefined} aria-current={p === pkt ? 'true' : undefined}>
-                      <td>
-                        <span className="tx-num" style={{ background: PROTO_COLOR[p.proto] }}>
-                          {p.no}
-                        </span>
-                      </td>
-                      <td className="mono">{packetTime(p.t)}</td>
-                      <td className="mono">{p.src}</td>
-                      <td className="mono">{p.dst}</td>
-                      <td>{p.proto}</td>
-                      <td className="tx-info">
-                        {p.info}
-                        {packetNote(p) && (
-                          <>
-                            {' · '}
-                            <span className={`tx-stop ${packetNote(p)!.sev}`}>{packetNote(p)!.text}</span>
-                          </>
-                        )}
-                      </td>
-                      <td className="mono">{trafficSize(p.size)}</td>
-                    </tr>
-                  ))}
+                  .map((p) => {
+                    const nota = packetNote(p);
+                    return (
+                      <tr key={p.no} className={p === pkt ? 'cur' : undefined} aria-current={p === pkt ? 'true' : undefined}>
+                        <td>
+                          <span className="tx-num">
+                            <i className="tx-luce negativo" style={{ background: PROTO_COLOR[p.proto] }} aria-hidden /> {p.no}
+                          </span>
+                        </td>
+                        <td>{packetTime(p.t)}</td>
+                        <td>{p.src}</td>
+                        <td>{p.dst}</td>
+                        <td>{p.proto}</td>
+                        <td className="tx-info">
+                          {p.info}
+                          {nota && <span className={`tx-stop ${nota.sev}`}>{nota.text}</span>}
+                        </td>
+                        <td>{trafficSize(p.size)}</td>
+                      </tr>
+                    );
+                  })}
                 {sentUpTo === 0 && (
                   <tr>
                     <td colSpan={7} className="tx-empty">
@@ -447,12 +385,9 @@ function Explorer({ map, scenarios }: { map: NetworkMap; scenarios: TrafficScena
           </div>
         </div>
       </div>
-      <p className="tx-note">
-        <Info size={14} aria-hidden />
-        <span>
-          Ricostruzione didattica: indirizzi e tempi vengono da questa analisi (router, DNS, Internet, verifiche); i pacchetti sono quelli che il protocollo
-          prevede, con le dimensioni tipiche. Polaris non registra il traffico del PC e per questa scena non invia nulla.
-        </span>
+      <p className="tx-note faint">
+        Ricostruzione didattica: indirizzi e tempi vengono da questa analisi (router, DNS, Internet, verifiche); i pacchetti sono quelli che il protocollo prevede, con le dimensioni
+        tipiche. Polaris non registra il traffico del PC e per questa scena non invia nulla.
       </p>
     </div>
   );

@@ -1,4 +1,3 @@
-import { Activity, AppWindow } from 'lucide-react';
 import { appHint, bootSample, bootSeverity, bootTypical, dateIt, failText, msText, reliabilityFalling, reliabilitySeverity, SLOW_KIND } from '../engine';
 import type { PcData, Reliability, Severity } from '../engine';
 import { openTool } from './api';
@@ -181,7 +180,7 @@ function AppsPart({ pc }: { pc: PcData }) {
                 <td>
                   <b>{a.app}</b>
                   <span className="faint" style={{ display: 'block' }}>
-                    {[a.version, a.system ? 'di Windows' : '', a.store ? 'app dello Store' : '', a.userFolder ? 'installato nella cartella dell\'utente' : ''].filter(Boolean).join(' · ')}
+                    {[a.version, a.system ? 'di Windows' : '', a.store ? 'app dello Store' : '', a.userFolder ? 'installato nella cartella dell\'utente' : ''].filter(Boolean).join(', ')}
                   </span>
                 </td>
                 <td>{a.crashes || '—'}</td>
@@ -211,7 +210,7 @@ function ReliabilityPart({ pc, live }: { pc: PcData; live: boolean }) {
       .catch((e) => toast(e instanceof Error ? e.message : String(e), 'error'));
   const btn = live && (
     <button className="btn small" onClick={open}>
-      <AppWindow size={15} aria-hidden /> Apri Monitoraggio affidabilità
+      Apri Monitoraggio affidabilità
     </button>
   );
   if (!r.available || r.index === undefined)
@@ -239,7 +238,7 @@ function ReliabilityPart({ pc, live }: { pc: PcData; live: boolean }) {
       <Sparkline r={r} />
       <span className="faint">
         {r.indexAt ? `calcolato il ${dateIt(r.indexAt)}` : ''}
-        {reliabilityFalling(r) ? ' · in calo rispetto alla settimana prima' : ''}
+        {reliabilityFalling(r) ? ', in calo rispetto alla settimana prima' : ''}
       </span>
       <span className="spacer" />
       {btn}
@@ -269,7 +268,7 @@ export const AffidabilitaCard = ({ pc, live }: { pc: PcData; live: boolean }) =>
     {pc.reliability && (
       <>
         <h3 className="dev-h">
-          <Activity size={16} aria-hidden /> Indice di stabilità (Monitoraggio affidabilità)
+          Indice di stabilità (Monitoraggio affidabilità)
         </h3>
         <ReliabilityPart pc={pc} live={live} />
         <p className="faint card-foot">

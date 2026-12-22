@@ -1,4 +1,3 @@
-import { CircleStop, MemoryStick, Play } from 'lucide-react';
 import { m } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { ramTestSeverity } from '../engine';
@@ -238,9 +237,6 @@ export function RamTestCard({ scan, live, source, addBench }: ViewProps) {
   return (
     <m.section variants={rise} className="card ram-card">
       <div className="card-head">
-        <h2 className="disk-title">
-          <MemoryStick size={19} aria-hidden /> Test della RAM con Windows acceso
-        </h2>
         <span className="sub">come HCI MemTest: solo la memoria libera, su richiesta</span>
       </div>
       <p className="muted">
@@ -256,11 +252,11 @@ export function RamTestCard({ scan, live, source, addBench }: ViewProps) {
           </div>
           <div className="bench-live-row">
             <span className="faint" aria-live="polite">
-              {run.phase === 'start' ? 'Riservo la memoria…' : `Passaggio ${run.pass ?? 1} · ${RAM_TEST_NAME[run.phase] ?? run.phase}`}
-              {run.errors ? ` · ${errorsText(run.errors)}` : run.phase !== 'start' ? ' · nessun errore finora' : ''}
+              {run.phase === 'start' ? 'Riservo la memoria…' : `Passaggio ${run.pass ?? 1}, ${RAM_TEST_NAME[run.phase] ?? run.phase}`}
+              {run.errors ? `, ${errorsText(run.errors)}` : run.phase !== 'start' ? ', nessun errore finora' : ''}
             </span>
             <button className="btn small" onClick={stop}>
-              <CircleStop size={15} aria-hidden /> Interrompi
+              Interrompi
             </button>
           </div>
         </div>
@@ -275,7 +271,7 @@ export function RamTestCard({ scan, live, source, addBench }: ViewProps) {
           </label>
           {lowMem && <p className="c-warn">Memoria libera insufficiente per un test utile: chiudi qualche programma e ripeti l'analisi.</p>}
           <button className="btn primary" disabled={!consent || lowMem} onClick={() => start()}>
-            <Play size={15} aria-hidden /> Avvia il test della RAM
+            Avvia il test della RAM
           </button>
           <p className="faint card-foot">Puoi interromperlo quando vuoi; se un altro programma ha bisogno di memoria il test si ferma da solo.</p>
         </>

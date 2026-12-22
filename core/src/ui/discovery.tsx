@@ -1,4 +1,4 @@
-import { Building2, Cable, ChevronDown, KeyRound, Layers, ListChecks, Network, Radar, Square, TriangleAlert, Wifi } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildNetworkMap, discoveredNets, netLabel, netsWithoutTargets, parseCidr, segmentationTargets, switchPort } from '../engine';
@@ -7,7 +7,7 @@ import { simulatedAD, simulatedL2, simulatedRemoteInventory, simulatedSnmp } fro
 import { discoverStatus, listenSwitch, readADSubnets, readSnmp, runInventory, stopListen } from './api';
 import type { SnmpCreds } from './api';
 import type { CertTargetRef } from './certs';
-import { Stat, TableWrap, useToast } from './components';
+import { SevIcon, Stat, TableWrap, useToast } from './components';
 import { ease, rise, spring } from './motion';
 import { proposeReach } from './reachbus';
 import type { ViewProps } from './views';
@@ -189,7 +189,7 @@ export function DiscoveryCard({ scan, live, source, mergeInfra }: ViewProps) {
         });
     p.then((r) => {
       if (merge(start, (i) => ({ remote: [r, ...(i.remote ?? []).filter((x) => x.subnet !== r.subnet)].slice(0, MAX_SAVED) }), 'Inventario'))
-        toast(`Inventario di ${r.subnet} · ${r.hosts.length} ${r.hosts.length === 1 ? 'dispositivo' : 'dispositivi'}`, 'ok', 'complete');
+        toast(`Inventario di ${r.subnet}: ${r.hosts.length} ${r.hosts.length === 1 ? 'dispositivo' : 'dispositivi'}`, 'ok', 'complete');
     }, (e) => fail('inv', e)).finally(() => setJobs({ inv: undefined }));
   };
 
@@ -223,11 +223,6 @@ export function DiscoveryCard({ scan, live, source, mergeInfra }: ViewProps) {
 
   return (
     <m.section variants={rise} className="card disc-card">
-      <div className="card-head">
-        <h2 style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-          <Layers size={19} aria-hidden /> Le altre reti, senza doverle scrivere
-        </h2>
-      </div>
       <p className="muted" style={{ marginTop: 0 }}>
         Polaris unisce ciò che il PC sa già (rotte, server DNS e DHCP, reti Wi-Fi degli stessi access point) con tre letture che partono solo su tua richiesta.
         Nessuna scansione a tappeto: l'inventario di un'altra rete parte solo su tua richiesta, una sottorete alla volta e senza porte. Ogni rete riporta la fonte da cui
@@ -236,13 +231,11 @@ export function DiscoveryCard({ scan, live, source, mergeInfra }: ViewProps) {
 
       {fileOnly ? (
         <div className="notice">
-          <TriangleAlert size={18} aria-hidden />
           <span>Rapporto importato: qui si consultano le reti salvate. Ascolto, letture e inventari si eseguono dall'agente, sulla rete del PC.</span>
         </div>
       ) : (
         !live && (
           <div className="notice" style={{ marginBottom: 14 }}>
-            <TriangleAlert size={18} aria-hidden />
             <span>
               Senza agente le letture sono <b>simulate</b> sui dati dimostrativi, per vedere come funzionano.
             </span>
@@ -276,14 +269,12 @@ export function DiscoveryCard({ scan, live, source, mergeInfra }: ViewProps) {
       <NetsTable nets={nets} canInventory={!fileOnly && authorized} job={j.inv} onInventory={startInv} remote={scan.infra?.remote ?? []} />
       {errors.inv && (
         <div className="notice alert" role="alert" style={{ marginTop: 12 }}>
-          <TriangleAlert size={18} aria-hidden />
           <span>{errors.inv}</span>
         </div>
       )}
 
       {wifiZones.length > 0 && (
         <p className="disc-wifi">
-          <Wifi size={15} aria-hidden />
           <span>
             Reti Wi-Fi trasmesse dagli stessi access point, di solito VLAN separate:{' '}
             {wifiZones.map((z, i) => (
@@ -300,9 +291,9 @@ export function DiscoveryCard({ scan, live, source, mergeInfra }: ViewProps) {
       {others.length > 0 && !fileOnly && (
         <div className="disc-propose">
           <button className="btn primary" onClick={propose}>
-            <ListChecks size={16} aria-hidden /> Usa nel test di segmentazione
+            Usa nel test di segmentazione
           </button>
-          <span className="faint" style={{ fontSize: 13 }}>
+          <span className="faint" style={{ fontSize: 14 }}>
             Propone fino a due dispositivi noti per rete, da verificare come "deve essere isolata", e i server DNS come "deve rispondere". Le interfacce dei router
             non si propongono: spesso rispondono anche quando l'isolamento funziona. Rivedi l'elenco prima di avviare.
             {missing.length > 0 &&
@@ -355,7 +346,7 @@ function L2Tool({
   return (
     <div className="disc-tool">
       <h3>
-        <Cable size={17} aria-hidden /> Annunci dello switch
+        Annunci dello switch
       </h3>
       <p className="faint">
         Per circa un minuto Polaris ascolta ciò che lo switch annuncia alla porta del PC (LLDP, CDP, DTP, Spanning Tree): switch, porta, VLAN. Non trasmette nulla.
@@ -363,19 +354,18 @@ function L2Tool({
       </p>
       {live && !disabled && (!wired || elevated === false) && (
         <p className="disc-hint">
-          <TriangleAlert size={14} aria-hidden />
+          <SevIcon sev="warn" size={14} />
           {!wired ? 'Nessuna scheda cablata collegata: collega il cavo prima di ascoltare.' : 'Polaris non è avviato come amministratore: l\'ascolto non potrà partire.'}
         </p>
       )}
       {!disabled && (
         <div className="disc-actions">
           <button className="btn" onClick={onStart} disabled={!!job}>
-            <Radar size={16} className={job ? 'spin' : undefined} aria-hidden />
             {job ? 'Ascolto in corso…' : live ? 'Ascolta lo switch' : "Simula l'ascolto"}
           </button>
           {job && live && (
             <button className="btn small" onClick={() => stopListen().catch(() => undefined)}>
-              <Square size={13} aria-hidden /> Interrompi
+              Interrompi
             </button>
           )}
         </div>
@@ -408,7 +398,7 @@ function L2Tool({
               <dt>VLAN della porta</dt>
               <dd>
                 {sp.vlan}
-                {sp.vlans.find((v) => v.id === sp.vlan)?.name && <span className="faint"> · {sp.vlans.find((v) => v.id === sp.vlan)!.name}</span>}
+                {sp.vlans.find((v) => v.id === sp.vlan)?.name && <span className="faint">, {sp.vlans.find((v) => v.id === sp.vlan)!.name}</span>}
               </dd>
             </>
           )}
@@ -482,16 +472,15 @@ function ADTool({
   return (
     <div className="disc-tool">
       <h3>
-        <Building2 size={17} aria-hidden /> Active Directory
+        Active Directory
       </h3>
       <p className="faint">Le sottoreti che gli amministratori hanno registrato in Siti e servizi, sede per sede. Solo per i PC in un dominio: una lettura al controller di dominio.</p>
       {!disabled && (
         <div className="disc-actions">
           <button className="btn" onClick={onStart} disabled={busy || !domain}>
-            <Network size={16} className={busy ? 'spin' : undefined} aria-hidden />
             {busy ? 'Lettura in corso…' : live ? 'Leggi Active Directory' : 'Simula la lettura'}
           </button>
-          {!domain && <span className="faint" style={{ fontSize: 13 }}>Il PC non è in un dominio.</span>}
+          {!domain && <span className="faint" style={{ fontSize: 14 }}>Il PC non è in un dominio.</span>}
         </div>
       )}
       {error && <p className="disc-error" role="alert">{error}</p>}
@@ -578,7 +567,7 @@ function SnmpTool({
   return (
     <div className="disc-tool">
       <h3>
-        <KeyRound size={17} aria-hidden /> SNMP in sola lettura
+        SNMP in sola lettura
       </h3>
       <p className="faint">
         Chiedi a un router o a uno switch, con le tue credenziali, VLAN, reti, vicini e tabelle. Una richiesta alla volta, al solo indirizzo indicato. Le credenziali
@@ -664,11 +653,10 @@ function SnmpTool({
           )}
           <div className="disc-actions wide">
             <button className="btn" type="submit" disabled={!!job || !!problem || !authorized}>
-              <KeyRound size={16} className={job ? 'spin' : undefined} aria-hidden />
               {job ? 'Lettura in corso…' : live ? 'Leggi via SNMP' : 'Simula la lettura'}
             </button>
-            <span className="faint" style={{ fontSize: 13 }} aria-live="polite">
-              {job ? `${job.target}${job.step ? ` · ${job.step}` : ''}` : !authorized ? 'Conferma l\'autorizzazione qui sotto.' : (problem ?? '')}
+            <span className="faint" style={{ fontSize: 14 }} aria-live="polite">
+              {job ? `${job.target}${job.step ? `, ${job.step}` : ''}` : !authorized ? 'Conferma l\'autorizzazione qui sotto.' : (problem ?? '')}
             </span>
           </div>
         </form>
@@ -687,7 +675,7 @@ function SnmpTool({
                   </span>
                   <span className={`disc-chip ${r.defaultCommunity ? 'crit' : r.version === '2c' || r.warnings?.length ? 'warn' : 'ok'}`}>SNMPv{r.version}</span>
                   <span className="faint">
-                    {r.vlans.length} VLAN · {nets} {nets === 1 ? 'rete' : 'reti'} · {r.lldpNeighbors.length} {r.lldpNeighbors.length === 1 ? 'vicino' : 'vicini'}
+                    {r.vlans.length} VLAN, {nets} {nets === 1 ? 'rete' : 'reti'}, {r.lldpNeighbors.length} {r.lldpNeighbors.length === 1 ? 'vicino' : 'vicini'}
                   </span>
                   <ChevronDown size={15} aria-hidden className={isOpen ? 'flip' : undefined} />
                 </button>
@@ -740,7 +728,7 @@ function SnmpDetails({ r }: { r: SnmpResult }) {
         </p>
       )}
       <p className="faint">
-        Tabella ARP: {r.arp.length} righe · MAC per porta: {r.fdb.length} righe · {r.requests} richieste in {String(Math.round(r.durationMs / 100) / 10).replace('.', ',')} s
+        Tabella ARP: {r.arp.length} righe, MAC per porta: {r.fdb.length} righe, {r.requests} richieste in {String(Math.round(r.durationMs / 100) / 10).replace('.', ',')} s
       </p>
       <ul className="disc-sections">
         {sections.map(([k, st]) => (
@@ -748,7 +736,7 @@ function SnmpDetails({ r }: { r: SnmpResult }) {
             <span>{k}</span>
             <span className={`faint${st.state === 'error' ? ' disc-warn' : ''}`}>
               {STATE_TEXT[st.state] ?? st.state}
-              {st.note ? ` · ${st.note}` : ''}
+              {st.note ? `, ${st.note}` : ''}
             </span>
           </li>
         ))}
@@ -809,15 +797,15 @@ function NetsTable({
                   {n.hosts.length || n.servers.length ? (
                     <>
                       {n.hosts.length > 0 && `${n.hosts.length} ${n.hosts.length === 1 ? 'dispositivo' : 'dispositivi'}`}
-                      {n.servers.length > 0 && `${n.hosts.length ? ' · ' : ''}${n.servers.length} server`}
-                      {n.routers.length > 0 && <span className="faint"> · router {n.routers.slice(0, 2).join(', ')}</span>}
+                      {n.servers.length > 0 && `${n.hosts.length ? ', ' : ''}${n.servers.length} server`}
+                      {n.routers.length > 0 && <span className="faint">, router {n.routers.slice(0, 2).join(', ')}</span>}
                     </>
                   ) : n.routers.length ? (
                     <span className="faint">router {n.routers.slice(0, 2).join(', ')}</span>
                   ) : (
                     <span className="faint">—</span>
                   )}
-                  {inv && <span className="faint"> · inventario: {inv.hosts.length} rispondono</span>}
+                  {inv && <span className="faint">, inventario: {inv.hosts.length} rispondono</span>}
                 </td>
                 <td>
                   {inventoriable(n) &&
@@ -832,7 +820,7 @@ function NetsTable({
                         disabled={!canInventory || !!job}
                         title={canInventory ? `Inventario di ${n.prefix} attraverso il router` : 'Conferma prima l\'autorizzazione'}
                       >
-                        <Radar size={14} aria-hidden /> {inv ? 'Ripeti' : 'Inventario'}
+                        {inv ? 'Ripeti' : 'Inventario'}
                       </button>
                     ))}
                 </td>

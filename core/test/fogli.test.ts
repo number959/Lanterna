@@ -6,6 +6,7 @@ import { clinicScan } from '../src/demo/clinic';
 import { demoScan } from '../src/demo/sample';
 import { STELLE, type PaginaAnalisi, type StellaId } from '../src/ui/cielo/frasi';
 import { FOGLI, Fogli, fogliDi, titoloDi, type PaginaFogli } from '../src/ui/cielo/fogli';
+import { bello } from '../src/ui/cielo/stelle';
 import type { ViewProps } from '../src/ui/views';
 
 // Disegnate fuori dal browser, le schede con una misura avvisano che non possono prenderla: qui non serve.
@@ -43,7 +44,7 @@ const PRIMA: [scritta: string, pagina: PaginaAnalisi, stella: StellaId | null][]
   ['Stampanti', 'pc', 'stabilita'],
   ['Dispositivi e driver', 'pc', 'stabilita'],
   ['Dispositivi USB', 'pc', 'stabilita'],
-  ['Sensori in tempo reale', 'pc', 'stabilita'],
+  ['Azzera minimi e massimi', 'pc', 'stabilita'],
   ['Scheda tecnica', 'pc', null],
   ['Alimentazione e sicurezza', 'pc', null],
   ['Cassetta degli attrezzi', 'pc', null],
@@ -62,7 +63,7 @@ const PRIMA: [scritta: string, pagina: PaginaAnalisi, stella: StellaId | null][]
   ['Reti e VLAN', 'lan', 'switch'],
   ['pacchetto perso', 'internet', 'sito'],
   ['ogni riga è un router attraversato', 'internet', 'percorso'],
-  ['DNS: tempo per tradurre un nome', 'internet', 'nomi'],
+  ['in evidenza il DNS in uso', 'internet', 'nomi'],
   ['M-Lab', 'internet', 'linea'],
   ['Il tuo router', 'router', 'porte'],
   ['Servizi del router', 'router', 'porte'],
@@ -122,7 +123,7 @@ describe('i fogli', () => {
   });
 
   it('nella Panoramica ci sono tutti i giudizi, prima quelli da sistemare', () => {
-    const [, p] = CASI[0], html = vede(p, 'overview'), dove = p.analysis.findings.map((f) => html.indexOf(f.title));
+    const [, p] = CASI[0], html = vede(p, 'overview'), dove = p.analysis.findings.map((f) => html.indexOf(bello(f.title)));
     expect(dove.every((i) => i >= 0)).toBe(true);
   });
 });
