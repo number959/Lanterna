@@ -51,6 +51,12 @@ export const useFx = () =>
     () => state,
   );
 
+/** L'apertura misura da sé i suoi fotogrammi: finché dura non dice nulla su come va l'interfaccia. */
+let sospesa = false;
+export const sospendiMisura = (si: boolean) => {
+  sospesa = si;
+};
+
 /** Mediana dei tempi tra fotogrammi sopra la quale si passa alla grafica leggera (~38 fps). */
 const SLOW_MS = 26;
 
@@ -67,7 +73,7 @@ export function initFx() {
   let last = 0;
   let windows = 0;
   const loop = (t: number) => {
-    if (document.visibilityState !== 'visible') {
+    if (sospesa || document.visibilityState !== 'visible') {
       last = 0;
       requestAnimationFrame(loop);
       return;

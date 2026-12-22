@@ -1911,3 +1911,33 @@ guida: copiare i dati dal PC vecchio su una penna, riportarli sul PC nuovo e man
 - La finestra di Polaris con WebView2: la chiave della pagina, «Riavvia come amministratore» con lo stesso account e con un altro.
 - La pagina con l'agente vero su Windows: finora solo con un agente finto; le API vere le prova la CI.
 - Il conto delle date non conservate: su Linux e su NTFS le date restano sempre.
+
+## 20. Apertura cinematografica
+
+**Perché.** Giovanni ha chiesto, all'apertura dell'app, una transizione cinematografica col logo al centro che si apre, scansiona uno
+alla volta gli elementi della rete e li unisce nella stella (22/12/2026).
+
+**Cosa è nuovo** (`core/src/ui/apertura/`):
+- `regia.ts`: il copione, solo conti. Marchio fermo 0,9 secondi, facciata che si apre lungo il canale a S, nove riprese con stacchi (7
+  secondi), campo largo finché l'agente non ha finito, salita, unione, facciata che si richiude, marchio che va al suo posto.
+- `modelli.ts`: gli oggetti come superfici, riempite di circa 240.000 puntini, più fitti dove c'è più luce. Le terre del globo vengono da
+  Natural Earth (pubblico dominio), ridotte a una griglia di 2 gradi.
+- `rete.ts`: la ripresa in WebGL. `facciata.ts`: le due metà col marchio, nelle versioni della guida per il tema chiaro e scuro.
+- `apertura.tsx`: quando parte, quando finisce, didascalie con la misura in corso, «Salta».
+
+**Regole.**
+- Copre solo l'analisi dell'avvio, una volta per finestra: non quando la pagina si ricarica né quando Polaris si riapre come
+  amministratore sul trasferimento. Durante l'apertura l'interfaccia sotto non riceve né clic né tastiera.
+- L'unione parte solo quando l'agente ha finito davvero; un elemento si accende quando sono finite le sue misure.
+- Con «riduci movimento», grafica leggera o senza WebGL accelerato dalla scheda grafica si va dritti all'interfaccia: il disegno fatto dal
+  processore falserebbe la misura del carico. Se i fotogrammi rallentano, prima diminuiscono puntini e risoluzione, poi l'apertura si chiude.
+- La scelta della struttura dell'inventario si apre sul campo largo e tiene ferma la ripresa finché non si è scelto.
+
+**Verifiche fatte.**
+- `core/test/apertura.test.ts`: ordine delle riprese, facciata chiusa all'inizio e alla fine, unione solo ad analisi finita, elementi che
+  visti dall'alto coincidono con i vertici della stella, taglio che non tocca le due metà, casi in cui non si apre. Diciannove errori
+  messi apposta nel codice: le prove li vedono tutti.
+- In Chromium con un agente finto (WebGL calcolato dal processore), a 1360 e a 390 pixel, nei due temi: percorso intero, «Salta»,
+  analisi non riuscita, niente WebGL, movimento ridotto, pagina ricaricata, scelta della struttura.
+
+**Da provare.** La finestra vera con WebView2 e una scheda grafica: fluidità, durata con un'analisi vera, passaggio del logo al suo posto.

@@ -81,14 +81,14 @@ export function BrandSymbol({ size = 32, intro = false, delay = 0, title, x, y }
   );
 }
 
-/** Logo completo: simbolo sopra la scritta STARNET, nelle proporzioni originali. */
-export function BrandLogo({ width = 132, intro = false, title = 'STARNET' }: { width?: number; intro?: boolean; title?: string }) {
+/** Logo completo: simbolo sopra la scritta STARNET, nelle proporzioni originali. Con «scritta» entrano solo le lettere: il simbolo c'è già. */
+export function BrandLogo({ width = 132, intro = false, title = 'STARNET' }: { width?: number; intro?: boolean | 'scritta'; title?: string }) {
   const reduce = useReducedMotion();
-  const play = intro && !reduce;
+  const play = !!intro && !reduce;
   return (
     <svg className="brand-mark" width={width} height={(width * 1014) / 1228} viewBox={LOGO_VIEWBOX} role="img" aria-label={title}>
-      <Mark intro={intro} />
-      <m.g initial={play ? 'hidden' : false} animate="show" variants={{ show: { transition: { staggerChildren: 0.05, delayChildren: 0.75 } } }}>
+      <Mark intro={intro === true} />
+      <m.g initial={play ? 'hidden' : false} animate="show" variants={{ show: { transition: { staggerChildren: 0.05, delayChildren: intro === 'scritta' ? 0 : 0.75 } } }}>
         {LETTERS.map((d, i) => (
           <m.path
             key={i}

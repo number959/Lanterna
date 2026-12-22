@@ -22,6 +22,7 @@ export const uso: Guide[] = [
       ] },
       { t: 'h', text: 'La prima analisi' },
       { t: 'p', text: 'All\'avvio l\'analisi parte da sola e dura circa 20-30 secondi. La schermata mostra le fasi reali man mano che si completano: schede di rete, Wi-Fi, router, Internet, percorso, DNS, siti web, UPnP, firewall, dispositivi in rete e, per ultimo, il computer con il carico del processore. Una fase non riuscita non ferma le altre: compare tra le "Misure non riuscite".' },
+      { t: 'p', text: 'Quando apri il programma le stesse fasi scorrono sotto una ripresa della tua rete, che alla fine si chiude nella stella del marchio. Il pulsante **Salta** in basso a destra, o il tasto Esc, porta subito all\'interfaccia: l\'analisi continua. Con la **Grafica leggera** attiva, o con le animazioni di Windows spente, l\'apertura non c\'è.' },
       { t: 'p', text: 'Per ripetere l\'analisi c\'è il pulsante **Nuova analisi** in alto. Conviene ripeterla nel punto e nel momento in cui il problema si presenta: per il Wi-Fi, per esempio, nella stanza in cui la connessione è lenta.' },
       { t: 'h', text: 'Leggere la panoramica' },
       { t: 'table', head: ['Elemento', 'Che cosa dice'], rows: [

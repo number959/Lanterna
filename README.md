@@ -51,10 +51,14 @@ l'esagono della sua cornice, i titoli usano un carattere esteso vicino alla scri
 guida: bianco sui fondi scuri, a colori sui fondi chiari, senza ombre né deformazioni.
 
 Il movimento riprende il marchio:
-- all'avvio la cornice si disegna in senso orario dal vertice alto, come il tratto ciano, e le due metà della stella si incastrano
-  lungo la S;
+- all'avvio la schermata col logo si apre lungo la S della stella e fa entrare in una ripresa della rete, disegnata a puntini di
+  luce: PC, cavo e switch, firewall, router, Wi-Fi, dispositivi, operatore, DNS e Internet vengono scansionati uno alla volta. Finita
+  l'analisi vera, visti dall'alto sono i vertici della stella del marchio e si uniscono nel logo, che va al suo posto. **Salta**, o Esc,
+  porta subito all'interfaccia;
+- senza l'apertura (analisi ripetuta, grafica leggera, PC senza accelerazione) la cornice si disegna in senso orario dal vertice alto,
+  come il tratto ciano, e le due metà della stella si incastrano lungo la S;
 - il punteggio è un esagono che si riempie allo stesso modo;
-- durante l'analisi il simbolo sta al centro, la sua cornice si completa con l'avanzamento reale e le sonde, man mano che
+- durante le analisi successive il simbolo sta al centro, la sua cornice si completa con l'avanzamento reale e le sonde, man mano che
   finiscono, si collegano in una costellazione;
 - le sezioni entrano in cascata, i numeri si assestano con una molla, il monitor scorre in modo continuo;
 - le icone della sezione scelta si disegnano, quelle delle operazioni in corso si animano (scansione, test, download), i

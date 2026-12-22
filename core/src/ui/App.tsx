@@ -34,6 +34,8 @@ import { clinicScan } from '../demo/clinic';
 import { demoScan } from '../demo/sample';
 import { agentInfo, download, isScan, lastScan, runScan } from './api';
 import type { AgentInfo, Progress } from './api';
+import { Apertura, faseIniziale, statoApertura } from './apertura/apertura';
+import type { FaseApertura } from './apertura/apertura';
 import { BrandLogo, BrandSymbol } from './brand';
 import { DocumentPreview } from './document';
 import { GuideLinkContext, Segmented, ToastProvider, useToast } from './components';
@@ -220,6 +222,11 @@ function Shell() {
   // Riaperto come amministratore, Polaris va dritto al trasferimento e non analizza da solo (windows/cmd/lanterna, paginaIniziale).
   const [diretta] = useState(() => new URLSearchParams(location.search).get('pagina') === 'trasferimento');
   const daAnalizzare = useRef(diretta);
+  // L'apertura copre l'app all'avvio, analisi compresa: il contenuto si monta quando sta per lasciarle il posto.
+  const [apertura, setApertura] = useState<FaseApertura>(() => faseIniziale(diretta));
+  const [conApertura] = useState(apertura !== 'finita');
+  const coperta = apertura !== 'finita';
+  const sipario = apertura === 'film' || apertura === 'largo';
   const [view, setView] = useState<View>(diretta ? 'trasferimento' : 'overview');
   const [focus, setFocus] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -612,7 +619,7 @@ function Shell() {
 
   return (
     <GuideLinkContext.Provider value={openGuide}>
-      <a className="skip-link" href="#main">Vai al contenuto</a>
+      {!coperta && <a className="skip-link" href="#main">Vai al contenuto</a>}
       <div className="backdrop" aria-hidden="true">
         <div className="glow g1" />
         <div className="glow g2" />
@@ -623,11 +630,11 @@ function Shell() {
         ))}
       </div>
 
-      <div className="app">
+      <div className="app" {...(coperta ? { inert: '' } : {})}>
         <aside className="sidebar">
           {/* Logo completo nella versione del tema (bianco sui fondi scuri, a colori sui chiari) e nome del prodotto. */}
           <div className="brand">
-            <BrandLogo width={112} intro title="STARNET" />
+            <BrandLogo key={coperta ? 'coperto' : 'visto'} width={112} intro={conApertura ? 'scritta' : true} title="STARNET" />
             <span className="brand-product">Polaris</span>
           </div>
           <nav className="nav" aria-label="Sezioni">
@@ -840,7 +847,7 @@ function Shell() {
               if (!focusRef.current) window.scrollTo({ top: 0 });
             }}
           >
-            {view === 'trasferimento' && agent !== undefined ? (
+            {sipario ? null : view === 'trasferimento' && agent !== undefined ? (
               // Prima dell'analisi in corso: una copia si prepara e si segue anche mentre Polaris analizza.
               <m.div key="trasferimento" variants={page} initial="hidden" animate="show" exit="exit">
                 <TrasferimentoView agente={!!agent} />
@@ -877,13 +884,14 @@ function Shell() {
           {agent && <InventarioBarra inv={inv} inCorso={scanning} onSalva={() => setSalvaAperto(true)} />}
         </main>
       </div>
-      {daScegliere && <DialogoScelta inv={inv} conNessuno onChiudi={soloDiagnosi} />}
-      {salvaAperto && !scanning && !daScegliere && <DialogoSalva inv={inv} onChiudi={() => setSalvaAperto(false)} />}
+      {daScegliere && apertura !== 'film' && <DialogoScelta inv={inv} conNessuno onChiudi={soloDiagnosi} />}
+      {salvaAperto && !coperta && !scanning && !daScegliere && <DialogoSalva inv={inv} onChiudi={() => setSalvaAperto(false)} />}
       <AnimatePresence>
         {docOpen && (effective ?? scan) && analysis && (
           <DocumentPreview key="doc" scan={effective ?? scan!} analysis={analysis} version={agent?.version} onClose={closeDoc} onSave={save} />
         )}
       </AnimatePresence>
+      {coperta && <Apertura stato={statoApertura({ agente: agent === undefined ? undefined : !!agent, rapporto: !!scan, inCorso: busy, errore: !!error })} passi={progress?.steps ?? []} onFase={setApertura} />}
     </GuideLinkContext.Provider>
   );
 }
