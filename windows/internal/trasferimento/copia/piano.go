@@ -65,6 +65,7 @@ type Problema struct {
 	Quando    string `json:"quando"` // "analisi", "copia", "verifica"
 	Codice    uint32 `json:"codice"`
 	Messaggio string `json:"messaggio"`
+	lato      Lato
 }
 
 // Piano è il risultato dell'analisi: cosa copiare e dove.

@@ -179,6 +179,7 @@ export interface EsitoCopia {
 
 export interface StatoCopia {
   fase: 'analisi' | 'conferma' | 'copia' | 'verifica' | 'finita';
+  verifica: Impostazioni['verifica'];
   cartella: string;
   trovati: number;
   corrente?: string;

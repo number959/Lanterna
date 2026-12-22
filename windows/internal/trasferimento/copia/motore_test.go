@@ -499,6 +499,9 @@ func TestCopiaCartellaNonCreata(t *testing.T) {
 		f.Causa != c.Causa || f.Messaggio != "la cartella non è stata creata sulla destinazione: "+c.Messaggio {
 		t.Errorf("problemi %+v", res.Problemi)
 	}
+	if c.lato != LatoDestinazione || f.lato != LatoDestinazione { // i consigli dell'accesso negato cambiano
+		t.Errorf("è la destinazione che ha rifiutato: cartella %v, file %v", c.lato, f.lato)
+	}
 }
 
 // Verifica completa: un file riletto diverso, o che non si rilegge, si ricopia una volta; se resta così, o la

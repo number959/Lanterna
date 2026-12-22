@@ -246,7 +246,7 @@ func (m *motore) creaCartelle() {
 			return
 		}
 		pr := Problema{Causa: Classifica(err, LatoDestinazione, 0, m.fat), Percorso: v.Sorgente, Cartella: true,
-			Quando: "copia", Codice: CodiceWindows(err), Messaggio: Messaggio(err)}
+			Quando: "copia", Codice: CodiceWindows(err), Messaggio: Messaggio(err), lato: LatoDestinazione}
 		m.pieno = m.pieno || pr.Causa == "spazio"
 		m.rotte[v.Rel] = pr
 		m.res.Problemi = append(m.res.Problemi, pr)
@@ -327,7 +327,7 @@ func (m *motore) corsie(elenco []int, fai func(*lavoratore, int)) {
 func (m *motore) uno(w *lavoratore, i int) {
 	v, s := m.voci[i], &m.stato[i]
 	if c, ok := m.rotte[path.Dir(v.Rel)]; ok {
-		m.fine(i, false, &Problema{Causa: c.Causa, Codice: c.Codice,
+		m.fine(i, false, &Problema{Causa: c.Causa, Codice: c.Codice, lato: LatoDestinazione,
 			Messaggio: "la cartella non è stata creata sulla destinazione: " + c.Messaggio})
 		return
 	}
@@ -425,7 +425,7 @@ func (m *motore) preso(w *lavoratore) {
 // errore dà il problema di un file non copiato (§10.3 di motore.md). Sulla destinazione controlla che la copia ci
 // sia ancora e conta le scritture rifiutate di fila.
 func (m *motore) errore(err error, lato Lato, v Voce) *Problema {
-	pr := &Problema{Causa: Classifica(err, lato, v.Attributi, m.fat), Codice: CodiceWindows(err), Messaggio: Messaggio(err)}
+	pr := &Problema{Causa: Classifica(err, lato, v.Attributi, m.fat), Codice: CodiceWindows(err), Messaggio: Messaggio(err), lato: lato}
 	if lato != LatoDestinazione {
 		if pr.Causa == "speciale" && v.Byte > 0 { // i file speciali sono vuoti: qui dei dati restano fuori
 			pr.Causa = "altro"

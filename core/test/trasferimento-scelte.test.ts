@@ -149,7 +149,7 @@ describe('unità', () => {
     const s = await apri();
     await passano(9000);
     expect(chiesto('GET /unita')).toHaveLength(4);
-    agente['GET '] = info({ lavoro: { tipo: 'copia', inCorso: true, stato: { fase: 'copia', cartella: 'E:\\x', trovati: 1 } } });
+    agente['GET '] = info({ lavoro: { tipo: 'copia', inCorso: true, stato: { fase: 'copia', verifica: 'completa', cartella: 'E:\\x', trovati: 1 } } });
     s.avvia();
     await passano(9000);
     expect(chiesto('GET /unita')).toHaveLength(4);
@@ -426,7 +426,7 @@ describe('conti delle cartelle', () => {
     const chiudi = s.segui();
     await passano(0);
     const lavoro = (inCorso: boolean) =>
-      info({ lavoro: { tipo: 'copia', inCorso, stato: { fase: inCorso ? 'conferma' : 'finita', cartella: '', trovati: 1 } } });
+      info({ lavoro: { tipo: 'copia', inCorso, stato: { fase: inCorso ? 'conferma' : 'finita', verifica: 'completa', cartella: '', trovati: 1 } } });
     agente['GET '] = lavoro(true);
     s.avvia();
     await passano(0);
@@ -507,7 +507,7 @@ describe('impostazioni', () => {
 });
 
 describe('avvio della copia', () => {
-  const inCorso = info({ lavoro: { tipo: 'copia', inCorso: true, stato: { fase: 'analisi', cartella: '', trovati: 0 } } });
+  const inCorso = info({ lavoro: { tipo: 'copia', inCorso: true, stato: { fase: 'analisi', verifica: 'completa', cartella: '', trovati: 0 } } });
 
   it('manda tutte le scelte e interrompe i conti', async () => {
     agente['POST /copia/misure'] = () => new Promise(() => {}); // conti lunghi
@@ -594,7 +594,7 @@ describe('avvio della copia', () => {
     expect(chiesto('DELETE /lavoro')).toHaveLength(2);
     expect(chiesto('GET ')).toHaveLength(letture + 1); // lo stato si rilegge subito
     expect(t.leggi().interrompe).toBe(true);
-    agente['GET '] = info({ lavoro: { tipo: 'copia', inCorso: false, stato: { fase: 'finita', cartella: '', trovati: 1 } } });
+    agente['GET '] = info({ lavoro: { tipo: 'copia', inCorso: false, stato: { fase: 'finita', verifica: 'completa', cartella: '', trovati: 1 } } });
     await t.dopoAzione();
     expect(t.leggi().interrompe).toBe(false);
   });

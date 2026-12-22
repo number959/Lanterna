@@ -28,7 +28,7 @@ export function SchedaCopia({ t, agente }: { t: Trasferimento; agente: boolean }
   const snap = useSyncExternalStore(s.ascolta, s.leggi, s.leggi);
   const { info } = useIstantaneaTrasferimento(t);
   const lavoro = info?.lavoro?.tipo === 'copia' ? info.lavoro : null;
-  if (lavoro?.inCorso) return <InCorso rapida={snap.impostazioni.verifica === 'rapida'} t={t} stato={lavoro.stato} />;
+  if (lavoro?.inCorso) return <InCorso t={t} stato={lavoro.stato} />;
   const stato = snap.nascosto ? undefined : lavoro?.stato;
   if (stato?.esito) return <Finita t={t} s={s} snap={snap} esito={stato.esito} cartella={stato.cartella} errore={stato.errore} />;
   return <Scelta t={t} s={s} snap={snap} agente={agente} errore={snap.errori.avvio ?? stato?.errore} dopo={!!lavoro} />;
@@ -281,14 +281,14 @@ const TITOLI: Record<StatoCopia['fase'], string> = {
   finita: '',
 };
 
-function InCorso({ t, stato, rapida }: { t: Trasferimento; stato: StatoCopia; rapida: boolean }) {
+function InCorso({ t, stato }: { t: Trasferimento; stato: StatoCopia }) {
   const titolo = useTitolo();
   const { interrompe } = useIstantaneaTrasferimento(t);
   const { fase, avanzamento: a } = stato;
   const ora = fase === 'copia' ? 1 : fase === 'verifica' ? 2 : 0;
   return (
     <section className="card trasf-lavoro">
-      <Passi nomi={['Analisi', 'Copia', rapida ? 'Controllo' : 'Verifica', 'Rapporto']} ora={ora} etichetta="Fasi della copia" />
+      <Passi nomi={['Analisi', 'Copia', stato.verifica === 'rapida' ? 'Controllo' : 'Verifica', 'Rapporto']} ora={ora} etichetta="Fasi della copia" />
       <h3 ref={titolo} tabIndex={-1} role="status">
         {interrompe ? 'Interrompo la copia…' : TITOLI[fase]}
       </h3>

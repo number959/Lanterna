@@ -341,6 +341,18 @@ func TestFermaAnalisi(t *testing.T) {
 	}
 }
 
+func TestStatoVerifica(t *testing.T) { // la pagina ricaricata a metà copia non sa più con che scelte era partita
+	_, r, amb := lavoroProva(t, map[string]string{"a.txt": "a"})
+	r.Verifica = "rapida"
+	l := Avvia(r, amb)
+	if v := l.Stato().Verifica; v != "rapida" {
+		t.Errorf("appena partita: verifica %q", v)
+	}
+	if s := finito(t, l); s.Verifica != "rapida" || s.Esito == nil {
+		t.Errorf("finita: verifica %q, esito %+v", s.Verifica, s.Esito)
+	}
+}
+
 func TestFerma(t *testing.T) {
 	_, r, amb := lavoroProva(t, map[string]string{"a.txt": "a", "b.txt": "b"})
 	entra, sblocca := fermaApri(t, &amb)

@@ -70,7 +70,10 @@ func TestProblemiCSV(t *testing.T) {
 		t.Fatalf("esito %+v", e)
 	}
 	contiTornano(t, s, 2)
-	gruppi := []Gruppo{{Causa: CausaPer("in-uso"), File: 1, Byte: 5, Esempi: []string{occupato}}}
+	in := CausaPer("in-uso")
+	in.Passi[0] = "Chiudi sul PC: Outlook. Controlla anche le icone vicino all'orologio e, in Gestione attività (Ctrl+Maiusc+Esc), " +
+		"che il programma non sia rimasto tra i processi."
+	gruppi := []Gruppo{{Causa: in, File: 1, Byte: 5, Esempi: []string{occupato}}}
 	if fmt.Sprintf("%+v", e.Gruppi) != fmt.Sprintf("%+v", gruppi) {
 		t.Errorf("gruppi %+v", e.Gruppi)
 	}
@@ -83,7 +86,6 @@ func TestProblemiCSV(t *testing.T) {
 	}
 	testo := formato.LeggiTesto([]byte(leggi(t, e.Rapporto)))
 	rr := righe(testo)
-	in := CausaPer("in-uso")
 	for _, riga := range []string{
 		"PROBLEMI E COSA FARE",
 		"1. File aperti da un programma - 1 file (5 B)",
@@ -400,10 +402,14 @@ func TestRapportoTutto(t *testing.T) {
 		"   Elenco:",
 		"     /pc/mario/b & <b>.txt   [codice 32]",
 		"2. Accesso negato - 1 cartella (0 B)",
-		"   Perché: " + accesso.Perche,
+		"   Perché: " + accesso.Perche + " Delle cartelle non lette Polaris non ha potuto vedere il contenuto: quello che c'è dentro " +
+			"non è nella copia.",
 		"   Cosa fare:",
-		"     1) " + accesso.Passi[0],
-		"     2) " + accesso.Passi[1],
+		"     1) Polaris è già amministratore: questi elementi hanno permessi che escludono anche gli amministratori.",
+		`     2) Apri il Prompt dei comandi come amministratore e prendi possesso della cartella:  takeown /F "C:\percorso\della\cartella" /R /A`,
+		`     3) Poi concedi la lettura agli amministratori:  icacls "C:\percorso\della\cartella" /grant *S-1-5-32-544:F /T`,
+		"     4) Premi «Riprova i file non copiati».",
+		"     5) Attenzione: questi due comandi cambiano i permessi sul PC di origine. Usali solo se il PC è tuo o sei autorizzato a farlo.",
 		"   Elenco:",
 		"     (cartella) /pc/mario/privata   [codice 5: Accesso negato.]",
 		"3. File aperti o modificati mentre venivano copiati - 1 file (30 B) [avviso: i file sono nella copia]",

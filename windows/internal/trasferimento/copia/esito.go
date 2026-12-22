@@ -113,6 +113,7 @@ func riassumi(r Richiesta, amb Ambiente, p *Piano, res *Risultato) *riepilogo {
 				g.Esempi = append(g.Esempi, pr.Percorso)
 			}
 		}
+		s.adatta(&g.Causa, pp)
 		e.Gruppi = append(e.Gruppi, g)
 		s.problemi = append(s.problemi, pp)
 	}

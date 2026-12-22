@@ -33,7 +33,7 @@ const info = (inCorso?: boolean): InfoTrasferimento => ({
   lavoro:
     inCorso === undefined
       ? null
-      : { tipo: 'copia', inCorso, stato: { fase: inCorso ? 'copia' : 'finita', cartella: 'E:\\SalvaDati_PC-01_2026-12-21_1530', trovati: 3 } },
+      : { tipo: 'copia', inCorso, stato: { fase: inCorso ? 'copia' : 'finita', verifica: 'completa', cartella: 'E:\\SalvaDati_PC-01_2026-12-21_1530', trovati: 3 } },
 });
 const json = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status });
 

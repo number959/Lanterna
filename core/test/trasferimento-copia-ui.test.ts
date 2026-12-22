@@ -288,7 +288,7 @@ describe('copie già presenti', () => {
 });
 
 const lavoro = (stato: Partial<StatoCopia>, inCorso = true) => {
-  info = { ...infoDemo, lavoro: { tipo: 'copia', inCorso, stato: { fase: 'analisi', cartella: 'E:\\SalvaDati_PC_2026-12-21_1530', trovati: 0, ...stato } } };
+  info = { ...infoDemo, lavoro: { tipo: 'copia', inCorso, stato: { fase: 'analisi', verifica: 'completa', cartella: 'E:\\SalvaDati_PC_2026-12-21_1530', trovati: 0, ...stato } } };
 };
 
 describe('copia in corso', () => {
@@ -317,6 +317,15 @@ describe('copia in corso', () => {
     expect(t).toContain('Destinazione: E:\\SalvaDati_PC_2026-12-21_1530');
     expect(html).toMatch(/role="progressbar"[^>]*aria-valuemax="100"[^>]*aria-valuenow="25"/);
     expect(html).toMatch(/aria-current="step"(?:(?!<\/li>).)*>Copia</);
+  });
+
+  it('ricaricata la pagina, il terzo passo ha ancora il nome della verifica con cui la copia è partita', async () => {
+    const passi = async (verifica: 'completa' | 'rapida') => {
+      lavoro({ fase: 'copia', trovati: 100, verifica });
+      return soloTesto((await apri()).html());
+    };
+    expect(await passi('rapida')).toContain('Copia (in corso) Controllo (da fare)');
+    expect(await passi('completa')).toContain('Copia (in corso) Verifica (da fare)');
   });
 
   it('confermato «Interrompi», il pulsante si spegne finché la copia si ferma', async () => {

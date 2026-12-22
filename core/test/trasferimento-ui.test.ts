@@ -51,7 +51,7 @@ describe('pagina del trasferimento', () => {
   });
 
   it('con un lavoro in corso l\'altra scheda dice quale, e non se ne avvia un altro', async () => {
-    const copia = await apri({ lavoro: { tipo: 'copia', inCorso: true, stato: { fase: 'analisi', cartella: '', trovati: 0 } } });
+    const copia = await apri({ lavoro: { tipo: 'copia', inCorso: true, stato: { fase: 'analisi', verifica: 'completa', cartella: '', trovati: 0 } } });
     expect(copia.html()).toContain('Analisi: conto i file da copiare…');
     copia.t.mostra('ritorno');
     expect(copia.html()).toContain('C\'è una copia in corso: un altro lavoro si può avviare quando finisce.');

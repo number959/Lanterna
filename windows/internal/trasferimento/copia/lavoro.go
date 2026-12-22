@@ -15,7 +15,8 @@ import (
 
 // Stato è quello che la pagina vede di una copia.
 type Stato struct {
-	Fase        string       `json:"fase"` // "analisi", "conferma", "copia", "verifica", "finita"
+	Fase        string       `json:"fase"`     // "analisi", "conferma", "copia", "verifica", "finita"
+	Verifica    string       `json:"verifica"` // quella con cui è partita: "completa" | "rapida"
 	Cartella    string       `json:"cartella"`
 	Trovati     int64        `json:"trovati"`
 	Corrente    string       `json:"corrente,omitempty"`
@@ -50,7 +51,7 @@ func avvia(r Richiesta, amb Ambiente, prima Stato) *Lavoro {
 	r.Tentativo = max(r.Tentativo, 1)
 	ctx, ferma := context.WithCancel(context.Background())
 	l := &Lavoro{r: r, amb: amb, ctx: ctx, ferma: ferma, fatto: make(chan struct{}), risposta: make(chan bool, 1),
-		stato: Stato{Fase: "analisi"}}
+		stato: Stato{Fase: "analisi", Verifica: r.Verifica}}
 	go func() {
 		defer close(l.fatto)
 		defer ferma()
