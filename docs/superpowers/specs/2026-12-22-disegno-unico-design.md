@@ -98,15 +98,18 @@ Il resto delle pagine non viene dai giudizi:
 - **Piano d'azione.** Le quattro stelle sono le prime quattro azioni del piano, nell'ordine del motore. Dentro: attorno al guasto i giudizi che quell'azione sistema (`PlanItem.findings`), poi i passi di
   oggi con i loro pulsanti. «Fatto» usa le spunte di oggi: la stella guarisce e sotto resta scritto «Segnato da te: rifai l'analisi per la conferma». Finite le quattro arrivano le altre. Nei fogli il piano intero.
 - **Monitor.** Sito, Nomi (DNS), Operatore, Router: una misura al secondo per ciascuno. La nebbia è la mediana e la variabilità della sessione. «Avvia», «Pausa», «Azzera», «Salva CSV», «Ascolta le risposte».
-- **Guida.** Il giudizio più grave detto in quattro modi, con testi che ci sono già: il valore grezzo, il valore con la sua scala, il verdetto del motore, la frase semplice. Nei fogli tutta la guida di oggi. `/` porta alla ricerca.
+  Una linea che non si sa misurare (nodo dell'operatore o DNS sconosciuti) è una stella spenta, col motivo; un router o un operatore che ignorano i ping non sono un guasto.
+- **Guida.** Il giudizio più grave, tra quelli con una scala, detto in quattro modi, con testi che ci sono già: il valore grezzo, il valore con la sua scala, il verdetto del motore, la frase semplice. Nei fogli tutta la guida di oggi. `/` porta alla ricerca. Guida e Monitor si aprono anche senza un'analisi.
 - **Inventario tecnico.** Questo PC, PC salvati, In rete, Foglio Excel. Il disegno è il palazzo: una stanza per ogni «Stanza» del foglio, una colonna di luce per ogni PC. Nei fogli la pagina di oggi.
+  «Salva questo PC…» e «Aggiorna Excel» sono comandi della pagina, quindi lì la barra in fondo non c'è; dalle stelle si va alla tabella dei PC e alla rete.
 - **Trasferimento dati.** Lettura, Copia, Controllo, Ritorno, dallo stato vero del lavoro. Entrare in una stella apre la scheda giusta; MEGA resta una scheda nei fogli.
 
 **Differenze dall'anteprima approvata, perché lì i dati erano finti [scelta di Claude]:**
 - *Infrastruttura*: carico del firewall, dischi del NAS e ventole del server Polaris non li legge. Le quattro stelle sono le quattro cose che sa dire davvero.
 - *Router e sicurezza*: «Firewall» diventa «Difese» (dentro ci sono anche antivirus e aggiornamenti) e «Cifratura» diventa «Dati e accessi».
 - *Panoramica*: «Rete di casa» diventa «Rete», perché Polaris va anche nelle cliniche; «Router» diventa «Sicurezza», perché quella punta riassume la pagina «Router e sicurezza» e può parlare di Windows. Sotto le stelle si legge «3 problemi, 17 avvisi», gli stessi numeri del rapporto.
-- *Inventario*: il foglio ha le stanze, non i piani.
+- *Inventario*: il foglio ha le stanze, non i piani. Le stelle sono le quattro cose che Polaris sa: questo PC, i PC salvati, la rete, il foglio Excel.
+- *Piano*: le stelle sono numerate e quattro per volta; i consigli sono stelle sane, e «Fatto» si può togliere.
 - Il punteggio da 0 a 100 non apre più la pagina: resta nella misura del Tecnico, nel rapporto e nel documento.
 
 ## 6. Le parole

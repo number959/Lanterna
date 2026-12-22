@@ -1,4 +1,7 @@
 import { METRICS, type Analysis, type Finding, type PlanItem, type Scan } from '../../engine';
+import type { ReteInventario, StatoInventario } from '../api';
+import type { Scansione } from '../inventario';
+import { giornoOra, ora as alle } from '../inventario-dialoghi';
 import { PER_STRADA, percentile, SERIE, type MonitorEvent, type MonitorSession, type Serie } from '../monitor';
 import { cl } from './lib';
 import { fraseIntera, valoreBreve } from './frasi';
@@ -9,6 +12,8 @@ import { bello, conta, corto, DI_TONO, gradino, misura, paginaDi, passo, primo, 
 
 /** Quattro posti senza stella, e perché. */
 const vuoto = (frase: string, perche: string): Quadro => ({ ...quadroVuoto(), frase, perche });
+/** Una stella ancora da riempire. */
+const SPENTA: Omit<Stella, 'id' | 'nome'> = { tono: 'niente', titolo: '', sotto: '', breve: '', perche: '', misura: '', che: '', disegno: null, giudizi: [] };
 const PAROLE = ['', 'Una', 'Due', 'Tre', 'Quattro', 'Cinque', 'Sei', 'Sette', 'Otto', 'Nove'];
 
 // ---- Piano d'azione --------------------------------------------------------------------------------------------------------------
@@ -75,7 +80,7 @@ export function quadroMonitor({ live, running, samples, riepilogo }: Pick<Monito
 
   const linea = (k: Serie): Stella => {
     const L = LINEE[k], v = valori[k], q = riepilogo[k].stats, n = v.length - q.lost, ms = adesso[k], strada = PER_STRADA.indexOf(k) >= 0;
-    const s: Stella = { id: k, nome: L.nome, tono: 'niente', titolo: 'Fermo', sotto: '', breve: '', perche: L.e, misura: '', che: '', disegno: null, giudizi: [] };
+    const s: Stella = { ...SPENTA, id: k, nome: L.nome, titolo: 'Fermo', perche: L.e };
     if (!v.length) return samples.length && L.ignoto ? { ...s, titolo: 'Non so qual è', perche: L.ignoto } : running ? { ...s, tono: 'attesa', titolo: 'In ascolto' } : s;
     // Prima di dieci risposte non si sa ancora come va di solito.
     const base = n >= 10 ? q.median : undefined, vario = Math.max(1, q.vario ?? 0), t = samples[samples.length - 1].t;
@@ -164,7 +169,75 @@ export function quadroGuida(s: Scan | null, a: Analysis | null): Quadro {
     { titolo: DI_TONO[q.severity] ? fraseIntera(q) : quadro(paginaDi(q), s, a).frase.replace(/\.$/, '') },
   ];
   return {
-    stelle: modi.map((x, i) => ({ id: MODI[i][0], nome: MODI[i][0], tono: 'ok', titolo: '', sotto: MODI[i][1], breve: '', perche: '', misura: '', che: MODI[i][2], giudizi: [q], disegno: { tipo: 'righe', livello: i as 0 | 1 | 2 | 3 }, ...x })),
+    stelle: modi.map((x, i) => ({ ...SPENTA, id: MODI[i][0], nome: MODI[i][0], tono: 'ok', sotto: MODI[i][1], che: MODI[i][2], giudizi: [q], disegno: { tipo: 'righe', livello: i as 0 | 1 | 2 | 3 }, ...x })),
     frase: 'La stessa cosa, detta in quattro modi.', perche: 'Dalla misura alle parole semplici. Apri la stella giusta per chi hai davanti.', misura: 'Ogni valore di Polaris ha la sua spiegazione qui.', fare: '',
   };
+}
+
+// ---- Inventario tecnico ------------------------------------------------------------------------------------------------------------
+const POSTI_INVENTARIO = [['questo', 'Questo PC'], ['salvati', 'PC salvati'], ['rete', 'In rete'], ['excel', 'Foglio Excel']] as const;
+export interface DatiInventario {
+  agente: boolean;
+  stato: StatoInventario | null;
+  /** Perché lo stato non si legge. */
+  errore: string;
+  rete: ReteInventario | null;
+  /** Righe della tabella cambiate e non ancora salvate. */
+  cambiate: number;
+  scansione: Pick<Scansione, 'fase' | 'attesa'>;
+}
+/** A che punto è l'inventario della struttura scelta. I dati dei PC restano qui: nessun rapporto e nessun altro file li prende. */
+export function quadroInventario({ agente, stato, errore, rete, cambiate, scansione }: DatiInventario): Quadro {
+  const tutte = (frase: string, perche: string, p: Partial<Stella>): Quadro => ({ stelle: POSTI_INVENTARIO.map(([id, nome]) => ({ ...SPENTA, id, nome, ...p })), frase, perche, misura: '', fare: '' });
+  if (!agente) return tutte('L’inventario si fa dal PC.', 'Apri Polaris.exe dalla penna e scegli la struttura: ogni PC si salva solo quando lo confermi tu.', { titolo: 'Da qui non si vede', sotto: 'serve Polaris avviato su un PC' });
+  if (!stato) return errore ? tutte('L’inventario non si legge.', errore, { titolo: 'Non si legge', sotto: 'il motivo è scritto in alto' }) : tutte('Leggo l’inventario.', 'Un momento.', { tono: 'attesa', titolo: 'Leggo' });
+  if (!stato.scelta) return tutte(stato.strutture.length ? 'Su quale struttura lavori?' : 'Come si chiama la struttura?', 'Dillo qui sotto. Poi su ogni PC, a fine analisi, Polaris chiede se salvarlo.', { titolo: 'In attesa', sotto: 'prima serve la struttura' });
+
+  const { corrente: c, excel: e, pc } = stato, conto = new Map<string, number>(), stella = (i: number, p: Partial<Stella>): Stella => ({ ...SPENTA, id: POSTI_INVENTARIO[i][0], nome: POSTI_INVENTARIO[i][1], ...p });
+  for (const r of pc) conto.set(r.stanza.trim(), (conto.get(r.stanza.trim()) ?? 0) + 1);
+  // Chi non ha una stanza sta in fondo, tutto insieme.
+  const senza = conto.get('') ?? 0, vere = conto.size - (senza ? 1 : 0), stanze = [...conto].sort((a, b) => Number(!a[0]) - Number(!b[0])).map(([nome, n]) => ({ nome, pc: n }));
+  const dove = [vere && `in ${conta(vere, 'stanza', 'stanze')}`, senza && (vere || pc.length > 1 ? `${senza} senza stanza` : 'senza stanza')].filter((x) => !!x).join(', ');
+  const mia = pc.find((r) => r.id === c.id)?.stanza.trim(), qui = stanze.findIndex((x) => x.nome === mia);
+
+  const questo: Partial<Stella> =
+    c.lettura === 'in corso' ? { tono: 'attesa', titolo: 'Leggo i suoi dati', sotto: 'numeri di serie, programmi, stampanti' }
+    : c.id ? { tono: 'ok', titolo: 'Salvato', sotto: `come «${c.nome}», alle ${alle(c.salvato)}`, breve: 'salvato', perche: 'I suoi dati sono nella cartella della struttura, e nel foglio.' }
+    : c.lettura === 'errore' ? { tono: 'problema', titolo: 'Non si legge', sotto: bello(c.errore), breve: 'non si legge' }
+    : !c.analisi ? { titolo: 'Da analizzare', sotto: 'prima di salvarlo serve l’analisi' }
+    : { tono: 'attenzione', titolo: 'Da salvare', sotto: 'questa analisi non è ancora nell’inventario', breve: 'da salvare', perche: 'Con «Salva questo PC…» scrivi nome e stanza: Polaris scrive solo dopo il tuo OK.' };
+  const palazzo = stanze.length ? { tipo: 'piano' as const, stanze } : null;
+  const n = stato.rete.scansioni, u = stato.rete.ultima, noto = !!rete && rete.firmaScansioni === stato.rete.firmaScansioni, attesa = scansione.attesa?.struttura === stato.scelta.id ? scansione.attesa : null;
+  const inRete: Partial<Stella> =
+    scansione.fase ? { tono: 'attesa', titolo: 'Sto cercando', sotto: scansione.fase.phase === 'nomi' ? 'chiedo i nomi agli apparecchi' : `${scansione.fase.done} indirizzi su ${scansione.fase.total || '…'}` }
+    : attesa ? { tono: 'attenzione', titolo: 'Aspetta il tuo OK', sotto: `${conta(attesa.anteprima.dispositivi, 'dispositivo trovato', 'dispositivi trovati')}, non ancora ${attesa.anteprima.dispositivi === 1 ? 'salvato' : 'salvati'}`, breve: 'da salvare' }
+    : !n ? { titolo: 'Da cercare', sotto: 'la rete della struttura non è ancora salvata' }
+    : { tono: 'ok', titolo: noto ? `Trovat${rete!.dispositivi === 1 ? 'o' : 'i'} ${conta(rete!.dispositivi, 'dispositivo', 'dispositivi')}` : 'La rete è salvata', breve: noto ? String(rete!.dispositivi) : '', sotto: `${conta(n, 'scansione', 'scansioni')}${u ? `, ${n > 1 ? 'l’ultima ' : ''}il ${giornoOra(u.salvato)}` : ''}`, misura: noto && rete!.reti.length ? `Reti: ${rete!.reti.join(', ')}.` : '' };
+  const visti = noto && pc.length ? { tipo: 'orbite' as const, centro: 'router', altri: pc.map((r) => ({ nome: r.nome, spento: rete!.postazioni[r.id]?.stato !== 'visto' })) } : null;
+  const FOGLIO: Record<StatoInventario['excel']['stato'], Partial<Stella>> = {
+    nessuno: { titolo: 'Non c’è ancora', sotto: 'nasce col primo PC salvato' },
+    presente: { tono: 'ok', titolo: 'C’è', sotto: e.quando ? `del ${giornoOra(e.quando)}` : 'nella cartella della struttura' },
+    'in corso': { tono: 'attesa', titolo: 'Lo sto scrivendo' },
+    aggiornato: { tono: 'ok', titolo: 'È aggiornato', sotto: `alle ${alle(e.quando)}`, breve: 'aggiornato' },
+    aperto: { tono: 'attenzione', titolo: 'È aperto', sotto: 'chiudilo, poi «Aggiorna Excel»', breve: 'aperto' },
+    errore: { tono: 'problema', titolo: 'Non è aggiornato', sotto: bello(e.errore), breve: 'da rifare' },
+  };
+  const stelle = [
+    stella(0, { disegno: palazzo && (qui < 0 ? palazzo : { ...palazzo, qui }), che: qui < 0 ? 'Il palazzo della struttura con i PC già salvati: questo non c’è ancora.' : 'Il palazzo della struttura: la stanza accesa è quella di questo PC.', misura: c.nonLetti.length ? `Non letti: ${c.nonLetti.join(', ')}.` : '', ...questo }),
+    stella(1, pc.length
+      ? { tono: cambiate ? 'attenzione' : 'ok', titolo: cambiate ? `Hai cambiato ${conta(cambiate, 'riga', 'righe')}` : pc.length === 1 ? 'Ce n’è uno' : `Ce ne sono ${pc.length}`, sotto: cambiate ? 'salva le modifiche nella tabella' : dove, breve: `${pc.length} PC`, disegno: palazzo, che: 'Ogni stella è un PC salvato, nella sua stanza.', perche: 'Nome, stanza e utente si cambiano dalla tabella qui sotto.' }
+      : { titolo: 'Nessuno ancora', sotto: 'il primo si salva a fine analisi' }),
+    stella(2, { disegno: visti, che: visti ? 'Attorno al router girano i PC salvati. L’orbita a tratti è di chi, nelle scansioni, non si è visto.' : '', perche: 'La rete si cerca solo quando lo chiedi tu, e solo dove sei autorizzato.', ...inRete }),
+    stella(3, { perche: 'Polaris lo riscrive a ogni OK. Se l’hai cambiato a mano, prima ne tiene una copia.', misura: e.file ? `${e.file}.` : '', ...FOGLIO[e.stato], ...(e.stato === 'nessuno' ? {} : { disegno: { tipo: 'righe', livello: 0 }, che: 'Il foglio, riga per riga.' }) }),
+  ];
+
+  const di = (frase: string, perche: string): Quadro => ({ stelle, frase, perche, misura: `«${stato.scelta!.nome}», ${stato.scelta!.cartella}.`, fare: '' });
+  if (stelle[0].tono === 'problema') return di('I dati di questo PC non si leggono.', bello(c.errore));
+  if (e.stato === 'errore') return di('Il foglio Excel non è aggiornato.', 'I PC sono salvati lo stesso: manca solo il foglio.');
+  if (cambiate) return di('Ci sono nomi da salvare.', 'Li hai cambiati nella tabella: finché non premi «Salva le modifiche» restano solo qui.');
+  if (e.stato === 'aperto') return di('Il foglio Excel è aperto.', 'I PC sono salvati lo stesso. Chiudilo, poi premi «Aggiorna Excel».');
+  if (stelle[0].tono === 'attenzione') return di('Questo PC non è ancora salvato.', 'Premi «Salva questo PC…»: scrivi nome e stanza, e finisce anche nel foglio.');
+  if (stelle[2].tono === 'attenzione') return di('La scansione della rete aspetta un OK.', 'Il riepilogo è qui sotto, alla voce «Rete».');
+  if (!pc.length) return di('L’inventario è ancora vuoto.', 'Il primo PC si salva a fine analisi, quando lo confermi.');
+  return di('L’inventario è in ordine.', `${pc.length} PC ${pc.length === 1 ? 'salvato' : 'salvati'}${dove && ` ${dove}`}${e.stato === 'aggiornato' ? ', e il foglio Excel è aggiornato' : ''}.`);
 }

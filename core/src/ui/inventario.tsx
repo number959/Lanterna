@@ -270,12 +270,27 @@ const Stato = ({ r }: { r: RigaStato }) => (
   </p>
 );
 
-/** Barra in fondo a ogni pagina, con una struttura scelta: stato di questo PC e dell'Excel, «Salva questo PC…». */
+/** «Aggiorna Excel», dalla barra e dalla pagina: un errore si dice subito, il resto lo racconta lo stato. */
+export function useExcel(inv: Inventario): [aggiorno: boolean, aggiorna: () => Promise<void>] {
+  const toast = useToast(), [aggiorno, setAggiorno] = useState(false);
+  const aggiorna = async () => {
+    setAggiorno(true);
+    try {
+      await inv.excel();
+    } catch (e) {
+      toast(`Excel non aggiornato: ${readError(e)}`, 'error');
+    } finally {
+      setAggiorno(false);
+    }
+  };
+  return [aggiorno, aggiorna];
+}
+
+/** Barra in fondo alle altre pagine, con una struttura scelta: stato di questo PC e dell'Excel, «Salva questo PC…». */
 export function InventarioBarra({ inv, inCorso, onSalva }: { inv: Inventario; inCorso: boolean; onSalva: () => void }) {
   const { stato } = useIstantanea(inv);
-  const toast = useToast();
   const ref = useRef<HTMLElement>(null);
-  const [aggiorno, setAggiorno] = useState(false);
+  const [aggiorno, aggiorna] = useExcel(inv);
   const scelta = stato?.scelta;
   const visibile = !!scelta;
   // La pagina lascia in fondo lo spazio della barra (--invt-bar-h in styles.css).
@@ -292,16 +307,6 @@ export function InventarioBarra({ inv, inCorso, onSalva }: { inv: Inventario; in
   }, [visibile]);
   if (!stato || !scelta) return null;
   const excel = statoExcel(stato.excel);
-  const aggiorna = async () => {
-    setAggiorno(true);
-    try {
-      await inv.excel();
-    } catch (e) {
-      toast(`Excel non aggiornato: ${readError(e)}`, 'error');
-    } finally {
-      setAggiorno(false);
-    }
-  };
   return (
     <section ref={ref} className="invt-bar" aria-label={`Inventario ${scelta.nome}`}>
       <p className="invt-frase">
@@ -355,13 +360,15 @@ export function vistoInRete(v: VistoInRete | undefined): string {
 // La scansione della pagina continua anche se si cambia pagina: lo stato vive
 // a livello di modulo e la pagina che si rimonta ne segue l'avanzamento. Vale
 // solo la scansione partita da qui (quella di Infrastruttura non si salva).
-interface Scansione {
+export interface Scansione {
   fase: { phase: string; done: number; total: number } | null;
   errore: string;
   /** Riepilogo che aspetta l'OK, per la struttura in cui è stato chiesto. */
   attesa: { anteprima: AnteprimaRete; sottorete: string; inizio: string; struttura: string } | null;
   salvo: boolean;
 }
+/** L'avanzamento della scansione avviata da questa pagina, anche quando se ne guarda un'altra. */
+export const useScansione = () => useSyncExternalStore(ascoltaScansione, leggiScansione, leggiScansione);
 let scansione: Scansione = { fase: null, errore: '', attesa: null, salvo: false };
 const ascoltiScansione = new Set<() => void>();
 const pubblica = (p: Partial<Scansione>) => {
@@ -398,7 +405,7 @@ function Avviso({ testo }: { testo: string }) {
 
 function Intro({ titolo, children }: { titolo: ReactNode; children: ReactNode }) {
   return (
-    <m.section variants={rise} className="card infra-intro">
+    <m.section variants={rise} className="card infra-intro" id="foglio-struttura" tabIndex={-1}>
       <div style={{ minWidth: 0 }}>
         <h2>{titolo}</h2>
         {children}
@@ -414,27 +421,8 @@ export function InventarioView({ inv, agente }: { inv: Inventario; agente: boole
     if (agente) void inv.ricarica();
   }, [agente, inv]);
   const { stato, errore } = snap;
-  if (!agente)
-    return (
-      <Intro titolo="Inventario tecnico">
-        <p className="muted">
-          L'inventario funziona solo con Polaris avviato su un PC: apri <span className="mono">Polaris.exe</span> dalla penna e scegli la struttura da questa
-          pagina. Polaris salva un PC solo quando confermi con «OK, salva».
-        </p>
-      </Intro>
-    );
-  if (!stato)
-    return (
-      <Intro titolo="Inventario tecnico">
-        {errore ? (
-          <Avviso testo={errore} />
-        ) : (
-          <p className="muted invt-attesa">
-            <Caricamento size={18} /> Lettura dell'inventario…
-          </p>
-        )}
-      </Intro>
-    );
+  // Senza agente, o finché lo stato non si legge, parlano le stelle.
+  if (!agente || !stato) return null;
   if (!stato.scelta)
     return (
       <Intro titolo="Inventario tecnico">
@@ -513,22 +501,10 @@ function Struttura({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; st
   const toast = useToast();
   const scelta = stato.scelta!;
   const [cambia, setCambia] = useState(false);
-  const [aggiorno, setAggiorno] = useState(false);
   const [salvo, setSalvo] = useState(false);
   // Fino al riepilogo la struttura non si cambia: l'agente lo calcolerebbe su quella scelta in quel momento.
-  const scansioneInCorso = !!useSyncExternalStore(ascoltaScansione, leggiScansione, leggiScansione).fase;
-  const excel = statoExcel(stato.excel);
+  const scansioneInCorso = !!useScansione().fase;
   const cambiate = righeCambiate(stato.pc, snap.modifiche).length;
-  const aggiorna = async () => {
-    setAggiorno(true);
-    try {
-      await inv.excel();
-    } catch (e) {
-      toast(`Excel non aggiornato: ${readError(e)}`, 'error');
-    } finally {
-      setAggiorno(false);
-    }
-  };
   const salvaNomiTabella = async () => {
     setSalvo(true);
     try {
@@ -545,19 +521,15 @@ function Struttura({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; st
         <p className="muted">
           Cartella <span className="mono invt-percorso">{scelta.cartella}</span>
         </p>
-        <p className="muted">Polaris salva un PC solo quando confermi con «OK, salva»: a fine analisi, o con «Salva questo PC…» in fondo alla pagina.</p>
+        <p className="muted">Polaris salva un PC solo quando confermi con «OK, salva»: a fine analisi, o con «Salva questo PC…».</p>
         {(stato.errore || snap.errore) && <Avviso testo={stato.errore || snap.errore} />}
         <div className="invt-azioni">
           <button className="btn" onClick={() => setCambia(true)} disabled={scansioneInCorso}>
             Cambia struttura
           </button>
-          <button className="btn primary" onClick={aggiorna} disabled={aggiorno || stato.excel.stato === 'in corso'}>
-            {aggiorno && <Caricamento size={16} />} Aggiorna Excel
-          </button>
-          <Stato r={excel} />
         </div>
       </Intro>
-      <Section title={`PC salvati (${stato.pc.length})`}>
+      <Section id="foglio-pc-salvati" title={`PC salvati (${stato.pc.length})`}>
         {stato.pc.length ? (
           <TableWrap label="PC salvati nell'inventario">
             <table className="invt-tab">
@@ -626,7 +598,7 @@ function Struttura({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; st
 
 function Rete({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; stato: StatoInventario }) {
   const toast = useToast();
-  const sc = useSyncExternalStore(ascoltaScansione, leggiScansione, leggiScansione);
+  const sc = useScansione();
   const [autorizzato, setAutorizzato] = useState(false);
   const struttura = stato.scelta!.id;
   // Il riepilogo di un'altra struttura non vale qui: il server ne ha già tolto la copia.
@@ -649,7 +621,7 @@ function Rete({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; stato: 
     }
   };
   return (
-    <Section title="Rete">
+    <Section id="foglio-rete" title="Rete">
       <m.section variants={rise} className="card">
         {scansioni > 0 && <p className="muted invt-conteggi">{testoConteggi(dispositivi, scansioni, ultima)}</p>}
         <div className="infra-start">

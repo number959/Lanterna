@@ -547,8 +547,8 @@ describe('pagina', () => {
     expect(html).toContain('Inventario «Clinica Rossi»');
     expect(html).toContain('E:\\Polaris\\Inventario\\Clinica Rossi');
     expect(bottone(html, 'Cambia struttura')).not.toBe('');
-    expect(bottone(html, 'Aggiorna Excel')).not.toContain('disabled');
-    expect(html).toContain('Excel: Inventario Clinica Rossi.xlsx');
+    // Il foglio Excel e «Salva questo PC…» sono stelle e comandi della pagina.
+    expect(html).not.toContain('Aggiorna Excel');
     expect(html).toContain('PC salvati (2)');
     const th = [...html.matchAll(/<th(?:\s[^>]*)?>(.*?)<\/th>/g)].map((m) => m[1]);
     expect(th).toEqual(['Nome postazione', 'Stanza', 'Utente', 'Nome computer', 'Modello', 'Visto in rete', 'Salvato il']);

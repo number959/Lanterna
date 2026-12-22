@@ -18,13 +18,13 @@ import { haLuce, luceLenta } from './cielo/luce';
 import { Leva, Menu, Tendina } from './cielo/menu';
 import { Prima, stonata, type Comando } from './cielo/pagina';
 import { puntaDi, quadro, quadroAttesa, quadroVuoto, stellaDi, type Quadro } from './cielo/stelle';
-import { gruppoDelPiano, quadroGuida, quadroMonitor, quadroPiano } from './cielo/stelle-altre';
+import { gruppoDelPiano, quadroGuida, quadroInventario, quadroMonitor, quadroPiano } from './cielo/stelle-altre';
 import { DocumentPreview } from './document';
 import { GuideLinkContext, ToastProvider, useToast } from './components';
 import { readError } from './errors';
 import { setFxPref, useFx } from './fx';
 import { useLocalState } from './hooks';
-import { InventarioBarra, InventarioView, useInventario, useIstantanea } from './inventario';
+import { InventarioBarra, InventarioView, righeCambiate, useExcel, useInventario, useIstantanea, useScansione } from './inventario';
 import { DialogoSalva, DialogoScelta } from './inventario-dialoghi';
 import { dataOra, monitorCsv, SERIE, useMonitor } from './monitor';
 import { installAudioUnlock, play, useSound } from './sound';
@@ -657,7 +657,12 @@ function Shell() {
     return q;
   }, [scanning, busy, progress, effective, analysis, error, fatti, gruppo]);
   const stelleMonitor = useMemo(() => quadroMonitor({ live: monitor.live, running: monitor.running, samples: monitor.samples, riepilogo: monitor.riepilogo }), [monitor.live, monitor.running, monitor.samples, monitor.riepilogo]);
-  const quadri = useMemo(() => ({ ...quadriAnalisi, monitor: stelleMonitor }), [quadriAnalisi, stelleMonitor]);
+  const scansioneInv = useScansione(), [aggiorno, aggiornaFoglio] = useExcel(inv);
+  const stelleInventario = useMemo(
+    () => quadroInventario({ agente: agent !== null, stato: invSnap.stato, errore: invSnap.errore, rete: invSnap.rete, cambiate: righeCambiate(invSnap.stato?.pc ?? [], invSnap.modifiche).length, scansione: scansioneInv }),
+    [agent, invSnap, scansioneInv],
+  );
+  const quadri = useMemo(() => ({ ...quadriAnalisi, monitor: stelleMonitor, inventario: stelleInventario }), [quadriAnalisi, stelleMonitor, stelleInventario]);
   quadriRef.current = quadri;
 
   // Nel piano ogni stella ha «Fatto» di fianco e i passi dentro.
@@ -678,6 +683,14 @@ function Shell() {
     },
   };
 
+  // Nell'inventario le stelle portano alla loro parte della pagina.
+  const scomparti = {
+    dentro: (i: number) => {
+      const [foglio, nome] = [[], ['pc-salvati', 'Vai alla tabella dei PC'], ['rete', 'Vai alla rete'], []][i];
+      return foglio && invSnap.stato?.scelta && <button type="button" className="tasto" onClick={() => go('inventario', `s:/${foglio}`)}>{nome}</button>;
+    },
+  };
+
   const documento: Comando = { id: 'documento', nome: 'Documento da stampare', fai: () => (play('open'), setDocOpen(true)) };
   const comandi = ((): Comando[] => {
     const rifai: Comando[] = agent ? [{ id: 'analisi', nome: busy ? 'Analisi in corso' : 'Rifai l’analisi', spento: busy, fai: () => (play('raggio'), setAperta(-1), void scanNow()) }] : [];
@@ -690,6 +703,15 @@ function Shell() {
         { id: 'csv', nome: 'Salva CSV', spento: niente, fai: () => save(`polaris-monitor-${dataOra(misure[0].t).slice(0, 16).replace(/[: ]/g, '-')}.csv`, monitorCsv(misure), 'text/csv;charset=utf-8') },
         // Chi vuole ascoltare vuole i suoni accesi.
         { id: 'ascolta', nome: 'Ascolta le risposte', su: ascolta, fai: () => (!ascolta && !soundOn && setSoundOn(true), play('scatto', { verso: ascolta ? -1 : 1 }), setAscolta(!ascolta)) },
+      ];
+    }
+    if (view === 'inventario') {
+      const s = invSnap.stato;
+      if (!agent || !s) return [];
+      if (!s.scelta) return [{ id: 'struttura', nome: s.strutture.length ? 'Scegli la struttura' : 'Crea la struttura', fai: () => go('inventario', 's:/struttura') }];
+      return [
+        { id: 'salva-pc', nome: 'Salva questo PC…', spento: !s.corrente.analisi || scanning, fai: () => (play('open'), setSalvaAperto(true)) },
+        { id: 'excel', nome: 'Aggiorna Excel', spento: aggiorno || s.excel.stato === 'in corso', fai: () => (play('tap'), void aggiornaFoglio()) },
       ];
     }
     if (view === 'guide') {
@@ -805,7 +827,7 @@ function Shell() {
         <main id="main" className="main" tabIndex={-1}>
           <Prima
             pagina={view} punta={punta} quadri={quadri} aperta={aperta} apri={apri} vai={go} comandi={comandi} dati={dati} errore={error} tecnico={tecnico} onTecnico={setTecnico}
-            giro={scan ? `${source}${scan.agent.startedAt}${view === 'plan' ? gruppo : ''}` : ''} attesa={scanning} fermo={fermo} chiaro={temaVero(theme) === 'light'} spento={sipario} cielo={cielo} apriGiudizio={apriGiudizio} {...(view === 'plan' && azioni)}
+            giro={scan ? `${source}${scan.agent.startedAt}${view === 'plan' ? gruppo : ''}` : ''} attesa={scanning} fermo={fermo} chiaro={temaVero(theme) === 'light'} spento={sipario} cielo={cielo} apriGiudizio={apriGiudizio} {...(view === 'plan' ? azioni : view === 'inventario' && scomparti)}
           />
           {schede && (
             <div className="fogli" id="fogli" tabIndex={-1}>
@@ -831,7 +853,7 @@ function Shell() {
               )}
             </div>
           )}
-          {agent && <InventarioBarra inv={inv} inCorso={scanning} onSalva={() => setSalvaAperto(true)} />}
+          {agent && view !== 'inventario' && <InventarioBarra inv={inv} inCorso={scanning} onSalva={() => setSalvaAperto(true)} />}
         </main>
       </div>
       {daScegliere && apertura !== 'film' && <DialogoScelta inv={inv} conNessuno onChiudi={soloDiagnosi} />}

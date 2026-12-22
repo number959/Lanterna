@@ -3,7 +3,8 @@ import { analyze, type Analysis, type Scan } from '../src/engine';
 import { clinicScan } from '../src/demo/clinic';
 import { demoScan } from '../src/demo/sample';
 import { bello, corto, gradino } from '../src/ui/cielo/stelle';
-import { gruppoDelPiano, quadroGuida, quadroMonitor, quadroPiano } from '../src/ui/cielo/stelle-altre';
+import type { ReteInventario, RigaInv, StatoInventario } from '../src/ui/api';
+import { gruppoDelPiano, quadroGuida, quadroInventario, quadroMonitor, quadroPiano } from '../src/ui/cielo/stelle-altre';
 import { monitorCsv, SERIE, summarize, type MonitorSample, type Riepilogo } from '../src/ui/monitor';
 
 const CASI: [string, Scan, Analysis][] = [['Casa', demoScan, analyze(demoScan)], ['Clinica', clinicScan, analyze(clinicScan)]];
@@ -226,5 +227,85 @@ describe('Guida', () => {
       expect(q.frase).toBe('Ogni valore ha la sua spiegazione.');
       expect(q.perche).not.toBe('');
     }
+  });
+});
+
+describe('Inventario tecnico', () => {
+  const pc = (id: string, stanza: string, p: Partial<RigaInv> = {}): RigaInv => ({ id, nome: id, stanza, utente: '', utenteRilevato: '', note: '', nomeComputer: id, produttore: '', modello: '', seriale: '', salvato: '2026-12-20T09:12:00', corrente: false, ...p });
+  const PC = [pc('Reception', 'Ingresso'), pc('Cassa', 'Ingresso'), pc('Medico', 'Ambulatorio 2'), pc('Magazzino', '')];
+  const nostro = [...PC.slice(0, 3), pc('Medico 2', 'Ambulatorio 2', { corrente: true })];
+  const stato = (p: Partial<StatoInventario> = {}): StatoInventario => ({
+    radice: 'E:\\Inventario', esiste: true, daScegliere: false, strutture: [], errore: '', pc: PC,
+    scelta: { id: 's1', nome: 'Clinica Rossi', cartella: 'E:\\Inventario\\Clinica Rossi', pc: 4, aggiornato: '', salvato: '', errore: '' } as StatoInventario['scelta'],
+    corrente: { analisi: '2026-12-22T08:30:00', lettura: 'pronta', errore: '', nonLetti: [], id: '', nome: '', salvato: '' },
+    excel: { stato: 'aggiornato', file: 'E:\\Inventario\\Clinica Rossi\\Inventario.xlsx', quando: '2026-12-22T09:12:00', errore: '' },
+    rete: { scansioni: 2, ultima: { salvato: '2026-12-20T10:15:00', nomeComputer: 'Medico' }, firma: 'f', firmaScansioni: 'f' }, ...p,
+  });
+  const rete = { scan: null, opzioni: {}, dispositivi: 41, reti: [], firma: 'f', firmaScansioni: 'f', postazioni: { Reception: { stato: 'visto', ip: '', come: '' }, Cassa: { stato: 'visto', ip: '', come: '' }, Medico: { stato: 'non visto', ip: '', come: '' } } } as unknown as ReteInventario;
+  const SALVATO = { analisi: 'a', lettura: 'pronta' as const, errore: '', nonLetti: [], id: 'Medico 2', nome: 'Medico 2', salvato: '2026-12-22T09:12:00' };
+  const quadro = (p: Partial<StatoInventario> = {}, o: Partial<Parameters<typeof quadroInventario>[0]> = {}) => quadroInventario({ agente: true, stato: stato(p), errore: '', rete, cambiate: 0, scansione: { fase: null, attesa: null }, ...o });
+
+  it('questo PC, i PC salvati, la rete, il foglio: una stanza per ogni «Stanza» del foglio', () => {
+    const q = quadro({ pc: nostro, corrente: SALVATO });
+    expect(q.stelle.map((x) => x.nome)).toEqual(['Questo PC', 'PC salvati', 'In rete', 'Foglio Excel']);
+    expect(q.stelle.map((x) => x.tono)).toEqual(['ok', 'ok', 'ok', 'ok']);
+    expect(q.stelle[0]).toMatchObject({ titolo: 'Salvato', sotto: 'come «Medico 2», alle 09:12', disegno: { tipo: 'piano', stanze: [{ nome: 'Ingresso', pc: 2 }, { nome: 'Ambulatorio 2', pc: 2 }], qui: 1 } });
+    expect(q.stelle[1]).toMatchObject({ titolo: 'Ce ne sono 4', sotto: 'in 2 stanze', breve: '4 PC' });
+    expect((q.stelle[1].disegno as { qui?: number }).qui).toBeUndefined();
+    expect(q.stelle[2]).toMatchObject({ titolo: 'Trovati 41 dispositivi', sotto: '2 scansioni, l’ultima il 20/12 alle 10:15', disegno: { tipo: 'orbite', centro: 'router', altri: [{ nome: 'Reception', spento: false }, { nome: 'Cassa', spento: false }, { nome: 'Medico', spento: true }, { nome: 'Medico 2', spento: true }] } });
+    expect(q.stelle[3]).toMatchObject({ titolo: 'È aggiornato', sotto: 'alle 09:12', disegno: { tipo: 'righe', livello: 0 } });
+    expect(q.frase).toBe('L’inventario è in ordine.');
+    expect(q.perche).toBe('4 PC salvati in 2 stanze, e il foglio Excel è aggiornato.');
+    expect(q.misura).toContain('Clinica Rossi');
+  });
+
+  it('chi non ha una stanza si conta, e non diventa una stanza', () => {
+    expect(quadro().stelle[1]).toMatchObject({ sotto: 'in 2 stanze, 1 senza stanza', disegno: { stanze: [{ nome: 'Ingresso', pc: 2 }, { nome: 'Ambulatorio 2', pc: 1 }, { nome: '', pc: 1 }] } });
+    expect(quadro({ pc: [pc('Solo', '')] }).stelle[1]).toMatchObject({ titolo: 'Ce n’è uno', sotto: 'senza stanza' });
+  });
+
+  it('si racconta quello che resta da fare: prima gli errori, poi le modifiche, poi il foglio, poi questo PC', () => {
+    const errore = { ...stato().excel, stato: 'errore' as const, errore: 'disco pieno' }, aperto = { ...errore, stato: 'aperto' as const, errore: '' };
+    expect(quadro().frase).toBe('Questo PC non è ancora salvato.');
+    expect(quadro().stelle[0]).toMatchObject({ tono: 'attenzione', titolo: 'Da salvare' });
+    expect(quadro({ excel: aperto }).frase).toBe('Il foglio Excel è aperto.');
+    expect(quadro({ excel: aperto }).stelle[3].tono).toBe('attenzione');
+    expect(quadro({ excel: aperto }, { cambiate: 2 }).frase).toBe('Ci sono nomi da salvare.');
+    expect(quadro({}, { cambiate: 2 }).stelle[1]).toMatchObject({ tono: 'attenzione', titolo: 'Hai cambiato 2 righe' });
+    const q = quadro({ excel: errore }, { cambiate: 2 });
+    expect(q.frase).toBe('Il foglio Excel non è aggiornato.');
+    expect(q.stelle[3]).toMatchObject({ tono: 'problema', sotto: 'disco pieno' });
+    expect(quadro({ corrente: { ...stato().corrente, lettura: 'errore', errore: 'WMI non risponde' }, excel: errore }).frase).toBe('I dati di questo PC non si leggono.');
+  });
+
+  it('mentre lavora la stella aspetta, e la scansione finita aspetta un OK', () => {
+    expect(quadro({ corrente: { ...stato().corrente, lettura: 'in corso' } }).stelle[0]).toMatchObject({ tono: 'attesa', titolo: 'Leggo i suoi dati' });
+    expect(quadro({ excel: { ...stato().excel, stato: 'in corso' } }).stelle[3].tono).toBe('attesa');
+    expect(quadro({}, { scansione: { fase: { phase: 'ping', done: 34, total: 254 }, attesa: null } }).stelle[2]).toMatchObject({ tono: 'attesa', titolo: 'Sto cercando', sotto: '34 indirizzi su 254' });
+    const attesa = { anteprima: { dispositivi: 41 }, struttura: 's1' } as never;
+    expect(quadro({}, { scansione: { fase: null, attesa } }).stelle[2]).toMatchObject({ tono: 'attenzione', titolo: 'Aspetta il tuo OK' });
+    // Quella di un'altra struttura qui non vale.
+    expect(quadro({}, { scansione: { fase: null, attesa: { ...(attesa as object), struttura: 's2' } as never } }).stelle[2].tono).toBe('ok');
+  });
+
+  it('niente ancora: stelle spente col motivo, mai un guasto', () => {
+    const q = quadro({ pc: [], corrente: { ...stato().corrente, analisi: '' }, excel: { stato: 'nessuno', file: '', quando: '', errore: '' }, rete: { scansioni: 0, ultima: null, firma: '', firmaScansioni: '' } }, { rete: null });
+    expect(q.stelle.map((x) => x.tono)).toEqual(['niente', 'niente', 'niente', 'niente']);
+    expect(q.stelle.map((x) => x.titolo)).toEqual(['Da analizzare', 'Nessuno ancora', 'Da cercare', 'Non c’è ancora']);
+    expect(q.frase).toBe('L’inventario è ancora vuoto.');
+    q.stelle.forEach((x) => expect(x.sotto).not.toBe(''));
+  });
+
+  it('senza agente, senza stato, senza struttura: dice che cosa serve', () => {
+    const tutti = [quadroInventario({ agente: false, stato: null, errore: '', rete: null, cambiate: 0, scansione: { fase: null, attesa: null } }), quadro({}, { stato: null }), quadro({}, { stato: null, errore: 'Polaris non risponde' }), quadro({ scelta: null }), quadro({ scelta: null, strutture: [stato().scelta!] })];
+    expect(tutti.map((q) => q.frase)).toEqual(['L’inventario si fa dal PC.', 'Leggo l’inventario.', 'L’inventario non si legge.', 'Come si chiama la struttura?', 'Su quale struttura lavori?']);
+    expect(tutti.map((q) => q.stelle[0].tono)).toEqual(['niente', 'attesa', 'niente', 'niente', 'niente']);
+    expect(tutti[2].perche).toBe('Polaris non risponde');
+    tutti.forEach((q) => expect(q.stelle.map((x) => x.nome)).toEqual(['Questo PC', 'PC salvati', 'In rete', 'Foglio Excel']));
+  });
+
+  it('mentre si rilegge la rete non dà il numero di prima', () => {
+    const q = quadro({ rete: { ...stato().rete, scansioni: 3, firmaScansioni: 'nuova' } });
+    expect(q.stelle[2]).toMatchObject({ titolo: 'La rete è salvata', sotto: '3 scansioni, l’ultima il 20/12 alle 10:15', disegno: null });
   });
 });
