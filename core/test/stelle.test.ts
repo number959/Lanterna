@@ -192,7 +192,7 @@ describe('i disegni', () => {
     expect(dis(demoScan, 'wifi', 'velocita')).toEqual({ tipo: 'corsie', giu: 144, su: 117 });
     expect(dis(demoScan, 'router', 'porte')).toEqual({ tipo: 'porte', porte: expect.arrayContaining([{ n: 23, aperta: true, male: true }, { n: 53, aperta: true, male: false }]) });
     expect(dis(demoScan, 'router', 'upnp')).toEqual({ tipo: 'scudo', buchi: 0.6 });
-    expect(dis(demoScan, 'internet', 'nomi')).toEqual({ tipo: 'domande', server: expect.arrayContaining([expect.objectContaining({ ms: 118 })]) });
+    expect(dis(demoScan, 'internet', 'nomi')).toEqual({ tipo: 'domande', server: expect.arrayContaining([expect.objectContaining({ ms: 118, usato: true })]) });
     expect(dis(SENZA_WIFI, 'lan', 'cavi')).toEqual({ tipo: 'coppie', piene: 2 });
     const g = dis(demoScan, 'pc', 'stabilita') as { giorni: number; adesso: number; fatti: { x: number }[] };
     expect(g.giorni).toBe(30);

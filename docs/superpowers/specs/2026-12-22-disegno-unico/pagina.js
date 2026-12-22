@@ -78,9 +78,9 @@ const guasti = (id, m = ADESSO) => {
 };
 const daFare = () => PAGINE.flatMap((p) => guasti(p.id)).filter((g) => g.azione).sort((a, b) => PESO[b.tono] - PESO[a.tono]);
 function panoramica(m) {
-  return PAG.panoramica.insiemi.map(([nome, ids, oggetti, che], i) => {
+  return PAG.panoramica.insiemi.map(([nome, ids, che], i) => {
     const g = ids.flatMap((id) => guasti(id, m)).sort((a, b) => PESO[b.tono] - PESO[a.tono]), primo = g[0];
-    return { chiave: `panoramica.${i}`, nome, disegno: oggetti ? 'oggetti' : 'scheda', dati: oggetti, che, tono: primo?.tono ?? 'ok', titolo: primo?.frase.slice(0, -1) ?? 'Tutto bene', sotto: g.length > 1 ? `${NUMERI[g.length]} cose da sistemare` : primo ? 'Una cosa da sistemare' : che, breve: g.length ? `${g.length} da sistemare` : 'bene', va: primo?.pag ?? ids[0], frase: primo?.frase, perche: primo?.perche, misura: primo?.misura, fare: '' };
+    return { chiave: `panoramica.${i}`, nome, che, tono: primo?.tono ?? 'ok', titolo: primo?.frase.slice(0, -1) ?? 'Tutto bene', sotto: g.length > 1 ? `${NUMERI[g.length]} cose da sistemare` : primo ? 'Una cosa da sistemare' : che, breve: g.length ? `${g.length} da sistemare` : 'bene', va: primo?.pag ?? ids[0], frase: primo?.frase, perche: primo?.perche, misura: primo?.misura, fare: '' };
   });
 }
 const NUMERI = ['Nessuna', 'Una', 'Due', 'Tre', 'Quattro', 'Cinque', 'Sei', 'Sette', 'Otto', 'Nove'];

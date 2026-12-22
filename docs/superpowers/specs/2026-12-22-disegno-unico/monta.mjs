@@ -1,17 +1,20 @@
-// Mette insieme la pagina: `node monta.mjs <cartella>` ci scrive polaris-unico.html e anteprima.html, la copia per le prove.
+// Mette insieme la pagina: `node monta.mjs <cartella> [brano]` ci scrive polaris-unico.html e anteprima.html, la copia per le prove.
+// Con un brano (un file audio di 34,5 secondi con la stella a 15,41) il film suona quello, senza la colonna sonora di Polaris.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const qui = new URL('.', import.meta.url).pathname, dove = `${process.argv[2]}/`, core = new URL('../../../../core/', import.meta.url).pathname;
 // La colonna sonora sta dentro la pagina, in MP3: i telefoni più vecchi non aprono gli Ogg di Polaris.
-const mp3 = (n) => execFileSync('ffmpeg', ['-v', 'error', '-i', `${core}src/ui/audio/${n}.ogg`, '-c:a', 'libmp3lame', '-b:a', '160k', '-f', 'mp3', '-'], { maxBuffer: 1e8 }).toString('base64');
+const brano = process.argv[3];
+const mp3 = (n) => execFileSync('ffmpeg', ['-v', 'error', '-i', n === 'brano' ? brano : `${core}src/ui/audio/${n}.ogg`, '-c:a', 'libmp3lame', '-b:a', '160k', '-f', 'mp3', '-'], { maxBuffer: 1e8 }).toString('base64');
 const nastri = {
   name: 'nastri',
   setup(b) {
     b.onResolve({ filter: /audio\/file$/ }, () => ({ path: 'nastri', namespace: 'pagina' }));
+    if (brano) b.onResolve({ filter: /apertura\/musica$/ }, () => ({ path: qui + 'brano.js' }));
     b.onLoad({ filter: /./, namespace: 'pagina' }, () => ({
-      contents: `const FILE = ${JSON.stringify(Object.fromEntries(['inizio', 'attesa', 'piena', 'finale', 'suoni'].map((n) => [n, mp3(n)])))}, pronti = {};
-export const carica = async (ctx, n) => (pronti[n] ??= ctx.decodeAudioData(Uint8Array.from(atob(FILE[n]), (c) => c.charCodeAt(0)).buffer));`,
+      contents: `const FILE = ${JSON.stringify(Object.fromEntries((brano ? ['brano', 'suoni'] : ['inizio', 'attesa', 'piena', 'finale', 'suoni']).map((n) => [n, mp3(n)])))}, pronti = {};
+export const carica = async (ctx, n) => FILE[n] && (pronti[n] ??= ctx.decodeAudioData(Uint8Array.from(atob(FILE[n]), (c) => c.charCodeAt(0)).buffer));`,
     }));
   },
 };
@@ -24,7 +27,7 @@ const riga = (i) => `<section class="riga" data-i="${i}">
 </section>`;
 const html = `<title>Polaris, un solo disegno</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="claude:search" content="Anteprima dell’interfaccia di STARNET Polaris con un disegno unico: la stella STARNET resta ferma come la stella polare e ogni pagina è una costellazione di quattro stelle che le gira attorno. Dove c’è un guasto la stella si gonfia e i fili si strappano. Si tocca una stella per volarci dentro e vedere i valori in diretta, con dati finti. Dentro ci sono le 32 idee e il Wi-Fi in diretta. Si apre con un film dal logo alla stella, con una musica epica di orchestra e coro veri, tamburi, macchine e radio spaziali, e ogni gesto ha il suo suono.">
+<meta name="claude:search" content="Anteprima dell’interfaccia di STARNET Polaris con un disegno unico: la stella STARNET resta ferma come la stella polare e ogni pagina è una costellazione di quattro stelle che le gira attorno. Dove c’è un guasto la stella si gonfia e i fili si strappano. Si tocca una stella per volarci dentro e vedere i valori in diretta, con dati finti. Dentro ci sono le 32 idee e il Wi-Fi in diretta. Si apre con un film dal logo alla stella, con la sua musica, e ogni gesto ha il suo suono.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Saira:wght@250..800&display=swap">

@@ -185,30 +185,30 @@ function manca(id: StellaId, s: Scan): [titolo: string, perche: string] {
 }
 
 const CHE: Record<StellaId, string> = {
-  avvio: 'Ogni scia è un programma che parte da solo. Il muro è il momento in cui il PC è pronto: meno scie ci sono, prima arriva.',
-  memoria: 'Ogni cella è un pezzo di memoria, accesa se è occupata. Quando finisce, Windows si appoggia al disco e tutto rallenta.',
-  disco: 'Il disco che gira è pieno di file. Lo spicchio buio è lo spazio libero.',
-  stabilita: 'Un giro è un giorno. I getti sono i giorni in cui Windows si è fermato: se succede sempre alla stessa ora si mettono in fila da soli.',
-  segnale: 'L’antenna è al centro. Il PC e le stanze misurate sono lontani quanto è debole il segnale che ci arriva.',
-  canale: 'Ogni palazzo è una rete, alto quanto arriva forte. Quelli davanti occupano la stessa aria della tua, e si parla uno alla volta.',
-  velocita: 'Più corsie, più roba passa insieme tra il PC e l’access point: azzurra quella che arriva, bianca quella che parte. Un file vero va circa alla metà.',
-  protezione: 'Lo scudo ferma chi sta fuori dalla rete. Dove mancano le celle, si passa.',
-  risposta: 'Ogni apparecchio è una corda. Se risponde subito vibra veloce, se ci mette tanto è larga e lenta.',
+  avvio: 'Ogni cometa è un programma che parte da solo. L’aurora è il momento in cui il PC è pronto: meno comete ci sono, prima arriva.',
+  memoria: 'Ogni stella è un pezzo di memoria, accesa se è occupata. Quando la memoria finisce, Windows si appoggia al disco e tutto rallenta.',
+  disco: 'La galassia che gira sono i tuoi file. Lo spicchio buio è lo spazio libero.',
+  stabilita: 'Un giro della spirale è un giorno. I getti di luce sono le volte in cui Windows si è fermato: se succede sempre alla stessa ora si mettono in fila da soli.',
+  segnale: 'L’antenna è al centro. Il PC e le stanze misurate sono stelle, lontane quanto è debole il segnale che ci arriva.',
+  canale: 'Ogni nebulosa è una rete, alta quanto arriva forte. Quelle davanti occupano la stessa aria della tua, e si parla uno alla volta.',
+  velocita: 'Un fiume di stelle: più corsie ha, più roba passa insieme tra il PC e l’access point. Azzurra quella che arriva, bianca quella che parte. Un file vero va circa alla metà.',
+  protezione: 'La cupola di stelle ferma chi sta fuori dalla rete. Dove manca una stella, si passa.',
+  risposta: 'Ogni apparecchio è una corda tesa tra due stelle. Se risponde subito vibra veloce, se ci mette tanto è larga e lenta.',
   cavi: 'Dentro il cavo ci sono quattro coppie di fili: a 1000 Mbit/s lavorano tutte, a 100 solo due.',
-  switch: 'È lo switch a cui è attaccato questo PC, con la sua porta accesa.',
-  apparecchi: 'Il router è al centro, e ogni apparecchio ha la sua orbita. È tratteggiata se si è fatto vedere ma non risponde alla prova.',
-  sito: 'Quanto ci mette un sito vicino a rispondere, andata e ritorno. Le prove che si fermano a metà strada sono quelle perse.',
-  percorso: 'Ogni colonna è un passaggio verso Internet: più è alta, più tempo ci vuole. Qualcuno non risponde, ed è normale.',
-  nomi: 'Prima di aprire un sito il PC ne chiede l’indirizzo. Se questa risposta è lenta, ogni pagina nuova parte in ritardo.',
-  linea: 'Quanta roba passa insieme: più corsie, più cose alla volta.',
-  porte: 'Ogni arco è una porta del router, provata da questo PC. Quelle chiuse fermano chi bussa.',
-  upnp: 'Con UPnP acceso qualunque apparecchio può far aprire una porta al router, senza chiedere niente a nessuno. Sono i buchi nello scudo.',
-  difese: 'Le difese una dietro l’altra: quello che arriva senza essere stato chiesto si ferma alla prima che sta in piedi.',
-  accessi: 'Ogni anello è una serratura: se è chiusa resta allineato, se no gira a vuoto.',
-  apparati: 'Gli apparati letti, uno per ripiano, con una luce per ogni porta.',
-  separazione: 'Ogni recinto è una rete che deve restare separata. Se è aperto, da questo PC ci si arriva.',
-  servizi: 'Una candela per servizio. Per i certificati l’altezza è il tempo che resta prima della scadenza.',
-  autovalutazione: 'Un gradino per area, pieno fin dove ci si è arrivati. Sono risposte vostre, non misure di Polaris.',
+  switch: 'È lo switch a cui è attaccato questo PC: la stella accesa è la sua porta.',
+  apparecchi: 'Il router è la stella al centro, e ogni apparecchio ha la sua orbita. È tratteggiata se si è fatto vedere ma non risponde alla prova.',
+  sito: 'Quanto ci mette un sito vicino a rispondere, andata e ritorno. Le comete che si fermano a metà strada sono le prove perse.',
+  percorso: 'Ogni stella è un passaggio verso Internet: più è alta, più tempo ci vuole. Una nuvoletta è un passaggio che non risponde, ed è normale.',
+  nomi: 'Prima di aprire un sito il PC ne chiede l’indirizzo alla stella più grande: le altre sono lì per confronto. Se la risposta è lenta, ogni pagina nuova parte in ritardo.',
+  linea: 'Un fiume di stelle: più corsie ha, più cose passano alla volta. Azzurre quelle che arrivano, bianche quelle che partono.',
+  porte: 'Ogni arco di luce è una porta del router, provata da questo PC. Quelle chiuse fermano chi bussa.',
+  upnp: 'Con UPnP acceso qualunque apparecchio può far aprire una porta al router, senza chiedere niente a nessuno. Sono le stelle che mancano alla cupola.',
+  difese: 'Ogni aurora è una difesa, una dietro l’altra: quello che arriva senza essere stato chiesto si spegne alla prima che sta in piedi.',
+  accessi: 'Ogni anello è una serratura: se è chiusa la sua stella sta in fila con le altre, se no gira a vuoto.',
+  apparati: 'Gli apparati letti, uno per ripiano, con una stella per ogni porta.',
+  separazione: 'Ogni stella nel suo anello è una rete che deve restare separata. Se l’anello è aperto, da questo PC ci si arriva.',
+  servizi: 'Una candela per servizio, con la sua stella in cima. Per i certificati l’altezza è il tempo che resta prima della scadenza.',
+  autovalutazione: 'Un gradino per area, acceso fin dove ci si è arrivati. Sono risposte vostre, non misure di Polaris.',
 };
 
 // ---- I disegni -------------------------------------------------------------------------------------------------------------------
@@ -265,7 +265,7 @@ const DISEGNI: Record<StellaId, (s: Scan, q: Finding, g: Finding[]) => Disegno |
   percorso: ({ internet }) => (internet?.traceroute?.length ? { tipo: 'salti', ms: internet.traceroute.map((h) => h.rttMs ?? null) } : null),
   nomi({ dns }) {
     const ok = (v: { server: string; label?: string; ok: boolean; timeMs?: number }[] = []) => v.filter((x) => x.ok && x.timeMs !== undefined).map((x) => ({ nome: x.label || x.server, ms: x.timeMs! })).sort((a, b) => a.ms - b.ms);
-    const server = [...ok(dns?.system).slice(0, 1), ...ok(dns?.public).slice(0, 3)];
+    const server = [...ok(dns?.system).slice(0, 1).map((x) => ({ ...x, usato: true })), ...ok(dns?.public).slice(0, 3)];
     return server.length ? { tipo: 'domande', server } : null;
   },
   linea: ({ internet }) => (internet?.speed?.download?.mbps ? { tipo: 'corsie', giu: internet.speed.download.mbps, su: internet.speed.upload?.mbps ?? 0 } : null),

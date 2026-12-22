@@ -1,5 +1,5 @@
 import { BATTITO } from '../apertura/regia';
-import { STAR_LEFT, STAR_RIGHT } from '../brand-paths';
+import { accendi, polvere, semina } from './corpi';
 import { disegna, type Disegno, type Stato } from './disegni';
 import { FIGURE, type Figura, type PaginaId, type Tono } from './figure';
 import { cl, dadi, hash, mix, mix3, onda, sm, TAU, type P3 } from './lib';
@@ -41,39 +41,7 @@ export const CASA = 9;
 
 const luceDi = (c: StellaScena) => (c.vuota ? 0.3 : c.accesa ? 1 : LUCE[c.tono]);
 
-/** Punti a caso dentro una sagoma, sempre gli stessi: x, y, profondità, caso. */
-type Seme = [number, number, number, number];
-const semina = (n: number, seme: number, dentro: (x: number, y: number) => boolean): Seme[] => {
-  const g = dadi(seme), q: Seme[] = [];
-  for (let i = 0; q.length < n && i < n * 60; i++) {
-    const x = (g() * 2 - 1) * 1.3, y = g() * 2 - 1;
-    if (dentro(x, y)) q.push([x, y, (g() - 0.5) * 0.2, g()]);
-  }
-  return q;
-};
-const nelPoligono = (v: P3[], x: number, y: number) => {
-  let si = false;
-  for (let i = 0, j = v.length - 1; i < v.length; j = i++) if (v[i][1] > y !== v[j][1] > y && x < ((v[j][0] - v[i][0]) * (y - v[i][1])) / (v[j][1] - v[i][1]) + v[i][0]) si = !si;
-  return si;
-};
 const astroide = (x: number, y: number) => (Math.sqrt(Math.abs(x)) + Math.sqrt(Math.abs(y))) ** 2;
-const polveri = new Map<PaginaId, Seme[]>();
-/** Il pulviscolo dentro la figura. Quello di casa riempie la stella del marchio, con il suo taglio a S. */
-const polvere = (id: PaginaId): Seme[] => {
-  let q = polveri.get(id);
-  if (q) return q;
-  const { n, v } = FIGURE[id];
-  if (id === 'overview') {
-    const c = document.createElement('canvas').getContext('2d')!, due = [new Path2D(STAR_LEFT), new Path2D(STAR_RIGHT)];
-    q = semina(2600, 5, (x, y) => due.some((p) => c.isPointInPath(p, 627.2 + x * 215, 513.5 - y * 215)));
-  } else {
-    const facce = v.map((f) => f.map((i) => n[i]));
-    q = facce.length ? semina(760, 5, (x, y) => facce.some((f) => nelPoligono(f, x, y))) : [];
-  }
-  polveri.set(id, q);
-  return q;
-};
-
 /** Una costellazione con la salute delle sue quattro stelle, che cambia piano. */
 class Viva {
   m = [0, 0, 0, 0];
@@ -404,10 +372,11 @@ export class Cielo {
     if (f === this.figura) this.punti = P.slice(0, 4);
     const casa = f.id === 'overview', gr = Math.max(0.6, Math.sqrt(s));
     if (resta > 0.02) {
+      if (!casa) accendi(n, f.id, f, t, resta, s, gr, gira);
       // Il pulviscolo della figura. Vicino a una stella malata si sgretola e cade.
-      for (const [x, y, z, r] of polvere(f.id)) {
+      else for (const [x, y, z, r] of polvere()) {
         if (s < 0.3 && r > 0.22) continue;
-        let ma = 0, tt = casa ? 0.06 + 0.2 * r : 0.02, X = x, Y = y;
+        let ma = 0, tt = 0.06 + 0.2 * r, X = x, Y = y;
         for (let i = 0; i < 4; i++)
           if (f.m[i] > 0.02) {
             const w = f.m[i] * cl(1.25 - Math.hypot(x - fig.n[i][0], y - fig.n[i][1]) / 0.62);
@@ -420,7 +389,7 @@ export class Cielo {
           X += ma * 0.1 * (hash(r * 91) - 0.5);
           Y -= ma * 0.2 * ((t * 0.12 + r * 7) % 1) * r;
         }
-        const q = gira(X, Y, z), cuore = casa ? 0.5 + 1.1 * Math.exp(-(x * x + y * y) * 7) : 0.3;
+        const q = gira(X, Y, z), cuore = 0.5 + 1.1 * Math.exp(-(x * x + y * y) * 7);
         n.p(q[0], q[1], q[2], resta * cuore * (0.45 + 0.55 * Math.sin(t * (0.6 + r) + r * 40)) * (1 - 0.35 * ma), tt, (1 + 0.5 * r) * gr);
       }
       // I fili si fermano poco prima delle stelle, come negli atlanti. Verso una stella malata sono strappati.
@@ -533,7 +502,7 @@ export class Cielo {
     this.nomiQui.length = 0;
     for (const [p, testo, t, a, al] of this.scritte) {
       const s = F.dove(...p);
-      M.scrivi(s && [s[0], s[1] - 4], testo, t, a, al);
+      M.scrivi(s && [s[0], s[1] - 4 - M.riga * (testo.length - 1)], testo, t, a, al); // sta tutta sopra il suo punto, senza coprire la stella
     }
     if (!punti || !f) return;
     mondi.forEach((q, i) => {

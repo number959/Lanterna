@@ -65,7 +65,7 @@ I giudizi del motore vanno così. L'asterisco vale per tutti quelli che comincia
 
 | Pagina | Stella | Giudizi | Fogli |
 |---|---|---|---|
-| Panoramica | Internet, Router, Rete, Computer | il peggiore delle pagine che riassume; toccarla porta alla pagina | tutti i giudizi; misure non riuscite |
+| Panoramica | Internet, Sicurezza, Rete, Computer | il peggiore delle pagine che riassume; toccarla porta alla pagina | tutti i giudizi; misure non riuscite |
 | Computer | Avvio | `pc.boot*`, `pc.startup`, `pc.autoruns.*`, `pc.reboot`, `pc.uptime`, `pc.power` | avvio, programmi all'avvio, avvio automatico |
 | | Memoria | `pc.ram*`, `pc.memdiag`, `pc.cpuload`, `pc.cpubench`, `pc.procs.unreadable` | processi, test della RAM, velocità |
 | | Disco | `pc.space*`, `pc.disk*`, `pc.systemdisk`, `pc.fs`, `pc.events.disk` | dischi, che cosa occupa spazio, velocità |
@@ -105,7 +105,7 @@ Il resto delle pagine non viene dai giudizi:
 **Differenze dall'anteprima approvata, perché lì i dati erano finti [scelta di Claude]:**
 - *Infrastruttura*: carico del firewall, dischi del NAS e ventole del server Polaris non li legge. Le quattro stelle sono le quattro cose che sa dire davvero.
 - *Router e sicurezza*: «Firewall» diventa «Difese» (dentro ci sono anche antivirus e aggiornamenti) e «Cifratura» diventa «Dati e accessi».
-- *Panoramica*: «Rete di casa» diventa «Rete», perché Polaris va anche nelle cliniche. Sotto le stelle si legge «3 problemi, 17 avvisi», gli stessi numeri del rapporto.
+- *Panoramica*: «Rete di casa» diventa «Rete», perché Polaris va anche nelle cliniche; «Router» diventa «Sicurezza», perché quella punta riassume la pagina «Router e sicurezza» e può parlare di Windows. Sotto le stelle si legge «3 problemi, 17 avvisi», gli stessi numeri del rapporto.
 - *Inventario*: il foglio ha le stanze, non i piani.
 - Il punteggio da 0 a 100 non apre più la pagina: resta nella misura del Tecnico, nel rapporto e nel documento.
 
@@ -117,7 +117,21 @@ principale («Ha spazio», «92 GB liberi su 237»). Se la misura principale man
 
 Il Cliente vede risposta, valore e perché. Il Tecnico vede anche la misura, i valori sotto le stelle e la fonte.
 
-## 7. I disegni con i dati veri
+## 7. Tutto è fatto di stelle
+
+Giovanni, il 22/12 sera: «Migliora pure le altre schermata, in linea con il design che abbiamo stabilito dall' inizio!!!», «Non modificare ovviamente quello che
+abbiamo già fatto», «Non perdere di vista il tema delle stelle». La stella della Panoramica resta com'era; le altre undici pagine sono diventate della sua stessa materia.
+Il come è **[scelta di Claude]**.
+
+- **Le costellazioni hanno un corpo di luce** (`corpi.ts`), della stessa polvere della stella STARNET: la vera stella STARNET accesa sullo schermo del portatile, tre bande di polvere per il
+  Wi-Fi, la casa illuminata da dentro, il globo che gira, lo scudo con la stella, i dodici ripiani dell'armadio, la scia della spunta, l'aurora sotto il battito, le righe del libro, le finestre accese
+  del palazzo, il ponte di notte. Ogni stella della pagina accende la polvere che ha vicino: bianca e un poco azzurra se sta bene, del suo colore e in frantumi se sta male.
+  Sedici granelli alla volta brillano piano con le quattro punte del marchio.
+- **Dentro le stelle** (`disegni.ts`) niente spigoli, griglie o esagoni: polvere, stelle piccole, aurore. Lo scudo è una cupola di diciannove stelle attorno a una stella; le difese sono aurore una
+  davanti all'altra; i cavi trecce di polvere; la velocità un fiume di stelle; i certificati colonne di polvere con una stella in cima. Il significato di ogni disegno non è cambiato: è la tabella qui sotto.
+- **I nomi** hanno un alone scuro dietro e stanno per intero sopra il loro punto, così si leggono anche sulla polvere e non coprono la stella. Sul Piano due nomi hanno cambiato lato.
+
+### I dati che muovono i disegni
 
 | Disegno | Da dove si muove |
 |---|---|
@@ -134,7 +148,7 @@ Il Cliente vede risposta, valore e perché. Il Tecnico vede anche la misura, i v
 | porte, scudo, muro, combinazione (Router) | porte aperte, UPnP, profili del firewall, stato della cifratura |
 | unità (Apparati) | apparati letti con SNMP: nome, porte, VLAN |
 | recinti (Separazione) **nuovo** | le reti che devono stare separate, e quella che si raggiunge |
-| scadenze (Servizi) **nuovo** | certificati con i giorni che restano |
+| candele (Servizi) **nuovo** | certificati con i giorni che restano |
 | gradini (Autovalutazione) **nuovo** | punteggio per area |
 | catena, andamento, righe, piano, convoglio | piano, monitor, guida, inventario, trasferimento |
 
@@ -152,7 +166,8 @@ massimo 400 analisi e 60 giorni. Le stelle le calcola l'interfaccia e le manda a
 
 ## 9. L'apertura e i suoni
 
-- Il film di oggi, con la musica «Stella polare», rifatta il 22/12 sera: Giovanni ha chiesto più epica, mistero, spazio e tecnologia, nello stile di Starfield. Orchestra e coro veri, tamburi e macchine; le note sono originali. Alla fine la facciata non si richiude: la stella scende sulla stella della Panoramica (come nell'anteprima, `apertura.js`). Con un errore, con «Salta» o con Esc si va dritti all'interfaccia.
+- Il film di oggi. La musica è da scegliere: «Stella polare», epica, rifatta il 22/12 sera, è bocciata («Orribile questa traccia», «Andava meglio quella di prima»). Giovanni ha chiesto trenta musiche
+  «soavi» come la stella: sono in una pagina da ascoltare e lui scrive il numero. Fino ad allora l'anteprima suona «Quella di prima» e Polaris ha ancora la musica bocciata. Alla fine la facciata non si richiude: la stella scende sulla stella della Panoramica (come nell'anteprima, `apertura.js`). Con un errore, con «Salta» o con Esc si va dritti all'interfaccia.
 - Durante una nuova analisi il raggio della stella polare fa il giro e ogni stella si riscrive quando finiscono le sue sonde, non prima.
 - I suoni sono in `suoni.ts` e nel file `audio/suoni.ogg`: entrare in una stella, tornare, girare pagina, riscrivere, guarire, spostare il tempo.
 

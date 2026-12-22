@@ -248,6 +248,15 @@ export class Nuvola {
       this.p(o[0] + u[0] * a + v[0] * b, o[1] + u[1] * a + v[1] * b, o[2] + u[2] * a + v[2] * b, l * (0.4 + 0.6 * d()), t, s);
     }
   }
+  /** Cometa: la testa è a k della strada, la coda dietro. */
+  cometa(via, k, coda, passo, l, t, s = 1) {
+    for (let j = 0; j < coda; j++) {
+      const u = k - j * passo;
+      if (u < 0 || u > 1) continue;
+      const c = via(u), w = 1 - j / coda;
+      this.p(c[0], c[1], c[2], l * w * w, t, s + 1.5 * w);
+    }
+  }
   /** Sfera di puntini. */
   palla(c, r, n, l = 1, t = 0.3, s = 1, gira = 0) {
     for (let i = 0; i < n; i++) {

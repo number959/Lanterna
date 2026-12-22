@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CASA, Cielo, type StellaScena } from '../src/ui/cielo/cielo';
+import { accendi } from '../src/ui/cielo/corpi';
 import { disegna, type Disegno, type Stato } from '../src/ui/cielo/disegni';
 import { FIGURE, icona, type PaginaId } from '../src/ui/cielo/figure';
 import { dadi } from '../src/ui/cielo/lib';
@@ -13,10 +14,10 @@ describe('figure', () => {
   it('ogni pagina ha quattro stelle grandi, fili tra stelle che esistono e sta dentro lo schermo', () => {
     expect(PAGINE).toHaveLength(12);
     for (const id of PAGINE) {
-      const { n, f, v, s } = FIGURE[id];
+      const { n, f, s } = FIGURE[id];
       expect(n.length, id).toBeGreaterThanOrEqual(4);
       expect(s, id).toHaveLength(4);
-      for (const q of [...f, ...v]) for (const i of q) expect(n[i], `${id}: ${q.join()}`).toBeDefined();
+      for (const q of f) for (const i of q) expect(n[i], `${id}: ${q.join()}`).toBeDefined();
       for (const [x, y] of n) expect(Math.abs(x) <= 1.3 && Math.abs(y) <= 1, `${id}: ${x} ${y}`).toBe(true);
     }
   });
@@ -28,6 +29,46 @@ describe('figure', () => {
     expect(malata.match(/r="3.4"/g)).toHaveLength(1);
     expect(malata).toContain('data-tono="problema"');
     expect(malata).not.toBe(sana);
+  });
+});
+
+describe('corpi di luce', () => {
+  const ALTRE = PAGINE.filter((p) => p !== 'overview'), quattro = (v: number) => [v, v, v, v];
+  beforeEach(() => {
+    vi.stubGlobal('document', { createElement: tela });
+    vi.stubGlobal('Path2D', class {});
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const acceso = (id: PaginaId, m = quattro(0), t = quattro(-0.45), l = quattro(1)) => {
+    const n = new Nuvola(true);
+    accendi(n, id, { m, t, l }, 2, 1, 1, 1, (x, y, z) => [x, y, z]);
+    return Array.from({ length: n.n }, (_, i) => ({ x: n.a[i * 6], y: n.a[i * 6 + 1], luce: n.a[i * 6 + 4], tono: n.a[i * 6 + 5] })).filter((q) => q.tono !== Math.fround(0.16)); // senza le scintille, che restano bianche
+  };
+  const mezzo = (v: { tono: number }[]) => v.map((q) => q.tono).sort((a, b) => a - b)[v.length >> 1];
+
+  it('ognuna delle undici costellazioni ha un corpo di polvere, dentro lo schermo', () => {
+    for (const id of ALTRE) {
+      const v = acceso(id);
+      expect(v.length > 1500 && v.length < 6500, `${id}: ${v.length} granelli`).toBe(true);
+      expect(v.every((q) => Math.abs(q.x) < 1.5 && Math.abs(q.y) < 1.3 && Number.isFinite(q.luce) && Number.isFinite(q.tono)), id).toBe(true);
+    }
+  });
+
+  it('la polvere prende il colore della stella malata che ha vicino, e solo quella', () => {
+    for (const id of ALTRE)
+      for (let i = 0; i < 4; i++) {
+        const [sx, sy] = FIGURE[id].n[i], uno = (a: number, b: number) => quattro(b).map((v, j) => (j === i ? a : v)), sana = acceso(id), malata = acceso(id, uno(1, 0), uno(1, -0.45));
+        const vicini = (v: typeof sana) => v.filter((q) => Math.hypot(q.x - sx, q.y - sy) < 0.25), lontani = (v: typeof sana) => v.filter((q) => Math.hypot(q.x - sx, q.y - sy) > 0.95);
+        expect(vicini(malata).length, `${id} ${i}: c’è polvere vicino alla stella`).toBeGreaterThan(20);
+        expect(mezzo(vicini(malata)), `${id} ${i}: vicino`).toBeGreaterThan(0.6);
+        expect(mezzo(vicini(sana)), `${id} ${i}: da sana`).toBeLessThan(0.2);
+        if (lontani(sana).length) expect(mezzo(lontani(malata)) - mezzo(lontani(sana)), `${id} ${i}: lontano`).toBeLessThan(0.15);
+      }
+  });
+
+  it('se le stelle si spengono si spegne anche il corpo', () => {
+    const luce = (v: { luce: number }[]) => v.reduce((a, q) => a + q.luce, 0);
+    for (const id of ALTRE) expect(luce(acceso(id, undefined, undefined, quattro(0))), id).toBeLessThan(0.75 * luce(acceso(id)));
   });
 });
 
@@ -86,6 +127,26 @@ describe('disegni', () => {
         expect(scritte.join(), nome).not.toMatch(/NaN|undefined|null/);
       }
     });
+
+  it('dentro ogni stella è tutto polvere di stelle: tanti granelli, ognuno con la sua luce', () => {
+    // Uno per tipo, con dati normali. Righe, spigoli e griglie hanno i puntini tutti uguali: la polvere no.
+    const normali: Disegno[] = [
+      { tipo: 'corde', corde: [{ nome: 'router', ms: 3 }, { nome: 'NAS', ms: 18 }, { nome: 'telecamera', ms: null }] }, { tipo: 'coppie', piene: 4 }, { tipo: 'interruttore', nome: 'SW-PIANO1', porta: 'Gi1/0/12', vlan: 30 },
+      { tipo: 'orbite', centro: 'router', altri: [{ nome: 'NAS', spento: false }, { nome: 'TV', spento: false }, { spento: true }] }, { tipo: 'salti', ms: [3, 11, null, 17, 24] }, { tipo: 'catena', seguito: ['chiamate a scatti', 'pagine lente'] },
+      { tipo: 'muro', barriere: [{ nome: 'Firewall', su: true }, { nome: 'Antivirus', su: true }] }, { tipo: 'combinazione', anelli: [{ nome: 'BitLocker', ok: true }, { nome: 'TPM', ok: true }, { nome: 'Blocco', ok: null }] },
+      { tipo: 'unita', apparati: [{ nome: 'SW-CORE', porte: 28, vlan: 11 }] }, { tipo: 'righe', livello: 1 }, { tipo: 'andamento', valori: Array.from({ length: 90 }, (_, i) => 44 + (i % 5)), base: 44, vario: 2 },
+    ];
+    for (const d of [...normali, ...DISEGNI.filter((x, i) => DISEGNI.findIndex((y) => y.tipo === x.tipo) === i && !normali.some((y) => y.tipo === x.tipo))]) {
+      const n = new Nuvola(true), S = stato(0, []);
+      for (let i = 0; i < 60; i++) {
+        n.n = 0;
+        S.t += 0.05;
+        disegna(n, S, d);
+      }
+      expect(n.n, `${d.tipo}: granelli`).toBeGreaterThan(700);
+      expect(new Set(Array.from({ length: n.n }, (_, i) => n.a[i * 6 + 4])).size / n.n, `${d.tipo}: luci diverse`).toBeGreaterThan(0.5);
+    }
+  });
 
   it('ogni tipo di disegno è provato', () => {
     expect(new Set(DISEGNI.map((d) => d.tipo)).size).toBe(27);

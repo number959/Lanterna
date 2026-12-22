@@ -446,14 +446,20 @@ export function nomi(F: Scena, da: number) {
     c.shadowBlur = 9;
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
-    for (let v = 0; v < 2; v++)
+    // Prima un alone del colore del cielo, perché le lettere si leggano anche sopra la polvere; poi le lettere.
+    c.lineJoin = 'round';
+    c.lineWidth = 7;
+    c.strokeStyle = `rgba(2,10,24,${0.5 * a})`;
+    for (let v = 0; v < 3; v++)
       righe.forEach((q, i) => {
         carattere(i);
+        const X = x + (al === 'right' ? w - c.measureText(q).width : 0), Y = y + i * riga;
+        if (!v) return c.strokeText(q, X, Y);
         c.fillStyle = tinta(t, a * (i ? 0.85 : 1));
-        c.fillText(q, x + (al === 'right' ? w - c.measureText(q).width : 0), y + i * riga);
+        c.fillText(q, X, Y);
       });
     c.restore();
     return qui;
   };
-  return { scrivi, larga };
+  return { scrivi, larga, riga };
 }
