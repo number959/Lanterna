@@ -1,6 +1,9 @@
 /* Sopra barra laterale (20-30) e avvisi (50), sotto i dialoghi (80-90): la scelta della struttura si apre sul campo largo. */
 .apertura { position: fixed; inset: 0; z-index: 60; overflow: hidden; transition: opacity 0.28s linear; }
-.apertura.via { opacity: 0; pointer-events: none; }
+/* Finché c'è il film la barra di scorrimento non si vede: il film prende tutta la finestra. */
+html:has(.apertura:not(.via)) { overflow: hidden; }
+.apertura:is(.via, .arrivata) { opacity: 0; pointer-events: none; }
+.apertura.arrivata { transition-duration: 0.9s; }
 .apertura canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* La differenza tiene leggibili le scritte sia sulla facciata chiara sia sulla ripresa nera. */
 .apertura-testo, .apertura-salta, .apertura-suoni {

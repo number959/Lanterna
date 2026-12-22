@@ -1,4 +1,4 @@
-import { BATTITO } from '../apertura/regia';
+import { BATTITO, type Posto } from '../apertura/regia';
 import { accendi, polvere, semina } from './corpi';
 import { disegna, type Disegno, type Stato } from './disegni';
 import { FIGURE, type Figura, type PaginaId, type Tono } from './figure';
@@ -38,6 +38,8 @@ const d = dadi(33);
 const SVELA = 0.04;
 /** Quello che risponde `tocca` per la stella polare: riporta alla Panoramica. */
 export const CASA = 9;
+/** Quanto è grande la stella della Panoramica: dal centro alla punta. */
+export const GRANDE = 0.96;
 
 const luceDi = (c: StellaScena) => (c.vuota ? 0.3 : c.accesa ? 1 : LUCE[c.tono]);
 
@@ -174,6 +176,8 @@ export class Cielo {
   /** Il raggio gira finché l'analisi non è finita. */
   cerca = false;
   onRiscritta: (i: number) => void = () => {};
+  /** Centro e punta della stella della Panoramica nella finestra: ci finisce quella dell'apertura. Lo sa il palco. */
+  posto: (() => Posto) | null = null;
   // Le usano la pagina, l'apertura e le prove.
   punti: P3[] | null = null;
   polo: P3 = [0, -1.13, 0];
@@ -226,8 +230,7 @@ export class Cielo {
   /** La stella appena arrivata dall'apertura è intera: le punte dicono come stanno una alla volta, sulle quattro note di STARNET. */
   svela() {
     this.velo = 0;
-    this.casa.m = [0, 0, 0, 0];
-    this.casa.t = [0.2, 0.2, 0.2, 0.2];
+    Object.assign(this.casa, { m: [0, 0, 0, 0], t: [0.2, 0.2, 0.2, 0.2], l: [1, 1, 1, 1], lampo: [0, 0, 0, 0] });
   }
   riscrivi(i: number) {
     const q = this.mondi[i];
@@ -267,7 +270,8 @@ export class Cielo {
     return o < 0 ? i - 1.5 : (i < o ? i : i - 1) - 1;
   }
   private inquadra(o: number) {
-    const F = this.F, lato = F.lato, centro = lato ? Math.min(F.w - 0.4 * F.h, Math.max(0.7 * F.w, this.testo + 24 + 0.36 * F.h)) : F.w / 2;
+    // 16: il posto della barra di scorrimento, che ci sia o no, così il cielo non si sposta quando compare.
+    const F = this.F, lato = F.lato, centro = lato ? Math.min(F.w - 16 - 0.4 * F.h, Math.max(0.7 * F.w, this.testo + 24 + 0.36 * F.h)) : F.w / 2;
     this.quale = lato ? [0, 0.14, 0] : [0, 0.17, 0];
     this.centro = lato ? [0, 0, 0] : [0, -0.02, 0];
     this.polo = lato ? [0, -1.14, 0] : [0, -1.13, 0];
@@ -330,10 +334,10 @@ export class Cielo {
       q.scossa = Math.max(0, q.scossa - dt * 2.2);
     }
     const K = Math.max(...mondi.map((q) => q.k));
-    this.disegna(this.casa, mix3(this.polo, this.centro, this.h), mix(0.15, 0.96, this.h), 0, 1 - (1 - this.h) * K, this.pag === 'overview' && !P);
+    this.disegna(this.casa, mix3(this.polo, this.centro, this.h), mix(0.15, GRANDE, this.h), 0, 1 - (1 - this.h) * K, this.pag === 'overview' && !P);
     const punta = (i: number): P3 => {
       const q = FIGURE.overview.n[i];
-      return [this.centro[0] + q[0] * 0.96, this.centro[1] + q[1] * 0.96, this.centro[2]];
+      return [this.centro[0] + q[0] * GRANDE, this.centro[1] + q[1] * GRANDE, this.centro[2]];
     };
     if (this.via && P) {
       if (P.punta !== undefined && this.pag === 'overview') this.disegna(this.via, mix3(this.quale, punta(P.punta), e), mix(1, 0.05, e), 0, 1 - e);
@@ -515,7 +519,7 @@ export class Cielo {
       }
       // Se di fianco non ci sta, il nome va sopra o sotto.
       const righe = vivo.cliente || !breve ? [nome] : [nome, breve], due = righe.length > 1, voluto = f.fig.s[i], largo = M.larga(righe) + r + 4;
-      const stretto = voluto === 'l' ? p[0] - largo < da : voluto === 'r' && p[0] + largo > F.w - 12, lato = stretto ? (f.fig.n[i][1] > 0 ? 't' : 'b') : voluto;
+      const stretto = voluto === 'l' ? p[0] - largo < da : voluto === 'r' && p[0] + largo > F.bordo - 12, lato = stretto ? (f.fig.n[i][1] > 0 ? 't' : 'b') : voluto;
       const [dx, dy, al]: [number, number, Verso] = lato === 'r' ? [r, due ? -4 : 5, 'left'] : lato === 'l' ? [-r, due ? -4 : 5, 'right'] : [0, lato === 'b' ? r + 13 : -r - (due ? 20 : 2), 'center'];
       this.nomiQui[i] = M.scrivi([p[0] + dx, p[1] + dy], righe, f.t[i], (1 - Math.max(q.k, q.fila)) * (this.velo === null ? 1 : cl((this.velo - SVELA - 0.1 - BATTITO * i) * 2.5)) * pronti, al);
     });

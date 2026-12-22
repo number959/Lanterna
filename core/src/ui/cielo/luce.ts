@@ -334,6 +334,8 @@ export class Scena {
   fisse: Nuvola[] = [];
   w = 1;
   h = 1;
+  /** Fin dove si vede: più a destra c'è la barra di scorrimento. */
+  bordo = 1;
   t = 0;
   /** Finestra larga: le parole stanno di fianco alla scena. */
   lato = false;
@@ -354,6 +356,7 @@ export class Scena {
     const r = this.cv.getBoundingClientRect(), d = Math.min(2, globalThis.devicePixelRatio || 1);
     this.w = Math.max(1, Math.round(r.width));
     this.h = Math.max(1, Math.round(r.height));
+    this.bordo = Math.min(this.w, this.cv.parentElement?.clientWidth ?? this.w);
     this.d = d;
     const W = Math.round(this.w * d), H = Math.round(this.h * d);
     if (this.cv.width !== W || this.cv.height !== H) {
@@ -435,7 +438,7 @@ export function nomi(F: Scena, da: number) {
     if (!p || a < 0.05) return undefined;
     const w = larga(righe), alto = righe.length * riga + 3;
     let x = p[0] - (al === 'center' ? w / 2 : al === 'right' ? w : 0), y = p[1];
-    x = Math.min(F.w - 12 - w, Math.max(da, x));
+    x = Math.min(F.bordo - 12 - w, Math.max(da, x));
     y = Math.min(F.h - 8 - (righe.length - 1) * riga, Math.max(corpo + 6, y));
     for (const r of scritti) if (x < r.x1 && x + w > r.x && y < r.y + r.alto && y + alto > r.y) y = y < r.y ? r.y - alto : r.y + r.alto;
     const qui = { x, x1: x + w + 6, y, alto };

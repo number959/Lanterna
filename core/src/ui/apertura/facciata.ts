@@ -1,5 +1,5 @@
 import { CYAN_FRAME, CYAN_STAR, FRAME, STAR_LEFT, STAR_RIGHT } from '../brand-paths';
-import { bande, facciata, latoMarchio, uscita, type Copione } from './regia';
+import { bande, facciata, latoMarchio, type Copione } from './regia';
 
 // Quello che sta davanti alla ripresa: le bande del formato cinema e la facciata col marchio STARNET, tagliata in due
 // lungo il canale a S della stella. Il taglio passa in mezzo al canale: le forme del marchio restano intere.
@@ -71,23 +71,16 @@ function disegnaMarchio(ctx: CanvasRenderingContext2D, c: Tinte) {
   }
 }
 
-/** Il posto del simbolo nella finestra, a fine apertura: centro e lato in pixel. */
-export interface Posto {
-  x: number;
-  y: number;
-  lato: number;
-}
-
 const COSTA = 14;
 
 /** Disegna bande e facciata su una tela trasparente larga W e alta H (in pixel CSS). */
-export function disegnaDavanti(ctx: CanvasRenderingContext2D, c: Copione, t: number, W: number, H: number, tinte: Tinte, posto?: Posto): void {
+export function disegnaDavanti(ctx: CanvasRenderingContext2D, c: Copione, t: number, W: number, H: number, tinte: Tinte): void {
   ctx.clearRect(0, 0, W, H);
-  const aperta = facciata(c, t);
+  const aperta = facciata(t);
   const m = marchio();
   const l = latoMarchio(W, H);
   if (aperta > 0) {
-    const b = bande(W, H);
+    const b = bande(W, H, c, t);
     if (b > 0) {
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, W, b);
@@ -96,16 +89,11 @@ export function disegnaDavanti(ctx: CanvasRenderingContext2D, c: Copione, t: num
   }
   if (aperta >= 1) return;
   if (aperta <= 0) {
-    // Facciata intera: all'inizio sta ferma, alla fine svanisce mentre il marchio va al suo posto.
-    const k = posto ? uscita(c, t) : 0;
-    ctx.globalAlpha = 1 - Math.min(1, k * 1.6);
     ctx.fillStyle = tinte.fondo;
     ctx.fillRect(0, 0, W, H);
-    ctx.globalAlpha = 1;
-    const s = (posto ? l + (posto.lato - l) * k : l) / 824;
     ctx.save();
-    ctx.translate(posto ? W / 2 + (posto.x - W / 2) * k : W / 2, posto ? H / 2 + (posto.y - H / 2) * k : H / 2);
-    ctx.scale(s, s);
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(l / 824, l / 824);
     ctx.translate(-627, -517);
     disegnaMarchio(ctx, tinte);
     ctx.restore();

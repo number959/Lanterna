@@ -6,7 +6,7 @@ import { STAR_LEFT, STAR_RIGHT } from '../src/ui/brand-paths';
 import { TAGLIO } from '../src/ui/apertura/facciata';
 import { ELEMENTI, solido } from '../src/ui/apertura/modelli';
 import {
-  APERTURA, APRE, CENTRO, CHIUSO, copioneFisso, copioneVero, ESCE, facciata, FINE, fotogramma, inScena, INIZI, LARGO, MONTAGGIO, PRIMA_UNIONE, prosegui, PUNTA, SALITA, uscita,
+  APERTURA, APRE, bande, CENTRO, CHIUSO, copioneFisso, copioneVero, discesa, facciata, fotogramma, inScena, INIZI, LARGO, MONTAGGIO, PRIMA_UNIONE, prosegui, SALITA,
 } from '../src/ui/apertura/regia';
 import { vista } from '../src/ui/apertura/rete';
 import type { Fotogramma } from '../src/ui/apertura/regia';
@@ -33,17 +33,20 @@ describe('copione', () => {
     expect(inScena(LARGO)).toBe(-1);
   });
 
-  it('la facciata è chiusa all’inizio e alla fine, aperta durante le riprese', () => {
+  it('la facciata si apre una volta sola: dopo l’unione non si richiude, e le bande del cinema si ritirano', () => {
     const c = copioneFisso();
-    for (const t of [0, APRE, c.unione + CHIUSO, c.unione + FINE]) expect(facciata(c, t)).toBe(0);
-    for (const t of [APRE + APERTURA, LARGO, c.unione, c.unione + 1.5]) expect(facciata(c, t)).toBe(1);
+    for (const t of [0, APRE]) expect(facciata(t)).toBe(0);
+    for (let t = APRE + APERTURA; t < c.unione + CHIUSO + 5; t += 0.05) expect(facciata(t), `t=${t}`).toBe(1);
+    expect(bande(W, H, c, LARGO)).toBeCloseTo((H - W / 2.39) / 2, 6);
+    expect(bande(W, H, c, c.unione)).toBe(bande(W, H, c, LARGO));
+    expect(bande(W, H, c, c.unione + CHIUSO)).toBe(0);
   });
 
   it('l’unione aspetta la fine dell’analisi, anche quando le sonde sono tutte finite', () => {
     const tutte = ELEMENTI.flatMap((e) => e.sonde);
     let c = prosegui(copioneVero(), 20, tutte, false);
     expect(c.unione).toBe(Infinity);
-    expect(facciata(c, 60)).toBe(1);
+    expect(discesa(c, 60)).toBe(0);
     c = prosegui(c, 30, tutte, true);
     expect(c.unione).toBeGreaterThan(30);
     expect(c.unione).toBeLessThan(31);
@@ -85,20 +88,30 @@ describe('copione', () => {
     }
   });
 
-  it('alla fine i puntini formano la stella grande come nel marchio sulla facciata', () => {
-    const c = copioneFisso();
-    const f = fotogramma(c, c.unione + CHIUSO, W, H);
-    const lato = H * 0.34;
-    expect(f.stella * H * f.quadro).toBeCloseTo((PUNTA / 824) * lato, 1);
-    expect(uscita(c, c.unione + ESCE)).toBe(0);
-    expect(uscita(c, c.unione + FINE)).toBeCloseTo(1, 6);
+  it('la stella del film finisce sulla stella della pagina: stesso centro, stessa punta', () => {
+    for (const [w, h, x, y, r] of [[1360, 860, 962, 392, 268], [390, 780, 195, 214, 138], [2560, 1080, 1790, 498, 341]]) {
+      const c = copioneFisso(), posto = { x, y, r }, punta = (t: number) => fotogramma(c, t, w, h, posto).stella * h * fotogramma(c, t, w, h, posto).quadro;
+      // Finché sale sta in mezzo allo schermo, grande quanto la rete vista dall'alto.
+      const prima = c.unione + SALITA;
+      expect(discesa(c, prima)).toBe(0);
+      expect(punta(prima)).toBeCloseTo(fotogramma(c, prima, w, h).stella * h * fotogramma(c, prima, w, h).quadro, 6);
+      // Poi va dritta al suo posto, senza saltare e senza tornare indietro.
+      let k = 0;
+      for (let t = prima; t <= c.unione + CHIUSO; t += 0.02) {
+        expect(discesa(c, t)).toBeGreaterThanOrEqual(k);
+        expect(discesa(c, t) - k).toBeLessThan(0.08);
+        k = discesa(c, t);
+      }
+      expect(discesa(c, c.unione + CHIUSO)).toBe(1);
+      expect(punta(c.unione + CHIUSO)).toBeCloseTo(r, 6);
+    }
   });
 
   it('nessun fotogramma con numeri rotti, in finestre larghe e strette', () => {
     const c = copioneFisso();
     for (const [w, h] of [[1360, 860], [390, 780], [2560, 1080]])
-      for (let t = 0; t < c.unione + FINE; t += 0.05) {
-        const f = fotogramma(c, t, w, h);
+      for (let t = 0; t < c.unione + CHIUSO + 1; t += 0.05) {
+        const f = fotogramma(c, t, w, h, { x: w / 2, y: h / 2, r: 200 });
         const numeri = [...f.occhio, ...f.guarda, f.fuoco, f.quadro, f.nitido, f.apertura, f.stella, ...f.faro, ...f.terra, ...f.elementi, ...vista(f, w / h)];
         expect(numeri.every(Number.isFinite), `t=${t}`).toBe(true);
       }
@@ -198,14 +211,14 @@ describe('didascalie', () => {
   });
 
   it('la pagina ha il pulsante per saltarla e il testo per i lettori di schermo', () => {
-    const html = renderToStaticMarkup(createElement(Apertura, { stato: 'attesa', passi, onFase: () => {} }));
+    const html = renderToStaticMarkup(createElement(Apertura, { stato: 'attesa', passi, cielo: { current: null }, onFase: () => {} }));
     expect(html).toMatch(/<button[^>]*>Salta<\/button>/);
     expect(html).toContain('role="status"');
     expect(html).toMatch(/<canvas[^>]*aria-hidden="true"/);
   });
 
   it('la musica si può spegnere dal film', () => {
-    const html = renderToStaticMarkup(createElement(Apertura, { stato: 'attesa', passi, onFase: () => {} }));
+    const html = renderToStaticMarkup(createElement(Apertura, { stato: 'attesa', passi, cielo: { current: null }, onFase: () => {} }));
     expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*aria-label="Suoni"/);
   });
 });

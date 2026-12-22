@@ -4,7 +4,8 @@ import { ELEMENTI } from './modelli';
 //
 // Il marchio è sulla facciata; la facciata si apre lungo il canale a S. Dentro, un montaggio di riprese ravvicinate:
 // una lama di luce scansiona gli elementi della rete uno alla volta. Poi il campo si allarga: stanno sui vertici della
-// stella del marchio. Finita l'analisi la ripresa sale, i loro puntini riempiono la stella e la facciata si richiude.
+// stella del marchio. Finita l'analisi la ripresa sale, i loro puntini riempiono la stella, e la stella scende al suo posto
+// nella Panoramica: da lì in poi è l'interfaccia.
 
 export type P3 = [x: number, y: number, z: number];
 
@@ -63,12 +64,10 @@ export const LARGO = INIZI[INIZI.length - 1] + MONTAGGIO[MONTAGGIO.length - 1].d
 /** Dopo l'unione, in secondi. */
 export const SALITA = 1.34;
 const DECOLLO = 1.02;
-const STRINGE: [number, number] = [1.9, 2.35];
+/** Da qui la stella lascia il centro dello schermo. */
+export const SCENDE = 1.55;
+/** Il film è chiuso: la stella è al suo posto nella pagina. */
 export const CHIUSO = 4 * BATTITO;
-const RICHIUDE: [number, number] = [2.08, CHIUSO];
-/** Il marchio resta fermo un attimo, poi va al suo posto nella finestra. */
-export const ESCE = CHIUSO + 0.28;
-export const FINE = ESCE + 0.62;
 
 /** Il primo momento in cui gli elementi si possono unire, se l'analisi è già finita. */
 export const PRIMA_UNIONE = LARGO + BATTITO;
@@ -139,9 +138,9 @@ export interface Fotogramma {
   luceStella: number;
 }
 
-/** Il quadro: formato cinema 2,39:1 nelle finestre larghe, tutta l'altezza in quelle strette. */
-export function bande(W: number, H: number): number {
-  return W > H * 1.2 ? Math.max(0, (H - W / 2.39) / 2) : 0;
+/** Il quadro: formato cinema 2,39:1 nelle finestre larghe, tutta l'altezza in quelle strette. Con il copione, quanto resta delle bande al secondo t: dopo l'unione si ritirano. */
+export function bande(W: number, H: number, c?: Copione, t = 0): number {
+  return (W > H * 1.2 ? Math.max(0, (H - W / 2.39) / 2) : 0) * (c ? 1 - dolce((t - c.unione) / 1.2) : 1);
 }
 
 /** Lato del simbolo sulla facciata, in pixel. */
@@ -151,7 +150,18 @@ export const latoMarchio = (W: number, H: number) => Math.min(H * 0.34, W * 0.42
 const DALL_ALTO = 53;
 const F_ALTO = 1.55;
 
-export function fotogramma(c: Copione, t: number, W: number, H: number): Fotogramma {
+/** La stella nella finestra: centro e distanza delle punte, in pixel. */
+export interface Posto {
+  x: number;
+  y: number;
+  r: number;
+}
+
+/** Quanta strada ha fatto la stella verso il suo posto nella pagina, da 0 a 1. */
+export const discesa = (c: Copione, t: number) => dolce((t - c.unione - SCENDE) / (CHIUSO - SCENDE));
+
+/** `posto`: dove sta la stella nella pagina; la sua grandezza è già nel fotogramma, lo spostamento lo fa chi lo mostra. */
+export function fotogramma(c: Copione, t: number, W: number, H: number, posto?: Posto): Fotogramma {
   const quadro = 1 - (2 * bande(W, H)) / H;
   // Nelle finestre strette il campo si allarga in altezza: gli oggetti restano larghi quanto il quadro.
   const stretto = Math.min(1, W / (H * quadro) / 1.45);
@@ -205,7 +215,6 @@ export function fotogramma(c: Copione, t: number, W: number, H: number): Fotogra
   const n = Math.max(0, i), attivo = ELEMENTI[n];
   const lama = i < 0 ? 0 : elementi[n * 4 + 3] * chiudi((t - INIZI[n]) * 9) * (1 - chiudi(elementi[n * 4] / 3.2) * 0.8);
   const grande = (RAGGIO * F_ALTO * stretto) / DALL_ALTO;
-  const piccola = ((PUNTA / 824) * latoMarchio(W, H)) / (H * quadro);
   return {
     t,
     occhio,
@@ -219,18 +228,13 @@ export function fotogramma(c: Copione, t: number, W: number, H: number): Fotogra
     faro: [attivo.posto[0] * RAGGIO, attivo.posto[1] * RAGGIO, lama, attivo.id === 'internet' ? 7 : 2.4],
     terra: [Math.max(0, t - APRE - 0.35) * 11, 1 - dolce((u - 0.5) / 0.7)],
     volo: u - DECOLLO,
-    stella: tra(grande, piccola, parte((u - STRINGE[0]) / (STRINGE[1] - STRINGE[0]))),
+    stella: tra(grande, posto ? posto.r / (H * quadro) : grande, discesa(c, t)),
     luceStella: 1,
   };
 }
 
 /** Quanto è aperta la facciata: 0 = chiusa, 1 = fuori dal quadro. */
-export function facciata(c: Copione, t: number): number {
-  const u = t - c.unione;
-  if (u > RICHIUDE[0]) return 1 - arriva((u - RICHIUDE[0]) / (RICHIUDE[1] - RICHIUDE[0])) ** 2;
+export function facciata(t: number): number {
   const k = (t - APRE) / APERTURA;
   return k <= 0 ? 0 : k >= 1 ? 1 : k < 0.32 ? 0.05 * dolce(k / 0.32) : 0.05 + 0.95 * parte((k - 0.32) / 0.68);
 }
-
-/** Avanzamento dell'uscita, da 0 (marchio al centro) a 1 (al suo posto). */
-export const uscita = (c: Copione, t: number) => dolce((t - c.unione - ESCE) / (FINE - ESCE));

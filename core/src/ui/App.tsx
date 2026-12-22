@@ -1,5 +1,5 @@
 import { AnimatePresence, LazyMotion, MotionConfig, domMax, useReducedMotion } from 'motion/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { analyze, ENGINE_VERSION, primaryAdapter, renderText, surveyForExport } from '../engine';
 import type { AnswerValue, CertData, CpuBench, DiskBench, RamTest, InfraData, PcData, Scan, SpaceReport, SpeedTest, SurveySample, WifiSurvey } from '../engine';
@@ -167,12 +167,14 @@ function Shell() {
   // Riaperto come amministratore, Polaris va dritto al trasferimento e non analizza da solo (windows/cmd/lanterna, paginaIniziale).
   const [diretta] = useState(() => new URLSearchParams(location.search).get('pagina') === 'trasferimento');
   const daAnalizzare = useRef(diretta);
-  // L'apertura copre l'app all'avvio, analisi compresa: il contenuto si monta quando sta per lasciarle il posto.
+  // L'apertura copre l'app all'avvio, analisi compresa: il cielo si ferma e riparte quando la sua stella è arrivata.
   const [apertura, setApertura] = useState<FaseApertura>(() => faseIniziale(diretta));
   const coperta = apertura !== 'finita';
   const copertaRef = useRef(coperta);
   copertaRef.current = coperta;
   const sipario = apertura === 'film' || apertura === 'largo';
+  // Le schede stanno sotto la prima schermata: si montano a film finito e a pezzetti, così la stella che arriva non si inceppa.
+  const schede = !useDeferredValue(coperta);
   const [view, setView] = useState<View>(diretta ? 'trasferimento' : 'overview');
   const [focus, setFocus] = useState<string | undefined>();
   // La stella aperta, la punta da cui si è entrati nella pagina, la scheda a cui saltare e il menu delle finestre strette.
@@ -732,7 +734,7 @@ function Shell() {
             pagina={view} punta={punta} quadri={quadri} aperta={aperta} apri={apri} vai={go} comandi={comandi} dati={dati} errore={error} tecnico={tecnico} onTecnico={setTecnico}
             giro={scan ? `${source}${scan.agent.startedAt}` : ''} attesa={scanning} fermo={fermo} chiaro={temaVero(theme) === 'light'} spento={sipario} cielo={cielo} apriGiudizio={apriGiudizio}
           />
-          {!sipario && (
+          {schede && (
             <div className="fogli" id="fogli" tabIndex={-1}>
               {source === 'demo' && agent === null && view !== 'monitor' && view !== 'trasferimento' && (
                 <p className="nota">
@@ -765,7 +767,7 @@ function Shell() {
           <DocumentPreview key="doc" scan={effective ?? scan!} analysis={analysis} version={agent?.version} onClose={closeDoc} onSave={save} />
         )}
       </AnimatePresence>
-      {coperta && <Apertura stato={statoApertura({ agente: agent === undefined ? undefined : !!agent, rapporto: !!scan, inCorso: busy, errore: !!error })} passi={progress?.steps ?? []} onFase={setApertura} />}
+      {coperta && <Apertura stato={statoApertura({ agente: agent === undefined ? undefined : !!agent, rapporto: !!scan, inCorso: busy, errore: !!error })} passi={progress?.steps ?? []} cielo={cielo} onFase={setApertura} />}
     </GuideLinkContext.Provider>
   );
 }

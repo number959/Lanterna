@@ -1,16 +1,16 @@
-// L'apertura: il film e la musica veri di Polaris (core/src/ui/apertura). Qui però non finisce: la rete diventa la stella
-// STARNET, la stella scende al suo posto nella Panoramica e da lì in poi è l'interfaccia.
+// L'apertura: il film e la musica veri di Polaris (core/src/ui/apertura). La rete diventa la stella STARNET, la stella
+// scende al suo posto nella Panoramica e da lì in poi è l'interfaccia.
 import { disegnaDavanti } from '../../../../core/src/ui/apertura/facciata';
 import { ELEMENTI } from '../../../../core/src/ui/apertura/modelli';
 import { musica } from '../../../../core/src/ui/apertura/musica';
-import { bande, BATTITO, CHIUSO, copioneVero, dolce, facciata, fotogramma, inScena, INIZI, LARGO, prosegui } from '../../../../core/src/ui/apertura/regia';
+import { BATTITO, CHIUSO, copioneVero, discesa, facciata, fotogramma, inScena, INIZI, LARGO, prosegui, SCENDE } from '../../../../core/src/ui/apertura/regia';
 import { creaRete } from '../../../../core/src/ui/apertura/rete';
 import { carica } from '../../../../core/src/ui/audio/file';
 import { audio, soundOn, unlockAudio } from '../../../../core/src/ui/sound';
 
 /** L'analisi finta: una misura finita a ogni battito, in quest'ordine, poi la fine. In Polaris i tempi sono quelli veri. */
 const ORDINE = [0, 5, 3, 1, 4, 2, 7, 6, 8], TINTE = { fondo: '#020a18', marchio: '#fff', ciano: '#fff' };
-const SCENDE = 1.55, SVANISCE = 0.9;
+const SVANISCE = 0.9;
 
 /** `dove()` = centro e punta della stella nella pagina, in pixel; `arrivata()` quando la stella è al suo posto. */
 export function apertura(el, { dove, arrivata }) {
@@ -32,22 +32,11 @@ export function apertura(el, { dove, arrivata }) {
       front.height = Math.round(H * d);
     }
     ctx.setTransform(d, 0, 0, d, 0, 0);
-    if (u < 0) disegnaDavanti(ctx, c, t, W, H, TINTE);
-    else {
-      // Le bande del cinema si ritirano: da qui in poi lo schermo è tutto dell'interfaccia.
-      const b = bande(W, H) * (1 - dolce(u / 1.2));
-      ctx.clearRect(0, 0, W, H);
-      ctx.fillStyle = '#000';
-      ctx.fillRect(0, 0, W, b);
-      ctx.fillRect(0, H - b, W, b);
-    }
-    if (!rete || facciata(c, Math.min(t, c.unione)) <= 0) return;
-    const q = fotogramma(c, u > 0 ? Math.min(t, c.unione + SCENDE) : t, W, H);
-    if (u > SCENDE) {
-      // La stella scende: stessa grandezza e stesso posto di quella della pagina.
-      const p = dove(), k = dolce((u - SCENDE) / (CHIUSO - SCENDE)), v = fotogramma(c, Math.min(t, c.unione + CHIUSO), W, H).volo;
-      q.volo = v;
-      q.stella += (p.r / (H * q.quadro) - q.stella) * k;
+    disegnaDavanti(ctx, c, t, W, H, TINTE);
+    if (!rete || facciata(t) <= 0) return;
+    // La stella scende: stessa grandezza e stesso posto di quella della pagina.
+    const p = u > SCENDE ? dove() : undefined, k = discesa(c, t), q = fotogramma(c, t, W, H, p);
+    if (p) {
       cv.style.transform = `translate(${(p.x - W / 2) * k}px,${(p.y - H / 2) * k}px)`;
       el.style.opacity = 1 - Math.max(0, Math.min(1, (u - CHIUSO) / SVANISCE));
     }

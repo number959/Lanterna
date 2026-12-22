@@ -1,5 +1,5 @@
 import { useEffect, useRef, type MutableRefObject, type RefObject } from 'react';
-import { Cielo, type Chiedi } from './cielo';
+import { Cielo, GRANDE, type Chiedi } from './cielo';
 import { NOMI, type PaginaId } from './figure';
 import { haLuce, Scena } from './luce';
 
@@ -51,6 +51,14 @@ export function Palco({ vista, parole, cielo, onRiscritta, onTocca, onBuio }: { 
       }
       C.passo(o.fermo ? 0 : dt, o.chiedi, { fermo: o.fermo, cliente: o.cliente });
     };
+    // Si ridisegna prima di rispondere: dall'ultimo fotogramma la finestra può essere cambiata.
+    C.posto = () => {
+      disegna(0);
+      const r = cv.getBoundingClientRect(), [x, y, z] = C.centro, a = F.dove(x, y, z)!, b = F.dove(x, y + GRANDE, z)!;
+      return { x: r.left + a[0], y: r.top + a[1], r: a[1] - b[1] };
+    };
+    // Il primo fotogramma prepara la scheda grafica: si fa adesso, sotto il marchio, e non quando arriva la stella del film.
+    disegna(0);
     const giro = (t: number) => {
       quadro = 0;
       const o = v.current.vista;

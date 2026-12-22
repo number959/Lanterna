@@ -1,19 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import type { ProgressStep } from '../api';
+import type { Cielo } from '../cielo/cielo';
 import { readFxPref, sospendiMisura } from '../fx';
 import { useSound } from '../sound';
 import './apertura.css';
-import { disegnaDavanti, type Posto } from './facciata';
+import { disegnaDavanti } from './facciata';
 import { ELEMENTI } from './modelli';
 import { musica, type Musica } from './musica';
-import { bande, CHIUSO, copioneVero, ESCE, facciata, FINE, fotogramma, inScena, INIZI, LARGO, prosegui, uscita, type Copione } from './regia';
+import { bande, CHIUSO, copioneVero, discesa, facciata, fotogramma, inScena, INIZI, LARGO, prosegui, SCENDE, type Copione, type Posto } from './regia';
 import { creaRete, type Rete } from './rete';
 
-// L'apertura dentro l'app: copre l'analisi che parte all'avvio e ne segue i passi veri. Se il PC non ha una scheda
-// grafica che regge WebGL, se è chiesto meno movimento o la grafica leggera, si va dritti all'interfaccia.
+// L'apertura dentro l'app: copre l'analisi che parte all'avvio e ne segue i passi veri, poi la sua stella scende su quella
+// della Panoramica. Se il PC non ha una scheda grafica che regge WebGL, se è chiesto meno movimento o la grafica leggera, si
+// va dritti all'interfaccia.
 
-/** film = montaggio; largo = si aspetta l'analisi; chiusa = il marchio copre tutto; finita = resta l'interfaccia. */
+/** film = montaggio; largo = si aspetta l'analisi; chiusa = sotto c'è l'interfaccia e il film svanisce; finita = resta l'interfaccia. */
 export type FaseApertura = 'film' | 'largo' | 'chiusa' | 'finita';
 export type StatoApertura = 'attesa' | 'pronta' | 'errore';
 
@@ -49,17 +51,6 @@ export function didascalia(c: Copione, t: number, passi: ProgressStep[]): string
   return passi.find((p) => p.state === 'running')?.label ?? (passi.length && passi.every(finito) ? 'Ultimi controlli' : '');
 }
 
-/** Dov'è il simbolo nell'interfaccia: nella barra laterale o, nelle finestre strette, in alto. */
-function postoDelMarchio(): Posto | undefined {
-  for (const p of document.querySelectorAll<SVGPathElement>('.brand .logo-main, .mobile-mark .logo-main')) {
-    const r = p.getBoundingClientRect();
-    if (!r.width) continue;
-    const b = p.getBBox(), s = r.height / b.height;
-    return { x: r.left + (627 - b.x) * s, y: r.top + (517 - b.y) * s, lato: 824 * s };
-  }
-  return undefined;
-}
-
 /** Fotogrammi più lenti di così (mediana, ms): la ripresa dopo ha meno puntini e meno pixel. */
 const LENTO = 22;
 /** Anche al minimo va a scatti: meglio l'interfaccia. */
@@ -67,23 +58,26 @@ const TROPPO = 50;
 const MINIMA = 0.35;
 /** La musica sotto la scelta della struttura, che ferma la ripresa. */
 const SOTTOVOCE = 0.25;
+/** Il fondo del film (rete.ts). */
+const NERO = '#030407';
 
-export function Apertura({ stato, passi, onFase }: { stato: StatoApertura; passi: ProgressStep[]; onFase: (f: FaseApertura) => void }) {
+export function Apertura({ stato, passi, cielo, onFase }: { stato: StatoApertura; passi: ProgressStep[]; cielo: MutableRefObject<Cielo | null>; onFase: (f: FaseApertura) => void }) {
   const film = useRef<HTMLCanvasElement>(null);
   const davanti = useRef<HTMLCanvasElement>(null);
   const [testo, setTesto] = useState('');
-  const [via, setVia] = useState(false);
+  /** Il film se ne va: `via` se è stato saltato o non è riuscito, `arrivata` se la stella è al suo posto. */
+  const [via, setVia] = useState<'' | 'via' | 'arrivata'>('');
   const [suoni, setSuoni] = useSound();
   const colonna = useRef<Musica>();
   const vivo = useRef({ stato, passi, onFase });
   vivo.current = { stato, passi, onFase };
 
-  // Saltata, non riuscita o senza WebGL: l'interfaccia compare sotto mentre l'apertura svanisce.
+  // L'interfaccia compare sotto mentre l'apertura svanisce (apertura.css): in fretta se è saltata, piano se la stella è arrivata.
   useEffect(() => {
     if (!via) return;
     colonna.current?.fine();
     vivo.current.onFase('chiusa');
-    const t = setTimeout(() => vivo.current.onFase('finita'), 280);
+    const t = setTimeout(() => vivo.current.onFase('finita'), via === 'via' ? 280 : 900);
     return () => clearTimeout(t);
   }, [via]);
 
@@ -98,18 +92,14 @@ export function Apertura({ stato, passi, onFase }: { stato: StatoApertura; passi
     const css = getComputedStyle(document.documentElement);
     const colore = (n: string) => css.getPropertyValue(n).trim();
     const tinte = { fondo: colore('--bg'), marchio: colore('--logo-main'), ciano: colore('--logo-accent') };
-    let rete: Rete | null = null, posto: Posto | undefined;
-    let copione = copioneVero(), t = 0, prima = 0, quadro = 0, fase: FaseApertura = 'film', scritto = '', ferma = '';
+    let rete: Rete | null = null, posto: Posto | undefined, finestra = '';
+    let copione = copioneVero(), t = 0, prima = 0, quadro = 0, largo = false, scritto = '', ferma = '';
     let qualita = 1, prossima = 1, tempi: number[] = [], ripresa = -2;
     const suona = (colonna.current = musica());
 
-    const cambia = (f: FaseApertura) => {
-      fase = f;
-      vivo.current.onFase(f);
-    };
     const smetti = () => {
       cancelAnimationFrame(quadro);
-      setVia(true);
+      setVia('via');
     };
     const passo = (ora: number) => {
       quadro = requestAnimationFrame(passo);
@@ -153,16 +143,21 @@ export function Apertura({ stato, passi, onFase }: { stato: StatoApertura; passi
         qualita = prossima;
       }
 
-      if (rete && facciata(copione, t) > 0) rete.disegna(fotogramma(copione, t, W, H), Math.round(W * d * qualita), Math.round(H * d * qualita), qualita);
-      if (fase === 'film' && t >= LARGO) cambia('largo');
-      if (fase === 'largo' && u >= CHIUSO) cambia('chiusa');
-      if (u >= ESCE && !posto) {
-        film.current!.style.visibility = 'hidden';
-        posto = postoDelMarchio();
-        if (!posto) return smetti();
+      if (!largo && t >= LARGO) {
+        largo = true;
+        vivo.current.onFase('largo');
       }
+      // La stella scende sulla sua gemella nella pagina, dove sta in questa finestra. Dietro resta il nero del film.
+      if (u >= SCENDE && finestra !== `${W}x${H}`) {
+        finestra = `${W}x${H}`;
+        posto = cielo.current?.posto?.();
+        if (!posto) return smetti();
+        cv.parentElement!.style.background = NERO;
+      }
+      if (posto) film.current!.style.transform = `translate(${(posto.x - W / 2) * discesa(copione, t)}px, ${(posto.y - H / 2) * discesa(copione, t)}px)`;
+      if (rete && facciata(t) > 0) rete.disegna(fotogramma(copione, t, W, H, posto), Math.round(W * d * qualita), Math.round(H * d * qualita), qualita);
       // La facciata si ridisegna solo quando si muove.
-      const chiave = [W, H, facciata(copione, t), posto ? uscita(copione, t) : -1].join();
+      const chiave = [W, H, facciata(t), bande(W, H, copione, t)].join();
       if (chiave !== ferma) {
         ferma = chiave;
         if (cv.width !== W * d || cv.height !== H * d) {
@@ -172,13 +167,14 @@ export function Apertura({ stato, passi, onFase }: { stato: StatoApertura; passi
           cv.parentElement!.style.setProperty('--sotto', `${b >= 60 ? b / 2 - 22 : 24}px`);
         }
         ctx.setTransform(d, 0, 0, d, 0, 0);
-        disegnaDavanti(ctx, copione, t, W, H, tinte, posto);
+        disegnaDavanti(ctx, copione, t, W, H, tinte);
       }
       const nuovo = didascalia(copione, t, vivo.current.passi);
       if (nuovo !== scritto) setTesto((scritto = nuovo));
-      if (u >= FINE) {
+      if (u >= CHIUSO) {
         cancelAnimationFrame(quadro);
-        cambia('finita');
+        cielo.current?.svela();
+        setVia('arrivata');
       }
     };
     quadro = requestAnimationFrame(passo);
@@ -201,12 +197,12 @@ export function Apertura({ stato, passi, onFase }: { stato: StatoApertura; passi
       rete?.libera();
       sospendiMisura(false);
     };
-  }, []);
+  }, [cielo]);
 
   const fatti = passi.filter(finito).length;
   const incorso = passi.find((p) => p.state === 'running')?.label;
   return (
-    <div className={via ? 'apertura via' : 'apertura'}>
+    <div className={`apertura ${via}`}>
       <canvas ref={film} aria-hidden="true" />
       <canvas ref={davanti} aria-hidden="true" />
       <p className="sr-only" role="status">
@@ -230,7 +226,7 @@ export function Apertura({ stato, passi, onFase }: { stato: StatoApertura; passi
       >
         {suoni ? <Volume2 size={20} aria-hidden /> : <VolumeX size={20} aria-hidden />}
       </button>
-      <button type="button" className="apertura-salta" onClick={() => setVia(true)}>
+      <button type="button" className="apertura-salta" onClick={() => setVia('via')}>
         Salta
       </button>
     </div>

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CASA, Cielo, type StellaScena } from '../src/ui/cielo/cielo';
+import { BATTITO } from '../src/ui/apertura/regia';
 import { accendi } from '../src/ui/cielo/corpi';
 import { disegna, type Disegno, type Stato } from '../src/ui/cielo/disegni';
 import { FIGURE, icona, type PaginaId } from '../src/ui/cielo/figure';
@@ -233,6 +234,27 @@ describe('cielo', () => {
     c.rifai();
     gira(c, 2);
     expect(viste.sort()).toEqual([0, 1, 2, 3]);
+  });
+
+  it('la stella che arriva dal film è intera e accesa; poi le punte dicono come stanno, una a battito', () => {
+    const { c } = nuovo(), dopo = [stella('Internet'), stella('Sicurezza', 'problema'), stella('Rete', 'attenzione'), stella('Computer', 'problema')];
+    const passa = (s: number) => {
+      for (let i = 0; i < s * 50; i++) c.passo(0.02, () => dopo, VIVO);
+    };
+    c.vai('overview');
+    c.passo(0, () => casa.map((q) => ({ ...q, tono: 'attesa' as const })), VIVO); // il fotogramma che prepara la scheda grafica, sotto il film
+    c.svela();
+    c.passo(0.001, () => dopo, VIVO);
+    const { m, l, lampo } = c['casa'];
+    expect(m).toEqual([0, 0, 0, 0]);
+    expect(l).toEqual([1, 1, 1, 1]);
+    expect(lampo).toEqual([0, 0, 0, 0]);
+    const male = () => c['casa'].m.map((x) => x > 0.02);
+    passa(1.5 * BATTITO);
+    expect(male()).toEqual([false, true, false, false]);
+    passa(3 * BATTITO);
+    expect(male()).toEqual([false, true, true, true]);
+    expect(c.scintille).toHaveLength(0);
   });
 
   it('una stella che guarisce scoppia di scintille', () => {
