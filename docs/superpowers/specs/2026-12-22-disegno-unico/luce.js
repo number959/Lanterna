@@ -129,13 +129,16 @@ function gpu() {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
       gl.useProgram(pP.p);
-      gl.uniformMatrix4fv(pP.vp, false, vp);
       gl.uniform4f(pP.lente, o.nitido, o.apertura, o.grana, o.distanza);
       for (const n of nuvole) {
         if (!n.n) continue;
-        gl.uniform1f(pP.forza, n.forza ?? 1);
         carica(n);
-        gl.drawArrays(gl.POINTS, 0, n.n);
+        // Le stelle lontane si disegnano in più pose: mentre il cielo gira lasciano la scia, come in una foto lunga.
+        for (const [m, luce] of n.pose ?? [[vp, 1]]) {
+          gl.uniformMatrix4fv(pP.vp, false, m);
+          gl.uniform1f(pP.forza, luce);
+          gl.drawArrays(gl.POINTS, 0, n.n);
+        }
       }
       gl.disable(gl.BLEND);
       gl.bindVertexArray(vuoto);

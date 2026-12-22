@@ -213,7 +213,9 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   e Giovanni non li ha ancora letti.
 - **Apertura cinematografica** (chiesta da Giovanni il 21/12/2026): `core/src/ui/apertura/`, `docs/VERIFICHE.md` §20. Provata
   il 22/12/2026 sul PC di Giovanni, nella finestra vera, con la musica («Costellazione», una di tre: deve ancora sceglierla e ascoltarla).
-- **Proposte per l'interfaccia:** 32 disegni futuristici in una pagina privata di Giovanni; nessuna si costruisce finché non sceglie.
+- **Interfaccia nuova:** Giovanni vuole un solo disegno per tutta Polaris. Quello proposto il 22/12/2026 (la stella STARNET ferma e una
+  costellazione per pagina) è in `docs/superpowers/specs/2026-12-22-disegno-unico/`: anteprima da toccare, non codice di Polaris. Non si
+  costruisce finché non lo approva.
 - **Difetto trovato il 22/12/2026, non corretto:** nella finestra `localStorage` riparte vuoto a ogni avvio (la porta cambia): si perdono
   tema, spunte del piano, mappa del Wi-Fi. Da decidere con Giovanni (`docs/VERIFICHE.md` §20).
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la

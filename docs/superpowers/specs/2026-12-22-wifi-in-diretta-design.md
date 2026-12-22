@@ -7,7 +7,8 @@ indipendente, che ha controllato le citazioni nel codice; le sue osservazioni so
 - Anteprima da toccare, con dati finti: https://claude.ai/artifact/GFh1VWGUF8XkdTGRZr3Hof. I sorgenti sono in
   `2026-12-22-disegno-unico/` (vedi il suo `LEGGIMI.md`).
 - **[22/12, dopo la prima anteprima]** Giovanni ha scartato la scena a cono e ha chiesto un solo disegno per tutta Polaris:
-  il Wi-Fi in diretta è diventato una delle sue dodici pagine, con quattro lastre (Segnale, Canale, Velocità, Protezione).
+  il Wi-Fi in diretta è diventato una delle sue dodici pagine: la costellazione dell'antenna, con quattro stelle (Segnale,
+  Canale, Velocità, Protezione).
   I punti che parlano dell'aspetto (§5, §6.2, §6.5, §6.7 e §13.6) raccontano ancora la prima scena: si riscrivono quando il
   disegno nuovo è approvato. Il resto (dati, giudizi, frase, blocchi, sensore, privacy) non cambia.
 

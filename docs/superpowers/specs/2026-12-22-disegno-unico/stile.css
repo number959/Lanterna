@@ -16,7 +16,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 :focus-visible { outline: 2px solid var(--acceso); outline-offset: 3px; }
 .voce, .annuncia { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px currentColor); overflow: visible; }
-svg circle { fill: currentColor; stroke: none; }
+svg circle, svg .piena { fill: currentColor; stroke: none; }
 
 /* ---- La scena ---- */
 .app { position: relative; }
@@ -27,7 +27,6 @@ svg circle { fill: currentColor; stroke: none; }
 .aiuto { position: absolute; left: var(--bordo); top: calc(var(--su) + 12px); font-size: 14px; color: var(--tenue); pointer-events: none; }
 .tempo { position: absolute; left: var(--bordo); right: var(--bordo); bottom: 2px; height: 48px; display: flex; align-items: center; }
 .senza-tempo .tempo { display: none; }
-.senza-tempo .indietro { bottom: 10px; }
 .quando { flex: none; width: 104px; min-height: 48px; }
 .quando b { font-weight: 400; font-size: 15px; }
 .quando:disabled { cursor: default; }
@@ -43,7 +42,7 @@ h1 { font-weight: 600; font-size: 17px; line-height: 1.3; color: var(--acceso); 
 .chi button[aria-pressed="true"], .situazioni button[aria-pressed="true"] { color: var(--luce); font-weight: 600; }
 .chi button::after, .situazioni button::after, .tasto::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 7px; height: 2px; background: var(--acceso); box-shadow: 0 0 8px var(--acceso), 0 0 18px var(--acceso); transform: scaleX(0); transform-origin: 0 50%; transition: transform .3s cubic-bezier(.2,.7,.1,1); }
 [aria-pressed="true"]::after, .tasto::after { transform: none !important; }
-.indietro { display: none; position: absolute; left: var(--bordo); bottom: 54px; min-height: 44px; align-items: center; gap: 8px; color: var(--tenue); }
+.indietro { display: none; position: absolute; left: calc(var(--bordo) - 4px); top: calc(var(--su) + 2px); min-height: 44px; align-items: center; gap: 8px; color: var(--tenue); }
 .indietro svg { width: 18px; height: 18px; margin-left: -4px; }
 .aperta .indietro { display: flex; }
 .frase { font-weight: 300; font-size: clamp(27px, 7.4vw, 40px); line-height: 1.12; text-wrap: pretty; }
@@ -57,9 +56,9 @@ h1 { font-weight: 600; font-size: 17px; line-height: 1.3; color: var(--acceso); 
 .riga { position: relative; border-top: 1px solid var(--filo); scroll-margin-top: calc(54svh + 6px); }
 .riga:last-child { border-bottom: 1px solid var(--filo); }
 .riga.vuota { opacity: .4; }
-.capo { display: grid; grid-template-columns: 40px 1fr; gap: 0 14px; width: 100%; min-height: 56px; padding: 10px var(--bordo) 13px; align-items: start; }
+.capo { display: grid; grid-template-columns: 26px 1fr; gap: 0 16px; width: 100%; min-height: 56px; padding: 10px var(--bordo) 13px; align-items: start; }
 .segno { grid-row: 1 / 3; }
-.segno svg { display: block; width: 40px; height: 20px; margin-top: 21px; }
+.segno svg { display: block; width: 26px; height: 26px; margin-top: 18px; stroke-width: 1.4; }
 .nome { font-size: 15px; line-height: 20px; color: var(--tenue); }
 .nome:empty { display: none; }
 [data-pag="piano"] .detto { padding-right: 62px; }
@@ -69,7 +68,7 @@ h1 { font-weight: 600; font-size: 17px; line-height: 1.3; color: var(--acceso); 
 .riga .fatto { position: absolute; right: calc(var(--bordo) - 8px); top: 22px; margin: 0; }
 .riga.scritta .detto { animation: scrivi .5s cubic-bezier(.3,.6,.2,1) both; }
 @keyframes scrivi { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 -10% 0 0); } }
-.dentro { padding: 0 var(--bordo) 18px calc(var(--bordo) + 54px); }
+.dentro { padding: 0 var(--bordo) 18px calc(var(--bordo) + 42px); }
 .dentro > canvas, .valore canvas { width: 100%; height: 74px; margin: 2px 0 4px; }
 .dentro > canvas { height: 46px; }
 .dentro .perche { margin-top: 4px; }
@@ -81,7 +80,7 @@ h3 { font-weight: 600; font-size: 16px; }
 .numero b { font-weight: 250; font-size: 44px; line-height: 1.12; font-variant-numeric: tabular-nums; }
 .numero > span { color: var(--tenue); }
 .numero em { font-style: normal; font-weight: 600; margin-left: auto; display: flex; gap: 8px; align-items: center; }
-.numero em svg { width: 32px; height: 16px; }
+.numero em svg { width: 18px; height: 18px; stroke-width: 1.6; }
 .fonte { margin-top: 4px; font-size: 14px; color: var(--tenue); }
 .manca .numero { display: none; }
 
@@ -106,23 +105,23 @@ h3 { font-weight: 600; font-size: 16px; }
 .leva[aria-checked="true"] i { border-color: var(--acceso); box-shadow: 0 0 10px #5cc8ff80, inset 0 0 10px #5cc8ff66; }
 .leva[aria-checked="true"] i::after { background: #fff; box-shadow: 0 0 8px var(--acceso); transform: translateX(16px); }
 
-/* ---- Il menu: dodici lastre di taglio, sempre allo stesso posto ---- */
+/* ---- Il menu: dodici costellazioni. Sul telefono, chiuso, sono dodici stelle in fila ---- */
 .barra { position: sticky; z-index: 5; bottom: 0; display: block; width: 100%; height: calc(56px + var(--giu)); padding: 6px var(--bordo) var(--giu); background: #061530; text-align: center; }
-.linee { display: flex; gap: 5px; align-items: center; height: 22px; }
-.linee i { flex: 1; opacity: .62; }
+.linee { display: flex; align-items: center; height: 22px; }
+.linee i { flex: 1; opacity: .6; }
+.linee svg { display: block; width: 11px; height: 11px; margin: auto; stroke-width: 2.4; }
 .linee i.qui { opacity: 1; }
-.linee i.qui svg { filter: drop-shadow(0 0 5px currentColor) drop-shadow(0 0 2px #fff); stroke-width: 4; }
-.linee svg { display: block; width: 100%; height: 14px; }
+.linee i.qui svg { width: 21px; height: 21px; stroke-width: 1.6; filter: drop-shadow(0 0 5px currentColor) drop-shadow(0 0 2px #fff); }
 .barra b { font-weight: 600; font-size: 16px; line-height: 24px; }
 .dove { display: inline-flex; align-items: center; gap: 6px; }
 .dove svg { width: 16px; height: 16px; color: var(--tenue); transition: transform .25s; }
 .col-menu .dove svg { transform: rotate(180deg); }
 .menu { position: fixed; z-index: 6; left: 0; right: 0; bottom: calc(56px + var(--giu)); max-height: calc(100svh - 56px - var(--giu) - var(--su)); overflow-y: auto; padding: 10px var(--bordo) 6px; background: #061530; visibility: hidden; opacity: 0; transform: translateY(16px); transition: opacity .2s, transform .25s cubic-bezier(.2,.7,.1,1), visibility .25s; }
 .col-menu .menu { visibility: visible; opacity: 1; transform: none; }
-.voci button { display: grid; grid-template-columns: 56px 1fr; gap: 14px; align-items: center; width: 100%; min-height: 44px; color: var(--tenue); }
-.voci svg { display: block; width: 56px; height: 24px; }
+.voci button { display: grid; grid-template-columns: 52px 1fr; gap: 14px; align-items: center; width: 100%; min-height: 44px; color: var(--tenue); }
+.voci svg { display: block; width: 52px; height: 31px; stroke-width: 1.1; color: #96c8ff; }
 .voci button[aria-current] { color: var(--luce); font-weight: 600; }
-.voci button[aria-current] svg { filter: drop-shadow(0 0 6px currentColor) drop-shadow(0 0 2px #fff); stroke-width: 2.8; }
+.voci button[aria-current] svg { filter: drop-shadow(0 0 5px currentColor); stroke-width: 1.8; color: #fff; }
 .menu .leva { margin-top: 4px; border-top: 1px solid var(--filo); width: 100%; min-height: 52px; }
 .guarda { animation: guarda 2.6s ease-out; }
 @keyframes guarda { 0%, 60% { box-shadow: 0 0 0 2px var(--acceso), 0 0 34px #5cc8ff99; } 100% { box-shadow: 0 0 0 2px transparent, 0 0 34px transparent; } }
@@ -140,51 +139,47 @@ h2 { font-weight: 300; font-size: clamp(27px, 7vw, 38px); line-height: 1.12; mar
 
 /* ---- Senza WebGL restano parole, righe e tempo ---- */
 .senza-luce .palco { height: auto; min-height: 0; padding: 52px 0 0; }
-.senza-luce .scena, .senza-luce .aiuto { display: none; }
+.senza-luce .scena, .senza-luce .aiuto, .senza-luce .aperta .indietro { display: none; }
 
 @media (min-width: 1000px) {
   :root { --bordo: 28px; --testo: max(320px, calc(44vw - 204px)); }
   html:not(.senza-luce) .app { height: 100svh; min-height: 640px; overflow: clip; }
   html:not(.senza-luce) .palco { position: absolute; inset: 0; height: auto; z-index: 0; }
-  .palco::after { display: none; }
+  /* Dietro alle parole il cielo si spegne. */
+  .palco::after { inset: 0 auto 0 0; width: calc(262px + var(--testo)); height: auto; background: linear-gradient(90deg, var(--fondo) 80%, transparent); }
   .scena, .senza-tempo .scena { inset: 0; height: 100%; }
   .aiuto { left: auto; right: 4%; top: 26px; }
-  .tempo { left: 48%; right: 4%; bottom: 14px; height: 56px; }
+  .tempo { left: 48%; right: 4%; bottom: 14px; height: 56px; z-index: 1; }
   .tempo canvas { height: 56px; }
-  .menu { position: absolute; z-index: 3; left: 0; right: auto; top: 0; bottom: 0; max-height: none; width: 220px; padding: 20px 10px 10px 22px; background: none; visibility: visible; opacity: 1; transform: none; display: flex; flex-direction: column; justify-content: space-between; }
-  .voci button { grid-template-columns: 34px 1fr; gap: 12px; min-height: 40px; font-size: 15px; line-height: 1.25; }
-  .voci svg { width: 34px; height: 17px; }
+  .menu { position: absolute; z-index: 3; left: 0; right: auto; top: 0; bottom: 0; max-height: none; width: 220px; padding: 20px 10px 10px 18px; background: none; visibility: visible; opacity: 1; transform: none; display: flex; flex-direction: column; justify-content: space-between; }
+  .voci button { grid-template-columns: 44px 1fr; gap: 12px; min-height: 42px; font-size: 15px; line-height: 1.25; }
+  .voci svg { width: 44px; height: 26px; }
   .menu .leva { font-size: 15px; }
   .barra { display: none; }
-  main { z-index: 2; margin-left: 236px; width: var(--testo); height: 100%; padding: 16px 0 0; pointer-events: none; }
+  main { z-index: 2; margin-left: 240px; width: var(--testo); height: 100%; padding: 16px 0 14px; display: flex; flex-direction: column; pointer-events: none; }
   main > * { pointer-events: auto; }
+  .testa, .adesso, .comandi { flex: none; }
   .frase { font-size: clamp(28px, 2.6vw, 38px); }
-  .frase, .perche, .misura, .detto { text-shadow: 0 0 10px var(--fondo); }
-  html:not(.senza-luce) .riga { position: absolute; left: 0; right: 0; top: 0; border: 0; transition: transform .45s cubic-bezier(.3,.7,.1,1); }
-  html:not(.senza-luce) .righe { position: absolute; left: 0; right: 0; top: 0; margin: 0; height: 0; }
-  .capo { padding: 4px 0; min-height: 34px; grid-template-columns: 36px 84px 1fr; gap: 0 12px; }
-  .segno { grid-row: auto; }
-  .segno svg { width: 36px; height: 18px; margin-top: 4px; }
-  .nome { line-height: 26px; }
-  .riga .fatto { right: 0; top: -4px; }
-  .stretta .adesso .misura, .strettissima .adesso .perche { display: none; }
-  .stretta .frase { font-size: 26px; }
-  .corta small { display: none; }
-  .cortissima .detto b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .righe { flex: 0 1 auto; margin: 26px 0 0; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #ffffff40 transparent; }
+  .riga, .riga:last-child { border: 0; flex: none; }
+  .capo { padding: 5px 0 9px; min-height: 40px; }
+  .riga .fatto { right: 0; top: 16px; }
+  .aperta .adesso, .aperta .testa h1 { display: none; }
+  .aperta .testa { justify-content: flex-end; }
+  .aperta .righe { margin-top: 14px; }
   .aperta .riga:not(.su) small { display: none; }
-  .aperta .riga:not(.su) .detto b { font-size: 16px; color: var(--tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .aperta .adesso { visibility: hidden; }
-  .aperta .testa h1 { visibility: hidden; }
-  .indietro, .senza-tempo .indietro { left: 236px; top: 16px; bottom: auto; }
-  main > .testa { pointer-events: none; }
-  .chi { pointer-events: auto; }
+  .aperta .riga:not(.su) .detto b { font-size: 16px; color: var(--tenue); }
+  .riga.su { order: -1; margin-bottom: 14px; }
   .riga.su .capo { grid-template-columns: 1fr; }
   .riga.su .segno { display: none; }
   .riga.su .detto b { font-size: clamp(28px, 2.6vw, 38px); line-height: 1.12; font-weight: 300; }
-  .dentro { padding: 0 10px 0 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #ffffff40 transparent; }
+  .indietro { left: 240px; top: 16px; z-index: 3; }
+  main > .testa { pointer-events: none; }
+  .chi { pointer-events: auto; }
+  .dentro { padding: 0 10px 0 0; }
+  html:not(.senza-luce) .comandi { margin-top: auto; min-height: 44px; }
   /* Le prove stanno in alto a destra, sopra la scena: non sono parte del disegno. */
-  html:not(.senza-luce) .comandi { position: absolute; left: 0; right: 0; bottom: 14px; min-height: 44px; margin: 0; }
-  .prova { position: absolute; left: calc(100% + 26px); top: 0; margin: 0; width: calc(100vw - 262px - var(--testo)); }
+  .prova { position: absolute; left: calc(100% + 26px); top: 0; margin: 0; width: calc(100vw - 266px - var(--testo)); }
   .solo-wifi { padding: 8px 14px 4px; margin: 0; }
   .solo-wifi .leva { min-height: 34px; float: right; margin-left: 20px; }
   .solo-wifi p { line-height: 34px; }
@@ -194,11 +189,12 @@ h2 { font-weight: 300; font-size: clamp(27px, 7vw, 38px); line-height: 1.12; mar
   /* Senza WebGL: niente scena, le righe prendono tutto il posto. */
   .senza-luce .palco { height: 78px; padding: 0; }
   .senza-luce main { width: min(780px, calc(100vw - 280px)); height: auto; min-height: 700px; }
-  .senza-luce .righe { margin: 18px 0 0; }
-  .senza-luce .aperta .adesso, .senza-luce .aperta .testa h1 { visibility: visible; }
-  .senza-luce .indietro { display: none; }
-  .idee { padding: 72px 6vw 110px; }
+  .senza-luce .aperta .adesso, .senza-luce .aperta .testa h1 { display: block; }
+  .senza-luce .aperta .testa { justify-content: space-between; }
+  .idee { position: relative; z-index: 4; background: var(--fondo); padding: 72px 6vw 110px; }
   .idee ol { columns: 3 300px; column-gap: 40px; }
   .idee li { break-inside: avoid; }
 }
+/* Finestra bassa: prima vanno via le righe piccole, mai una parola sopra l'altra. */
+@media (min-width: 1000px) and (max-height: 760px) { .riga:not(.su) small, .adesso .misura { display: none; } .righe { margin-top: 16px; } .voci button { min-height: 38px; } }
 @media (prefers-reduced-motion: reduce) { *, *::after { transition: none !important; animation: none !important; } }

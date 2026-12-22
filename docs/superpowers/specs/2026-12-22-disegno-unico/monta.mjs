@@ -10,7 +10,7 @@ const riga = (i) => `<section class="riga" data-i="${i}">
 </section>`;
 const html = `<title>Polaris, un solo disegno</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="claude:search" content="Anteprima dell’interfaccia di STARNET Polaris con un disegno unico: dodici pagine, sempre la stessa pila di quattro lastre di luce. La luce scende e si ferma dove c’è il guasto. Dentro ci sono le 32 idee e il Wi-Fi in diretta, con dati finti. Si tocca una lastra per aprirla, si torna indietro nel tempo, si segna una cosa fatta e il peso cade.">
+<meta name="claude:search" content="Anteprima dell’interfaccia di STARNET Polaris con un disegno unico: la stella STARNET resta ferma come la stella polare e ogni pagina è una costellazione di quattro stelle che le gira attorno. Dove c’è un guasto la stella si gonfia e i fili si strappano. Si tocca una stella per volarci dentro e vedere i valori in diretta, con dati finti. Dentro ci sono le 32 idee e il Wi-Fi in diretta.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Saira:wght@250..800&display=swap">
@@ -23,8 +23,8 @@ ${readFileSync(qui + 'stile.css', 'utf8')}</style>
 <button type="button" class="leva rossa" role="switch" aria-checked="false"><i aria-hidden="true"></i>Luce rossa</button>
 </nav>
 <div class="palco">
-<canvas class="scena" role="img" aria-label="Quattro lastre attraversate dalla luce. Le stesse cose sono scritte accanto."></canvas>
-<p class="aiuto">Tocca una lastra</p>
+<canvas class="scena" role="img" aria-label="Una costellazione con quattro stelle, una per risposta. Le stesse cose sono scritte accanto."></canvas>
+<p class="aiuto">Tocca una stella</p>
 <button type="button" class="indietro"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M11 4 6 9l5 5"/></svg><span></span></button>
 <div class="tempo">
 <button type="button" class="quando" aria-label="Torna ad adesso" disabled><b>adesso</b></button>
@@ -44,7 +44,7 @@ ${readFileSync(qui + 'stile.css', 'utf8')}</style>
 <button type="button" class="tasto al-piano" hidden>Apri il piano d’azione</button>
 <p class="annuncia" role="status"></p>
 </section>
-<section class="righe" aria-label="Le quattro lastre">
+<section class="righe" aria-label="Le quattro stelle">
 ${[0, 1, 2, 3].map(riga).join('\n')}
 </section>
 <div class="comandi"><div class="lista"></div><button type="button" class="leva ascolta" role="switch" aria-checked="false"><i aria-hidden="true"></i>Ascolta le risposte</button><p class="esito" role="status"></p></div>

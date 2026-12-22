@@ -97,23 +97,28 @@ export class Comete {
 }
 
 /** I nomi attaccati alle cose, senza che uno copra l'altro. Da rifare a ogni disegno. */
-export function nomi(F) {
-  const scritti = [], c = F.c, grande = F.w > 640, corpo = grande ? 15 : 13, riga = corpo * (F.lato ? 1.2 : 1) + 4, m = grande ? 1.35 : 1, da = Math.max(12, F.Z.x + 4);
-  return (p, righe, t, a = 1, dx = 0, dy = 0, al = 'left') => {
+export function nomi(F, da) {
+  const scritti = [], c = F.c, grande = F.w > 640, corpo = grande ? 15 : 13, riga = corpo * (F.lato ? 1.2 : 1) + 4, m = grande ? 1.35 : 1;
+  const peso = (i) => (i ? 400 : 600), larga = (righe) => Math.max(...righe.map((q, i) => F.largo(q, corpo, { f: SCRITTE, w: peso(i) })));
+  const scrivi = (p, righe, t, a = 1, dx = 0, dy = 0, al = 'left') => {
     const s = p.length === 2 ? p : F.dove(...p);
     if (!s || a < 0.05) return;
-    const peso = (i) => (i ? 400 : 600), larga = Math.max(...righe.map((q, i) => F.largo(q, corpo, { f: SCRITTE, w: peso(i) }))), alto = righe.length * riga + 3;
-    let x = s[0] + dx * m - (al === 'center' ? larga / 2 : al === 'right' ? larga : 0), y = s[1] + dy * m;
-    x = Math.min(F.w - 12 - larga, Math.max(da, x));
+    const w = larga(righe), alto = righe.length * riga + 3;
+    let x = s[0] + dx * m - (al === 'center' ? w / 2 : al === 'right' ? w : 0), y = s[1] + dy * m;
+    x = Math.min(F.w - 12 - w, Math.max(da, x));
     y = Math.min(F.h - 8 - (righe.length - 1) * riga, Math.max(corpo + 6, y));
-    for (const r of scritti) if (x < r.x1 && x + larga > r.x && y < r.y + r.alto && y + alto > r.y) y = y < r.y ? r.y - alto : r.y + r.alto;
-    scritti.push({ x, x1: x + larga + 6, y, alto });
+    for (const r of scritti) if (x < r.x1 && x + w > r.x && y < r.y + r.alto && y + alto > r.y) y = y < r.y ? r.y - alto : r.y + r.alto;
+    const qui = { x, x1: x + w + 6, y, alto };
+    scritti.push(qui);
     c.save();
     c.shadowColor = '#020a18';
     c.shadowBlur = 9;
-    for (let v = 0; v < 2; v++) righe.forEach((q, i) => F.t_(q, x + (al === 'right' ? larga - F.largo(q, corpo, { f: SCRITTE, w: peso(i) }) : 0), y + i * riga, corpo, { f: SCRITTE, w: peso(i), c: tinta(t, a * (i ? 0.85 : 1)) }));
+    for (let v = 0; v < 2; v++) righe.forEach((q, i) => F.t_(q, x + (al === 'right' ? w - F.largo(q, corpo, { f: SCRITTE, w: peso(i) }) : 0), y + i * riga, corpo, { f: SCRITTE, w: peso(i), c: tinta(t, a * (i ? 0.85 : 1)) }));
     c.restore();
+    return qui;
   };
+  scrivi.larga = larga;
+  return scrivi;
 }
 export const dBm = (v) => `${meno(Math.round(v))} dBm`;
 
