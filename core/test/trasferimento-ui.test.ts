@@ -34,7 +34,7 @@ describe('pagina del trasferimento', () => {
   it('due schede: si apre quella dell\'ultimo lavoro, poi quella scelta', async () => {
     const accesa = (html: string) => html.match(/role="tab" aria-selected="true"[^>]*>(?:<span[^>]*><\/span>)?([^<]*)</)?.[1];
     const { t, html } = await apri({});
-    expect(html().match(/role="tab"/g)).toHaveLength(2);
+    expect(html().match(/role="tab"/g)).toHaveLength(3);
     expect(accesa(html())).toBe('Copia dal PC vecchio');
     expect(html()).toContain('Il disco del PC viene solo letto');
     t.mostra('ritorno');

@@ -26,6 +26,16 @@ export interface Chiave {
   stato: 'ok' | 'note' | 'avvisi' | 'incompleta' | 'interrotta' | 'sconosciuto';
 }
 
+/** L'ultimo caricamento di una copia su MEGA, dal suo rapporto. */
+export interface CopiaMega {
+  stato: 'ok' | 'note' | 'errori' | 'interrotta' | 'bloccato' | 'sconosciuto';
+  account: string;
+  /** «STARNET Vega/<cartella della copia>» */
+  dove: string;
+  /** «22/12/2026 09:15», o "". */
+  quando: string;
+}
+
 /** Una copia trovata sulle unità collegate. */
 export interface Copia {
   percorso: string;
@@ -35,6 +45,8 @@ export interface Copia {
   /** File delle impronte. */
   manifesto?: string;
   data: string;
+  /** Senza, non è mai stata caricata. */
+  mega?: CopiaMega;
 }
 
 export interface UnitaECopie {
@@ -111,7 +123,7 @@ export interface Avviso {
 }
 
 export interface Avanzamento {
-  fase: 'copia' | 'verifica' | 'scrittura';
+  fase: 'copia' | 'verifica' | 'scrittura' | 'cartelle' | 'caricamento';
   file: number;
   fileTotali: number;
   byte: number;
@@ -285,6 +297,86 @@ export interface StatoRitorno {
   errore?: string;
 }
 
+// ---- MEGA (windows/internal/trasferimento/mega)
+
+export interface AccessoMega {
+  email: string;
+  password: string;
+  /** Della verifica in due passaggi, o "". */
+  codice: string;
+}
+
+/** Con error l'accesso non è riuscito. */
+export interface RispostaMega {
+  error?: string;
+  /** MEGA vuole il codice, o quello mandato non va bene. */
+  codice?: boolean;
+  /** Secondi, anche con i decimali, prima di poter riprovare. */
+  attesa?: number;
+}
+
+export interface SpazioMega {
+  usato: number;
+  /** 0 se non si sa. */
+  totale: number;
+}
+
+export interface InfoMega {
+  /** C'è un account collegato. */
+  accesso: boolean;
+  email: string;
+  /** Come in RispostaMega. */
+  attesa: number;
+  /** A che punto è l'accesso in corso, o "". */
+  messaggio: string;
+  spazio: SpazioMega;
+  copie: Copia[];
+}
+
+export interface EsitoMega {
+  testo: 'COMPLETATO' | 'COMPLETATO (con note)' | 'COMPLETATO CON ERRORI' | 'INTERROTTO' | 'NON AVVIATO';
+  titolo: string;
+  sotto: string;
+  copia: Quanti;
+  /** Adesso. */
+  caricati: Quanti;
+  giaPresenti: Quanti;
+  nonCaricati: Quanti;
+  /** Versioni di prima, che ora si chiamano «(precedente …)». */
+  rinominati: number;
+  /** Create adesso. */
+  cartelle: number;
+  /** I tre controlli, "" se non ci si è arrivati. */
+  prova: string;
+  controllo: string;
+  campione: string;
+  /** Al massimo 200. */
+  problemi: { percorso: string; motivo: string }[];
+  altriProblemi: number;
+  note: string[];
+  secondi: number;
+  /** Byte al secondo. */
+  velocita: number;
+  spazio: SpazioMega;
+  /** "" se non si è scritto. */
+  rapporto: string;
+}
+
+export interface StatoMega {
+  fase: 'analisi' | 'prova' | 'cartelle' | 'caricamento' | 'controllo' | 'finita';
+  /** La copia. */
+  cartella: string;
+  /** Come in CopiaMega. */
+  dove: string;
+  account: string;
+  avanzamento?: Avanzamento;
+  /** Che cosa si aspetta, o si riprova. */
+  messaggio?: string;
+  esito?: EsitoMega;
+  /** Il rapporto non si è scritto. */
+  errore?: string;
+}
+
 /** Un lavoro in corso, o l'ultimo finito. */
 interface Lavoro<T extends string, S> {
   tipo: T;
@@ -298,5 +390,5 @@ export interface InfoTrasferimento {
   /** Polaris si può riaprire come amministratore: falso nel browser. */
   riavvio: boolean;
   /** L'ultimo lavoro, anche se è finito. */
-  lavoro: Lavoro<'copia', StatoCopia> | Lavoro<'ritorno', StatoRitorno> | null;
+  lavoro: Lavoro<'copia', StatoCopia> | Lavoro<'ritorno', StatoRitorno> | Lavoro<'mega', StatoMega> | null;
 }

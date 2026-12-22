@@ -1,12 +1,13 @@
-import { ArrowLeftRight, Info, OctagonX, ShieldCheck, ShieldPlus } from 'lucide-react';
+import { ArrowLeftRight, Info, ShieldCheck, ShieldPlus } from 'lucide-react';
 import { m } from 'motion/react';
 import { HexLoader } from '../anim';
 import { riavviaAmministratore } from '../api';
 import { Segmented } from '../components';
 import { rise } from '../motion';
 import { Section } from '../views';
-import { Riapertura } from './comuni';
+import { Allarme, Nota, Riapertura } from './comuni';
 import { SchedaCopia } from './copia';
+import { SchedaMega } from './mega';
 import { SchedaRitorno } from './ritorno';
 import { useIstantaneaTrasferimento, useTrasferimento } from './stato';
 import type { Scheda, Trasferimento } from './stato';
@@ -25,9 +26,17 @@ const SCHEDE: Record<Scheda, { nome: string; dove: string; spiega: string; /** Q
     spiega: 'Rimette i file di una copia nelle cartelle dell\'utente. Non sostituisce e non cancella mai un file che c\'è già.',
     inCorso: 'C\'è un ritorno in corso',
   },
+  mega: {
+    nome: 'MEGA',
+    dove: 'per caricare davvero una copia apri Polaris.exe',
+    spiega: 'Manda una copia già fatta su un account MEGA: i file partono cifrati, quelli già presenti non vengono rispediti e a fine caricamento c\'è un controllo.',
+    inCorso: 'C\'è un caricamento su MEGA in corso',
+  },
 };
 
-/** Pagina «Trasferimento dati»: la copia dal PC vecchio e il ritorno sul PC nuovo. */
+const APERTA = { copia: SchedaCopia, ritorno: SchedaRitorno, mega: SchedaMega };
+
+/** Pagina «Trasferimento dati»: la copia dal PC vecchio, il ritorno sul PC nuovo e le copie da mandare su MEGA. */
 export function TrasferimentoView({ agente }: { agente: boolean }) {
   return <PaginaTrasferimento t={useTrasferimento(agente)} agente={agente} />;
 }
@@ -37,6 +46,7 @@ export function PaginaTrasferimento({ t, agente }: { t: Trasferimento; agente: b
   const lavoro = info?.lavoro;
   const aperta = scheda ?? lavoro?.tipo ?? 'copia';
   const { nome, dove, spiega } = SCHEDE[aperta];
+  const Contenuto = APERTA[aperta];
   return (
     <>
       <m.section variants={rise} className="card trasf-testa">
@@ -63,12 +73,7 @@ export function PaginaTrasferimento({ t, agente }: { t: Trasferimento; agente: b
           )
         )}
       </m.section>
-      {errore && (
-        <p className="notice alert" role="alert">
-          <OctagonX size={18} aria-hidden />
-          <span>{errore}</span>
-        </p>
-      )}
+      {errore && <Allarme>{errore}</Allarme>}
       {!agente && (
         <p className="notice">
           <Info size={18} aria-hidden />
@@ -79,20 +84,15 @@ export function PaginaTrasferimento({ t, agente }: { t: Trasferimento; agente: b
       )}
       {info ? (
         <>
-          <div className="space-tabs trasf-schede">
+          <div className="trasf-schede">
             <Segmented value={aperta} onChange={t.mostra} label="Che cosa fare" options={(Object.keys(SCHEDE) as Scheda[]).map((id) => ({ id, label: SCHEDE[id].nome }))} />
           </div>
           <Section title={nome}>
             <p className="muted">{spiega}</p>
             {lavoro?.inCorso && lavoro.tipo !== aperta ? (
-              <p className="notice" role="status">
-                <Info size={18} aria-hidden />
-                <span>{SCHEDE[lavoro.tipo].inCorso}: un altro lavoro si può avviare quando finisce.</span>
-              </p>
-            ) : aperta === 'copia' ? (
-              <SchedaCopia t={t} agente={agente} />
+              <Nota>{SCHEDE[lavoro.tipo].inCorso}: un altro lavoro si può avviare quando finisce.</Nota>
             ) : (
-              <SchedaRitorno t={t} agente={agente} />
+              <Contenuto t={t} agente={agente} />
             )}
           </Section>
         </>

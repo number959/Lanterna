@@ -242,7 +242,7 @@ describe('dove e come', () => {
     const { s, html } = await apri();
     const t = soloTesto(html());
     expect(t).toMatch(/Nuova copia in una cartella a parte/);
-    expect(t).toMatch(/Aggiorna la copia del 14\/12\/2026 alle 09:15 completata copia solo i file nuovi, cambiati o mancanti/);
+    expect(t).toMatch(/Aggiorna la copia esistente del 14\/12\/2026 alle 09:15 completata copia solo i file nuovi, cambiati o mancanti/);
     s.scegliAggiorna('E:\\SalvaDati_PORTATILE-DEMO_2026-12-14_0915');
     expect(soloTesto(html())).toContain('La copia va in E:\\SalvaDati_PORTATILE-DEMO_2026-12-14_0915');
     expect(html()).toMatch(/<input[^>]*disabled=""[^>]*value="PORTATILE-DEMO"/);
@@ -271,7 +271,9 @@ describe('copie già presenti', () => {
     expect(t).toMatch(/RECEPTION F:\\SalvaDati_RECEPTION_2026-11-30_1740 30\/11\/2026 alle 17:40, copiati 8\.211 file, 15,2 GB con errori Apri/);
     expect(spento(html, 'Apri')).toBe(false);
     expect(spento(html, 'Rapporto')).toBe(false);
-    expect(spento(html, 'MEGA')).toBe(true);
+    expect(spento(html, 'MEGA')).toBe(false);
+    expect(pulsante(html, 'MEGA')).toContain('title="Ultimo caricamento: 14/12/2026 11:02"');
+    expect(html).toContain('title="Manda questa copia su un account MEGA"'); // l'altra non c'è mai andata
     unita = { ...unita, copie: [] };
     expect((await apri()).html()).not.toContain('Copie già presenti');
   });
@@ -377,7 +379,8 @@ describe('copia finita', () => {
     expect(t).toMatch(/Cosa fare Chiudi il programma\. Riprova\./);
     expect(t).toMatch(/Che cosa è rimasto fuori C:\\f0\.pst .* C:\\f19\.pst … e altri 6: l'elenco completo è nel rapporto/);
     expect(spento(h, 'Riprova i file non copiati')).toBe(false);
-    for (const b of ['Apri la copia', 'Apri il rapporto', 'Nuova copia']) expect(spento(h, b)).toBe(false);
+    for (const b of ['Apri la copia', 'Apri il rapporto', 'Carica su MEGA', 'Nuova copia']) expect(spento(h, b)).toBe(false);
+    expect(pulsante(h, 'Carica su MEGA')).toBeDefined();
     expect(t).toContain('Rimozione sicura dell\'hardware');
   });
 

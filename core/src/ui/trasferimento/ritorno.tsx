@@ -8,7 +8,7 @@ import { HexLoader } from '../anim';
 import { riapriConUtente } from '../api';
 import { SevIcon, Stat } from '../components';
 import { Modale } from '../modale';
-import { Allarme, Attenzione, Barra, Distintivo, Interrompi, Parallelo, Passi, Problemi, quando, quantita, Riapertura, useApri, useTitolo } from './comuni';
+import { Allarme, Attenzione, Barra, Distintivo, Interrompi, Parallelo, Passi, Problemi, quando, quantita, Riapertura, STATI, useApri, useTitolo } from './comuni';
 import { ritornoDi } from './scelte-ritorno';
 import type { IstantaneaRitorno, SceltaRitorno } from './scelte-ritorno';
 import { useIstantaneaTrasferimento } from './stato';
@@ -112,7 +112,7 @@ function Scegli({ s, snap, agente, errore, dopo }: Passo) {
                   {c.chiave.totale && `, ${c.chiave.totale}`}
                 </small>
               </span>
-              <Distintivo stato={c.chiave.stato} />
+              <Distintivo di={STATI[c.chiave.stato]} />
             </label>
           ))}
           {!info.copie.length && <p className="muted">Collega la penna o il disco con la copia: comparirà qui da sola in pochi secondi.</p>}

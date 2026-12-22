@@ -1,7 +1,7 @@
 import type { CertData, CertTarget, CpuBench, DefenderInfo, DiskBench, Inventory, RamTest, ReachData, ReachTarget, Scan, SpaceReport, SpeedServer, SpeedTest, SurveySample, Threat } from '../engine';
 import type { ADSubnets, CrashData, L2Discovery, OpzioniMappa, ProcessesData, SnmpResult, Win11CPUCheck } from '../engine';
 import type { Anteprima, VistoInRete } from '../engine/inventario';
-import type { Albero, Conteggio, Elenco, Impostazioni, InfoRitorno, InfoTrasferimento, LetturaCopia, PianoRitorno, RichiestaCopia, RichiestaRitorno, UnitaECopie } from './trasferimento/tipi';
+import type { AccessoMega, Albero, Conteggio, Elenco, Impostazioni, InfoMega, InfoRitorno, InfoTrasferimento, LetturaCopia, PianoRitorno, RichiestaCopia, RichiestaRitorno, RispostaMega, UnitaECopie } from './trasferimento/tipi';
 
 // Comunicazione con l'agente locale (Polaris.exe serve / finestra).
 // L'interfaccia è servita dallo stesso agente, quindi i percorsi sono relativi.
@@ -868,8 +868,8 @@ export const riprovaCopia = () => chiedi<{ started: boolean }>('api/trasferiment
 /** Risponde agli avvisi che il lavoro ha mostrato prima di copiare. */
 export const confermaLavoro = (continua: boolean) => chiedi<object>('api/trasferimento/lavoro/conferma', 'POST', { continua });
 export const fermaLavoro = () => chiedi<{ stopping: boolean }>('api/trasferimento/lavoro', 'DELETE');
-/** Apre in Windows la cartella o il rapporto di una copia, o quelli dell'ultimo ritorno, che non hanno bisogno del percorso. */
-export const apriInWindows = (cosa: 'copia' | 'rapporto' | 'dati' | 'rapporto-ritorno', percorso?: string) => chiedi<void>('api/trasferimento/apri', 'POST', { cosa, percorso });
+/** Apre in Windows la cartella o un rapporto di una copia, o quelli dell'ultimo ritorno, che non hanno bisogno del percorso. */
+export const apriInWindows = (cosa: 'copia' | 'rapporto' | 'rapporto-mega' | 'dati' | 'rapporto-ritorno', percorso?: string) => chiedi<void>('api/trasferimento/apri', 'POST', { cosa, percorso });
 /** Windows chiede il permesso: la risposta arriva dopo la scelta dell'utente, poi questa finestra si chiude. */
 export async function riavviaAmministratore(): Promise<void> {
   const { riavvio } = await chiedi<{ riavvio: boolean }>('api/trasferimento/amministratore', 'POST', {});
@@ -882,3 +882,13 @@ export const anteprimaRitorno = (r: RichiestaRitorno, signal?: AbortSignal) => c
 export const avviaRitorno = (r: RichiestaRitorno) => chiedi<{ started: boolean }>('api/trasferimento/ritorno', 'POST', r);
 /** Apre un altro Polaris con l'utente di Windows; poi questa finestra si chiude. */
 export const riapriConUtente = () => chiedi<{ riapri: boolean }>('api/trasferimento/riapri', 'POST', {});
+export const megaInfo = () => chiedi<InfoMega>('api/trasferimento/mega');
+/** Entra in un account MEGA. Un rifiuto è una risposta, non un errore: dice anche se serve il codice e quanto aspettare. */
+export async function accediMega(a: AccessoMega, signal: AbortSignal): Promise<RispostaMega> {
+  const r = await fetch('api/trasferimento/mega/accesso', { method: 'POST', cache: 'no-store', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(a) });
+  const corpo = (await r.json().catch(() => ({}))) as RispostaMega;
+  return r.ok || corpo.error ? corpo : { error: `HTTP ${r.status}` };
+}
+export const esciMega = () => chiedi<object>('api/trasferimento/mega/esci', 'POST', {});
+/** Manda su MEGA una copia: quello che c'è già non parte. */
+export const caricaMega = (copia: string) => chiedi<{ started: boolean }>('api/trasferimento/mega', 'POST', { copia });

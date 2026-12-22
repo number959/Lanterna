@@ -14,7 +14,7 @@ const FERMO = 1500;
 /** …e solo per questo tempo (ms) dopo un'azione. */
 const DOPO_AZIONE = 30000;
 
-export type Scheda = 'copia' | 'ritorno';
+export type Scheda = 'copia' | 'ritorno' | 'mega';
 
 export interface IstantaneaTrasferimento {
   info: InfoTrasferimento | null;

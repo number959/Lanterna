@@ -1,4 +1,4 @@
-import { Check, Circle, CircleDot, OctagonX, Square, TriangleAlert } from 'lucide-react';
+import { Check, Circle, CircleDot, Info, OctagonX, Square, TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { thousands } from '../../engine/fmt';
@@ -15,7 +15,7 @@ import { Modale } from '../modale';
 import { duration } from '../views';
 import { useIstantaneaTrasferimento } from './stato';
 import type { Trasferimento } from './stato';
-import type { Avanzamento, Causa, Chiave, Gruppo } from './tipi';
+import type { Avanzamento, Causa, Chiave, Copia, Gruppo } from './tipi';
 
 // Pezzi usati da più schede del trasferimento.
 
@@ -65,6 +65,15 @@ export function Attenzione({ children }: { children: ReactNode }) {
   );
 }
 
+export function Nota({ children }: { children: ReactNode }) {
+  return (
+    <p className="notice" role="status">
+      <Info size={18} aria-hidden />
+      <span>{children}</span>
+    </p>
+  );
+}
+
 /** Apre in Windows una cartella o un rapporto; se non riesce, una finestra dice perché. */
 export function useApri() {
   const [errore, setErrore] = useState('');
@@ -74,9 +83,9 @@ export function useApri() {
   };
 }
 
-/** Quando la schermata cambia da sola, il fuoco del pulsante sparito passa al titolo nuovo. */
-export function useTitolo(cambiata = true) {
-  const titolo = useRef<HTMLHeadingElement>(null);
+/** Quando la schermata cambia da sola, il fuoco del pulsante sparito passa al titolo nuovo, o al primo campo. */
+export function useTitolo<T extends HTMLElement = HTMLHeadingElement>(cambiata = true) {
+  const titolo = useRef<T>(null);
   useEffect(() => {
     if (cambiata && document.activeElement === document.body) titolo.current?.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -84,14 +93,22 @@ export function useTitolo(cambiata = true) {
   return titolo;
 }
 
-export const Distintivo = ({ stato }: { stato: Chiave['stato'] }) => {
-  const [sev, parola] = STATI[stato];
-  return (
-    <span className={`sev ${sev}`}>
-      <SevIcon sev={sev} size={14} /> {parola}
-    </span>
-  );
-};
+export const Distintivo = ({ di: [sev, parola] }: { di: [Severity, string] }) => (
+  <span className={`sev ${sev}`}>
+    <SevIcon sev={sev} size={14} /> {parola}
+  </span>
+);
+
+/** Di che PC è una copia, dove sta e di quando è. */
+export const DatiCopia = ({ c }: { c: Copia }) => (
+  <div>
+    <b>{c.chiave.pc || c.nome}</b> <span className="mono faint">{c.percorso}</span>
+    <small>
+      {quando(c.data)}
+      {c.chiave.totale && `, ${c.chiave.totale}`}
+    </small>
+  </div>
+);
 
 /** Pulsante che apre un altro Polaris e chiude questo. */
 export function Riapertura({ agente, chiedi, icona, title, titolo, children }: { agente: boolean; chiedi: () => Promise<unknown>; icona: ReactNode; title?: string; /** Finestra d'attesa. */ titolo: string; children: ReactNode }) {

@@ -77,8 +77,8 @@ p.trasf-totale { display: flex; align-items: center; gap: 8px; color: var(--text
 /* Copia in corso e finita */
 .trasf-lavoro { display: grid; gap: 14px; margin-top: 14px; }
 .trasf-lavoro h3 { margin: 4px 0 0; font-family: var(--display); font-size: 21px; font-weight: 640; line-height: 1.25; letter-spacing: -0.005em; text-transform: none; color: var(--text); }
-:is(.trasf-scelta, .trasf-lavoro) h3:focus { outline: none; }
-:is(.trasf-scelta, .trasf-lavoro) h3:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+:is(.trasf-scelta, .trasf-lavoro, .trasf-copie) h3:focus { outline: none; }
+:is(.trasf-scelta, .trasf-lavoro, .trasf-copie) h3:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 .trasf-lavoro > p { margin: 0; overflow-wrap: anywhere; }
 .trasf-lavoro .infra-progress { padding-top: 0; }
 .trasf-lavoro .smart-box { margin: 0; }
@@ -104,6 +104,7 @@ p.trasf-totale { display: flex; align-items: center; gap: 8px; color: var(--text
 
 /* Ritorno sul PC nuovo */
 .trasf-schede { margin-top: 16px; }
+.trasf-schede .seg { flex-wrap: wrap; }
 .trasf-lavoro > .invt-scelte > legend, .trasf-destra legend:not(.sr-only) { padding: 0; margin-bottom: 8px; font-size: 14.5px; font-weight: 650; color: var(--text); }
 .trasf-lavoro .invt-scelta > span:not(.sev) { flex: 1 1 auto; min-width: 0; }
 .trasf-lavoro .invt-scelta .mono { font-size: 13px; font-weight: 500; }
@@ -124,6 +125,28 @@ p.trasf-totale { display: flex; align-items: center; gap: 8px; color: var(--text
 .trasf-scelta .smart-box > ul { max-height: 320px; overflow: auto; padding: 0 14px 14px; }
 .trasf-scelta h4 { margin: 16px 0 6px; font-size: 13px; color: var(--text-2); }
 
+/* MEGA */
+.trasf-punti { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; overflow-wrap: anywhere; }
+.trasf-accesso { display: grid; gap: 7px; font-size: 14px; }
+.trasf-accesso label { margin-top: 5px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.trasf-accesso .field { width: 100%; }
+.trasf-accesso > p { margin: 5px 0 0; overflow-wrap: anywhere; }
+.trasf-accesso > :is(.notice, .trasf-azioni) { margin-top: 8px; }
+.trasf-password { display: flex; gap: 8px; }
+.trasf-password .btn { flex: none; min-width: 98px; justify-content: center; }
+.trasf-account { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin-top: 14px; font-size: 14px; }
+.trasf-account p { margin: 0; overflow-wrap: anywhere; }
+.trasf-account > div { flex: 1 1 220px; max-width: 340px; }
+.trasf-account .meter { margin-bottom: 6px; }
+.trasf-account .meter > i { background: var(--accent); }
+.trasf-account .btn { margin-left: auto; }
+.trasf-copie > .muted { margin: 0 0 14px; font-size: 14px; }
+.trasf-stati { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; font-size: 13px; color: var(--text-2); }
+.trasf-lavoro > h4 { margin: 6px 0 -6px; font-size: 14.5px; font-weight: 650; color: var(--text); }
+.trasf-voci > div { display: contents; }
+.trasf-voci dd { font: inherit; }
+.trasf-voci dd svg { margin-right: 3px; vertical-align: -2px; }
+
 @media (max-width: 900px) {
   /* Una colonna sola, con il pulsante che accompagna anche le cartelle. */
   .trasf-scelta { display: flex; flex-direction: column; align-items: stretch; }
@@ -138,6 +161,10 @@ p.trasf-totale { display: flex; align-items: center; gap: 8px; color: var(--text
   .trasf-apri, .trasf-casella { height: 38px; }
 }
 @media (max-width: 620px) {
+  .trasf-voci { display: block; }
+  .trasf-voci > div { display: block; padding: 7px 0; border-top: 1px solid var(--line); }
+  .trasf-voci > div:first-child { border-top: 0; }
+  .trasf-account .btn { margin-left: 0; }
   .trasf-lavoro .invt-scelta { flex-wrap: wrap; }
   .trasf-lavoro .invt-scelta > span:not(.sev) { flex-basis: calc(100% - 28px); }
   .trasf-lavoro .invt-scelta .sev { margin-left: 28px; }

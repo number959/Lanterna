@@ -1,4 +1,4 @@
-import type { Albero, Conteggio, Elenco, Impostazioni, InfoRitorno, InfoTrasferimento, LetturaCopia, Nodo, PianoRitorno, RichiestaRitorno, Riepilogo, Unita, UnitaECopie } from '../ui/trasferimento/tipi';
+import type { Albero, Conteggio, Elenco, Impostazioni, InfoMega, InfoRitorno, InfoTrasferimento, LetturaCopia, Nodo, PianoRitorno, RichiestaRitorno, Riepilogo, Unita, UnitaECopie } from '../ui/trasferimento/tipi';
 
 // Dati dimostrativi della pagina «Trasferimento dati»: lo stesso PC delle altre (sample.ts).
 
@@ -89,6 +89,7 @@ const unitaECopie: UnitaECopie = {
       chiave: { esito: 'COMPLETATA: tutti i 12.904 file copiati e verificati', pc: PC, totale: 'copiati 12.904 file, 28,7 GB', stato: 'ok' },
       manifesto: 'Verifica_SalvaDati.sha256',
       data: '2026-12-14T09:15:00',
+      mega: { stato: 'ok', account: 'copie@esempio.it', dove: `STARNET Vega/SalvaDati_${PC}_2026-12-14_0915`, quando: '14/12/2026 11:02' },
     },
     {
       percorso: 'F:\\SalvaDati_RECEPTION_2026-11-30_1740',
@@ -179,4 +180,5 @@ export const agenteDemo = {
   ritorno: async (): Promise<InfoRitorno> => ({ copie: unitaECopie.copie, utente: 'mario', stessoUtente: true, motivo: '', riapri: true }),
   leggiCopia: async (copia: string) => letture[unitaECopie.copie.findIndex((c) => c.percorso === copia)],
   anteprima: async (r: RichiestaRitorno, _signal?: AbortSignal) => piano(r),
+  mega: async (): Promise<InfoMega> => ({ accesso: true, email: 'copie@esempio.it', attesa: 0, messaggio: '', spazio: { usato: 6.1e9, totale: 21.5e9 }, copie: unitaECopie.copie }),
 };

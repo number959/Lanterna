@@ -1,4 +1,4 @@
-import { Copy, FileText, FolderOpen, HardDrive, Network, RotateCw, TriangleAlert, Usb } from 'lucide-react';
+import { CloudUpload, Copy, FileText, FolderOpen, HardDrive, Network, RotateCw, TriangleAlert, Usb } from 'lucide-react';
 import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { thousands } from '../../engine/fmt';
 import { sizeText } from '../../engine/space';
@@ -7,8 +7,9 @@ import { confermaLavoro } from '../api';
 import { SevIcon, Stat } from '../components';
 import { Modale } from '../modale';
 import { AlberoCopia } from './albero';
-import { Allarme, Attenzione, Barra, Distintivo, Interrompi, Parallelo, Passi, Problemi, quando, STATI, useApri, useTitolo } from './comuni';
+import { Allarme, Attenzione, Barra, DatiCopia, Distintivo, Interrompi, Parallelo, Passi, Problemi, quando, STATI, useApri, useTitolo } from './comuni';
 import { scelteDi, usabile } from './scelte';
+import { mandaSuMega } from './scelte-mega';
 import type { IstantaneaScelte, Scelte } from './scelte';
 import { somma, vuota } from './selezione';
 import type { Avviso, Copia, EsitoCopia, StatoCopia, Unita } from './tipi';
@@ -29,13 +30,13 @@ export function SchedaCopia({ t, agente }: { t: Trasferimento; agente: boolean }
   const lavoro = info?.lavoro?.tipo === 'copia' ? info.lavoro : null;
   if (lavoro?.inCorso) return <InCorso rapida={snap.impostazioni.verifica === 'rapida'} t={t} stato={lavoro.stato} />;
   const stato = snap.nascosto ? undefined : lavoro?.stato;
-  if (stato?.esito) return <Finita s={s} snap={snap} esito={stato.esito} cartella={stato.cartella} errore={stato.errore} />;
-  return <Scelta s={s} snap={snap} agente={agente} errore={snap.errori.avvio ?? stato?.errore} dopo={!!lavoro} />;
+  if (stato?.esito) return <Finita t={t} s={s} snap={snap} esito={stato.esito} cartella={stato.cartella} errore={stato.errore} />;
+  return <Scelta t={t} s={s} snap={snap} agente={agente} errore={snap.errori.avvio ?? stato?.errore} dopo={!!lavoro} />;
 }
 
 // ---------------------------------------------------------------- Scelte
 
-function Scelta({ s, snap, agente, errore, dopo }: { s: Scelte; snap: IstantaneaScelte; agente: boolean; errore?: string; /** Al posto di un lavoro finito. */ dopo: boolean }) {
+function Scelta({ t, s, snap, agente, errore, dopo }: { t: Trasferimento; s: Scelte; snap: IstantaneaScelte; agente: boolean; errore?: string; /** Al posto di un lavoro finito. */ dopo: boolean }) {
   useEffect(() => s.segui(), [s]);
   const titolo = useTitolo(dopo);
   const { errori } = snap;
@@ -87,7 +88,7 @@ function Scelta({ s, snap, agente, errore, dopo }: { s: Scelte; snap: Istantanea
           </div>
         </div>
       </div>
-      {snap.copie.length > 0 && <CopiePresenti copie={snap.copie} agente={agente} />}
+      {snap.copie.length > 0 && <CopiePresenti t={t} copie={snap.copie} agente={agente} />}
     </>
   );
 }
@@ -194,7 +195,7 @@ function NomeCopia({ s, snap }: { s: Scelte; snap: IstantaneaScelte }) {
             <label key={c.percorso} className="invt-scelta">
               <input type="radio" name={`${id}-modo`} value={c.percorso} checked={snap.aggiorna === c.percorso} onChange={() => s.scegliAggiorna(c.percorso)} />
               <span>
-                Aggiorna la copia del {quando(c.data)} <Distintivo stato={c.chiave.stato} />
+                Aggiorna la copia esistente del {quando(c.data)} <Distintivo di={STATI[c.chiave.stato]} />
                 <small>copia solo i file nuovi, cambiati o mancanti</small>
               </span>
             </label>
@@ -241,7 +242,7 @@ function Come({ s, snap: { impostazioni: i } }: { s: Scelte; snap: IstantaneaSce
   );
 }
 
-function CopiePresenti({ copie, agente }: { copie: Copia[]; agente: boolean }) {
+function CopiePresenti({ t, copie, agente }: { t: Trasferimento; copie: Copia[]; agente: boolean }) {
   const { apri, finestra } = useApri();
   return (
     <section className="card trasf-copie">
@@ -249,14 +250,8 @@ function CopiePresenti({ copie, agente }: { copie: Copia[]; agente: boolean }) {
       <ul>
         {copie.map((c) => (
           <li key={c.percorso}>
-            <div>
-              <b>{c.chiave.pc || c.nome}</b> <span className="mono faint">{c.percorso}</span>
-              <small>
-                {quando(c.data)}
-                {c.chiave.totale && `, ${c.chiave.totale}`}
-              </small>
-            </div>
-            <Distintivo stato={c.chiave.stato} />
+            <DatiCopia c={c} />
+            <Distintivo di={STATI[c.chiave.stato]} />
             <div className="trasf-azioni">
               <button className="btn small" onClick={() => apri('copia', c.percorso)} disabled={!agente} title="Apre la cartella della copia">
                 <FolderOpen size={15} aria-hidden /> Apri
@@ -264,8 +259,8 @@ function CopiePresenti({ copie, agente }: { copie: Copia[]; agente: boolean }) {
               <button className="btn small" onClick={() => apri('rapporto', c.percorso)} disabled={!agente}>
                 <FileText size={15} aria-hidden /> Rapporto
               </button>
-              <button className="btn small" disabled title="Non ancora disponibile">
-                MEGA
+              <button className="btn small" onClick={() => mandaSuMega(t, agente, c.percorso)} title={c.mega?.quando ? `Ultimo caricamento: ${c.mega.quando}` : 'Manda questa copia su un account MEGA'}>
+                <CloudUpload size={15} aria-hidden /> MEGA
               </button>
             </div>
           </li>
@@ -359,7 +354,7 @@ function Conferma({ t, avvisi }: { t: Trasferimento; avvisi: Avviso[] }) {
 
 // ---------------------------------------------------------------- Com'è finita
 
-function Finita({ s, snap, esito: e, cartella, errore }: { s: Scelte; snap: IstantaneaScelte; esito: EsitoCopia; cartella: string; errore?: string }) {
+function Finita({ t, s, snap, esito: e, cartella, errore }: { t: Trasferimento; s: Scelte; snap: IstantaneaScelte; esito: EsitoCopia; cartella: string; errore?: string }) {
   const { apri, finestra } = useApri();
   const titolo = useTitolo();
   const [sev] = STATI[e.stato];
@@ -384,6 +379,9 @@ function Finita({ s, snap, esito: e, cartella, errore }: { s: Scelte; snap: Ista
         </button>
         <button className="btn" onClick={() => apri('rapporto', cartella)}>
           <FileText size={16} aria-hidden /> Apri il rapporto
+        </button>
+        <button className="btn" onClick={() => mandaSuMega(t, true, cartella)}>
+          <CloudUpload size={16} aria-hidden /> Carica su MEGA
         </button>
         <button className="btn" onClick={s.nuova} disabled={snap.avvio}>
           <Copy size={16} aria-hidden /> Nuova copia
