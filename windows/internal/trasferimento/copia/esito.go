@@ -394,13 +394,7 @@ func (pr Problema) dettaglio() string {
 	return ""
 }
 
-// plurale scrive «1 file non copiato» o «3 file non copiati».
-func plurale(n int64, uno, molti string) string {
-	if n == 1 {
-		return "1 " + uno
-	}
-	return formato.Numero(n) + " " + molti
-}
+var plurale = formato.Plurale
 
 // elenca unisce le parti con «, » e, prima dell'ultima, « e ».
 func elenca(v []string) string {

@@ -17,7 +17,10 @@ type Nodo struct {
 }
 
 // Quota è lo spazio dell'account, in byte.
-type Quota struct{ Usato, Totale int64 }
+type Quota struct {
+	Usato  int64 `json:"usato"`
+	Totale int64 `json:"totale"`
+}
 
 // Cloud è l'account su cui si carica: quello vero (gomega.go) o quello in memoria dei test (finto.go). Se ctx finisce si
 // torna subito, ma quello che era già partito può arrivare lo stesso su MEGA.

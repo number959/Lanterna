@@ -20,6 +20,11 @@ type Finto struct {
 	nodi   map[string]*nodoFinto
 	ultimo int
 	guasti map[string]*guasto
+
+	// Prima, se c'è, si chiama prima di ogni operazione, una alla volta, con il nome del file o della cartella: se dà
+	// errore è quello dell'operazione.
+	Prima func(op, nome string) error
+	turno sync.Mutex // di Prima
 }
 
 type nodoFinto struct {
@@ -33,7 +38,7 @@ type guasto struct {
 	err   error
 }
 
-// NuovoFinto è un account vuoto con totale byte di spazio.
+// NuovoFinto è un account vuoto con totale byte di spazio; 0 = senza limite, e la quota non lo dice.
 func NuovoFinto(email string, totale int64) *Finto {
 	return &Finto{email: email, totale: totale, guasti: map[string]*guasto{},
 		nodi: map[string]*nodoFinto{"radice": {Nodo: Nodo{ID: "radice", Nome: "Cloud Drive", Cartella: true}}}}
@@ -47,9 +52,17 @@ func (f *Finto) Inietta(op string, volte int, err error) {
 }
 
 // inizia prende il mutex, che chi chiama lascia, e dà l'errore iniettato per op.
-func (f *Finto) inizia(ctx context.Context, op string) error {
+func (f *Finto) inizia(ctx context.Context, op, nome string) (err error) {
+	if f.Prima != nil {
+		f.turno.Lock()
+		err = f.Prima(op, nome)
+		f.turno.Unlock()
+	}
 	f.mu.Lock()
-	if err := context.Cause(ctx); err != nil {
+	if err == nil {
+		err = context.Cause(ctx)
+	}
+	if err != nil {
 		return err
 	}
 	if g := f.guasti[op]; g != nil && g.volte > 0 {
@@ -70,13 +83,13 @@ func (f *Finto) nuovo(madre Nodo, n Nodo, dati []byte) (Nodo, error) {
 }
 
 func (f *Finto) Radice(ctx context.Context) (Nodo, error) {
-	err := f.inizia(ctx, "Radice")
+	err := f.inizia(ctx, "Radice", "")
 	defer f.mu.Unlock()
 	return f.nodi["radice"].Nodo, err
 }
 
 func (f *Finto) Figli(ctx context.Context, n Nodo) (v []Nodo, err error) {
-	err = f.inizia(ctx, "Figli")
+	err = f.inizia(ctx, "Figli", n.Nome)
 	defer f.mu.Unlock()
 	if err != nil {
 		return nil, err
@@ -93,7 +106,7 @@ func (f *Finto) Figli(ctx context.Context, n Nodo) (v []Nodo, err error) {
 }
 
 func (f *Finto) CreaCartella(ctx context.Context, madre Nodo, nome string) (Nodo, error) {
-	err := f.inizia(ctx, "CreaCartella")
+	err := f.inizia(ctx, "CreaCartella", nome)
 	defer f.mu.Unlock()
 	if err != nil {
 		return Nodo{}, err
@@ -106,31 +119,30 @@ type caricamentoFinto struct {
 	madre Nodo
 	nome  string
 	dim   int64
+	pezzo int64 // dimensione di un pezzo
 	pezzi [][]byte
 }
 
-// pezzoFinto è la dimensione dei pezzi: più piccola di quella vera, così anche un file di pochi byte ne ha più d'uno.
-const pezzoFinto = 4
-
 func (f *Finto) Apri(ctx context.Context, madre Nodo, nome string, dim int64) (Caricamento, error) {
-	err := f.inizia(ctx, "Apri")
+	err := f.inizia(ctx, "Apri", nome)
 	defer f.mu.Unlock()
 	if err != nil {
 		return nil, err
 	}
-	return &caricamentoFinto{f, madre, nome, dim, make([][]byte, max(1, (dim+pezzoFinto-1)/pezzoFinto))}, nil
+	pezzo := max(4, (dim+7)/8) // pochi byte: anche un file piccolo ne ha più d'uno
+	return &caricamentoFinto{f, madre, nome, dim, pezzo, make([][]byte, max(1, (dim+pezzo-1)/pezzo))}, nil
 }
 
 func (c *caricamentoFinto) Pezzi() []int {
 	v := make([]int, len(c.pezzi))
 	for i := range v {
-		v[i] = int(min(pezzoFinto, c.dim-int64(i)*pezzoFinto))
+		v[i] = int(min(c.pezzo, c.dim-int64(i)*c.pezzo))
 	}
 	return v
 }
 
 func (c *caricamentoFinto) Manda(ctx context.Context, i int, b []byte) error {
-	err := c.f.inizia(ctx, "Manda")
+	err := c.f.inizia(ctx, "Manda", c.nome)
 	defer c.f.mu.Unlock()
 	if err != nil {
 		return err
@@ -143,7 +155,7 @@ func (c *caricamentoFinto) Manda(ctx context.Context, i int, b []byte) error {
 }
 
 func (c *caricamentoFinto) Chiudi(ctx context.Context) (Nodo, error) {
-	err := c.f.inizia(ctx, "Chiudi")
+	err := c.f.inizia(ctx, "Chiudi", c.nome)
 	defer c.f.mu.Unlock()
 	if err != nil {
 		return Nodo{}, err
@@ -151,14 +163,14 @@ func (c *caricamentoFinto) Chiudi(ctx context.Context) (Nodo, error) {
 	if slices.ContainsFunc(c.pezzi, func(b []byte) bool { return b == nil }) {
 		return Nodo{}, gomega.EINCOMPLETE
 	}
-	if c.f.usato()+c.dim > c.f.totale {
+	if c.f.totale > 0 && c.f.usato()+c.dim > c.f.totale {
 		return Nodo{}, gomega.EOVERQUOTA
 	}
 	return c.f.nuovo(c.madre, Nodo{Nome: c.nome, Byte: c.dim}, bytes.Join(c.pezzi, nil))
 }
 
 func (f *Finto) Scarica(ctx context.Context, n Nodo, w io.Writer) error {
-	err := f.inizia(ctx, "Scarica")
+	err := f.inizia(ctx, "Scarica", n.Nome)
 	x := f.nodi[n.ID]
 	f.mu.Unlock()
 	if err != nil {
@@ -172,7 +184,7 @@ func (f *Finto) Scarica(ctx context.Context, n Nodo, w io.Writer) error {
 }
 
 func (f *Finto) Rinomina(ctx context.Context, n Nodo, nome string) error {
-	err := f.inizia(ctx, "Rinomina")
+	err := f.inizia(ctx, "Rinomina", n.Nome)
 	defer f.mu.Unlock()
 	if err != nil {
 		return err
@@ -185,7 +197,7 @@ func (f *Finto) Rinomina(ctx context.Context, n Nodo, nome string) error {
 }
 
 func (f *Finto) Cancella(ctx context.Context, n Nodo) error {
-	err := f.inizia(ctx, "Cancella")
+	err := f.inizia(ctx, "Cancella", n.Nome)
 	defer f.mu.Unlock()
 	if err != nil {
 		return err
@@ -205,7 +217,7 @@ func (f *Finto) usato() (n int64) {
 }
 
 func (f *Finto) Quota(ctx context.Context) (Quota, error) {
-	err := f.inizia(ctx, "Quota")
+	err := f.inizia(ctx, "Quota", "")
 	defer f.mu.Unlock()
 	return Quota{f.usato(), f.totale}, err
 }

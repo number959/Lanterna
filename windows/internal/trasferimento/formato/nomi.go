@@ -47,6 +47,12 @@ func FileDiServizio(rel string) bool {
 	return rapportoRitorno.MatchString(rel)
 }
 
+// Parziale dice se nome è di un file rimasto a metà: di Polaris o del vecchio Vega.
+func Parziale(nome string) bool {
+	n := strings.ToLower(nome)
+	return strings.HasSuffix(n, SuffissoParziale) || strings.HasSuffix(n, ".vega-parziale")
+}
+
 // NomeParziale è il nome con cui un file si scrive prima di avere il suo. Se
 // passerebbe i 255 caratteri di Windows si accorcia, con un numero che dipende
 // dal nome intero: due nomi lunghi uguali all'inizio restano diversi.

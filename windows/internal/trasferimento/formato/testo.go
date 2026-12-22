@@ -147,6 +147,14 @@ func Numero(n int64) string {
 	return segno + s
 }
 
+// Plurale scrive «1 file non copiato» o «3 file non copiati».
+func Plurale(n int64, uno, molti string) string {
+	if n == 1 {
+		return "1 " + uno
+	}
+	return Numero(n) + " " + molti
+}
+
 // Durata scrive una durata come fmtDuration del vecchio Vega (§13.4 di motore.md), in secondi interi.
 func Durata(d time.Duration) string {
 	s := int64(d / time.Second)

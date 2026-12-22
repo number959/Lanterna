@@ -60,8 +60,7 @@ var (
 )
 
 const (
-	locale    = " (cartella locale)" // dell'ISO: la cartella del profilo quando quella nota era altrove
-	parziVega = ".vega-parziale"
+	locale = " (cartella locale)" // dell'ISO: la cartella del profilo quando quella nota era altrove
 )
 
 type lettore struct {
@@ -179,8 +178,7 @@ func (l *lettore) cartella(ctx context.Context, rel string) error {
 	for _, v := range voci {
 		nome := v.Name()
 		minuscolo := strings.ToLower(nome)
-		if rel == "" && formato.FileDiServizio(nome) || strings.HasSuffix(minuscolo, formato.SuffissoParziale) ||
-			strings.HasSuffix(minuscolo, parziVega) {
+		if rel == "" && formato.FileDiServizio(nome) || formato.Parziale(nome) {
 			continue
 		}
 		vuota = false
