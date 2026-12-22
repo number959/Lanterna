@@ -5,6 +5,7 @@ import { clinicScan } from '../src/demo/clinic';
 import { demoScan } from '../src/demo/sample';
 import { readFileSync } from 'node:fs';
 import { ACTION_APPS, ACTION_TOOLS, LOCATION_MARK, ROUTER_PANEL, TOOLS, WINDOWS_TOOLS } from '../src/tools';
+import { via } from '../src/ui/cielo/fogli';
 import { CMD_HOW, CMD_HOW_ADMIN, planWinNote, privateIPv4, stepsKey, stepsSig, toolFor } from '../src/ui/plansteps';
 
 // Passi guidati del piano: testo per la versione di Windows del PC, pagine da
@@ -100,8 +101,8 @@ describe('catalogo delle azioni', () => {
       expect(apps.length, action).toBeGreaterThan(0);
       for (const id of apps) expect(TOOLS.find((t) => t.id === id), `${action}: ${id}`).toBeDefined();
     }
-    // Il pulsante "Vai alla sezione" porta solo a sezioni esistenti.
-    for (const t of TOOLS) if (t.polarisView) expect(['pc', 'wifi', 'lan', 'internet', 'router', 'infra']).toContain(t.polarisView);
+    // Il pulsante «Vai alla scheda» c'è solo dove la via porta davvero a una scheda.
+    for (const t of TOOLS) if (/ > /.test(t.polaris ?? '')) expect(via(t.polaris!), t.polaris).toBeDefined();
   });
 
   it('le pagine di una sola versione di Windows non si offrono sull\'altra', () => {

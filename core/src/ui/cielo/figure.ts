@@ -7,6 +7,12 @@ export type PaginaId = View;
 /** Quello che dice una stella: come sta, o perché non lo sa. */
 export type Tono = 'ok' | 'niente' | 'attesa' | 'attenzione' | 'problema';
 
+/** Le pagine, nell'ordine del menu e dei tasti: 1-9, poi 0. */
+export const NOMI: Record<PaginaId, string> = {
+  overview: 'Panoramica', pc: 'Computer', wifi: 'Wi-Fi', lan: 'Rete locale', internet: 'Internet e DNS', router: 'Router e sicurezza', infra: 'Infrastruttura', plan: 'Piano d’azione', monitor: 'Monitor', guide: 'Guida', inventario: 'Inventario tecnico',
+  trasferimento: 'Trasferimento dati',
+};
+
 export interface Figura {
   /** Le stelle: x, y, profondità. */
   n: P3[];

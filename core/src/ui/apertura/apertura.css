@@ -14,6 +14,4 @@
 .apertura-suoni svg { display: block; }
 .apertura-salta:hover { text-decoration: underline; text-underline-offset: 4px; }
 .apertura-salta:focus-visible, .apertura-suoni:focus-visible { outline: 2px solid #fff; outline-offset: -6px; }
-/* Il simbolo dell'interfaccia compare quando quello dell'apertura è arrivato al suo posto. */
-.app[inert] .brand .brand-mark, .app[inert] .mobile-mark svg { visibility: hidden; }
 @media (max-width: 700px) { .apertura-testo { left: 66px; right: 84px; text-align: left; font-size: 16px; } }

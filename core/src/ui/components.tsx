@@ -91,7 +91,7 @@ export function FindingCard({ f, onAction }: { f: Finding; onAction?: (id: strin
   const openGuide = useOpenGuide();
   const guides = guidesForMetric(f.metric).slice(0, 3);
   return (
-    <m.article className="finding" data-sev={f.severity} variants={rise}>
+    <m.article className="finding" id={`giudizio-${f.id}`} data-sev={f.severity} variants={rise}>
       <button className="finding-head" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(!open)}>
         <span className="sev-dot" title={SEV_LABEL[f.severity]}>
           <SevIcon sev={f.severity} size={18} />

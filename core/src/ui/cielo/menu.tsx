@@ -1,0 +1,82 @@
+import { useEffect, useRef, type ReactNode } from 'react';
+import { icona, NOMI, type PaginaId, type Tono } from './figure';
+import { PAROLA, Segno } from './segno';
+import { male, type Quadro } from './stelle';
+
+const PAGINE = Object.keys(NOMI) as PaginaId[];
+/** Panoramica e Piano ripetono i guasti delle altre pagine: le loro figure restano intere. */
+const toni = (id: PaginaId, q: Quadro): (Tono | undefined)[] => (id === 'overview' || id === 'plan' ? [] : q.stelle.map((s) => (male(s.tono) ? s.tono : undefined)));
+const peggiore = (v: (Tono | undefined)[]): Tono | undefined => (v.indexOf('problema') >= 0 ? 'problema' : v.find((t) => t));
+
+/** Le dodici pagine, ognuna con la sua costellazione. Nelle finestre strette si apre dalla barra in basso. */
+export function Menu({ pagina, quadri, vai, inCorso, aperto, onAperto, children }: { pagina: PaginaId; quadri: Record<PaginaId, Quadro>; vai: (p: PaginaId) => void; inCorso?: PaginaId; aperto: boolean; onAperto: (si: boolean) => void; children: ReactNode }) {
+  return (
+    <>
+      <nav className="menu" id="menu" aria-label="Pagine">
+        <div className="voci">
+          {PAGINE.map((id, i) => {
+            const t = toni(id, quadri[id]), p = peggiore(t), tasto = i < 9 ? i + 1 : i === 9 ? 0 : undefined, poi = [p && PAROLA[p], id === inCorso && 'in corso'].filter(Boolean).join(', ');
+            return (
+              <button key={id} type="button" data-pag={id} aria-current={id === pagina ? 'page' : undefined} aria-label={poi ? `${NOMI[id]}, ${poi}` : undefined} title={tasto === undefined ? NOMI[id] : `${NOMI[id]} (tasto ${tasto})`} onClick={() => vai(id)}>
+                <i className={id === inCorso ? 'batte' : undefined} dangerouslySetInnerHTML={{ __html: icona(id, t) }} />
+                <span>{NOMI[id]}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="leve">{children}</div>
+      </nav>
+      <button type="button" className="barra" aria-expanded={aperto} aria-controls="menu" onClick={() => onAperto(!aperto)}>
+        <span className="linee" aria-hidden="true">
+          {PAGINE.map((id) => (
+            <i key={id} className={id === pagina ? 'qui' : undefined}>
+              <Segno tono={peggiore(toni(id, quadri[id])) ?? 'ok'} />
+            </i>
+          ))}
+        </span>
+        <span className="dove">
+          <span className="sr-only">Apri il menu. Pagina: </span>
+          <b>{NOMI[pagina]}</b>
+          <svg viewBox="0 0 18 18" aria-hidden="true">
+            <path d="M4 11.5 9 6.5l5 5" />
+          </svg>
+        </span>
+      </button>
+    </>
+  );
+}
+
+export const Leva = ({ su, onSu, title, children }: { su: boolean; onSu: (su: boolean) => void; title?: string; children: ReactNode }) => (
+  <button type="button" className="leva" role="switch" aria-checked={su} title={title} onClick={() => onSu(!su)}>
+    <i aria-hidden="true" />
+    {children}
+  </button>
+);
+
+/** Un comando che apre altre scelte. Si chiude scegliendo, con Esc o toccando altrove. */
+export function Tendina({ nome, children, resta }: { nome: string; children: ReactNode; resta?: boolean }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const d = ref.current!;
+    // Al clic finito, non quando il dito scende: chiudendosi sposterebbe il pulsante che si sta toccando.
+    const fuori = (e: MouseEvent) => void (d.open && !d.contains(e.target as Node) && (d.open = false));
+    const tasto = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !d.open) return;
+      e.preventDefault();
+      d.open = false;
+      d.querySelector('summary')!.focus();
+    };
+    document.addEventListener('click', fuori);
+    document.addEventListener('keydown', tasto);
+    return () => {
+      document.removeEventListener('click', fuori);
+      document.removeEventListener('keydown', tasto);
+    };
+  }, []);
+  return (
+    <details className="tendina" ref={ref} onClick={(e) => !resta && (e.target as Element).closest('.tasto:not(summary)') && (ref.current!.open = false)}>
+      <summary className="tasto">{nome}</summary>
+      <div>{children}</div>
+    </details>
+  );
+}

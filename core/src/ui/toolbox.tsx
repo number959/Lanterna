@@ -2,7 +2,7 @@ import { AppWindow, Check, CircleCheck, CircleDashed, Download, ExternalLink, Oc
 import { AnimatePresence, m } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
 import { CATEGORY_LABEL, TOOLS, WINDOWS_TOOLS } from '../tools';
-import type { Tool, ToolCategory, ToolView } from '../tools';
+import type { Tool, ToolCategory } from '../tools';
 import { Anim, HexLoader, Skeleton } from './anim';
 import { cancelFetch, fetchTool, openTool, prepareKit, removeTool, toolsStatus } from './api';
 import type { FetchState, PortableState, ToolsState } from './api';
@@ -218,7 +218,8 @@ export function ToolCard({
   live: boolean;
   onOpen: (tool: string, target: 'app' | 'site', name: string, reveal?: boolean) => Promise<void>;
   compact?: boolean;
-  onGo?: (view: ToolView) => void;
+  /** Riceve la via scritta in `polaris`. */
+  onGo?: (via: string) => void;
 }) {
   const Title = compact ? 'h3' : 'h2';
   const toast = useToast();
@@ -319,11 +320,11 @@ export function ToolCard({
           <span>
             {compact ? 'Polaris lo fa già: ' : ''}
             {t.polaris}
-            {onGo && t.polarisView && (
+            {onGo && / > /.test(t.polaris) && (
               <>
                 {' '}
-                <button className="link-btn" onClick={() => onGo(t.polarisView!)}>
-                  Vai alla sezione
+                <button className="link-btn" onClick={() => onGo(t.polaris!)}>
+                  Vai alla scheda
                 </button>
               </>
             )}

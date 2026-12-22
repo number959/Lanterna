@@ -4,7 +4,6 @@ import { useCallback, useId, useMemo } from 'react';
 import { asStep, stepCmd, stepText, stepVars, windowsMajor } from '../engine';
 import type { Action, ActionStep, Scan, StepVars, WinMajor } from '../engine';
 import { ACTION_APPS, ROUTER_PANEL, TOOLS, WINDOWS_TOOLS } from '../tools';
-import type { ToolView } from '../tools';
 import { openTool } from './api';
 import { useToast } from './components';
 import { useLocalState } from './hooks';
@@ -259,7 +258,7 @@ export function PlanApps({ action, live, go }: { action: Action; live: boolean; 
       </p>
       <div className="plan-apps-grid">
         {apps.map((t) => (
-          <ToolCard key={t.id} t={t} found={found} live={live} onOpen={open} compact onGo={(v: ToolView) => go(v)} />
+          <ToolCard key={t.id} t={t} found={found} live={live} onOpen={open} compact onGo={(via) => go('pc', `v:${via}`)} />
         ))}
       </div>
     </div>

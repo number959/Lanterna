@@ -10,6 +10,8 @@ const KEY = 'polaris.theme';
 const media = () => window.matchMedia?.('(prefers-color-scheme: light)');
 
 export function effective(pref: ThemePref): 'dark' | 'light' {
+  // Con la luce rossa si sta al buio: il tema chiaro aspetta.
+  if (document.documentElement.classList.contains('di-notte')) return 'dark';
   if (pref !== 'auto') return pref;
   return media()?.matches ? 'light' : 'dark';
 }

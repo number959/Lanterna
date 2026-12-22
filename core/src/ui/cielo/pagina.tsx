@@ -1,0 +1,200 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
+import { play } from '../sound';
+import { CASA, type Chiedi, type Cielo } from './cielo';
+import { NOMI, type PaginaId, type Tono } from './figure';
+import { Tendina } from './menu';
+import { Palco } from './palco';
+import { ScalaVista } from './scala';
+import { DI, Segno } from './segno';
+import type { Quadro, Stella } from './stelle';
+import './cielo.css';
+
+// La prima schermata di ogni pagina: il cielo, la frase che racconta la stella che sta peggio, le quattro risposte, i comandi.
+// Quello che si vede nel cielo è scritto anche qui: le righe sono i comandi veri.
+
+export interface Comando {
+  id: string;
+  nome: string;
+  fai?: () => void;
+  spento?: boolean;
+  /** Voci che si aprono sotto il comando. */
+  scelte?: Comando[];
+}
+
+/** Quanto è stonata la nota di una stella. */
+export const stonata = (t: Tono | undefined) => ({ attenzione: 0.6, problema: 1 } as Partial<Record<Tono, number>>)[t ?? 'ok'] ?? 0;
+const bottone = (c: Comando) => (
+  <button key={c.id} type="button" className="tasto" disabled={c.spento} onClick={c.fai}>
+    {c.nome}
+  </button>
+);
+
+interface Props {
+  pagina: PaginaId;
+  /** La punta della Panoramica da cui si entra o a cui si torna. */
+  punta?: number;
+  quadri: Record<PaginaId, Quadro>;
+  aperta: number;
+  apri: (i: number) => void;
+  vai: (p: PaginaId, focus?: string) => void;
+  comandi: Comando[];
+  /** Di quale PC e di quando sono i dati. */
+  dati: ReactNode;
+  errore: string | null;
+  tecnico: boolean;
+  onTecnico: (si: boolean) => void;
+  /** Di quale analisi sono i dati, vuoto se non ce n'è: quando cambia il raggio riscrive le stelle una alla volta. */
+  giro: string;
+  attesa: boolean;
+  fermo: boolean;
+  chiaro: boolean;
+  spento: boolean;
+  cielo: MutableRefObject<Cielo | null>;
+  apriGiudizio: (id: string) => void;
+}
+
+export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati, errore, tecnico, onTecnico, giro, attesa, fermo, chiaro, spento, cielo, apriGiudizio }: Props) {
+  const quadro = quadri[pagina], parole = useRef<HTMLDivElement>(null), casa = pagina === 'overview';
+  const [buio, setBuio] = useState(false), [toccata, setToccata] = useState(false);
+  // Arrivata un'analisi, le stelle che il raggio non ha ancora raggiunto restano com'erano; `colpi` fa riscrivere la riga.
+  const [ferme, setFerme] = useState<(Stella | undefined)[]>([]), [colpi, setColpi] = useState([0, 0, 0, 0]);
+  const prima = useRef({ giro, pagina, attesa, stelle: quadro.stelle, ferme });
+  prima.current.ferme = ferme;
+  useLayoutEffect(() => {
+    const p = prima.current, C = cielo.current;
+    if (p.pagina !== pagina) setFerme([]);
+    else if (p.giro !== giro && (p.giro || p.attesa) && C && !fermo && !spento) {
+      setFerme(p.stelle);
+      C.rifai();
+    } else if (attesa) quadro.stelle.forEach((s, i) => s.accesa && !p.stelle[i]?.accesa && C?.riscrivi(i));
+    prima.current = { ...p, giro, pagina, attesa, stelle: quadro.stelle };
+  }, [giro, pagina, quadro, attesa, fermo, spento, cielo]);
+  const riscritta = useCallback((i: number) => {
+    const attesa = prima.current.ferme[i];
+    if (attesa) play('tocco', { i, male: stonata(prima.current.stelle[i]?.tono) });
+    setFerme((v) => (v[i] ? v.map((s, j) => (j === i ? undefined : s)) : v));
+    setColpi((v) => v.map((n, j) => (j === i ? n + 1 : n)));
+  }, []);
+
+  const stelle = quadro.stelle.map((s, i) => ferme[i] ?? s);
+  const chiedi: Chiedi = (p) => (p === pagina ? stelle : quadri[p].stelle);
+  const tocca = (i: number) => {
+    setToccata(true);
+    if (i === CASA) vai('overview');
+    else if (i >= 0 || aperta >= 0) apri(i);
+  };
+  const allaFine = () => {
+    const f = document.getElementById('fogli');
+    play('tap');
+    f?.scrollIntoView({ behavior: fermo ? 'auto' : 'smooth', block: 'start' });
+    f?.focus({ preventScroll: true });
+  };
+  // Nelle finestre strette il cielo sta sopra: la riga aperta va portata sotto il cielo.
+  const eraAperta = useRef(aperta);
+  useEffect(() => {
+    if (eraAperta.current === aperta) return;
+    eraAperta.current = aperta;
+    if (matchMedia('(min-width: 1000px)').matches) return;
+    (aperta < 0 ? parole.current : parole.current?.querySelector('.su'))?.scrollIntoView({ block: 'start', behavior: fermo ? 'auto' : 'smooth' });
+  }, [aperta, fermo]);
+
+  return (
+    <section className={`prima${aperta >= 0 ? ' aperta' : ''}${buio ? ' buio' : ''}`} data-pag={pagina}>
+      <div className="palco">
+        {!buio && <Palco vista={{ pag: pagina, punta, aperta, chiedi, cliente: !tecnico, cerca: attesa, fermo, chiaro, spento }} parole={parole} cielo={cielo} onRiscritta={riscritta} onTocca={tocca} onBuio={() => setBuio(true)} />}
+        {casa && !toccata && !attesa && <p className="aiuto">Tocca una stella</p>}
+      </div>
+      {aperta >= 0 && (
+        <button type="button" className="indietro" onClick={() => apri(-1)}>
+          <svg viewBox="0 0 18 18" aria-hidden="true">
+            <path d="M11 4 6 9l5 5" />
+          </svg>
+          <span className="largo">{NOMI[pagina]}</span>
+          <span className="stretto">Chiudi</span>
+        </button>
+      )}
+      <div className="parole" ref={parole}>
+        <header className="testa">
+          <h1>{NOMI[pagina]}</h1>
+          <div className="chi" role="group" aria-label="Per chi è scritto">
+            {[false, true].map((t) => (
+              <button key={String(t)} type="button" aria-pressed={t === tecnico} onClick={() => t !== tecnico && (play('scatto', { verso: t ? 1 : -1 }), onTecnico(t))}>
+                {t ? 'Tecnico' : 'Cliente'}
+              </button>
+            ))}
+          </div>
+        </header>
+        <div className="dati">{dati}</div>
+        {errore && (
+          <p className="errore" role="alert">
+            {errore}
+          </p>
+        )}
+        <section className="adesso">
+          <p className="frase">{quadro.frase}</p>
+          {quadro.perche && <p className="perche">{quadro.perche}</p>}
+          {tecnico && quadro.misura && <p className="misura">{quadro.misura}</p>}
+          {quadro.fare && <p className="fare">{quadro.fare}</p>}
+          {quadro.azione && bottone({ id: 'piano', nome: 'Apri il piano d’azione', fai: () => vai('plan', quadro.azione) })}
+          <p className="sr-only" role="status">{`${NOMI[pagina]}. ${quadro.frase}`}</p>
+        </section>
+        <section className="righe" aria-label="Le quattro stelle">
+          {stelle.map((s, i) => (
+            <Riga key={i} s={s} su={i === aperta} colpo={`${pagina}${colpi[i]}`} casa={casa} tecnico={tecnico} apri={() => tocca(i)} sopra={(si) => cielo.current && (cielo.current.sopra = si ? i : -1)} vai={vai} apriGiudizio={apriGiudizio} />
+          ))}
+        </section>
+        <div className="comandi">
+          {comandi.map((c) => (c.scelte ? <Tendina key={c.id} nome={c.nome}>{c.scelte.map(bottone)}</Tendina> : bottone(c)))}
+          <button type="button" className="tasto giu" onClick={allaFine}>
+            Tabelle
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Una risposta: la sua stella, il nome, che cosa succede. Si apre e dice perché; nella Panoramica porta alla sua pagina. */
+function Riga({ s, su, colpo, casa, tecnico, apri, sopra, vai, apriGiudizio }: { s: Stella; su: boolean; colpo: string; casa: boolean; tecnico: boolean; apri: () => void; sopra: (si: boolean) => void; vai: Props['vai']; apriGiudizio: Props['apriGiudizio'] }) {
+  const altri = s.giudizi.slice(s.tono === 'niente' ? 0 : 1);
+  return (
+    <section className={`riga${su ? ' su' : ''}${s.vuota ? ' vuota' : ''}`} data-tono={s.tono} onPointerEnter={() => sopra(true)} onPointerLeave={() => sopra(false)}>
+      <button type="button" className="capo" aria-expanded={casa || s.vuota ? undefined : su} disabled={s.vuota} onClick={apri}>
+        <Segno tono={s.tono} />
+        <span className="nome">{s.nome}</span>
+        <span className="detto" key={colpo}>
+          <b>{s.titolo}</b>
+          <small>{s.sotto}</small>
+        </span>
+        {casa && s.va && <span className="sr-only">, apri {NOMI[s.va]}</span>}
+      </button>
+      {su && (
+        <div className="dentro">
+          {s.scala && <ScalaVista s={s.scala} v={s.v!} />}
+          {s.perche && <p className="perche">{s.perche}</p>}
+          {tecnico && s.misura && <p className="misura">{s.misura}</p>}
+          {s.azione && (
+            <>
+              <p className="fare">{s.azione.titolo}.</p>
+              {bottone({ id: 'passo', nome: 'Apri il passo del piano', fai: () => vai('plan', s.azione!.id) })}
+            </>
+          )}
+          <p className="che">{s.che}</p>
+          {altri.length > 0 && (
+            <ul className="altri" aria-label="Gli altri giudizi di questa stella">
+              {altri.map((f) => (
+                <li key={f.id}>
+                  <button type="button" onClick={() => apriGiudizio(f.id)}>
+                    <Segno tono={DI[f.severity]} info={f.severity === 'info'} />
+                    <span>{f.title}</span>
+                    <small>{f.value}</small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

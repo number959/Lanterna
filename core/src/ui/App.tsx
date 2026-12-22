@@ -1,54 +1,32 @@
-import {
-  Activity,
-  ArrowLeftRight,
-  BookOpen,
-  Building2,
-  ClipboardList,
-  FileJson,
-  FileText,
-  Globe,
-  Info,
-  LayoutDashboard,
-  ListChecks,
-  Monitor,
-  Moon,
-  Network,
-  OctagonX,
-  Printer,
-  RefreshCw,
-  Router,
-  Sun,
-  SunMoon,
-  Upload,
-  Volume2,
-  VolumeX,
-  Wifi,
-  type LucideIcon,
-} from 'lucide-react';
-import { AnimatePresence, LazyMotion, MotionConfig, domMax, m, useReducedMotion, useScroll, useTransform } from 'motion/react';
+import { AnimatePresence, LazyMotion, MotionConfig, domMax, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { MouseEvent, ReactNode } from 'react';
+import type { MouseEvent } from 'react';
 import { analyze, ENGINE_VERSION, primaryAdapter, renderText, surveyForExport } from '../engine';
-import type { AnswerValue, CertData, CpuBench, DiskBench, Finding, RamTest, InfraData, PcData, Scan, Severity, SpaceReport, SpeedTest, SurveySample, WifiSurvey } from '../engine';
+import type { AnswerValue, CertData, CpuBench, DiskBench, RamTest, InfraData, PcData, Scan, SpaceReport, SpeedTest, SurveySample, WifiSurvey } from '../engine';
 import { clinicScan } from '../demo/clinic';
 import { demoScan } from '../demo/sample';
-import { agentInfo, download, isScan, lastScan, runScan } from './api';
+import { agentInfo, download, isScan, lastScan, openTool, runScan } from './api';
 import type { AgentInfo, Progress } from './api';
 import { Apertura, faseIniziale, statoApertura } from './apertura/apertura';
 import type { FaseApertura } from './apertura/apertura';
-import { BrandLogo, BrandSymbol } from './brand';
+import { BrandLogo } from './brand';
+import type { Cielo } from './cielo/cielo';
+import { NOMI, type PaginaId } from './cielo/figure';
+import { Fogli, fogliDi, Indice, via, type PaginaFogli } from './cielo/fogli';
+import { STELLE, type PaginaAnalisi } from './cielo/frasi';
+import { haLuce, luceLenta } from './cielo/luce';
+import { Leva, Menu, Tendina } from './cielo/menu';
+import { Prima, stonata, type Comando } from './cielo/pagina';
+import { puntaDi, quadro, quadroAttesa, quadroVuoto, type Quadro } from './cielo/stelle';
 import { DocumentPreview } from './document';
-import { GuideLinkContext, Segmented, ToastProvider, useToast } from './components';
+import { GuideLinkContext, ToastProvider, useToast } from './components';
 import { readError } from './errors';
 import { setFxPref, useFx } from './fx';
 import { useLocalState } from './hooks';
 import { InventarioBarra, InventarioView, useInventario, useIstantanea } from './inventario';
 import { DialogoSalva, DialogoScelta } from './inventario-dialoghi';
-import { Fogli, type PaginaFogli } from './cielo/fogli';
 import { useMonitor } from './monitor';
 import { installAudioUnlock, play, useSound } from './sound';
-import { ease, page, spring } from './motion';
-import { ScanOrbit } from './scan';
 import { sameSpaceTarget } from './space';
 import { sameCertTarget } from './certs';
 import type { CertTargetRef } from './certs';
@@ -62,8 +40,9 @@ import type { SurveyTargetRef } from './wifimap';
 import { sameSpeedTarget } from './speedtest';
 import type { SpeedTargetRef } from './speedtest';
 import type { SpaceTarget } from './space';
-import { useTheme } from './theme';
+import { apply, effective as temaVero, useTheme } from './theme';
 import type { ThemePref } from './theme';
+import { LOCATION_MARK } from '../tools';
 import { TrasferimentoView } from './trasferimento/pagina';
 import type { AssessmentState, GatewayMacChange, View, ViewProps } from './views';
 
@@ -71,31 +50,14 @@ type Source = 'agent' | 'demo' | 'file';
 type DemoKind = 'home' | 'clinic';
 const DEMOS: Record<DemoKind, Scan> = { home: demoScan, clinic: clinicScan };
 
-// I giudizi del computer stanno nella sezione Computer anche quando sono di
-// sicurezza (antivirus, aggiornamenti): il pallino segue la stessa regola.
-const isPc = (f: Finding) => f.id.startsWith('pc.');
-const NAV: { id: View; label: string; short: string; icon: LucideIcon; match?: (f: Finding) => boolean }[] = [
-  { id: 'overview', label: 'Panoramica', short: 'Sintesi', icon: LayoutDashboard },
-  { id: 'pc', label: 'Computer', short: 'PC', icon: Monitor, match: isPc },
-  { id: 'wifi', label: 'Wi-Fi', short: 'Wi-Fi', icon: Wifi, match: (f) => f.category === 'wifi' },
-  { id: 'lan', label: 'Rete locale', short: 'LAN', icon: Network, match: (f) => f.category === 'lan' },
-  { id: 'internet', label: 'Internet e DNS', short: 'Internet', icon: Globe, match: (f) => f.category === 'internet' || f.category === 'dns' },
-  { id: 'router', label: 'Router e sicurezza', short: 'Router', icon: Router, match: (f) => (f.category === 'router' || f.category === 'security') && !isPc(f) },
-  { id: 'infra', label: 'Infrastruttura', short: 'Infra', icon: Building2, match: (f) => f.category === 'infra' },
-  { id: 'plan', label: "Piano d'azione", short: 'Piano', icon: ListChecks },
-  { id: 'monitor', label: 'Monitor', short: 'Monitor', icon: Activity },
-  { id: 'guide', label: 'Guida', short: 'Guida', icon: BookOpen },
-  { id: 'inventario', label: 'Inventario tecnico', short: 'Inventario', icon: ClipboardList },
-  { id: 'trasferimento', label: 'Trasferimento dati', short: 'Trasferimento', icon: ArrowLeftRight },
-];
-/** Tasto della sezione: 1-9, poi 0 per la decima; dall'undicesima nessuno. */
-const keyOf = (i: number) => (i < 9 ? String(i + 1) : i === 9 ? '0' : undefined);
-
-const RANK: Record<Severity, number> = { unknown: 0, ok: 1, info: 2, warn: 3, crit: 4 };
-
-const THEME_NEXT: Record<ThemePref, ThemePref> = { auto: 'dark', dark: 'light', light: 'auto' };
-const THEME_LABEL: Record<ThemePref, string> = { auto: 'automatico', dark: 'scuro', light: 'chiaro' };
-const THEME_ICON: Record<ThemePref, LucideIcon> = { auto: SunMoon, dark: Moon, light: Sun };
+const PAGINE = Object.keys(NOMI) as View[];
+const ANALISI: (PaginaAnalisi | 'overview')[] = ['overview', ...(Object.keys(STELLE) as PaginaAnalisi[])];
+const TEMI: [ThemePref, string][] = [['auto', 'Automatico'], ['dark', 'Scuro'], ['light', 'Chiaro']];
+/** «12 ottobre, 14:20»; l'anno solo se non è questo. */
+const quando = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) })}, ${d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`;
+};
 
 /** Le scorciatoie da tastiera non devono scattare mentre si scrive. */
 const typing = (t: EventTarget | null) =>
@@ -181,20 +143,6 @@ export function carryOver(prev: Scan | null, from: Source, s: Scan): Scan {
   return next;
 }
 
-/** Avviso che si apre e si chiude in altezza invece di spostare il contenuto a scatti. */
-function Collapse({ children }: { children: ReactNode }) {
-  return (
-    <m.div
-      initial={{ height: 0, opacity: 0 }}
-      animate={{ height: 'auto', opacity: 1, transition: { height: spring.smooth, opacity: { duration: 0.3, delay: 0.05 } } }}
-      exit={{ height: 0, opacity: 0, transition: { height: { duration: 0.28, ease: ease.inOut }, opacity: { duration: 0.15 } } }}
-      style={{ overflow: 'hidden' }}
-    >
-      <div style={{ paddingBottom: 16 }}>{children}</div>
-    </m.div>
-  );
-}
-
 export default function App() {
   // LazyMotion "strict" impedisce di usare per sbaglio i componenti motion.*
   // completi; MotionConfig applica "riduci movimento" del sistema a tutte le
@@ -221,13 +169,18 @@ function Shell() {
   const daAnalizzare = useRef(diretta);
   // L'apertura copre l'app all'avvio, analisi compresa: il contenuto si monta quando sta per lasciarle il posto.
   const [apertura, setApertura] = useState<FaseApertura>(() => faseIniziale(diretta));
-  const [conApertura] = useState(apertura !== 'finita');
   const coperta = apertura !== 'finita';
   const copertaRef = useRef(coperta);
   copertaRef.current = coperta;
   const sipario = apertura === 'film' || apertura === 'largo';
   const [view, setView] = useState<View>(diretta ? 'trasferimento' : 'overview');
   const [focus, setFocus] = useState<string | undefined>();
+  // La stella aperta, la punta da cui si è entrati nella pagina, la scheda a cui saltare e il menu delle finestre strette.
+  const [aperta, setAperta] = useState(-1);
+  const [punta, setPunta] = useState<number | undefined>();
+  const [salto, setSalto] = useState({ foglio: '', n: 0 });
+  const [conMenu, setConMenu] = useState(false);
+  const cielo = useRef<Cielo | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -236,12 +189,13 @@ function Shell() {
   const [demoKind, setDemoKind] = useLocalState<DemoKind>('polaris.demo', 'home');
   const [theme, setTheme] = useTheme();
   const [soundOn, setSoundOn] = useSound();
+  const [tecnico, setTecnico] = useLocalState('polaris.tecnico', true);
+  const [rossa, setRossa] = useState(false);
   const fx = useFx();
+  const fermo = !!reduce || fx.lite || luceLenta();
   const fileRef = useRef<HTMLInputElement>(null);
   const viewRef = useRef(view);
-  const focusRef = useRef<string | undefined>(undefined);
-  const { scrollY } = useScroll();
-  const barOpacity = useTransform(scrollY, [0, 48], [0, 1]);
+  const quadriRef = useRef({} as Record<PaginaId, Quadro>);
   const inv = useInventario(!!agent);
   const invSnap = useIstantanea(inv);
   const [salvaAperto, setSalvaAperto] = useState(false);
@@ -274,13 +228,6 @@ function Shell() {
       const s = await runScan(setProgress);
       const from = originRef.current;
       show((prev) => carryOver(prev, from, s), 'agent');
-      // Chi prepara o segue una copia resta dov'è.
-      if (viewRef.current !== 'trasferimento') {
-        viewRef.current = 'overview';
-        focusRef.current = undefined;
-        setView('overview');
-        setFocus(undefined);
-      }
       // Sotto l'apertura l'avviso non si vedrebbe e il suo segnale stonerebbe con la musica: la fine la dice il film.
       if (!copertaRef.current) toast('Analisi completata', 'ok', 'complete');
       // Con una struttura scelta a fine analisi l'agente legge i dati del PC: lo stato lo segue.
@@ -516,46 +463,99 @@ function Shell() {
   const monitor = useMonitor(!!agent);
   const gwMacChange = useMemo(() => (scan && source === 'agent' ? gatewayMacMemory(scan) : undefined), [scan, source]);
 
-  const go = useCallback(
-    (v: View, f?: string) => {
-      // Stessa sezione: si torna solo in cima. Sezione diversa: lo scorrimento
-      // avviene a pagina uscita (onExitComplete), così non si vede saltare.
-      if (v === viewRef.current && !f) window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
-      else if (v !== viewRef.current) play('tap');
-      viewRef.current = v;
-      focusRef.current = f;
-      setView(v);
-      setFocus(f);
-    },
-    [reduce],
-  );
+  /**
+   * Va a una pagina. `f`: un'azione del piano, un punto della guida (g:, t:, m:, a:), una stella e una scheda (s:stella/scheda),
+   * o la via scritta nei testi (v:Computer > Disco > …). `da`: la stella della Panoramica che si è toccata.
+   */
+  const go = useCallback((v: View, f?: string, da?: number) => {
+    if (f?.startsWith('v:')) {
+      const q = via(f.slice(2));
+      if (!q) return;
+      [v, f] = q;
+    }
+    let i = -1, foglio = '';
+    if (f?.startsWith('s:')) {
+      const [s, g = ''] = f.slice(2).split('/');
+      i = v in STELLE ? STELLE[v as PaginaAnalisi].findIndex((x) => x.id === s) : -1;
+      foglio = g;
+      f = undefined;
+    }
+    const prima = viewRef.current;
+    if (v !== prima) {
+      const p = da ?? (v === 'overview' ? puntaDi(prima) : -1);
+      if (da !== undefined) play('stella', { i: da, male: stonata(quadriRef.current.overview.stelle[da]?.tono) });
+      else if (v === 'overview') play('casa');
+      else play('gira', { verso: PAGINE.indexOf(v) > PAGINE.indexOf(prima) ? 1 : -1 });
+      setPunta(p < 0 ? undefined : p);
+    }
+    viewRef.current = v;
+    setConMenu(false);
+    setView(v);
+    setFocus(f);
+    setAperta(i);
+    setSalto((s) => ({ foglio, n: s.n + 1 }));
+  }, []);
+  // Dopo il cambio: alla scheda chiesta, al punto della guida, o in cima. Alle azioni ci porta il piano.
+  useEffect(() => {
+    if (!salto.n) return;
+    const behavior = reduce ? 'auto' : 'smooth', el = document.getElementById(salto.foglio ? `foglio-${salto.foglio}` : view === 'guide' && focus ? 'fogli' : '');
+    if (el) {
+      el.scrollIntoView({ behavior, block: 'start' });
+      el.focus({ preventScroll: true });
+    } else if (!focus) window.scrollTo({ top: 0, behavior });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [salto]);
 
   const openGuide = useCallback((id: string) => go('guide', `g:${id}`), [go]);
+  /** Tocca una stella: nella Panoramica porta alla sua pagina, altrove la apre o la chiude. */
+  const apri = (i: number) => {
+    const q = quadri[view].stelle[i];
+    if (view === 'overview') return void (q?.va && go(q.va, undefined, i));
+    if (q?.vuota) return;
+    if (i >= 0 && i !== aperta) play('stella', { i, male: stonata(q.tono) });
+    else if (aperta >= 0) play('chiudi');
+    setAperta(i === aperta ? -1 : i);
+  };
+  const apriGiudizio = (id: string) => {
+    const el = document.getElementById(`giudizio-${id}`), b = el?.querySelector('button');
+    if (b?.getAttribute('aria-expanded') === 'false') b.click();
+    b?.focus({ preventScroll: true });
+    // Aprendosi, il giudizio rimette la pagina dov'era (motion misura l'altezza «auto»): si scorre un fotogramma dopo.
+    requestAnimationFrame(() => requestAnimationFrame(() => el?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' })));
+  };
 
+  const tasti = useRef((_: KeyboardEvent) => {});
+  tasti.current = (e) => {
+    // Un tasto già gestito (per esempio 0 per adattare la mappa) non cambia sezione.
+    if (e.defaultPrevented) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+    // Con un dialogo o il documento stampabile aperto la sezione dietro non cambia; l'apertura ha i suoi tasti.
+    if (copertaRef.current || document.documentElement.classList.contains('pdoc-open') || document.querySelector('.modal-portal')) return;
+    if (e.key >= '0' && e.key <= '9') {
+      e.preventDefault();
+      go(PAGINE[e.key === '0' ? 9 : Number(e.key) - 1]);
+    } else if (e.key === '/') {
+      e.preventDefault();
+      go('guide', 'cerca');
+      focusSearch();
+    } else if (e.key === 'Escape') {
+      // Un passo indietro: il menu, la stella, la pagina.
+      if (conMenu) setConMenu(false);
+      else if (aperta >= 0) {
+        apri(-1);
+        document.querySelectorAll<HTMLElement>('.capo')[aperta]?.focus({ preventScroll: true });
+      } else if (viewRef.current !== 'overview') go('overview');
+    }
+  };
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      // Un tasto già gestito (per esempio 0 per adattare la mappa) non cambia sezione.
-      if (e.defaultPrevented) return;
-      if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
-      // Con un dialogo o il documento stampabile aperto la sezione dietro non cambia.
-      if (document.documentElement.classList.contains('pdoc-open')) return;
-      if (e.key >= '0' && e.key <= '9') {
-        e.preventDefault();
-        go(NAV[e.key === '0' ? 9 : Number(e.key) - 1].id);
-      } else if (e.key === '/') {
-        e.preventDefault();
-        go('guide');
-        focusSearch();
-      }
-    };
+    const onKey = (e: KeyboardEvent) => tasti.current(e);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [go]);
+  }, []);
 
-  const current = NAV.find((n) => n.id === view)!;
   useEffect(() => {
-    document.title = `${current.label} · STARNET Polaris`;
-  }, [current]);
+    document.title = `${NOMI[view]} · STARNET Polaris`;
+  }, [view]);
 
   const onImport = async (file: File) => {
     try {
@@ -581,15 +581,9 @@ function Shell() {
     download(name, content, type);
     toast(`Download avviato · ${name}`);
   };
-  const onTheme = (e: MouseEvent<HTMLButtonElement>) => {
+  const onTheme = (t: ThemePref) => (e: MouseEvent<HTMLButtonElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    setTheme(THEME_NEXT[theme], { x: r.left + r.width / 2, y: r.top + r.height / 2 });
-  };
-  const navDot = (match?: (f: Finding) => boolean) => {
-    if (!match || !analysis) return undefined;
-    let worst: Severity = 'ok';
-    for (const f of analysis.findings) if (match(f) && RANK[f.severity] > RANK[worst]) worst = f.severity;
-    return worst === 'crit' || worst === 'warn' ? worst : undefined;
+    setTheme(t, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
   };
   const scanning = busy || (agent === undefined && slow);
   // Inventario tecnico: all'avvio si sceglie la struttura (l'analisi parte lo
@@ -615,263 +609,152 @@ function Shell() {
     show(DEMOS[k], 'demo');
     setError(null);
   };
-  const ThemeIcon = THEME_ICON[theme];
+
+  // Le quattro risposte di ogni pagina: durante l'analisi aspettano le loro sonde.
+  const quadri = useMemo(() => {
+    const q = Object.fromEntries(PAGINE.map((p) => [p, quadroVuoto()])) as Record<PaginaId, Quadro>;
+    for (const p of ANALISI) q[p] = scanning ? quadroAttesa(p, busy ? progress?.steps ?? [] : null) : effective && analysis ? quadro(p, effective, analysis) : quadroVuoto(p, error);
+    return q;
+  }, [scanning, busy, progress, effective, analysis, error]);
+  quadriRef.current = quadri;
+
+  const documento: Comando = { id: 'documento', nome: 'Documento da stampare', fai: () => (play('open'), setDocOpen(true)) };
+  const comandi = ((): Comando[] => {
+    const rifai: Comando[] = agent ? [{ id: 'analisi', nome: busy ? 'Analisi in corso' : 'Rifai l’analisi', spento: busy, fai: () => (play('raggio'), setAperta(-1), void scanNow()) }] : [];
+    if (scanning || !props || !analysis) return rifai;
+    /** Un comando che porta alla scheda da cui si parte: lì ci sono le scelte e le conferme. */
+    const scheda = (nome: string, stella: string, id: string): Comando[] => (fogliDi(props, view as PaginaFogli).some((f) => f.id === id) ? [{ id, nome, fai: () => go(view, `s:${stella}/${id}`) }] : []);
+    const rapporto = effective ?? props.scan;
+    switch (view) {
+      case 'overview':
+        return [...rifai, {
+          id: 'salva', nome: 'Salva il rapporto', scelte: [
+            documento,
+            { id: 'testo', nome: 'Rapporto di testo', fai: () => save(`polaris-${stamp}.txt`, renderText(rapporto, analysis, { verbose: true }), 'text/plain;charset=utf-8') },
+            { id: 'json', nome: 'Dati, da riaprire qui (JSON)', fai: () => save(`polaris-${stamp}.json`, JSON.stringify(surveyForExport(rapporto), null, 2), 'application/json') },
+          ],
+        }];
+      case 'pc':
+        return [...rifai, ...scheda('Prova la velocità', 'disco', 'velocita-disco')];
+      case 'wifi':
+        return [...rifai, ...(live && props.scan.wifi?.error?.includes(LOCATION_MARK) ? [{ id: 'posizione', nome: 'Apri le impostazioni della posizione', fai: () => void openTool('location-privacy', 'app').catch((e) => toast(readError(e), 'error')) }] : scheda('Misura qui', 'segnale', 'stanze'))];
+      case 'lan':
+        return [...rifai, ...scheda('Cerca gli apparecchi', 'apparecchi', 'inventario')];
+      case 'internet':
+        return [...rifai, ...scheda('Test di velocità', 'linea', 'velocita')];
+      case 'infra':
+        return scheda('Interroga gli apparati', 'apparati', 'vlan');
+      case 'plan':
+        return [{ ...documento, nome: 'Stampa il piano' }];
+      default:
+        return view === 'router' ? rifai : [];
+    }
+  })();
+  const dati =
+    source === 'demo' && scan && agent === null ? (
+      <div className="chi" role="group" aria-label="Rete dimostrativa">
+        <span>Rete dimostrativa:</span>
+        {(Object.keys(DEMOS) as DemoKind[]).map((k) => (
+          <button key={k} type="button" aria-pressed={k === demoKind} onClick={() => pickDemo(k)}>
+            {k === 'home' ? 'Casa' : 'Clinica'}
+          </button>
+        ))}
+      </div>
+    ) : scan && !scanning ? (
+      `${source === 'file' ? 'Rapporto aperto da file: ' : ''}${scan.agent.host ?? 'questo PC'}, ${quando(scan.agent.startedAt)}`
+    ) : null;
 
   return (
     <GuideLinkContext.Provider value={openGuide}>
       {!coperta && <a className="skip-link" href="#main">Vai al contenuto</a>}
-      <div className="backdrop" aria-hidden="true">
-        <div className="glow g1" />
-        <div className="glow g2" />
-        <div className="glow g3" />
-        <div className="hexgrid" />
-        {[1, 2, 3, 4, 5, 6].map((i) => (
-          <span key={i} className={`spark s${i}`} />
-        ))}
-      </div>
-
-      <div className="app" {...(coperta ? { inert: '' } : {})}>
-        <aside className="sidebar">
-          {/* Logo completo nella versione del tema (bianco sui fondi scuri, a colori sui chiari) e nome del prodotto. */}
-          <div className="brand">
-            <BrandLogo key={coperta ? 'coperto' : 'visto'} width={112} intro={conApertura ? 'scritta' : true} title="STARNET" />
-            <span className="brand-product">Polaris</span>
-          </div>
-          <nav className="nav" aria-label="Sezioni">
-            {NAV.map((n, i) => {
-              const dot = navDot(n.match);
-              const on = view === n.id;
-              const I = n.icon;
-              return (
-                <button
-                  key={n.id}
-                  className={`nav-item${n.id === 'guide' ? ' nav-guide' : ''}`}
-                  aria-current={on ? 'page' : undefined}
-                  onClick={() => go(n.id)}
-                  title={keyOf(i) ? `${n.label} (tasto ${keyOf(i)})` : n.label}
-                >
-                  {on && <m.span layoutId="nav-pill" className="nav-pill" transition={spring.snappy} />}
-                  {/* L'icona della sezione scelta si ridisegna (la chiave la rimonta). */}
-                  <span key={on ? 'on' : 'off'} className={on ? 'ico ico-draw' : 'ico'} aria-hidden="true">
-                    <I size={18} strokeWidth={on ? 2.2 : 1.9} />
-                  </span>
-                  <span className="nav-label">{n.label}</span>
-                  <span className="nav-short" aria-hidden="true">{n.short}</span>
-                  {dot && <span className={`dot ${dot}`} role="img" aria-label={dot === 'crit' ? 'problemi critici' : 'avvisi'} />}
-                  {n.id === 'monitor' && monitor.running && !on && <span className="dot live" role="img" aria-label="monitor attivo" />}
-                </button>
-              );
-            })}
-          </nav>
-          <div className="sidebar-foot">
-            <span>{agent ? `Agente ${agent.platform} v${agent.version}` : 'Nessun agente collegato'}</span>
-            <span>Motore v{ENGINE_VERSION}</span>
-            <button className="link-btn how-to" onClick={() => openGuide('primi-passi')}>
-              <BookOpen size={14} aria-hidden /> Come si usa
-            </button>
-            <span className="keys">
-              <kbd>1</kbd>–<kbd>0</kbd> sezioni · <kbd>/</kbd> cerca
-            </span>
-            <button
-              className="fx-toggle"
-              role="switch"
-              aria-checked={fx.lite}
-              onClick={() => setFxPref(fx.lite ? 'full' : 'lite')}
-              title="Toglie sfocature, trasparenze e bagliori animati: utile su macchine virtuali, in desktop remoto o su PC senza accelerazione grafica"
-            >
-              <span className="track" aria-hidden="true">
-                <m.span className="thumb" layout transition={spring.snappy} />
-              </span>
-              Grafica leggera{fx.auto ? ' (automatica)' : ''}
-            </button>
-          </div>
-        </aside>
-
-        <main id="main" className="main" tabIndex={-1}>
-          <header className="topbar">
-            <m.div className="topbar-bg" style={{ opacity: barOpacity }} aria-hidden="true" />
-            {/* Su mobile la barra laterale diventa la barra in basso: il simbolo resta qui. */}
-            <span className="mobile-mark" aria-hidden="true">
-              <BrandSymbol size={30} />
-            </span>
-            <AnimatePresence mode="wait" initial={false}>
-              <m.h1
-                key={view}
-                className="page-title"
-                initial={{ opacity: 0, y: 10, ...(fx.lite ? {} : { filter: 'blur(4px)' }) }}
-                animate={{ opacity: 1, y: 0, ...(fx.lite ? {} : { filter: 'blur(0px)' }), transition: { duration: 0.32, ease: ease.out } }}
-                exit={{ opacity: 0, y: -8, ...(fx.lite ? {} : { filter: 'blur(4px)' }), transition: { duration: 0.14, ease: ease.inOut } }}
-              >
-                {current.label}
-              </m.h1>
-            </AnimatePresence>
-            {scan && (
-              <span className={`source ${source}`}>
-                {source === 'file' ? <FileJson size={13} aria-hidden /> : <span className="live" aria-hidden />}
-                {source === 'demo' ? 'DEMO · dati dimostrativi' : source === 'file' ? `File importato · ${scan.agent.host ?? ''}` : `${scan.agent.host ?? 'questo PC'}`}
-                {' · '}
-                {new Date(scan.agent.startedAt).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })}
-              </span>
-            )}
-            <span className="spacer" />
-            <div className="actions">
-              {agent && (
-                <button className="btn primary" onClick={scanNow} disabled={busy} aria-label={busy ? 'Analisi in corso' : 'Nuova analisi'}>
-                  <RefreshCw size={16} className={busy ? 'spin' : undefined} aria-hidden />
-                  <span className="btn-label">{busy ? 'Analisi…' : 'Nuova analisi'}</span>
-                </button>
-              )}
-              {scan && analysis && (
-                <>
-                  <button
-                    className="btn"
-                    onClick={() => {
-                      play('open');
-                      setDocOpen(true);
-                    }}
-                    title="Documento sullo stato del PC da stampare, salvare in PDF o consegnare"
-                    aria-label="Documento stampabile"
-                    aria-haspopup="dialog"
-                  >
-                    <Printer size={16} aria-hidden /> <span className="btn-label">Documento</span>
-                  </button>
-                  <button
-                    className="btn"
-                    onClick={() => save(`polaris-${stamp}.json`, JSON.stringify(surveyForExport(effective ?? scan), null, 2), 'application/json')}
-                    title="Salva i dati grezzi: potrai riaprirli o confrontarli"
-                    aria-label="Esporta JSON"
-                  >
-                    <FileJson size={16} aria-hidden /> <span className="btn-label">JSON</span>
-                  </button>
-                  <button
-                    className="btn"
-                    onClick={() => save(`polaris-${stamp}.txt`, renderText(effective ?? scan, analysis, { verbose: true }), 'text/plain;charset=utf-8')}
-                    title="Rapporto leggibile da allegare a una segnalazione"
-                    aria-label="Esporta rapporto di testo"
-                  >
-                    <FileText size={16} aria-hidden /> <span className="btn-label">Rapporto</span>
-                  </button>
-                </>
-              )}
-              {/* Su mobile la Guida esce dalla barra in basso e diventa un'icona qui. */}
-              <button className="btn icon mobile-only" onClick={() => go('guide')} aria-label="Guida" aria-current={view === 'guide' ? 'page' : undefined}>
-                <BookOpen size={17} aria-hidden />
-              </button>
-              <button className="btn" onClick={() => fileRef.current?.click()} title="Apri un rapporto JSON salvato (anche da Android o ESP32)" aria-label="Importa rapporto JSON">
-                <Upload size={16} aria-hidden /> <span className="btn-label">Importa</span>
-              </button>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="application/json,.json"
-                hidden
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) onImport(f);
-                  e.target.value = '';
-                }}
-              />
-              <button
-                className="btn icon"
-                onClick={() => setSoundOn(!soundOn)}
-                aria-pressed={soundOn}
-                aria-label="Suoni"
-                title={soundOn ? 'Suoni attivi: clic per spegnerli' : 'Suoni spenti: clic per accenderli'}
-              >
-                <AnimatePresence mode="popLayout" initial={false}>
-                  <m.span
-                    key={soundOn ? 'on' : 'off'}
-                    style={{ display: 'flex' }}
-                    initial={{ scale: 0.4, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ scale: 0.4, opacity: 0 }}
-                    transition={spring.snappy}
-                  >
-                    {soundOn ? <Volume2 size={17} aria-hidden /> : <VolumeX size={17} aria-hidden />}
-                  </m.span>
-                </AnimatePresence>
-              </button>
-              <button className="btn icon" onClick={onTheme} aria-label={`Tema ${THEME_LABEL[theme]}: passa a ${THEME_LABEL[THEME_NEXT[theme]]}`} title={`Tema: ${THEME_LABEL[theme]}`}>
-                <AnimatePresence mode="popLayout" initial={false}>
-                  <m.span
-                    key={theme}
-                    style={{ display: 'flex' }}
-                    initial={{ rotate: -90, scale: 0.4, opacity: 0 }}
-                    animate={{ rotate: 0, scale: 1, opacity: 1 }}
-                    exit={{ rotate: 90, scale: 0.4, opacity: 0 }}
-                    transition={spring.snappy}
-                  >
-                    <ThemeIcon size={17} aria-hidden />
-                  </m.span>
-                </AnimatePresence>
-              </button>
-            </div>
-          </header>
-
-          <AnimatePresence initial={false}>
-            {error && (
-              <Collapse key="error">
-                <div className="notice alert" role="alert">
-                  <OctagonX size={18} aria-hidden />
-                  <span>{error}</span>
-                </div>
-              </Collapse>
-            )}
-            {source === 'demo' && agent === null && view !== 'monitor' && view !== 'trasferimento' && (
-              <Collapse key="demo">
-                <div className="notice">
-                  <Info size={18} aria-hidden />
-                  <span>
-                    Stai guardando una <b>rete dimostrativa</b>. Per analizzare la tua rete avvia <span className="mono">Polaris.exe</span> su
-                    Windows, oppure importa un rapporto JSON.
-                  </span>
-                  <span className="demo-pick">
-                    <Segmented<DemoKind>
-                      label="Rete dimostrativa"
-                      value={demoKind}
-                      onChange={pickDemo}
-                      options={[
-                        { id: 'home', label: 'Casa' },
-                        { id: 'clinic', label: 'Clinica' },
-                      ]}
-                    />
-                  </span>
-                </div>
-              </Collapse>
-            )}
-          </AnimatePresence>
-
-          <AnimatePresence
-            mode="wait"
-            onExitComplete={() => {
-              if (!focusRef.current) window.scrollTo({ top: 0 });
+      <svg className="sr-only" aria-hidden="true">
+        <filter id="rossa" colorInterpolationFilters="sRGB">
+          <feColorMatrix values=".53 .53 .28 0 0  .05 .05 .02 0 0  .01 .02 .01 0 0  0 0 0 1 0" />
+        </filter>
+      </svg>
+      <div className={`app${conMenu ? ' col-menu' : ''}`} {...(coperta ? { inert: '' } : {})}>
+        <Menu pagina={view} quadri={quadri} vai={go} inCorso={monitor.running ? 'monitor' : undefined} aperto={conMenu} onAperto={setConMenu}>
+          <Leva su={soundOn} onSu={setSoundOn}>Suoni</Leva>
+          <Leva
+            su={rossa}
+            title="Tutto in rosso: al buio gli occhi restano riposati"
+            onSu={(si) => {
+              play('scatto', { verso: si ? 1 : -1 });
+              setRossa(si);
+              document.documentElement.classList.toggle('di-notte', si);
+              apply(temaVero(theme));
             }}
           >
-            {sipario ? null : view === 'trasferimento' && agent !== undefined ? (
-              // Prima dell'analisi in corso: una copia si prepara e si segue anche mentre Polaris analizza.
-              <m.div key="trasferimento" variants={page} initial="hidden" animate="show" exit="exit">
-                <TrasferimentoView agente={!!agent} />
-              </m.div>
-            ) : scanning ? (
-              <m.div
-                key="scan"
-                initial={{ opacity: 0, scale: 0.97 }}
-                animate={{ opacity: 1, scale: 1, transition: { duration: 0.5, ease: ease.out } }}
-                exit={{ opacity: 0, scale: 1.03, transition: { duration: 0.25, ease: ease.inOut } }}
-              >
-                <ScanOrbit progress={busy ? progress : null} connecting={!busy} />
-              </m.div>
-            ) : view === 'inventario' ? (
-              // L'inventario non usa l'analisi: si apre anche se non ce n'è una (per esempio non riuscita).
-              <m.div key="inventario" variants={page} initial="hidden" animate="show" exit="exit">
+            Luce rossa
+          </Leva>
+          <Tendina nome="Altro">
+            <div className="chi" role="group" aria-label="Tema">
+              <span>Tema:</span>
+              {TEMI.map(([t, nome]) => (
+                <button key={t} type="button" aria-pressed={t === theme} onClick={onTheme(t)}>
+                  {nome}
+                </button>
+              ))}
+            </div>
+            <Leva su={fx.lite} onSu={(si) => setFxPref(si ? 'lite' : 'full')} title="Il cielo resta fermo: utile su macchine virtuali, in desktop remoto o su PC senza accelerazione grafica">
+              Grafica leggera{fx.auto ? ' (automatica)' : ''}
+            </Leva>
+            <button type="button" className="tasto" onClick={() => fileRef.current?.click()} title="Un rapporto JSON salvato da Polaris">Apri un rapporto</button>
+            {!fermo && haLuce() && (
+              <button type="button" className="tasto" onClick={() => (go('overview'), window.scrollTo({ top: 0 }), setApertura('film'))}>
+                Rivedi l’apertura
+              </button>
+            )}
+            <button type="button" className="tasto" onClick={() => openGuide('primi-passi')}>Come si usa</button>
+            <div className="versioni">
+              <BrandLogo width={92} title="STARNET" />
+              <p>{agent ? `Polaris ${agent.version}, agente ${agent.platform}` : 'Polaris, senza agente'}, motore {ENGINE_VERSION}</p>
+              <p>
+                <kbd>1</kbd>–<kbd>0</kbd> pagine, <kbd>/</kbd> cerca, <kbd>Esc</kbd> indietro
+              </p>
+            </div>
+          </Tendina>
+        </Menu>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void onImport(f);
+            e.target.value = '';
+          }}
+        />
+
+        <main id="main" className="main" tabIndex={-1}>
+          <Prima
+            pagina={view} punta={punta} quadri={quadri} aperta={aperta} apri={apri} vai={go} comandi={comandi} dati={dati} errore={error} tecnico={tecnico} onTecnico={setTecnico}
+            giro={scan ? `${source}${scan.agent.startedAt}` : ''} attesa={scanning} fermo={fermo} chiaro={temaVero(theme) === 'light'} spento={sipario} cielo={cielo} apriGiudizio={apriGiudizio}
+          />
+          {!sipario && (
+            <div className="fogli" id="fogli" tabIndex={-1}>
+              {source === 'demo' && agent === null && view !== 'monitor' && view !== 'trasferimento' && (
+                <p className="nota">
+                  Stai guardando una <b>rete dimostrativa</b>. Per analizzare la tua rete avvia <span className="mono">Polaris.exe</span> su Windows, oppure apri un rapporto da «Altro».
+                </p>
+              )}
+              {view === 'trasferimento' ? (
+                // Una copia si prepara e si segue anche mentre Polaris analizza.
+                agent !== undefined && <TrasferimentoView agente={!!agent} />
+              ) : scanning && view !== 'monitor' && view !== 'guide' ? null : view === 'inventario' ? (
+                // L'inventario non usa l'analisi: si apre anche se non ce n'è una (per esempio non riuscita).
                 <InventarioView inv={inv} agente={!!agent} />
-              </m.div>
-            ) : props ? (
-              <m.div key={`${view}|${source}|${props.scan.agent.startedAt}`} variants={page} initial="hidden" animate="show" exit="exit">
-                <Fogli p={props} pagina={view as PaginaFogli} />
-              </m.div>
-            ) : null}
-          </AnimatePresence>
+              ) : (
+                props && (
+                  <>
+                    {aperta < 0 && <Indice p={props} pagina={view} />}
+                    <Fogli key={`${view}|${aperta}|${source}|${props.scan.agent.startedAt}`} p={props} pagina={view} stella={view in STELLE ? STELLE[view as PaginaAnalisi][aperta]?.id ?? null : undefined} />
+                  </>
+                )
+              )}
+            </div>
+          )}
           {agent && <InventarioBarra inv={inv} inCorso={scanning} onSalva={() => setSalvaAperto(true)} />}
         </main>
       </div>

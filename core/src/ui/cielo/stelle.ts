@@ -1,6 +1,7 @@
 import { primaryAdapter, scoreAssessment, spectrum, switchPort, type Analysis, type Bss, type Finding, type Scan } from '../../engine';
 import { cochannel } from '../../engine/wifi';
 import type { Disegno, Rete } from './disegni';
+import type { ProgressStep } from '../api';
 import type { PaginaId, Tono } from './figure';
 import { frase, fraseIntera, risposta, STELLE, valoreBreve, type PaginaAnalisi, type StellaId } from './frasi';
 
@@ -38,6 +39,8 @@ export interface Stella {
   giudizi: Finding[];
   /** Un posto senza stella: nel piano, quando le cose da fare sono meno di quattro. */
   vuota?: boolean;
+  /** Misurata ma non ancora giudicata: succede durante l'analisi. */
+  accesa?: boolean;
   /** Toccandola si va a questa pagina invece di entrarci. */
   va?: PaginaId;
 }
@@ -417,3 +420,32 @@ export function quadro(p: PaginaAnalisi | 'overview', s: Scan, a: Analysis): Qua
   const valori = stelle.filter((x) => x.breve && x.tono === 'ok').map((x) => `${x.nome}: ${x.breve}`).join(', ');
   return { stelle, frase, perche: spente.length ? `Da misurare: ${spente.map((x) => x.nome).join(', ')}.` : perche, misura: punteggio || (valori && `${valori}.`), fare: '' };
 }
+
+// ---- Prima che ci sia un rapporto ------------------------------------------------------------------------------------------------
+/** Le stelle di una pagina con le sonde che le riempiono. */
+const conSonde = (p: PaginaAnalisi | 'overview'): [id: string, nome: string, sonde: string[], che: string][] =>
+  p === 'overview' ? PUNTE.map(([id, nome, pagine, che]) => [id, nome, pagine.flatMap((q) => STELLE[q].flatMap((x) => SONDE[x.id])), che]) : STELLE[p].map((x) => [x.id, x.nome, SONDE[x.id], CHE[x.id]]);
+const spenta = (id: string, nome: string, che: string, titolo: string, perche: string): Stella => ({ id, nome, che, tono: 'niente', titolo, sotto: perche, breve: '', perche, misura: '', disegno: null, giudizi: [] });
+const finito = (x: ProgressStep) => x.state === 'done' || x.state === 'error';
+
+/** Durante l'analisi ogni stella aspetta le sue sonde; quando hanno finito si accende, e il giudizio arriva alla fine. null = Polaris non ha ancora risposto. */
+export function quadroAttesa(p: PaginaAnalisi | 'overview', passi: ProgressStep[] | null): Quadro {
+  const v = passi ?? [], ora = v.find((x) => x.state === 'running'), n = v.filter(finito).length;
+  const stelle = conSonde(p).map(([id, nome, sonde, che]): Stella => {
+    if (!sonde.length) return spenta(id, nome, che, 'Solo su richiesta', 'Non fa parte dell’analisi: parte quando lo chiedi tu.');
+    const suoi = v.filter((x) => sonde.indexOf(x.id) >= 0);
+    if (suoi.length && suoi.every(finito)) return { ...spenta(id, nome, che, 'Misurato', 'Il giudizio arriva alla fine.'), accesa: true };
+    return { ...spenta(id, nome, che, 'Sto misurando', bello(suoi.find((x) => x.state === 'running')?.label ?? 'In attesa del suo turno')), tono: 'attesa' };
+  });
+  if (!passi) return { stelle, frase: 'Mi collego a Polaris.', perche: 'Un momento.', misura: '', fare: '' };
+  return { stelle, frase: 'Sto analizzando PC e rete.', perche: v.length ? `${ora ? bello(ora.label) : 'Ultimi controlli'}. ${conta(n, 'misura', 'misure')} su ${v.length}.` : 'Preparo le misure.', misura: '', fare: '' };
+}
+
+/** Nessun rapporto: analisi non riuscita, o mai fatta. Senza pagina, quattro posti vuoti. */
+export function quadroVuoto(p?: PaginaAnalisi | 'overview', errore?: string | null): Quadro {
+  if (!p) return { stelle: [0, 1, 2, 3].map((i) => ({ ...spenta(`vuoto${i}`, '', '', '', ''), vuota: true })), frase: '', perche: '', misura: '', fare: '' };
+  return { stelle: conSonde(p).map(([id, nome, , che]) => spenta(id, nome, che, NM, 'Serve un’analisi.')), frase: errore ? 'L’analisi non è riuscita.' : 'Non c’è ancora nessuna analisi.', perche: errore ? '' : 'Falla partire da qui sotto, oppure apri un rapporto da «Altro».', misura: '', fare: '' };
+}
+
+/** Quale punta della Panoramica riassume una pagina, o -1. */
+export const puntaDi = (p: PaginaId) => PUNTE.findIndex(([, , pagine]) => pagine.some((x) => x === p));

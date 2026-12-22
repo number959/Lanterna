@@ -123,7 +123,7 @@ export interface ViewProps {
 const fmtMs = (v?: number) => (v === undefined ? '—' : v < 1 ? '<1 ms' : `${fmtNum(v, v < 10 ? 1 : 0)} ms`);
 export function Section({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
   return (
-    <m.section variants={rise} id={id}>
+    <m.section variants={rise} id={id} tabIndex={id ? -1 : undefined}>
       <h2 className="section-title">{title}</h2>
       {children}
     </m.section>

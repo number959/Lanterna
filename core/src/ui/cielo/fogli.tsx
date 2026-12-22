@@ -26,6 +26,7 @@ import {
 } from '../views';
 import { WifiMapCard } from '../wifimap';
 import { Win11Card } from '../win11';
+import { NOMI } from './figure';
 import { frase, STELLE, type PaginaAnalisi, type StellaId } from './frasi';
 
 // I fogli: le schede e le tabelle che stanno sotto la scena. Ognuno sta nella stella a cui risponde; quelli senza stella sono
@@ -137,6 +138,38 @@ export const titoloDi = (f: Foglio, p: ViewProps) => (typeof f.titolo === 'strin
 /** I fogli da mostrare: quelli di una stella, quelli di nessuna (`null`) o tutti. */
 export const fogliDi = (p: ViewProps, pagina: PaginaFogli, stella?: StellaId | null): Foglio[] =>
   FOGLI[pagina].filter((f) => (stella === undefined || (stella === null ? !f.stelle : f.stelle?.includes(stella))) && (!f.se || !!f.se(p)));
+
+/** «Computer > Disco > Cosa occupa spazio: …» → la pagina e il salto fino alla scheda. */
+export function via(testo: string): [PaginaFogli, string] | undefined {
+  for (const pagina of Object.keys(STELLE) as PaginaAnalisi[])
+    for (const f of FOGLI[pagina]) {
+      const stella = STELLE[pagina].find((s) => s.id === f.stelle?.[0]), v = [NOMI[pagina], stella?.nome, f.titolo].filter(Boolean).join(' > ');
+      if (testo.indexOf(v) === 0 && !/[\wà-ù]/.test(testo.charAt(v.length))) return [pagina, `s:${stella?.id ?? ''}/${f.id}`];
+    }
+}
+
+/** Le schede della pagina, stella per stella: un tocco apre la stella e arriva alla scheda. */
+export function Indice({ p, pagina }: { p: ViewProps; pagina: PaginaFogli }) {
+  if (!(pagina in STELLE)) return null;
+  return (
+    <nav className="indice" aria-label="Tabelle e strumenti di questa pagina">
+      {STELLE[pagina as PaginaAnalisi].map((s) => (
+        <div key={s.id}>
+          <h2>{s.nome}</h2>
+          <ul>
+            {fogliDi(p, pagina, s.id).map((f) => (
+              <li key={f.id}>
+                <button type="button" className="tasto" onClick={() => p.go(pagina, `s:${s.id}/${f.id}`)}>
+                  {titoloDi(f, p)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
 
 export function Fogli({ p, pagina, stella }: { p: ViewProps; pagina: PaginaFogli; stella?: StellaId | null }) {
   const stelle: StellaId[] = stella ? [stella] : stella === undefined && pagina in STELLE ? STELLE[pagina as PaginaAnalisi].map((x) => x.id) : [];

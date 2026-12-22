@@ -15,9 +15,6 @@
 
 export type ToolCategory = 'disco' | 'hardware' | 'sicurezza' | 'avvio' | 'rete' | 'spazio' | 'errori' | 'windows';
 
-/** Sezioni di Polaris a cui un programma esterno rimanda (stessi nomi delle viste dell'interfaccia). */
-export type ToolView = 'pc' | 'wifi' | 'lan' | 'internet' | 'router' | 'infra';
-
 export interface WinTool {
   id: string;
   name: string;
@@ -126,10 +123,8 @@ export interface Tool {
   category: ToolCategory;
   /** Che cosa fa, in una frase. */
   what: string;
-  /** Dove Polaris fa una cosa simile. */
+  /** Dove Polaris fa una cosa simile. Se comincia con «Pagina > Stella > Scheda», c'è il pulsante per andarci. */
   polaris?: string;
-  /** La sezione di Polaris dove si trova quella funzione, per il pulsante "Vai". */
-  polarisView?: ToolView;
   license: string;
   site: string;
   note?: string;
@@ -170,7 +165,6 @@ export const TOOLS: Tool[] = [
     category: 'disco',
     what: 'Salute dei dischi: attributi SMART, temperatura, ore di accensione, avvisi in tempo reale.',
     polaris: 'Computer > Disco > Dischi e spazio: stato Buono/Attenzione/Critico, tabella SMART e registro NVMe.',
-    polarisView: 'pc',
     license: 'open source, licenza MIT (i componenti di terze parti hanno le loro licenze, nella cartella License del programma)',
     site: 'https://crystalmark.info/en/software/crystaldiskinfo/',
     note: 'Seconda opinione sui dischi, con la cronologia dei valori e l\'avviso continuo dalla barra delle applicazioni; legge anche dischi dietro alcuni controller RAID e adattatori USB. Chiede i permessi di amministratore.',
@@ -184,7 +178,6 @@ export const TOOLS: Tool[] = [
     category: 'disco',
     what: 'Test di velocità dei dischi, il riferimento per confrontare i propri valori con quelli dichiarati.',
     polaris: 'Computer > Disco > Test del disco: stesso profilo (SEQ1M Q8T1, SEQ1M Q1T1, RND4K Q32T1, RND4K Q1T1), in versione breve.',
-    polarisView: 'pc',
     license: 'open source, licenza MIT (DiskSpd di Microsoft e gli altri componenti hanno le loro licenze, nella cartella License del programma)',
     site: 'https://crystalmark.info/en/software/crystaldiskmark/',
     note: 'Il test completo, con numero di passate, dimensione del file e unità a scelta: confronta i valori con quelli dichiarati dal produttore del disco.',
@@ -198,7 +191,6 @@ export const TOOLS: Tool[] = [
     category: 'hardware',
     what: 'Scheda tecnica di processore, scheda madre, memoria (con i dati dei moduli) e grafica.',
     polaris: 'Computer > Scheda tecnica: processore con il nome in codice, cache, core P ed E, velocità dei core in tempo reale, chipset della scheda madre, moduli di memoria, firmware.',
-    polarisView: 'pc',
     license: 'freeware; il produttore non ne concede la ridistribuzione: Polaris lo scarica dal sito ufficiale',
     site: 'https://www.cpuid.com/softwares/cpu-z.html',
     note: 'Legge anche i profili XMP/EXPO dei moduli, che Windows non mostra.',
@@ -212,7 +204,6 @@ export const TOOLS: Tool[] = [
     category: 'hardware',
     what: 'Sensori in tempo reale (temperature, tensioni, ventole, consumi) e inventario hardware dettagliato.',
     polaris: 'Computer > Stabilità > Sensori: utilizzo, frequenze e limite del processore, consumi se Windows li espone, zone termiche, scheda video (temperatura e ventola dal driver), memoria, dischi, rete, batteria, con minimo, massimo, media e CSV. Le temperature, le tensioni e le ventole di processore e scheda madre richiedono un driver: per quelle serve HWiNFO.',
-    polarisView: 'pc',
     license: 'gratuito per uso personale (licenza Pro per uso commerciale: da verificare sul sito)',
     site: 'https://www.hwinfo.com/',
     note: 'La versione scaricata da Polaris è la 8.34, l\'ultima che il produttore ha pubblicato su SourceForge; le più recenti si scaricano dal sito ufficiale, che non consente download automatici.',
@@ -226,7 +217,6 @@ export const TOOLS: Tool[] = [
     category: 'sicurezza',
     what: 'Seconda opinione contro malware, adware e programmi indesiderati, con scansione a richiesta.',
     polaris: 'Router e sicurezza > Difese > Antivirus: stato e scansioni di Microsoft Defender.',
-    polarisView: 'pc',
     license: 'versione gratuita per scansione e rimozione a richiesta; protezione in tempo reale a pagamento',
     site: 'https://www.malwarebytes.com/mwb-download',
     note: 'All\'installazione può attivare una prova della versione a pagamento: per non avere due antivirus in tempo reale insieme a Defender, al termine della prova resta la sola scansione a richiesta (da verificare nelle impostazioni del programma). Senza installare nulla c\'è AdwCleaner, dello stesso produttore.',
@@ -239,7 +229,6 @@ export const TOOLS: Tool[] = [
     category: 'sicurezza',
     what: 'Trova e rimuove adware, programmi indesiderati, barre degli strumenti e dirottamenti del browser, senza installazione.',
     polaris: 'Router e sicurezza > Difese > Antivirus: minacce rilevate da Microsoft Defender.',
-    polarisView: 'pc',
     license: 'gratuito',
     site: 'https://www.malwarebytes.com/adwcleaner',
     note: 'Prima di confermare la pulizia guarda l\'elenco: alcune voci (barre, programmi preinstallati) potresti volerle tenere. Chiede i permessi di amministratore.',
@@ -274,7 +263,6 @@ export const TOOLS: Tool[] = [
     category: 'avvio',
     what: 'Tutto ciò che parte da solo: programmi, servizi, driver, attività pianificate, estensioni.',
     polaris: 'Computer > Avvio > Avvio automatico: ciò che parte da solo (accesso, attività pianificate, servizi, driver, sottoscrizioni WMI, estensioni dei browser, Winlogon e dirottamenti noti), con la firma digitale dei file; le voci di Windows firmate da Microsoft si contano senza elencarle. Polaris legge soltanto: per disattivare una voce serve Autoruns.',
-    polarisView: 'pc',
     license: 'gratuito',
     site: 'https://learn.microsoft.com/it-it/sysinternals/downloads/autoruns',
     note: 'Strumento per esperti: disattivare la voce sbagliata può impedire l\'avvio di Windows.',
@@ -287,7 +275,6 @@ export const TOOLS: Tool[] = [
     category: 'avvio',
     what: 'Gestione attività avanzata: albero dei processi, file aperti, verifica delle firme e su VirusTotal.',
     polaris: 'Computer > Memoria > Processi: i processi in esecuzione con il file, la firma digitale, il tipo di account (mai il nome), le connessioni di rete riassunte e l\'albero dei processi; quelli che pesano di più durante l\'analisi sono in Computer > Memoria > Processi più pesanti. Polaris non chiude processi: per i file e le DLL aperte da ogni processo serve Process Explorer.',
-    polarisView: 'pc',
     license: 'gratuito',
     site: 'https://learn.microsoft.com/it-it/sysinternals/downloads/process-explorer',
     portable: { from: 'download.sysinternals.com', signer: 'Microsoft Corporation', mb: 3.8, terms: 'gratuito (licenza Sysinternals); si scarica sempre l\'ultima versione' },
@@ -299,7 +286,6 @@ export const TOOLS: Tool[] = [
     category: 'avvio',
     what: 'Registra in tempo reale che cosa fanno i programmi su file, registro, rete e processi: serve a capire perché un programma non parte o si blocca.',
     polaris: 'Computer > Memoria > Processi e Computer > Avvio > Avvio automatico: i processi in esecuzione e ciò che parte da solo, letti una volta, con file e firma. Polaris non registra le singole operazioni su file e registro: per seguirle una per una, o per vedere che cosa parte durante l\'avvio di Windows, serve Process Monitor.',
-    polarisView: 'pc',
     license: 'gratuito',
     site: 'https://learn.microsoft.com/it-it/sysinternals/downloads/procmon',
     note: 'Strumento per esperti. All\'avvio chiede i permessi di amministratore e carica un proprio driver; la licenza la accetti tu al primo avvio: Polaris lo apre solo quando lo chiedi e non la accetta al tuo posto. I registri salvati possono contenere nomi utente, percorsi e altri dati personali: controllali prima di condividerli. Il sito lo indica per Windows 11: su Windows 10 potrebbe non partire.',
@@ -312,7 +298,6 @@ export const TOOLS: Tool[] = [
     category: 'rete',
     what: 'Tutte le connessioni TCP e le porte UDP del PC, programma per programma, aggiornate in tempo reale.',
     polaris: 'Computer > Memoria > Processi: le porte in ascolto e le connessioni di ogni processo, riassunte per destinazione (questo PC, rete locale, Internet), senza indirizzi, con il filtro «In ascolto sulla rete».',
-    polarisView: 'pc',
     license: 'gratuito',
     site: 'https://learn.microsoft.com/it-it/sysinternals/downloads/tcpview',
     note: 'Strumento per esperti: può chiudere connessioni e terminare programmi. Mostra gli indirizzi remoti di ogni connessione: attenzione alle schermate che condividi.',
@@ -325,7 +310,6 @@ export const TOOLS: Tool[] = [
     category: 'hardware',
     what: 'Test approfondito della RAM da chiavetta USB avviabile, fuori da Windows.',
     polaris: 'Computer > Memoria > Test della RAM: prova la memoria libera con Windows acceso; per provare tutta la RAM serve un test da chiavetta come questo o Memtest86+.',
-    polarisView: 'pc',
     license: 'versione gratuita; versioni Pro e Site a pagamento',
     site: 'https://www.memtest86.com/',
     note: 'Si prepara una chiavetta e si riavvia il PC da lì: un test completo dura ore.',
@@ -337,7 +321,6 @@ export const TOOLS: Tool[] = [
     category: 'hardware',
     what: 'Test approfondito di tutta la RAM da chiavetta USB, prima di Windows: prova anche la memoria che Windows starebbe usando.',
     polaris: 'Computer > Memoria > Test della RAM: prova la memoria libera con Windows acceso; per tutta la RAM serve un test da chiavetta come questo.',
-    polarisView: 'pc',
     license: 'open source, GNU GPL v2',
     site: 'https://www.memtest.org/',
     note: 'Polaris scarica l\'immagine (memtest.iso) e apre la cartella: con Rufus la si scrive su una chiavetta, poi si riavvia il PC da lì. Dalla versione 9.00 è firmato, ma non ancora da Microsoft: con l\'Avvio protetto attivo il PC può rifiutare la chiavetta, e va disattivato per il tempo del test.',
@@ -361,7 +344,6 @@ export const TOOLS: Tool[] = [
     category: 'hardware',
     what: 'Albero completo dei dispositivi USB: anche le porte vuote, i descrittori, la velocità, la corrente dichiarata, i dischi e le porte COM collegati.',
     polaris: 'Computer > Stabilità > Dispositivi USB: controller, hub e porte occupate con la velocità reale e gli errori delle porte, senza numeri di serie.',
-    polarisView: 'pc',
     license: 'freeware; l\'autore consente di includerlo in altri programmi senza modifiche, non di offrirlo tramite un programma che lo scarica',
     site: 'https://www.uwe-sieber.de/usbtreeview_e.html',
     note: 'Mostra anche i numeri di serie dei dispositivi: attenzione prima di condividerne le schermate.',
@@ -374,7 +356,6 @@ export const TOOLS: Tool[] = [
     category: 'hardware',
     what: 'Test della RAM con Windows acceso, come secondo parere.',
     polaris: 'Computer > Memoria > Test della RAM: lo stesso principio (la memoria libera, con Windows acceso), integrato in Polaris con conferma e interruzione.',
-    polarisView: 'pc',
     license: 'gratuito ("License: Free" sul sito del produttore); versione Pro a pagamento',
     site: 'https://hcidesign.com/memtest/',
     note: 'Il produttore consiglia di arrivare almeno al 100% di copertura, al 400% per gli errori che compaiono solo ogni tanto.',
@@ -386,7 +367,6 @@ export const TOOLS: Tool[] = [
     category: 'spazio',
     what: 'Mappa dello spazio sul disco in pochi secondi: trova subito cartelle e file più grandi.',
     polaris: 'Computer > Disco > Cosa occupa spazio: mappa delle cartelle, file più grandi, tipi di file e cartelle note di Windows con i consigli, senza installare nulla.',
-    polarisView: 'pc',
     license: 'gratuito per uso personale; licenza a pagamento per uso commerciale',
     site: 'https://diskanalyzer.com/',
     installs: true,
@@ -399,7 +379,6 @@ export const TOOLS: Tool[] = [
     category: 'spazio',
     what: 'Mappa dello spazio sul disco per cartelle e tipi di file.',
     polaris: 'Computer > Disco > Cosa occupa spazio: mappa delle cartelle, file più grandi e tipi di file.',
-    polarisView: 'pc',
     license: 'open source, licenza GNU GPL v3',
     site: 'https://windirstat.net/',
     note: 'Alternativa open source a WizTree, adatta anche agli uffici.',
@@ -412,7 +391,6 @@ export const TOOLS: Tool[] = [
     category: 'errori',
     what: 'Legge i file delle schermate blu e indica il driver coinvolto.',
     polaris: 'Computer > Stabilità > Schermate blu: legge i minidump (da amministratore) con codice, parametri e driver indicato come indizio.',
-    polarisView: 'pc',
     license: 'freeware, ridistribuibile gratuitamente e senza modifiche',
     site: 'https://www.nirsoft.net/utils/blue_screen_view.html',
     note: 'Legge i minidump in C:\\Windows\\Minidump: per vederli tutti chiede i permessi di amministratore.',
@@ -426,7 +404,6 @@ export const TOOLS: Tool[] = [
     category: 'windows',
     what: 'Verifica ufficiale dei requisiti di Windows 11, compreso il modello di processore.',
     polaris: 'Router e sicurezza > Difese > Requisiti di Windows 11: TPM, firmware e Secure Boot, memoria, disco, istruzioni del processore, scheda video e schermo e, su richiesta, il confronto del processore con l\'elenco ufficiale di Microsoft, scaricato dal sito. La verifica ufficiale resta quella di Controllo integrità PC.',
-    polarisView: 'pc',
     license: 'gratuito',
     site: 'https://support.microsoft.com/it-it/windows/come-usare-l-app-controllo-integrit%C3%A0-pc-9c8abd9b-03ba-4e67-81ef-36f37caa7844',
     installs: true,

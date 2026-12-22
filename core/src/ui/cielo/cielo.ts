@@ -552,7 +552,7 @@ export class Cielo {
     });
     // La stella polare riporta sempre a casa.
     const h = (1 - this.h) * (1 - K), p = F.dove(...this.polo);
-    if (h > 0.5 && p) this.nomiQui[CASA] = M.scrivi([p[0] + (grande ? 46 : 32), p[1] + 5], ['Panoramica'], 0.3, h * 0.8);
+    if (h > 0.5 && p) this.nomiQui[CASA] = M.scrivi([p[0] + (grande ? 56 : 40), p[1] + 5], ['Panoramica'], 0.3, h * 0.8);
   }
   /** Quale stella c'è sotto il dito: da 0 a 3, CASA per la stella polare, -1 se non ce n'è. */
   tocca(x: number, y: number): number {
