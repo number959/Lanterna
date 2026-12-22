@@ -161,7 +161,7 @@ func (l *Lavoro) lavora() (esito *Esito, err error) {
 	})
 	rie := riassumi(l.r, l.amb, p, res)
 	if rie.esito.Rapporto, err = rie.scrivi(); err != nil {
-		err = fmt.Errorf("Non sono riuscito a scrivere il rapporto sulla destinazione: %s", messaggio(err))
+		err = fmt.Errorf("Non sono riuscito a scrivere il rapporto sulla destinazione: %s", Messaggio(err))
 	}
 	return &rie.esito, err
 }

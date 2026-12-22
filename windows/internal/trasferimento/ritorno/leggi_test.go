@@ -383,6 +383,10 @@ func TestLeggiErrori(t *testing.T) {
 		t.Error("copia sparita: nessun errore")
 	}
 
+	if cont, _ := leggiCopia(t, copiaFinta(t, map[string]string{formato.NomeRapporto: rapportoVega})); len(cont.Vuote) != 0 {
+		t.Errorf("copia con il solo rapporto: cartelle vuote %+v", cont.Vuote)
+	}
+
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		t.Log("cartella illeggibile non provata: qui i permessi non bastano a chiuderla")
 		return
@@ -396,6 +400,9 @@ func TestLeggiErrori(t *testing.T) {
 	if len(cont.NonLette) != 1 || cont.NonLette[0].Rel != "D/a" || cont.NonLette[0].Err == nil ||
 		len(cont.Avvisi) != 1 || !strings.Contains(cont.Avvisi[0], "1 cartella") {
 		t.Errorf("cartella illeggibile: %+v, avvisi %q", cont.NonLette, cont.Avvisi)
+	}
+	if len(cont.Vuote) != 0 {
+		t.Errorf("una cartella che non si legge non è vuota: %+v", cont.Vuote)
 	}
 }
 

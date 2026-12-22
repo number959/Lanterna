@@ -63,6 +63,7 @@ type Esempio struct {
 // PianoRitorno è l'anteprima del ritorno: cosa finisce dove.
 type PianoRitorno struct {
 	Azioni     []Azione    `json:"-"`
+	Vuote      []Azione    `json:"-"` // cartelle vuote da creare
 	Riepiloghi []Riepilogo `json:"riepiloghi"`
 	Avvisi     []string    `json:"avvisi"`   // cartelle del PC nuovo che non si raggiungono
 	Domande    []string    `json:"domande"`  // "onedrive", "server": scelte che mancano
@@ -224,6 +225,15 @@ func Pianifica(c *Contenuto, s Scelte, d Destinazioni, amb AmbienteR) (*PianoRit
 		}
 	}
 
+	for _, e := range c.Vuote {
+		dir, resto, regola := a.dove(e)
+		resto, _ = correggi(resto)
+		dest := nelPC(dir, resto)
+		if _, ok := sotto(nelPC(d.Profilo, "AppData"), dest); regola == "" && !ok {
+			p.Vuote = append(p.Vuote, Azione{Elemento: e, Dest: dest})
+		}
+	}
+
 	for _, x := range esclusi {
 		p.Esclusi = append(p.Esclusi, *x)
 	}
@@ -293,6 +303,9 @@ func (a *abbinatore) spazio(rr []Riepilogo) {
 
 // correggi corregge i nomi di un percorso con «/», uno per uno.
 func correggi(resto string) (string, bool) {
+	if resto == "" {
+		return "", false
+	}
 	parti, cambiato := strings.Split(resto, "/"), false
 	for i, n := range parti {
 		c, si := CorreggiNome(n)

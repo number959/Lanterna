@@ -31,7 +31,7 @@ func Conta(ctx context.Context, dir string) Conteggio {
 	case contatori <- struct{}{}:
 		defer func() { <-contatori }()
 	case <-ctx.Done():
-		c.Errore = messaggio(ctx.Err())
+		c.Errore = Messaggio(ctx.Err())
 		return c
 	}
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
@@ -57,7 +57,7 @@ func Conta(ctx context.Context, dir string) Conteggio {
 		return nil
 	})
 	if err != nil {
-		c.Errore = messaggio(err)
+		c.Errore = Messaggio(err)
 	}
 	return c
 }
@@ -73,8 +73,8 @@ func (c *Conteggio) aggiungi(fi fs.FileInfo) {
 	}
 }
 
-// messaggio è il testo da mostrare: senza il percorso, che il conteggio ha già.
-func messaggio(err error) string {
+// Messaggio è il testo da mostrare: senza il percorso, che il conteggio ha già.
+func Messaggio(err error) string {
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return "Conteggio interrotto."
 	}

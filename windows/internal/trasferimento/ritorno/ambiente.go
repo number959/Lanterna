@@ -31,6 +31,7 @@ type AmbienteR struct {
 	ServerRisponde       func(percorso string, attesa time.Duration) bool
 	Rinomina             func(da, a string) error // sistema.RinominaSenzaSostituire
 	Rileggi              func(percorso string, h hash.Hash) (bool, error)
+	SegnaZona            func(percorso string, zona int) error
 	AccessoControllato   func() bool
 	Giornale             string // percorso del giornale
 	Vivo                 func(pid int, avvio time.Time) bool
@@ -55,6 +56,7 @@ func AmbienteRitornoVero(versione string) AmbienteR {
 		ServerRisponde:     sistema.ServerRisponde,
 		Rinomina:           sistema.RinominaSenzaSostituire,
 		Rileggi:            sistema.RileggiSenzaCache,
+		SegnaZona:          sistema.ScriviZona,
 		AccessoControllato: sistema.AccessoControllatoAttivo,
 		Giornale:           filepath.Join(copia.CartellaDati(), "ritorno.giornale"),
 		Vivo:               sistema.ProcessoVivo,

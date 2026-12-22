@@ -45,8 +45,9 @@ type Contenuto struct {
 	Copia     formato.Copia
 	Profili   []string
 	Elementi  []Elemento
-	Algoritmo string   // "sha256", "md5" o "" (senza manifesto)
-	Avvisi    []string // copia interrotta, in corso o con errori; indice o impronte che non si leggono
+	Vuote     []Elemento // cartelle senza niente dentro: contano solo Rel e la provenienza
+	Algoritmo string     // "sha256", "md5" o "" (senza manifesto)
+	Avvisi    []string   // copia interrotta, in corso o con errori; indice o impronte che non si leggono
 	NonLette  []NonLetta
 }
 
@@ -174,6 +175,7 @@ func (l *lettore) cartella(ctx context.Context, rel string) error {
 		l.NonLette = append(l.NonLette, NonLetta{rel, err})
 	}
 	base, iso := l.posto(rel)
+	vuota := err == nil && rel != ""
 	for _, v := range voci {
 		nome := v.Name()
 		minuscolo := strings.ToLower(nome)
@@ -181,6 +183,7 @@ func (l *lettore) cartella(ctx context.Context, rel string) error {
 			strings.HasSuffix(minuscolo, parziVega) {
 			continue
 		}
+		vuota = false
 		r := unisci(rel, nome, "/")
 		fi, err := v.Info()
 		if err != nil {
@@ -214,6 +217,10 @@ func (l *lettore) cartella(ctx context.Context, rel string) error {
 			e.Gruppo, e.Nota, e.Resto = "pst", "", nome
 		}
 		l.Elementi = append(l.Elementi, e)
+	}
+	if vuota {
+		base.Rel = rel
+		l.Vuote = append(l.Vuote, base)
 	}
 	return nil
 }

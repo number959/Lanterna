@@ -174,7 +174,7 @@ func (m *motore) creaCartelle() {
 			return
 		}
 		pr := Problema{Causa: Classifica(err, LatoDestinazione, 0, m.fat), Percorso: v.Sorgente, Cartella: true,
-			Quando: "copia", Codice: CodiceWindows(err), Messaggio: messaggio(err)}
+			Quando: "copia", Codice: CodiceWindows(err), Messaggio: Messaggio(err)}
 		m.pieno = m.pieno || pr.Causa == "spazio"
 		m.rotte[v.Rel] = pr
 		m.res.Problemi = append(m.res.Problemi, pr)
@@ -333,7 +333,7 @@ func (m *motore) senzaSpazio(n int64) bool {
 // errore dà il problema di un file non copiato (§10.3 di motore.md). Sulla destinazione controlla che la copia ci
 // sia ancora e conta le scritture rifiutate di fila.
 func (m *motore) errore(err error, lato Lato, v Voce) *Problema {
-	pr := &Problema{Causa: Classifica(err, lato, v.Attributi, m.fat), Codice: CodiceWindows(err), Messaggio: messaggio(err)}
+	pr := &Problema{Causa: Classifica(err, lato, v.Attributi, m.fat), Codice: CodiceWindows(err), Messaggio: Messaggio(err)}
 	if lato != LatoDestinazione {
 		return pr
 	}
@@ -614,7 +614,7 @@ func (m *motore) rilettura(w *lavoratore, i int) {
 		pr := &Problema{Causa: "verifica", Quando: "verifica",
 			Messaggio: "riletto dalla destinazione, il contenuto è diverso dall'originale"}
 		if err != nil {
-			pr.Codice, pr.Messaggio = CodiceWindows(err), "la destinazione non lascia rileggere il file: "+messaggio(err)
+			pr.Codice, pr.Messaggio = CodiceWindows(err), "la destinazione non lascia rileggere il file: "+Messaggio(err)
 			if c := Classifica(err, LatoDestinazione, 0, m.fat); c == "scrittura" || c == "dispositivo" {
 				pr.Causa = c
 			}
@@ -626,7 +626,7 @@ func (m *motore) rilettura(w *lavoratore, i int) {
 			}
 			if m.ctx.Err() == nil {
 				pr.Codice = CodiceWindows(err)
-				pr.Messaggio = "alla verifica la copia non coincideva e il nuovo tentativo è fallito: " + messaggio(err)
+				pr.Messaggio = "alla verifica la copia non coincideva e il nuovo tentativo è fallito: " + Messaggio(err)
 			}
 		}
 		if !m.viva() {

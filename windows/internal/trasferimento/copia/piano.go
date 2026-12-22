@@ -194,7 +194,7 @@ func erroreDestinazione(unita, azione string, err error) error {
 	case "dispositivo":
 		return fmt.Errorf("La destinazione %s non risponde: non posso %s. Controlla che sia ben collegata.", unita, azione)
 	}
-	return fmt.Errorf("Non riesco a %s (%s): %s", azione, unita, messaggio(err))
+	return fmt.Errorf("Non riesco a %s (%s): %s", azione, unita, Messaggio(err))
 }
 
 // nomeUnita è la destinazione come si scrive nei messaggi, senza la barra in fondo («E:»).
@@ -351,7 +351,7 @@ func (a *analisi) voce(p string, fi fs.FileInfo, attr uint32) Voce {
 
 func (a *analisi) nonLetta(dir string, err error) {
 	a.p.NonLette = append(a.p.NonLette, Problema{Causa: Classifica(err, LatoPC, 0, false), Percorso: dir, Cartella: true,
-		Quando: "analisi", Codice: CodiceWindows(err), Messaggio: messaggio(err)})
+		Quando: "analisi", Codice: CodiceWindows(err), Messaggio: Messaggio(err)})
 }
 
 // nellaCopia legge una cartella della copia da aggiornare: nome in minuscolo → file. Se manca, è vuota.

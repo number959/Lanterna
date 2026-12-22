@@ -186,7 +186,7 @@ func (a *abbinatore) dove(e Elemento) (dir, resto, regola string) {
 		if !a.s.AppData {
 			return "", "", regolaAppData
 		}
-		return a.dati, "AppData (solo da consultare)/" + e.Resto, ""
+		return a.dati, unisci("AppData (solo da consultare)", e.Resto, "/"), ""
 	case "onedrive":
 		if !a.s.VecchiaOneDrive {
 			return "", "", regolaOneDrive
@@ -199,7 +199,7 @@ func (a *abbinatore) dove(e Elemento) (dir, resto, regola string) {
 		}
 		return a.dati, unisci(radice, e.Resto, "/"), ""
 	}
-	return a.dati, daParte[e.Gruppo] + "/" + e.Resto, ""
+	return a.dati, unisci(daParte[e.Gruppo], e.Resto, "/"), ""
 }
 
 // puoTornare dice se una cartella copiata da fuori dei profili può tornare dov'era: solo su un disco fisso del PC nuovo,
@@ -208,7 +208,7 @@ func (a *abbinatore) dove(e Elemento) (dir, resto, regola string) {
 func puoTornare(radice string, c formato.Copia, amb AmbienteR) bool {
 	disco := discoDi(radice)
 	resto, _ := sotto(disco, radice)
-	if _, storto := correggi(resto); resto != "" && storto || !strings.HasSuffix(disco, `:\`) {
+	if _, storto := correggi(resto); storto || !strings.HasSuffix(disco, `:\`) {
 		return false
 	}
 	u, err := amb.InfoUnita(disco)
