@@ -198,7 +198,7 @@ func TestDallaCartellaVera(t *testing.T) {
 		nome   string
 		voluto error
 		giri   int
-	}{{"nuova", nil, 2}, {"nuova", fs.ErrExist, 1}, {"manca/nuova", fs.ErrExist, 1}} {
+	}{{"nuova", nil, 2}, {"nuova", fs.ErrExist, 1}, {"manca/nuova", fs.ErrNotExist, 1}} {
 		giri = 0
 		if err := dallaCartellaVera(filepath.Join(link, c.nome), crea); !errors.Is(err, c.voluto) || giri != c.giri {
 			t.Errorf("%s: errore %d in %d giri, voluti %d", c.nome, codice(err), giri, c.giri)

@@ -95,9 +95,9 @@ func dallaCartellaVera(percorso string, crea func(string) error) error {
 		return err
 	}
 	i := strings.LastIndexAny(percorso, `\/`) + 1
-	vera, e := cartellaVera(percorso[:i])
-	if e != nil {
-		return err
+	vera, err := cartellaVera(percorso[:i])
+	if err != nil {
+		return err // manca la cartella sopra
 	}
 	return crea(filepath.Join(vera, percorso[i:]))
 }
