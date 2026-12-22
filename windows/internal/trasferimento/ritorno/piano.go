@@ -17,6 +17,7 @@ import (
 // Azione è quello che il ritorno farà di un file della copia.
 type Azione struct {
 	Elemento Elemento
+	Base     string // cartella di destinazione, la stessa di Riepilogo.Dest
 	Dest     string // percorso previsto, "" se escluso
 	Escluso  string // regola, "" se si scrive
 	Nota     string // nome corretto, percorso lungo
@@ -194,6 +195,7 @@ func Pianifica(c *Contenuto, s Scelte, d Destinazioni, amb AmbienteR) (*PianoRit
 			escludi(az, regolaAppData) // un nome corretto, o una radice messa ad arte: lì non si scrive mai
 			continue
 		}
+		az.Base = dir
 		if corretto {
 			az.Nota = notaNome
 			r.NomiCorretti++

@@ -33,7 +33,9 @@ type Fatto struct {
 	Nota   string `json:"nota"`
 	Causa  string `json:"causa"` // di un errore, come in copia.Classifica
 	Codice uint32 `json:"codice"`
-	letti  int64  // byte letti davvero dalla copia
+	// Cartella è vero per i problemi di una cartella: i file hanno ognuno il suo Fatto, le cartelle solo se non vanno.
+	Cartella bool  `json:"cartella,omitempty"`
+	letti    int64 // byte letti davvero dalla copia
 }
 
 const (
@@ -94,26 +96,30 @@ func (w *scrittore) uno(ctx context.Context, a Azione, buf []byte) Fatto {
 	case ctx.Err() != nil && err != nil:
 		f.Azione = ""
 	case err != nil:
-		f.Azione, f.Dest, f.Nota, f.Causa, f.Codice = "errore", a.Dest, copia.Messaggio(err), causa(err), copia.CodiceWindows(err)
+		w.sbaglia(&f, err)
 	}
 	return f
 }
 
+// sbaglia scrive in f perché un file o una cartella non è tornato.
+func (w *scrittore) sbaglia(f *Fatto, err error) {
+	f.Azione, f.Nota, f.Causa, f.Codice = "errore", copia.Messaggio(err), causa(err), copia.CodiceWindows(err)
+	// A un programma che non conosce, «Accesso alle cartelle controllato» risponde «file non trovato» quando crea un file.
+	if f.Causa == "sparito" && w.amb.AccessoControllato() {
+		f.Causa = "accesso"
+	}
+}
+
 // causa dà il gruppo di un errore, con i nomi di copia.Cause. Nel ritorno si legge dalla penna e si scrive sul PC.
 func causa(err error) string {
-	penna := errors.As(err, new(lettura))
+	id := copia.Classifica(err, copia.LatoDestinazione, 0, false)
 	switch {
 	case errors.Is(err, errVerifica):
 		return "verifica"
-	case penna && copia.CodiceWindows(err) == 0: // più corto o più lungo di quello che dice la cartella
-		return "lettura"
-	case penna:
-		if id := copia.Classifica(err, copia.LatoDestinazione, 0, false); id == "dispositivo" { // qui l'unità esterna si legge
-			return id
-		}
-		return copia.Classifica(err, copia.LatoPC, 0, false)
+	case errors.As(err, new(lettura)) && id != "dispositivo" && id != "virus":
+		return "lettura" // anche un accesso negato: le cartelle protette del PC non c'entrano
 	}
-	return copia.Classifica(err, copia.LatoDestinazione, 0, false)
+	return id
 }
 
 // scrivi mette il file e in dest, o accanto con un altro nome se lì ce n'è uno diverso, e scrive in f com'è andata.

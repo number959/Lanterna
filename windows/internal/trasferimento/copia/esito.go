@@ -369,8 +369,8 @@ func (s *riepilogo) esclusi() []esclusi {
 	return ee
 }
 
-// quantita è quanti file e cartelle ha un gruppo.
-func (g Gruppo) quantita() string {
+// Quantita è quanti file e cartelle ha un gruppo.
+func (g Gruppo) Quantita() string {
 	var q []string
 	if g.File > 0 {
 		q = append(q, plurale(g.File, "file", "file"))

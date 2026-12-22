@@ -509,7 +509,7 @@ func TestZona(t *testing.T) {
 func TestCausa(t *testing.T) {
 	const supporto = syscall.Errno(23) // errore del supporto: chi cede dipende da dove
 	for voluta, err := range map[string]error{"verifica": errVerifica, "lettura": lettura{supporto}, "scrittura": &fs.PathError{Err: supporto},
-		"altro": errCartella, "dispositivo": lettura{&fs.PathError{Err: syscall.Errno(21)}}} {
+		"altro": errCartella, "dispositivo": lettura{&fs.PathError{Err: syscall.Errno(21)}}, "virus": lettura{syscall.Errno(225)}} {
 		if c := causa(err); c != voluta {
 			t.Errorf("%v: causa %q, voluta %q", err, c, voluta)
 		}

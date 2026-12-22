@@ -46,9 +46,9 @@ const (
 var italiane = map[string]string{"Desktop": "Desktop", "Documents": "Documenti", "Downloads": "Download",
 	"Pictures": "Immagini", "Music": "Musica", "Videos": "Video", "Favorites": "Preferiti"}
 
-// daParte sono i gruppi che vanno sempre in Dati dal PC vecchio, con la loro cartella.
+// daParte sono i gruppi che vanno in Dati dal PC vecchio, con la loro cartella.
 var daParte = map[string]string{"pubblica": "Pubblica", "browser": "Preferiti dei browser", "firme": "Firme di Outlook",
-	"note": "Note adesive", "thunderbird": "Thunderbird"}
+	"note": "Note adesive", "thunderbird": "Thunderbird", "appdata": "AppData (solo da consultare)"}
 
 // somiglia dice a quale cartella nota fanno pensare le parole del nome di una cartella.
 var somiglia = map[string]string{
@@ -186,7 +186,6 @@ func (a *abbinatore) dove(e Elemento) (dir, resto, regola string) {
 		if !a.s.AppData {
 			return "", "", regolaAppData
 		}
-		return a.dati, unisci("AppData (solo da consultare)", e.Resto, "/"), ""
 	case "onedrive":
 		if !a.s.VecchiaOneDrive {
 			return "", "", regolaOneDrive
