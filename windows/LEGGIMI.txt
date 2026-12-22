@@ -87,12 +87,38 @@ COSA FA
   Active Directory, lettura SNMP in sola lettura di router e switch con le
   tue credenziali e inventario di un'altra rete attraverso il router; poi
   le porta nel test di segmentazione.
-  79 guide, con schemi animati e nove videoguide narrate in italiano,
+  83 guide, con schemi animati e nove videoguide narrate in italiano,
   spiegano come si usa il programma, il computer e la rete, dalle basi alle
   reti cliniche. Dalla versione 0.13.1 la voce delle videoguide e' una
   registrazione inclusa nel programma (voce sintetica): non serve una voce
   installata e nulla esce dal computer. In alternativa si puo' scegliere
   una voce italiana di Windows.
+
+TRASFERIMENTO DATI
+  La pagina "Trasferimento dati" copia le cartelle di un PC su una penna USB
+  o un disco esterno, controlla che la copia sia buona e, se qualche file non
+  si lascia copiare, lo segna, va avanti e alla fine spiega cosa fare. Il
+  disco del PC viene soltanto letto. Non serve Internet.
+  1. COSA COPIARE. L'elenco mostra gli utenti del PC e, sotto, tutti i dischi
+     cartella per cartella. La spunta piena prende la cartella intera, il
+     trattino solo una parte. All'apertura e' gia' scelto il profilo
+     dell'utente che sta usando il PC, senza AppData.
+  2. DOVE COPIARE. La penna da cui e' partito Polaris e' gia' scelta; le
+     altre unita' collegate compaiono da sole. Il disco di Windows non si
+     puo' usare. Il nome della copia si puo' cambiare.
+  3. AVVIA LA COPIA. Prima conta i file, poi copia, poi controlla.
+  Sulla penna nasce una cartella SalvaDati_<nome>_<data>_<ora> con dentro la
+  stessa struttura del PC e il rapporto (Rapporto_SalvaDati.html da aprire o
+  stampare). Con la verifica completa, accesa all'inizio, ogni file viene
+  riletto dalla penna e confrontato con l'originale; quella rapida controlla
+  solo che ci sia e che abbia la dimensione giusta.
+  Se qualcosa non si copia: sistemata la causa, "Riprova i file non copiati"
+  copia solo quelli mancanti. Se hai chiuso il programma, scegli la stessa
+  unita' e "Aggiorna la copia": copia solo i file nuovi, cambiati o mancanti.
+  Per le cartelle degli altri utenti serve "Riavvia come amministratore", in
+  alto nella pagina.
+  Prima di staccare la penna chiudi Polaris e usa "Rimozione sicura
+  dell'hardware" di Windows.
 
 REQUISITI
   - Windows 10 o 11, 64 bit.

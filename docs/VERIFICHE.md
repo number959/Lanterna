@@ -1873,3 +1873,41 @@ restano bozze.
   browser, non con una tastiera vera né dentro la finestra del programma.
 - **Licenze dei modelli**: lette sulle pagine dei progetti alla data indicata; i modelli non sono nel pacchetto, che
   contiene solo le registrazioni. Non è una consulenza legale.
+
+## 19. Trasferimento dati
+
+**Perché.** Giovanni ha chiesto dentro Polaris le funzioni del vecchio STARNET Vega, di cui restavano solo l'eseguibile e la
+guida: copiare i dati dal PC vecchio su una penna, riportarli sul PC nuovo e mandarli su MEGA. Progetto e piano del
+21/12/2026: `docs/superpowers/specs/2026-12-21-trasferimento-dati-design.md` e
+`docs/superpowers/plans/2026-12-21-trasferimento-dati.md`. Il lavoro è diviso in tre consegne.
+
+### Consegna 1: copia dal PC vecchio
+
+**Cosa è nuovo.**
+- **Pagina «Trasferimento dati»** (`core/src/ui/trasferimento/`): albero di utenti e dischi con la spunta a tre stati, unità,
+  nome della copia, aggiornamento di una copia che c'è già, verifica completa o rapida, avanzamento, esito con le cause e i
+  passi, «Riprova i file non copiati» e «Riprendi la copia».
+- **Agente** (`windows/internal/trasferimento/`): `formato` (nomi, rapporto, impronte e indice, compatibili con il launcher e con
+  SalvaDati.iso), `sistema` (chiamate a Windows), `copia` (analisi, motore, rapporti).
+- **API** `/api/trasferimento*`: rispondono solo con il cookie della finestra, che nasce da una chiave nuova a ogni avvio.
+- **«Riavvia come amministratore»** per le cartelle degli altri utenti, con Polaris che si riapre sulla stessa pagina.
+
+**Verifiche fatte.**
+- **Test su Linux** con il file system vero: selezione, analisi, copia, verifica, ripresa, quaranta scritture rifiutate di fila,
+  destinazione staccata, file in uso, aggiornamento, conti, rapporti, API e chiave. Ogni regola è stata provata anche al
+  contrario, cambiando il codice di proposito e controllando che un test fallisse.
+- **CI su Windows reale** (Windows Server 2025, da amministratore): test nativi su unità, letture senza cache, file tenuti aperti da
+  un altro programma, utenti e profili, date e attributi, collegamenti, zona Internet, cartelle note, e una copia intera con
+  file bloccati. In più un passo con l'eseguibile: senza cookie 403, con il cookie 200, copia con verifica completa da C: a D:,
+  file identici con date e sola lettura, rapporto e impronte, e rapporto diagnostico senza dati del trasferimento.
+- **Interfaccia** in Chromium con un agente finto, a 1280 pixel nei due temi e a 390: scelte, analisi, conferma, copia,
+  interruzione, verifica, esito con errori, rifiuto, errore di apertura, riuscita, nuova copia. Nessuna barra orizzontale,
+  tutti i comandi raggiungibili con Tab e mai coperti dal pulsante in fondo. Con 800 sottocartelle spuntate la pagina restava
+  bloccata 28 secondi: ora ne servono 7 in tutto, senza blocchi.
+
+**Avvertenze: cosa resta da provare.**
+- Nessuna prova su un PC vero: penna o disco USB veri, velocità, un disco pieno, un file oltre 4 GB su FAT32, una penna staccata a
+  metà copia, OneDrive con file solo online, file cifrati con EFS, l'antivirus che blocca un file.
+- La finestra di Polaris con WebView2: la chiave della pagina, «Riavvia come amministratore» con lo stesso account e con un altro.
+- La pagina con l'agente vero su Windows: finora solo con un agente finto; le API vere le prova la CI.
+- Il conto delle date non conservate: su Linux e su NTFS le date restano sempre.

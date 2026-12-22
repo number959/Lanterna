@@ -29,7 +29,7 @@ nome, che non compare più all'utente.
             │    traffic.ts     il traffico passo passo: pacchetti ricostruiti per scena  │
             │    report.ts      rapporto testuale                                         │
             │    document.ts    documento stampabile: HTML A4 autonomo                    │
-            │  guides/   79 guide come dati tipizzati, glossario, ricerca, videoguide     │
+            │  guides/   83 guide come dati tipizzati, glossario, ricerca, videoguide     │
             │  demo/     PC e reti dimostrative Casa e Clinica, simulazioni               │
             │  ui/       interfaccia React (animazioni, suoni, grafici SVG, 10 viste)     │
             └───────────────▲───────────────────────────────▲────────────────────────────┘

@@ -22,6 +22,8 @@ La **cassetta degli attrezzi** apre gli strumenti di Windows e **CrystalDiskInfo
 pacchetto**; CPU-Z, HWiNFO, Autoruns e gli altri programmi che non si possono ridistribuire li **scarica dal sito ufficiale**, solo
 su richiesta, e li avvia solo con la firma digitale del produttore. Per i PC senza Internet prepara un **kit** da portare su una
 chiavetta. Un **documento stampabile** riassume lo stato del PC, da consegnare o salvare in PDF.
+La pagina **Trasferimento dati** copia le cartelle di un PC su una penna USB o un disco esterno, con la verifica dei file e un
+rapporto finale.
 Della **rete** misura Wi-Fi, router, Internet e DNS e disegna la **mappa della rete**: un grafico interattivo in prospettiva isometrica, in una console blu notte, con il disegno a linee di ogni
 dispositivo, riconosciuto da solo (router, switch, access point, PC, stampanti, NAS, telecamere, dispositivi medicali...), e i
 percorsi animati del traffico; sotto la mappa **il traffico passo passo** ricostruisce i pacchetti di un sito web, del DHCP, di un
@@ -31,7 +33,7 @@ servizi interni** e, con il tuo consenso ogni volta, misura la **velocità di In
 
 Funziona in casa come in uno studio, in un'azienda o in una **struttura sanitaria**: riconosce le reti con più access point e
 con dominio, censisce la sottorete, verifica la separazione tra le zone e i servizi critici e guida un'autovalutazione delle
-misure organizzative. Una biblioteca di **79 guide** in italiano, con schemi animati e **videoguide narrate in
+misure organizzative. Una biblioteca di **83 guide** in italiano, con schemi animati e **videoguide narrate in
 italiano**, spiega come usare il programma, il computer e la rete, dalle basi alle reti cliniche.
 
 Il nome nasce dal marchio STARNET: Polaris è la stella polare, quella che indica la direzione. Qui indica cosa sistemare per primo.
@@ -332,12 +334,31 @@ Senza agente, le due reti dimostrative (*Casa* e *Clinica*) mostrano tutte le fu
 | --- | --- | --- |
 | ![AP della rete](docs/img/ap-rete.webp) | ![Verifiche](docs/img/verifiche.webp) | ![Autovalutazione](docs/img/autovalutazione.webp) |
 
+## Trasferimento dati
+
+La pagina **Trasferimento dati** copia le cartelle di un PC su una penna USB o un disco esterno, con Windows acceso. È il vecchio
+STARNET Vega portato dentro Polaris: le copie hanno lo stesso nome di cartella e lo stesso rapporto di quelle di SalvaDati,
+quindi il launcher della penna le elenca insieme.
+
+- **Cosa copiare**: utenti e dischi ad albero, con la spunta a tre stati e, accanto a ogni cartella, file e spazio. All'apertura è
+  già scelto il profilo dell'utente che sta usando il PC, senza `AppData`.
+- **Dove copiare**: qualunque unità collegata tranne il disco di Windows. Nasce la cartella `SalvaDati_<nome>_<data>_<ora>`,
+  oppure si aggiorna una copia che c'è già.
+- **Verifica**: completa (impronta SHA-256 di ogni file, riletto dalla destinazione senza passare dalla memoria di Windows) o
+  rapida (presenza e dimensione).
+- **Problemi**: un file che non si lascia copiare non ferma gli altri. Alla fine i problemi sono raggruppati per causa, con i
+  passi per risolverli, e «Riprova i file non copiati» copia solo quelli.
+- **Rapporto** in HTML e in testo, impronte dei file ed elenco dei problemi per Excel, dentro la cartella della copia.
+
+Per le cartelle degli altri utenti serve «Riavvia come amministratore», nella pagina. Il ritorno dei dati sul PC nuovo e il
+caricamento su MEGA non ci sono ancora.
+
 ## Guide
 
 ![Guide](docs/img/guide.webp)
 
-79 guide in nove capitoli (usare STARNET Polaris, il computer, fondamenti, Wi-Fi, rete cablata, servizi, sicurezza, reti
-complesse e sanità, diagnosi), un glossario di 235 voci e la ricerca unificata su guide, glossario, misure e azioni. La guida
+83 guide in dieci capitoli (usare STARNET Polaris, il computer, trasferimento dati, fondamenti, Wi-Fi, rete cablata, servizi, sicurezza, reti
+complesse e sanità, diagnosi), un glossario di 251 voci e la ricerca unificata su guide, glossario, misure e azioni. La guida
 d'uso parte dai primi passi e arriva alla riga di comando e alla cassetta degli attrezzi; il capitolo sul computer spiega
 componenti, scheda tecnica, sensori in tempo reale, dischi HDD e SSD, attributi SMART, cosa occupa spazio e come liberarlo, test di velocità, memoria, avvio, aggiornamenti, antivirus e
 Microsoft Defender, registro eventi, file delle schermate blu, batteria e il metodo per un PC lento; quelli sulla rete anche la
@@ -446,6 +467,11 @@ PC con scheda Wi-Fi: [docs/VERIFICHE.md](docs/VERIFICHE.md).
   Polaris non salva né stampa l'IP e non invia altri dati del PC. Con un IP fisso (studi, aziende, strutture sanitarie) il
   risultato resta collegato a quell'indirizzo: va deciso secondo le regole interne. Informativa di M-Lab:
   https://www.measurementlab.net/privacy/.
+- **Trasferimento dati** è l'eccezione alla sola lettura: la copia parte solo con «Avvia la copia», legge il disco del PC senza
+  modificarlo e scrive solo sull'unità scelta, in una cartella sua. Nomi utente e percorsi stanno solo in quella cartella e nelle
+  API della pagina, che rispondono solo alla finestra di Polaris (una chiave nuova a ogni avvio): non entrano nell'analisi, nei
+  rapporti, nel documento stampabile né nella memoria del browser. Le impostazioni della pagina stanno in
+  `%LOCALAPPDATA%\STARNET Polaris`. Non usa Internet: se scegli di copiare anche i file solo online, li scarica OneDrive.
 - La **mappa del Wi-Fi** contatta solo il router (se ha un indirizzo privato); gli access point della rete compaiono negli
   export con un alias e le reti vicine solo come conteggi.
 - I **file delle schermate blu** si leggono senza modificarli; dei driver si mostrano solo i nomi dei file e dai percorsi delle

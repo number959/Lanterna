@@ -1166,6 +1166,67 @@ jobs:
           Stop-Process $srv -ErrorAction SilentlyContinue
           "Narrazione in Microsoft Edge (stesso motore di WebView2): $esito"
           if ($esito -notmatch 'suonata fino alla fine') { throw "la registrazione non ha suonato fino alla fine: $esito" }
+      - name: Trasferimento dati via API (chiave della pagina, copia verificata su un'altra unità, rapporto)
+        timeout-minutes: 6
+        run: |
+          # La copia della pagina «Trasferimento dati» con l'eseguibile vero: senza il cookie della finestra le API
+          # rispondono 403; con il cookie una copia con verifica completa va da C: a D: e il rapporto diagnostico non ne
+          # sa nulla. Nel registro solo stati e conteggi, mai percorsi.
+          $src = "$env:USERPROFILE\prova-trasferimento"
+          $p = $null; $copia = ''
+          try {
+            New-Item -ItemType Directory -Force "$src\sotto" | Out-Null
+            Set-Content "$src\uno.txt" 'uno'
+            Set-Content "$src\sotto\due.txt" 'due'
+            [IO.File]::WriteAllBytes("$src\tre.bin", [byte[]]::new(3MB))
+            Set-ItemProperty "$src\uno.txt" -Name IsReadOnly -Value $true
+            $p = Start-Process -FilePath ./polaris-cli.exe -ArgumentList 'serve','--port','8745' -PassThru -NoNewWindow -RedirectStandardOutput serve.txt
+            $k = ''
+            for ($t = 0; -not $k -and $t -lt 30; $t++) {
+              if ((Get-Content serve.txt -Raw -ErrorAction SilentlyContinue) -match '\?k=([0-9a-f]{64})') { $k = $Matches[1] } else { Start-Sleep 1 }
+            }
+            if (-not $k) { throw "indirizzo con la chiave non stampato" }
+            $base = 'http://127.0.0.1:8745'
+            $api = "$base/api/trasferimento"
+            $r = Invoke-WebRequest $api -SkipHttpErrorCheck
+            if ($r.StatusCode -ne 403) { throw "senza cookie: atteso 403, ottenuto $($r.StatusCode)" }
+            Invoke-WebRequest "$base/?k=$k" -SessionVariable ses | Out-Null
+            $r = Invoke-WebRequest $api -WebSession $ses -SkipHttpErrorCheck
+            if ($r.StatusCode -ne 200) { throw "con il cookie: atteso 200, ottenuto $($r.StatusCode)" }
+            "Senza cookie 403, con il cookie 200"
+            $body = @{ segni = @{ $src = $true }; sciolti = @{}; unita = 'D:\'; nome = 'Prova CI'; aggiorna = ''; verifica = 'completa'; oneDrive = $false; parallelo = 0 } | ConvertTo-Json -Compress
+            $r = Invoke-WebRequest -Method Post "$api/copia" -WebSession $ses -ContentType 'application/json' -Body $body
+            if ($r.StatusCode -ne 202) { throw "avvio della copia: atteso 202, ottenuto $($r.StatusCode)" }
+            $t = 0
+            do { Start-Sleep 1; $t++; $l = (Invoke-RestMethod $api -WebSession $ses).lavoro } while ($l.inCorso -and $t -lt 60)
+            $copia = "$($l.stato.cartella)"
+            if ($l.stato.fase -ne 'finita') { throw "copia in fase '$($l.stato.fase)' dopo $t s; avvisi: $($l.stato.avvisi.titolo -join ', ')" }
+            $e = $l.stato.esito
+            "Copia finita in $t s: $($e.testo)"
+            if ($e.stato -ne 'ok' -or $e.copiati -ne 3) { throw "esito '$($e.stato)', copiati $($e.copiati); cause: $($e.gruppi.causa.id -join ', ')" }
+            if ($copia -notmatch '^D:\\SalvaDati_Prova_CI_\d{4}-\d{2}-\d{2}_\d{4}$') { throw "cartella della copia con un nome inatteso" }
+            $dst = Join-Path $copia ($src -replace ':', '')
+            foreach ($f in 'uno.txt', 'sotto\due.txt', 'tre.bin') {
+              if ((Get-FileHash "$dst\$f").Hash -ne (Get-FileHash "$src\$f").Hash) { throw "$f diverso nella copia" }
+              if ((Get-Item "$dst\$f").LastWriteTimeUtc -ne (Get-Item "$src\$f").LastWriteTimeUtc) { throw "$f con un'altra data nella copia" }
+            }
+            if (-not (Get-Item "$dst\uno.txt").IsReadOnly) { throw "sola lettura non conservata" }
+            $rapporto = Get-Content "$copia\Rapporto_SalvaDati.txt" -Encoding utf8
+            if ($rapporto[0] -notmatch '^STARNET Polaris .* - Rapporto della copia$') { throw "prima riga del rapporto: '$($rapporto[0])'" }
+            if (-not ($rapporto -match '^Esito: COMPLETATA')) { throw "riga dell'esito assente nel rapporto" }
+            $impronte = @(Get-Content "$copia\Verifica_SalvaDati.sha256")
+            if ($impronte.Count -ne 3) { throw "righe nel file delle impronte: $($impronte.Count), attese 3" }
+            "Copia: 3 file identici, date e sola lettura conservate, rapporto e 3 impronte"
+            ./polaris-cli.exe report --json --out scan-trasferimento.json
+            if ($LASTEXITCODE -ne 0) { throw "report fallito" }
+            $raw = Get-Content scan-trasferimento.json -Raw
+            foreach ($v in 'SalvaDati_', 'prova-trasferimento') { if ($raw.Contains($v)) { throw "'$v' nel rapporto diagnostico" } }
+            "Rapporto diagnostico senza dati del trasferimento"
+          } finally {
+            if ($p) { Stop-Process $p -ErrorAction SilentlyContinue; $p.WaitForExit(10000) | Out-Null }
+            if ($copia -like 'D:\SalvaDati_*') { Remove-Item -LiteralPath $copia -Recurse -Force -ErrorAction SilentlyContinue }
+            Remove-Item -LiteralPath $src -Recurse -Force -ErrorAction SilentlyContinue
+          }
       - name: Inventario tecnico via API (struttura, controllo, OK, Excel) e rapporto senza seriali
         timeout-minutes: 12
         run: |

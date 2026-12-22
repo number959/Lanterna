@@ -47,6 +47,7 @@ goja lo stesso `engine.js`, quindi il rapporto da riga di comando è uguale a qu
 |---|---|
 | `windows/cmd/lanterna/` | main dell'agente: finestra e comandi |
 | `windows/internal/` | `collect` (Scan), `engine` (goja), `server`, `gui`, `tools` (cassetta), sonde di rete (`probe`, `wlan`, `netdisc`, `snmp`...) e del PC (`pcinfo`, `procs`, `autoruns`, `bench`, `win11`...) |
+| `windows/internal/trasferimento/` | «Trasferimento dati»: `formato` (nomi, rapporto e impronte delle copie SalvaDati), `sistema` (chiamate a Windows), `copia` (albero, analisi, motore, rapporti) |
 | `windows/winres/` | icona e `winres.json` (manifest e versione) |
 | `core/src/engine/` | motore senza DOM; `global.ts` è l'ingresso per goja |
 | `core/src/ui/` | interfaccia React |
@@ -104,10 +105,13 @@ Windows.
   pubblici e nome utente da percorsi e righe di comando. Mai la riga di comando dei processi. Niente numeri di
   serie nello script CIM `PSScript` (`pcinfo.go`): niente EDID, `WmiMonitorID`, `SerialNumber`. Il documento
   stampabile maschera MAC e IP pubblici. La CI su Windows cerca nell'output nome utente, SID completi e ID dei
-  dispositivi.
-- **Sola lettura.** API di Windows documentate, nessun driver in kernel. La cartella del programma resta
-  portatile: i dati vanno in `%LOCALAPPDATA%\STARNET Polaris`; accanto all'exe va solo il kit
-  `strumenti-scaricati`, su richiesta.
+  dispositivi. «Trasferimento dati» ha un'eccezione, come l'inventario tecnico: nomi utente e percorsi stanno solo nei
+  file dentro la cartella della copia e nelle API della pagina (`/api/trasferimento*`, con la chiave della finestra);
+  mai in `s.last`, `/api/scan`, nei rapporti, nel documento stampabile o in localStorage.
+- **Sola lettura, tranne la pagina «Trasferimento dati».** Lì la copia parte solo quando il tecnico la avvia e scrive solo
+  sull'unità scelta, in una cartella `SalvaDati_*`; il PC da copiare si apre solo in lettura (`GENERIC_READ`). Ovunque:
+  API di Windows documentate, nessun driver in kernel. La cartella del programma resta portatile: i dati vanno in
+  `%LOCALAPPDATA%\STARNET Polaris`; accanto all'exe va solo il kit `strumenti-scaricati`, su richiesta.
 - **Rete e sistema.** Inventario e verifiche solo su richiesta e con conferma, verso indirizzi privati, senza
   scansioni di porte; le misure contattano anche resolver pubblici e `generate_204` (`README.md:454-467`).
   PowerShell sempre tramite `winps`.
