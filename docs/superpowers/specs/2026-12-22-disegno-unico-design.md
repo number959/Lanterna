@@ -1,0 +1,197 @@
+# Disegno unico dentro Polaris: progetto
+
+Data: 22/12/2026. Il disegno è approvato da Giovanni («Ok, per i suoni ispirati a Interstellar/ starfield»), con la strada scritta nella
+domanda: «Scrivo il progetto e il piano, poi lo porto dentro Polaris». Qui c'è come. L'anteprima da toccare e i sorgenti sono in
+`2026-12-22-disegno-unico/`. Le scelte segnate **[scelta di Claude]** non erano nell'anteprima: si cambiano dicendolo.
+
+## 1. Che cosa cambia per chi usa Polaris
+
+- Polaris si apre con il film, e la rete diventa la stella STARNET. La stella scende al suo posto e da lì è l'interfaccia.
+- Ogni pagina è una costellazione con quattro stelle: le quattro risposte. Si tocca una stella e ci si entra: il valore, il disegno vivo di quello
+  che si misura, che cosa vuol dire, che cosa fare. Si tocca fuori e si torna.
+- Il giudizio si vede dalla forma prima che dal colore: quattro punte se sta bene, gonfia e senza punte se no.
+- Le schede e le tabelle di oggi restano tutte. Stanno sotto la scena, dentro la stella a cui appartengono: entri in «Disco», scorri e trovi dischi,
+  spazio e test del disco.
+- Non c'è una seconda interfaccia da scegliere: quella vecchia va via.
+
+## 2. Obiettivi, non obiettivi, che cosa sarebbe un fallimento
+
+**Obiettivi.** Un solo modo di fare per tutte e dodici le pagine; niente di quello che Polaris fa oggi si perde; chi non è tecnico capisce la prima riga;
+il tecnico arriva alla tabella in due gesti.
+
+**Non obiettivi.** Il motore, il rapporto di testo, il documento stampabile, il JSON e la riga di comando non cambiano. Il Wi-Fi in diretta ha il suo
+progetto (`2026-12-22-wifi-in-diretta-design.md`): qui la pagina Wi-Fi mostra l'analisi e le stanze, poi arriva la lettura al secondo.
+
+**Fallimento.** Un giudizio diverso da quello del rapporto. Un numero inventato. Una funzione di oggi che non si trova più. Una finestra che consuma il
+processore mentre si misura il processore.
+
+## 3. Regole che valgono per tutto
+
+1. **La stella non giudica.** Il suo stato è quello peggiore tra i giudizi del motore che le appartengono: critico = problema, avviso = attenzione. Un'informazione
+   resta scritta dentro la stella e non la cambia. Nessuna soglia nuova nell'interfaccia.
+2. **Niente di inventato.** Quello che non è stato misurato è una stella spenta, con il motivo scritto. I disegni si muovono con i valori veri del rapporto; dove il
+   dato manca il disegno lo dice.
+3. **Ogni giudizio ha una stella e una frase.** Una prova legge tutti gli identificativi scritti nel motore e fallisce se uno non ha casa.
+4. **Tutto quello che si vede nella scena è scritto anche accanto.** La scena è un'immagine per chi usa un lettore di schermo; le righe sono i comandi veri.
+5. Restano validi: contrasto WCAG 2.1 AA nei due temi, mai solo il colore, movimento ridotto, niente framework CSS, `fetch` solo in `api.ts`, niente `window` al
+   caricamento dei moduli, tastiera (`1`…`9`, `0`, `/`, Esc), l'eccezione di privacy di inventario e trasferimento.
+
+## 4. Com'è fatta una pagina
+
+**La prima schermata.** A sinistra il menu delle dodici costellazioni; accanto la colonna delle parole; il cielo dietro a tutto; in basso a destra la striscia del tempo.
+Sotto i 1000 pixel: cielo in alto, parole sotto, barra in fondo che apre il menu.
+
+**La colonna delle parole.**
+- Nome della pagina, di che PC e di quando sono i dati («DESKTOP-SALOTTO, 12 ottobre 14:20» o «rete dimostrativa»), interruttore Cliente e Tecnico.
+- La frase: racconta la stella che sta peggio. Sotto, il perché; al Tecnico anche la misura.
+- Quattro righe, una per stella: segno, nome, risposta in poche parole, valore.
+- I comandi della pagina, sempre nello stesso posto. «Rifai l'analisi» c'è ovunque serva.
+
+**Aperta una stella.** Il numero scritto con la sua luce, il disegno, la scala con il punto dove sta il valore, il perché, la misura, che cosa fare, e il pulsante che porta al passo
+del piano. Poi gli altri giudizi della stessa stella, uno per riga. In fondo «Tabelle e strumenti»: porta ai fogli.
+
+**I fogli** (le schede di oggi). Si scorre sotto la prima schermata. Con una stella aperta ci sono i suoi; con nessuna aperta, quelli che non appartengono a una stella (scheda tecnica,
+cassetta degli attrezzi, mappa della rete). Il menu resta fermo a sinistra. Stesso contenuto e stesse funzioni di oggi, senza più riquadri: fili sottili, titoli leggeri, niente ombre
+né angoli tondi.
+
+**Il menu.** Le dodici figure, spezzate dove c'è un guasto. In fondo «Suoni», «Luce rossa» e «Altro»: tema, grafica leggera, rivedi l'apertura, apri un rapporto, versioni.
+**[scelta di Claude]** «Altro» raccoglie quello che oggi è sparso tra barra in alto e piede della barra laterale.
+
+**Salvare.** «Salva il rapporto» nella Panoramica apre le tre forme di oggi: documento da stampare, rapporto di testo, dati JSON.
+
+## 5. Le stelle di ogni pagina
+
+I giudizi del motore vanno così. L'asterisco vale per tutti quelli che cominciano in quel modo.
+
+| Pagina | Stella | Giudizi | Fogli |
+|---|---|---|---|
+| Panoramica | Internet, Router, Rete, Computer | il peggiore delle pagine che riassume; toccarla porta alla pagina | tutti i giudizi; misure non riuscite |
+| Computer | Avvio | `pc.boot*`, `pc.startup`, `pc.autoruns.*`, `pc.reboot`, `pc.uptime`, `pc.power` | avvio, programmi all'avvio, avvio automatico |
+| | Memoria | `pc.ram*`, `pc.memdiag`, `pc.cpuload`, `pc.cpubench`, `pc.procs.unreadable` | processi, test della RAM, velocità |
+| | Disco | `pc.space*`, `pc.disk*`, `pc.systemdisk`, `pc.fs`, `pc.events.disk` | dischi, che cosa occupa spazio, velocità |
+| | Stabilità | `pc.events.*`, `pc.crash.*`, `pc.apps`, `pc.reliability`, `pc.devices`, `pc.drivers.*`, `pc.gpu`, `pc.battery`, `pc.printers`, `pc.usb.*` | affidabilità, schermate blu, eventi, sensori, dispositivi, USB, stampanti |
+| | (nessuna) | | chi è il PC, scheda tecnica, dettagli, cassetta degli attrezzi |
+| Wi-Fi | Segnale | `wifi.rssi`, `wifi.band`, `wifi.sticky`, `wifi.roaming`, `wifi.aps`, `wifi.room.*`, `wifi.unavailable` | stanze, access point della rete |
+| | Canale | `wifi.cochannel`, `wifi.overlap24`, `wifi.owncochannel`, `wifi.bssload`, `wifi.width`, `wifi.networks` | spettro, reti visibili |
+| | Velocità | `wifi.linkrate`, `wifi.phy` | connessione attuale |
+| | Protezione | `wifi.security`, `wifi.pmf`, `wifi.wps`, `wifi.mixedsec` | |
+| Rete locale | Risposta | `lan.gwlatency`, `lan.gwloss`, `lan.jitter`, `lan.gateway` | tratto PC-router |
+| | Cavi | `lan.linkspeed.*` | scheda in uso, tutte le schede |
+| | Porte | `lan.switchport`, `lan.vlan1`, `lan.dtp`, `lan.stp` | reti e VLAN |
+| | Apparecchi | `lan.neighbors`, `lan.address`, `lan.dupmac`, `lan.subnet`, `lan.ipv6`, `lan.domain`, `infra.inventory*` | inventario della sottorete, dispositivi visti |
+| | (nessuna) | | mappa della rete, traffico passo passo |
+| Internet e DNS | Sito | `net.latency`, `net.loss`, `net.jitter`, `net.http` | latenza |
+| | Percorso | `net.trace`, `net.mtu` | percorso |
+| | Nomi (DNS) | `dns.*` | tempi del DNS |
+| | Linea | `net.speed*`, `net.bufferbloat` | test di velocità |
+| Router e sicurezza | Porte | `router.port*`, `router.web` | il router, i suoi servizi |
+| | UPnP | `router.upnp` | dispositivi UPnP |
+| | Difese | `sec.firewall`, `pc.av`, `pc.defender`, `pc.threats`, `pc.updates*`, `pc.os`, `pc.win11`, `pc.procs.*` | firewall, antivirus, aggiornamenti, requisiti di Windows 11 |
+| | Dati e accessi | `pc.encryption`, `pc.secureboot`, `pc.tpm`, `pc.uac`, `pc.autologon`, `pc.lock`, `pc.accounts`, `pc.rdp`, `pc.backup`, `pc.restore` | protezione dei dati e degli accessi |
+| Infrastruttura | Apparati | `lan.snmp.*` | reti e VLAN scoperte |
+| | Separazione | `infra.seg`, `lan.vlans` | segmentazione |
+| | Servizi | `infra.services`, `infra.cert.*` | servizi critici, certificati |
+| | Autovalutazione | `assess.*`, `infra.assessment` | autovalutazione |
+
+Il resto delle pagine non viene dai giudizi:
+
+- **Piano d'azione.** Le quattro stelle sono le prime quattro azioni del piano, nell'ordine del motore. Dentro: attorno al guasto i giudizi che quell'azione sistema (`PlanItem.findings`), poi i passi di
+  oggi con i loro pulsanti. «Fatto» usa le spunte di oggi: la stella guarisce e sotto resta scritto «Segnato da te: rifai l'analisi per la conferma». Finite le quattro arrivano le altre. Nei fogli il piano intero.
+- **Monitor.** Sito, Nomi (DNS), Operatore, Router: una misura al secondo per ciascuno. La nebbia è la mediana e la variabilità della sessione. «Avvia», «Pausa», «Azzera», «Salva CSV», «Ascolta le risposte».
+- **Guida.** Il giudizio più grave detto in quattro modi, con testi che ci sono già: il valore grezzo, il valore con la sua scala, il verdetto del motore, la frase semplice. Nei fogli tutta la guida di oggi. `/` porta alla ricerca.
+- **Inventario tecnico.** Questo PC, PC salvati, In rete, Foglio Excel. Il disegno è il palazzo: una stanza per ogni «Stanza» del foglio, una colonna di luce per ogni PC. Nei fogli la pagina di oggi.
+- **Trasferimento dati.** Lettura, Copia, Controllo, Ritorno, dallo stato vero del lavoro. Entrare in una stella apre la scheda giusta; MEGA resta una scheda nei fogli.
+
+**Differenze dall'anteprima approvata, perché lì i dati erano finti [scelta di Claude]:**
+- *Infrastruttura*: carico del firewall, dischi del NAS e ventole del server Polaris non li legge. Le quattro stelle sono le quattro cose che sa dire davvero.
+- *Router e sicurezza*: «Firewall» diventa «Difese» (dentro ci sono anche antivirus e aggiornamenti) e «Cifratura» diventa «Dati e accessi».
+- *Panoramica*: «Rete di casa» diventa «Rete», perché Polaris va anche nelle cliniche. Sotto le stelle si legge «3 problemi, 17 avvisi», gli stessi numeri del rapporto.
+- *Inventario*: il foglio ha le stanze, non i piani.
+- Il punteggio da 0 a 100 non apre più la pagina: resta nella misura del Tecnico, nel rapporto e nel documento.
+
+## 6. Le parole
+
+`frasi.ts` ha una voce per ogni giudizio del motore: la risposta in poche parole per l'avviso e per il critico («Si sta riempiendo», «È quasi pieno»), la stella a cui appartiene, e se serve il valore breve da scrivere con la luce.
+Il resto viene dal motore, senza riscriverlo: il perché è la prima frase del `verdict`, la misura è `title` più `value`, che cosa fare è il titolo dell'azione del piano. Quando una stella sta bene parla la sua misura
+principale («Ha spazio», «92 GB liberi su 237»). Se la misura principale manca: «Non misurato» e il motivo preso da `errors`.
+
+Il Cliente vede risposta, valore e perché. Il Tecnico vede anche la misura, i valori sotto le stelle e la fonte.
+
+## 7. I disegni con i dati veri
+
+| Disegno | Da dove si muove |
+|---|---|
+| scie (Avvio) | programmi all'avvio attivi, componenti lenti, durata dell'ultimo avvio |
+| cristallo (Memoria) | percentuale in uso |
+| disco | spazio usato e libero dell'unità peggiore |
+| giorni (Stabilità) | schermate blu e arresti con la loro data e ora, ultimi 30 giorni |
+| segnale, canale, corsie, scudo (Wi-Fi) | RSSI, reti vicine con canale e forza, velocità negoziata, protezione |
+| corde (Risposta) | tempi veri di router e apparecchi (dall'inventario, se c'è) |
+| coppie (Cavi) | velocità della scheda: a 100 Mbit/s lavorano due coppie su quattro |
+| interruttore (Porte) | switch e porta letti con LLDP o CDP |
+| stelle (Apparecchi) | un'orbita per apparecchio: piena se risponde, tratteggiata se visto solo di passaggio |
+| sito, salti, domande, corsie (Internet) | latenza e perdite, traceroute, tempi del DNS, test di velocità |
+| porte, scudo, muro, combinazione (Router) | porte aperte, UPnP, profili del firewall, stato della cifratura |
+| unità (Apparati) | apparati letti con SNMP: nome, porte, VLAN |
+| recinti (Separazione) **nuovo** | le reti che devono stare separate, e quella che si raggiunge |
+| scadenze (Servizi) **nuovo** | certificati con i giorni che restano |
+| gradini (Autovalutazione) **nuovo** | punteggio per area |
+| catena, andamento, righe, piano, convoglio | piano, monitor, guida, inventario, trasferimento |
+
+## 8. Il tempo
+
+La striscia c'è solo dove c'è una storia vera:
+
+- **Monitor**: i minuti della sessione. **Inventario**: i giorni in cui è stato salvato qualcosa.
+- **Panoramica e pagine dell'analisi**: le analisi già fatte su questo PC e su questa rete, fino a 60 giorni. Un punto pieno per ogni analisi; in mezzo puntini spenti, perché tra un'analisi e l'altra Polaris non sa. Trascinare
+  salta da un'analisi all'altra: le stelle tornano com'erano quel giorno e la colonna lo dice.
+- Con una sola analisi la striscia non c'è.
+
+**Dove si tiene [scelta di Claude].** L'agente scrive `storico.json` in `%LOCALAPPDATA%\STARNET Polaris`: per ogni analisi la data, una sigla della rete e, per ogni stella, giudizio e valore breve. Niente nomi, percorsi, indirizzi o seriali. Al
+massimo 400 analisi e 60 giorni. Le stelle le calcola l'interfaccia e le manda all'agente, che aggiunge data e sigla dal suo rapporto. Rapporti importati e dimostrazioni non si registrano. Dalla penna, sul PC di un cliente, la storia resta su quel PC.
+
+## 9. L'apertura e i suoni
+
+- Il film di oggi, con la musica «Stella polare». Alla fine la facciata non si richiude: la stella scende sulla stella della Panoramica (come nell'anteprima, `apertura.js`). Con un errore, con «Salta» o con Esc si va dritti all'interfaccia.
+- Durante una nuova analisi il raggio della stella polare fa il giro e ogni stella si riscrive quando finiscono le sue sonde, non prima.
+- I suoni sono in `suoni.ts`: entrare in una stella, tornare, girare pagina, riscrivere, guarire, spostare il tempo.
+
+## 10. Temi, grafica leggera, movimento ridotto
+
+- **Chiaro**: il cielo diventa una carta stellare stampata. È la stessa scena con i colori rovesciati (`invert(1) hue-rotate(180deg)` sulla tela); le parole usano i colori chiari di oggi. Provato il 22/12/2026 sull'anteprima.
+- **Luce rossa**: filtro su tutta la pagina, vale fino alla chiusura.
+- **Grafica leggera** e **movimento ridotto**: il cielo è fermo e si ridisegna solo quando cambia qualcosa. **Senza WebGL**: niente scena, le righe prendono tutto il posto.
+- Il cielo non si disegna quando la prima schermata non si vede, quando la finestra è nascosta e durante i test del processore e del disco. Limite: 2 millesimi di processore a fotogramma.
+
+## 11. Codice
+
+Cartella nuova `core/src/ui/cielo/`:
+
+| File | Che cosa fa |
+|---|---|
+| `luce.ts`, `lib.ts`, `figure.ts`, `cielo.ts`, `disegni.ts` | la scena, portata dall'anteprima in TypeScript |
+| `frasi.ts` | un giudizio → stella, risposta, valore breve |
+| `stelle.ts` | rapporto e analisi → le quattro stelle di una pagina. Solo conti, senza DOM |
+| `fogli.tsx` | quali schede stanno in quale stella |
+| `palco.tsx`, `tempo.tsx`, `scala.tsx`, `segno.tsx`, `menu.tsx`, `pagina.tsx`, `cielo.css` | la pagina |
+
+`App.tsx` tiene lo stato di oggi e perde barra laterale, barra in alto e fondale. `Overview`, `ScanOrbit` e le icone del menu vanno via. Agente: `GET /api/ping` accetta anche `operatore` e `nomi`; `GET` e `POST /api/storico`.
+Nessuna dipendenza nuova.
+
+## 12. Prove
+
+- `stelle.ts` e `frasi.ts`: ogni identificativo del motore ha casa e frase; lo stato di ogni stella coincide con il motore su Casa, Clinica e un rapporto vuoto; nessun «undefined» o «NaN» nei testi.
+- Disegni: con dati veri, vuoti e al limite danno solo numeri finiti e non superano il numero di punti previsto.
+- Pagina vera in Chromium (`npm run build` più agente finto): le prove dell'anteprima (`prova.js`) portate sul prodotto, nelle sette misure e nei due temi; ogni scheda di oggi si raggiunge.
+- Agente: limiti, scrittura sicura e pulizia di `storico.json`; ping dei bersagli nuovi.
+- Poi il PC di Giovanni, nella finestra vera.
+
+## 13. Ordine di consegna
+
+1. La scena, le stelle e le parole, con le prove.
+2. La pagina nuova per Panoramica, Computer, Wi-Fi, Rete, Internet, Router, Infrastruttura; fogli; temi; apertura.
+3. Piano, Monitor, Guida, Inventario, Trasferimento.
+4. Storico e striscia del tempo.
+5. Revisione indipendente, prova sul PC, documenti.
+
+Dopo: Wi-Fi in diretta, con il suo progetto da allineare a questo.
