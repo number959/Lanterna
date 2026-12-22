@@ -1,6 +1,7 @@
 package formato
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -90,8 +91,12 @@ func TestBlocco(t *testing.T) {
 		t.Errorf("lo stesso processo sta lavorando davvero: %v", err)
 	}
 	ancora()
-	gemello := Blocco{PID: altro.PID, Avvio: mio.Avvio, PC: mio.PC, Lavoro: "copia", Inizio: inizio}
-	if _, err := PrendiBlocco(staccata, gemello, vivo); err != nil {
+	// Il blocco di un altro Polaris partito nello stesso momento: l'ha scritto lui, qui non risulta preso.
+	gemello, err := json.Marshal(Blocco{PID: altro.PID, Avvio: mio.Avvio, PC: mio.PC, Lavoro: "copia", Inizio: inizio})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(staccata, NomeBlocco), gemello, 0o666); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := PrendiBlocco(staccata, mio, func(int, time.Time) bool { return true }); !errors.As(err, &occ) {
