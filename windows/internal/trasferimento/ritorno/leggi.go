@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -32,6 +34,7 @@ type Elemento struct {
 	Resto     string // percorso sotto la cartella nota, il profilo, il gruppo o la radice, con "/"
 	Zona      int    // contrassegno «scaricato da Internet», 0 se non c'è
 	Impronta  string // dal manifesto, "" se manca
+	Escluso   string // regola che lo lascia comunque nella copia: è un collegamento o è rimasto a metà
 }
 
 // NonLetta è una cartella o un file della copia che Windows non lascia leggere.
@@ -46,8 +49,9 @@ type Contenuto struct {
 	Profili   []string
 	Elementi  []Elemento
 	Vuote     []Elemento // cartelle senza niente dentro: contano solo Rel e la provenienza
+	Mancanti  []Elemento // file del manifesto che non ci sono più: contano solo Rel e la provenienza
 	Algoritmo string     // "sha256", "md5" o "" (senza manifesto)
-	Avvisi    []string   // copia interrotta, in corso o con errori; indice o impronte che non si leggono
+	Avvisi    []string   // copia interrotta, in corso, con errori o con file persi; indice o impronte che non si leggono
 	NonLette  []NonLetta
 }
 
@@ -66,10 +70,10 @@ const (
 type lettore struct {
 	*Contenuto
 	indice   formato.Indice
-	radici   []formato.Radice // dell'indice, la più precisa per prima
-	zone     map[string]int   // ChiaveRel → contrassegno
-	impronte map[string]formato.Riga
-	lettere  bool // le cartelle in cima di una lettera sono unità (Polaris e Vega) e non utenti (ISO)
+	radici   []formato.Radice        // dell'indice, la più precisa per prima
+	zone     map[string]int          // ChiaveRel → contrassegno
+	impronte map[string]formato.Riga // quelle dei file non ancora trovati
+	lettere  bool                    // le cartelle in cima di una lettera sono unità (Polaris e Vega) e non utenti (ISO)
 }
 
 // Leggi elenca i file della copia e dice di ognuno da dove veniva. Le copie di Polaris hanno l'indice; per quelle del
@@ -110,8 +114,9 @@ func Leggi(ctx context.Context, c formato.Copia) (*Contenuto, error) {
 		l.avvisa("%s: quello che c'è dentro non torna.",
 			quante(n, "cartella della copia non si legge", "cartelle della copia non si leggono"))
 	}
+	l.mancano()
 	for _, e := range l.Elementi {
-		if e.Profilo != "" && !slices.Contains(l.Profili, e.Profilo) {
+		if e.Profilo != "" && e.Escluso == "" && !slices.Contains(l.Profili, e.Profilo) {
 			l.Profili = append(l.Profili, e.Profilo)
 		}
 	}
@@ -155,6 +160,28 @@ func (l *lettore) leggiImpronte() error {
 	return nil
 }
 
+// mancano raccoglie i file che la copia ha avuto e non ha più: le righe del manifesto rimaste senza il loro file. Di quello
+// che sta in una cartella che non si legge non si sa.
+func (l *lettore) mancano() {
+	for _, k := range slices.Sorted(maps.Keys(l.impronte)) {
+		rel := path.Clean("/" + strings.ReplaceAll(l.impronte[k].Rel, `\`, "/"))[1:]
+		if rel == "" || slices.ContainsFunc(l.NonLette, func(n NonLetta) bool { _, ok := sotto(n.Rel, rel); return ok }) {
+			continue
+		}
+		dir, nome := path.Split(rel)
+		base, _ := l.posto(strings.TrimSuffix(dir, "/"))
+		l.Mancanti = append(l.Mancanti, base.figlio(rel, nome))
+	}
+	switch n := len(l.Mancanti); n {
+	case 0:
+	case 1:
+		l.avvisa("Nella copia non c'è più un file: %s.", l.Mancanti[0].Rel)
+	default:
+		l.avvisa("Nella copia non ci sono più %s file (il primo è %s): li elenca il rapporto del ritorno.", formato.Numero(int64(n)),
+			l.Mancanti[0].Rel)
+	}
+}
+
 func quante(n int, una, tante string) string {
 	if n == 1 {
 		return "1 " + una
@@ -177,18 +204,17 @@ func (l *lettore) cartella(ctx context.Context, rel string) error {
 	vuota := err == nil && rel != ""
 	for _, v := range voci {
 		nome := v.Name()
-		minuscolo := strings.ToLower(nome)
-		if rel == "" && formato.FileDiServizio(nome) || formato.Parziale(nome) {
+		r := unisci(rel, nome, "/")
+		k := formato.ChiaveRel(r)
+		impronta := l.impronte[k].Impronta
+		delete(l.impronte, k)
+		if rel == "" && formato.FileDiServizio(nome) {
 			continue
 		}
-		vuota = false
-		r := unisci(rel, nome, "/")
+		vuota = vuota && formato.Parziale(nome)
 		fi, err := v.Info()
 		if err != nil {
 			l.NonLette = append(l.NonLette, NonLetta{r, err})
-			continue
-		}
-		if sistema.Collegamento(fi) {
 			continue
 		}
 		if fi.IsDir() {
@@ -197,22 +223,19 @@ func (l *lettore) cartella(ctx context.Context, rel string) error {
 			}
 			continue
 		}
-		e := base
-		e.Rel, e.Byte, e.Modifica, e.Attributi = r, fi.Size(), fi.ModTime(), sistema.Attributi(fi)
-		e.Resto = unisci(base.Resto, nome, "/")
-		if base.Origine != "" {
-			e.Origine = unisci(base.Origine, nome, separatore(base.Origine))
-		}
+		e := base.figlio(r, nome)
+		e.Byte, e.Modifica, e.Attributi, e.Impronta = fi.Size(), fi.ModTime(), sistema.Attributi(fi), impronta
 		if !iso {
 			e.Creazione = sistema.Creazione(fi)
 		}
-		k := formato.ChiaveRel(r)
-		e.Impronta = l.impronte[k].Impronta
 		if z, ok := l.zone[k]; ok {
 			e.Zona = z
 		}
-		if strings.HasSuffix(minuscolo, ".pst") {
-			e.Gruppo, e.Nota, e.Resto = "pst", "", nome
+		switch {
+		case sistema.Collegamento(fi):
+			e.Byte, e.Escluso = 0, regolaCollegamento
+		case formato.Parziale(nome):
+			e.Escluso = regolaParziale
 		}
 		l.Elementi = append(l.Elementi, e)
 	}
@@ -221,6 +244,19 @@ func (l *lettore) cartella(ctx context.Context, rel string) error {
 		l.Vuote = append(l.Vuote, base)
 	}
 	return nil
+}
+
+// figlio è un file della cartella base.
+func (base Elemento) figlio(rel, nome string) Elemento {
+	e := base
+	e.Rel, e.Resto = rel, unisci(base.Resto, nome, "/")
+	if base.Origine != "" {
+		e.Origine = unisci(base.Origine, nome, separatore(base.Origine))
+	}
+	if strings.HasSuffix(strings.ToLower(nome), ".pst") {
+		e.Gruppo, e.Nota, e.Resto = "pst", "", nome
+	}
+	return e
 }
 
 // posto dice da dove veniva una cartella della copia: i suoi file hanno in comune tutto tranne il nome. iso è vero per

@@ -43,7 +43,7 @@ func nuovaProva(t *testing.T, file map[string]string) *prova {
 	x.leggi()
 	x.amb, x.d = pcFinto(t)
 	x.amb.Rinomina, x.amb.Rileggi, x.amb.Attesa = sistema.RinominaSenzaSostituire, sistema.RileggiSenzaCache, func(time.Duration) {}
-	x.amb.SegnaZona = sistema.ScriviZona
+	x.amb.SegnaZona, x.amb.Date, x.amb.Sincronizza = sistema.ScriviZona, sistema.ImpostaDate, (*os.File).Sync
 	if len(x.c.Profili) == 1 {
 		x.s.Profilo = x.c.Profili[0]
 	}
@@ -102,12 +102,12 @@ func (x *prova) senzaParziali() {
 	}
 }
 
-// sulPC dà i file del profilo del PC nuovo, con il contenuto.
+// sulPC dà i file del profilo del PC nuovo, con il contenuto. Non segue i collegamenti.
 func (x *prova) sulPC() map[string]string {
 	x.t.Helper()
 	file := map[string]string{}
 	err := filepath.WalkDir(x.d.Profilo, func(p string, v fs.DirEntry, err error) error {
-		if err != nil || v.IsDir() {
+		if err != nil || !v.Type().IsRegular() {
 			return err
 		}
 		dati, err := os.ReadFile(p)
@@ -375,6 +375,45 @@ func TestScriviErrori(t *testing.T) {
 	x.controllaPC(map[string]string{})
 	x.amb.Rileggi = sistema.RileggiSenzaCache
 	controllaFatti(t, x.ritorna(), map[string]string{"C/Users/mario/Documents/a.txt": "creato"})
+}
+
+// Il file prende il suo nome solo quando i dati sono sul disco: se manca la corrente, un file con il nome giusto e pieno di
+// zeri passerebbe per buono, anche rifacendo il ritorno.
+func TestPrimaIDati(t *testing.T) {
+	x := nuovaProva(t, map[string]string{formato.NomeRapporto: rapportoVega, "C/Users/mario/Documents/a.txt": "abc",
+		"C/Users/mario/Documents/rotto.txt": "abc"})
+	sulDisco := map[string]bool{}
+	x.amb.Sincronizza = func(f *os.File) error {
+		if fi, err := f.Stat(); err != nil || fi.Size() != 3 || !fi.ModTime().Equal(ieri) {
+			t.Errorf("%s: sul disco prima di essere finito (%v)", filepath.Base(f.Name()), err)
+		}
+		if strings.Contains(f.Name(), "rotto") {
+			return syscall.Errno(29)
+		}
+		sulDisco[f.Name()] = true
+		return f.Sync()
+	}
+	x.amb.Rinomina = func(da, a string) error {
+		if !sulDisco[da] {
+			t.Errorf("%s prende il nome prima che i dati siano sul disco", filepath.Base(a))
+		}
+		return sistema.RinominaSenzaSostituire(da, a)
+	}
+	fatti := x.ritorna()
+	controllaFatti(t, fatti, map[string]string{"C/Users/mario/Documents/a.txt": "creato", "C/Users/mario/Documents/rotto.txt": "errore"})
+	if f := fatti["C/Users/mario/Documents/rotto.txt"]; f.Causa != "scrittura" {
+		t.Errorf("%+v", f)
+	}
+	x.controllaPC(map[string]string{"Documents/a.txt": "abc"})
+}
+
+// Senza la sua data il file torna lo stesso, e lo dice: al ritorno dopo sembrerà un altro file.
+func TestSenzaData(t *testing.T) {
+	x := nuovaProva(t, map[string]string{formato.NomeRapporto: rapportoVega, "C/Users/mario/Documents/a.txt": "abc"})
+	x.amb.Date = func(*os.File, time.Time, time.Time) error { return os.ErrPermission }
+	if f := x.ritorna()["C/Users/mario/Documents/a.txt"]; f.Azione != "creato" || f.Nota != "senza la data originale" {
+		t.Errorf("%+v", f)
+	}
 }
 
 func TestInterrotto(t *testing.T) {

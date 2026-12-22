@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -66,6 +67,7 @@ type Esempio struct {
 type PianoRitorno struct {
 	Azioni     []Azione    `json:"-"`
 	Vuote      []Azione    `json:"-"` // cartelle vuote da creare
+	Mancanti   []Elemento  `json:"-"` // file che la copia ha perso e che sarebbero tornati
 	Riepiloghi []Riepilogo `json:"riepiloghi"`
 	Avvisi     []string    `json:"avvisi"`   // cartelle del PC nuovo che non si raggiungono
 	Domande    []string    `json:"domande"`  // "onedrive", "server": scelte che mancano
@@ -77,12 +79,13 @@ type PianoRitorno struct {
 }
 
 const (
-	notaNome     = "nome corretto"
-	notaLungo    = "percorso lungo"
-	notaDiverso  = "c'è già un file diverso"
-	maxEsempi    = 200
-	limiteLungo  = 259 // oltre, molti programmi non aprono il file
-	limiteNuvola = 400 // oltre, OneDrive non lo carica
+	notaNome      = "nome corretto"
+	notaLungo     = "percorso lungo"
+	notaDiverso   = "c'è già un file diverso"
+	notaGiunzione = "c'è già un collegamento di Windows"
+	maxEsempi     = 200
+	limiteLungo   = 259 // oltre, molti programmi non aprono il file
+	limiteNuvola  = 400 // oltre, OneDrive non lo carica
 
 	nascostoSistema = sistema.AttrNascosto | sistema.AttrSistema
 )
@@ -148,22 +151,13 @@ func Pianifica(c *Contenuto, s Scelte, d Destinazioni, amb AmbienteR) (*PianoRit
 	for _, e := range c.Elementi {
 		p.Azioni = append(p.Azioni, Azione{Elemento: e})
 		az := &p.Azioni[len(p.Azioni)-1]
-		dir, resto, regola := a.dove(e)
-		nota := a.notaDi(e)
-		posto := a.note[nota]
+		dir, resto, regola := a.destino(e)
+		posto := a.note[a.notaDi(e)]
 		domanda := domande[regola]
 		r := riepiloghi[dir]
 		if r == nil && dir != "" {
 			r = &Riepilogo{Dest: dir}
 			riepiloghi[dir] = r
-		}
-		if regola == "" || domanda != "" {
-			inNota := nota != "" && dir == d.Note[nota] && !strings.Contains(resto, "/")
-			if fissa := EsclusoDalRitorno(e.Rel, e.Byte, inNota); fissa != "" {
-				regola, domanda = fissa, ""
-			} else if e.Attributi&nascostoSistema == nascostoSistema && !s.NascostiSistema {
-				regola, domanda = regolaNascosti, ""
-			}
 		}
 		if regola != "" && domanda == "" {
 			escludi(az, regola)
@@ -190,7 +184,10 @@ func Pianifica(c *Contenuto, s Scelte, d Destinazioni, amb AmbienteR) (*PianoRit
 		}
 
 		resto, corretto := correggi(resto)
-		az.Dest = nelPC(dir, resto)
+		cartella, nome := path.Split(resto)
+		cartella = strings.TrimSuffix(cartella, "/")
+		vera := a.cartella(dir, cartella)
+		az.Dest = nelPC(vera, nome)
 		if _, ok := sotto(nelPC(d.Profilo, "AppData"), az.Dest); ok {
 			escludi(az, regolaAppData) // un nome corretto, o una radice messa ad arte: lì non si scrive mai
 			continue
@@ -199,6 +196,10 @@ func Pianifica(c *Contenuto, s Scelte, d Destinazioni, amb AmbienteR) (*PianoRit
 		if corretto {
 			az.Nota = notaNome
 			r.NomiCorretti++
+		}
+		spostato := vera != nelPC(dir, cartella)
+		if spostato {
+			az.Nota = unisci(az.Nota, notaGiunzione, ", ")
 		}
 		limite := limiteLungo
 		if a.inOneDrive(az.Dest) {
@@ -219,19 +220,26 @@ func Pianifica(c *Contenuto, s Scelte, d Destinazioni, amb AmbienteR) (*PianoRit
 		if n > 0 {
 			r.Conflitti++
 		}
-		if (n > 0 || corretto) && len(p.Esempi) < maxEsempi {
+		if (n > 0 || corretto || spostato) && len(p.Esempi) < maxEsempi {
 			x := Esempio{Rel: e.Rel, Dest: arriva, Nota: notaNome}
 			if n > 0 {
 				x.Nota = notaDiverso
+			} else if spostato {
+				x.Nota = notaGiunzione
 			}
 			p.Esempi = append(p.Esempi, x)
+		}
+	}
+	for _, e := range c.Mancanti {
+		if _, _, regola := a.destino(e); regola == "" || domande[regola] != "" {
+			p.Mancanti = append(p.Mancanti, e)
 		}
 	}
 
 	for _, e := range c.Vuote {
 		dir, resto, regola := a.dove(e)
 		resto, _ = correggi(resto)
-		dest := nelPC(dir, resto)
+		dest := a.cartella(dir, resto)
 		if _, ok := sotto(nelPC(d.Profilo, "AppData"), dest); regola == "" && !ok {
 			p.Vuote = append(p.Vuote, Azione{Elemento: e, Dest: dest})
 		}
@@ -282,15 +290,7 @@ func (a *abbinatore) spazio(rr []Riepilogo) {
 	servono := map[string]int64{}
 	dischi := make([]sistema.Unita, len(rr))
 	for i, r := range rr {
-		// La cartella può non esserci ancora: il disco è quello del profilo o della cartella nota.
-		dove := r.Dest
-		if _, ok := sotto(a.d.Profilo, dove); ok && dove != a.d.Profilo && !slices.ContainsFunc(note, func(n string) bool { return a.d.Note[n] == dove }) {
-			dove = a.d.Profilo
-		}
-		u, err := a.amb.InfoUnita(dove)
-		if err != nil {
-			u, err = a.amb.InfoUnita(discoDi(dove))
-		}
+		u, err := a.amb.disco(r.Dest)
 		if err != nil {
 			u = sistema.Unita{}
 		}

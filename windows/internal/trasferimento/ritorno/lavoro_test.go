@@ -536,6 +536,132 @@ func TestRitornoRifiuti(t *testing.T) {
 	}
 }
 
+// Quello che la copia ha perso non torna: il ritorno non può dirsi riuscito, e il rapporto dice quali file.
+func TestRitornoMancanti(t *testing.T) {
+	const doc = "C/Users/mario/Documents/"
+	riga := func(rel, testo string) string { return formato.Riga{Rel: rel, Impronta: impronta(testo)}.String() }
+	x := lavoroProva(t, map[string]string{
+		formato.NomeRapporto:  finitaVega,
+		formato.NomeManifesto: riga(doc+"a.txt", "a") + riga(doc+"tesi.docx", "tesi") + riga("C/Users/mario/AppData/Roaming/x.ini", "x"),
+		doc + "a.txt":         "a",
+	})
+	s := x.finito(x.avvia())
+	controllaConteggi(t, s, "COMPLETATO CON ERRORI", map[string]int64{"creato": 1, "errore": 1})
+	voluto := Fatto{Azione: "errore", Rel: doc + "tesi.docx", Nota: "nella copia non c'è più", Causa: "mancante"}
+	if !slices.Equal(s.Esito.Problemi, []Fatto{voluto}) {
+		t.Errorf("problemi %+v", s.Esito.Problemi)
+	}
+	if g := s.Esito.Gruppi; len(g) != 1 || g[0].Causa.ID != "mancante" || g[0].File != 1 || !slices.Equal(g[0].Esempi, []string{voluto.Rel}) {
+		t.Errorf("gruppi %+v", g)
+	}
+	testo := leggiFile(t, strings.TrimSuffix(s.Esito.Rapporto, "html")+"txt")
+	for _, riga := range []string{"  Non riusciti: 1 file", "File che mancano nella copia: 1 file", "  " + voluto.Rel + "   [" + voluto.Nota + "]"} {
+		if !strings.Contains(testo, "\r\n"+riga+"\r\n") {
+			t.Errorf("nel rapporto manca la riga %q:\n%s", riga, testo)
+		}
+	}
+
+	// Gli avvisi della copia e del piano restano a lavoro finito, anche se è andato tutto bene.
+	x = lavoroProva(t, map[string]string{formato.NomeRapporto: rapportoVega + "Esito: INTERROTTA\r\n", doc + "a.txt": "a"})
+	x.s.OneDrive, x.d.Note["Documents"] = "", `\\server\documenti`
+	x.amb.ServerRisponde = func(string, time.Duration) bool { return false }
+	if s = x.finito(x.avvia()); len(s.Esito.Avvisi) != 2 || !strings.Contains(s.Esito.Avvisi[0], "interrotta") || !strings.Contains(s.Esito.Avvisi[1], "server") {
+		t.Errorf("avvisi %q", s.Esito.Avvisi)
+	}
+}
+
+// I collegamenti nascosti di Windows portano altrove, anche in AppData: il ritorno non ci passa mai.
+func TestRitornoGiunzioni(t *testing.T) {
+	x := lavoroProva(t, map[string]string{formato.NomeRapporto: finitaVega,
+		"C/Users/mario/Menu Avvio/Programs/Startup/x.lnk": "programma", "C/Users/mario/Documents/Immagini/foto.jpg": "foto"})
+	menu := filepath.Join(x.d.Profilo, "AppData/Roaming/Microsoft/Windows/Start Menu")
+	if err := errors.Join(os.MkdirAll(menu, 0o777), os.Symlink(menu, filepath.Join(x.d.Profilo, "Menu Avvio")),
+		os.Symlink(x.d.Note["Pictures"], filepath.Join(x.d.Note["Documents"], "Immagini"))); err != nil {
+		t.Fatal(err)
+	}
+	x.amb.Giunzione = func(p string) bool {
+		fi, err := os.Lstat(p)
+		return err == nil && fi.Mode()&fs.ModeSymlink != 0
+	}
+	for _, azione := range []string{"creato", "presente"} { // rifatto, il ritorno ritrova i suoi file
+		s := x.finito(x.avvia())
+		controllaConteggi(t, s, "COMPLETATO", map[string]int64{azione: 2})
+		x.controllaPC(map[string]string{"Menu Avvio (dal PC vecchio)/Programs/Startup/x.lnk": "programma",
+			"Documents/Immagini (dal PC vecchio)/foto.jpg": "foto"})
+		if testo := leggiFile(t, strings.TrimSuffix(s.Esito.Rapporto, "html")+"txt"); !strings.Contains(testo, "Cartelle con un altro nome\r\n") ||
+			!strings.Contains(testo, "foto.jpg → "+filepath.Join(x.d.Note["Documents"], "Immagini (dal PC vecchio)", "foto.jpg")) {
+			t.Errorf("%s: rapporto\n%s", azione, testo)
+		}
+	}
+}
+
+// Se il disco non basta torna quello che ci sta: il resto rimane nella copia, e a Windows resta sempre 1 GB.
+func TestRitornoSpazio(t *testing.T) {
+	var libero int64 // sul disco di Windows
+	var chieste atomic.Int32
+	conLibero := func(x *prova) *prova {
+		vera := x.amb.InfoUnita
+		x.amb.InfoUnita = func(p string) (sistema.Unita, error) {
+			chieste.Add(1)
+			u, err := vera(p)
+			if u.Sistema {
+				u.Libero = atomic.LoadInt64(&libero)
+				_, err = os.Stat(p) // di una cartella che non c'è ancora non si sa niente
+			}
+			return u, err
+		}
+		return x
+	}
+	file := moltiFile(2)
+	for i := range 50 { // più degli errori di fila che fermano il ritorno
+		file[fmt.Sprintf("C/Users/mario/Documents/Foto/2020/%02d.jpg", i)] = "dieci byte"
+	}
+	x := conLibero(lavoroProva(t, file))
+	libero = 1e9 + 9
+	s := x.finito(x.avvia())
+	controllaConteggi(t, s, "COMPLETATO CON ERRORI", map[string]int64{"creato": 2, "errore": 50})
+	if g := s.Esito.Gruppi; s.Errore != "" || len(g) != 1 || g[0].Causa.ID != "spazio" || !strings.Contains(g[0].Causa.Perche, "1 GB") {
+		t.Errorf("errore %q, gruppi %+v", s.Errore, g)
+	}
+	if _, err := os.Stat(filepath.Join(x.d.Note["Documents"], "Foto")); err == nil {
+		t.Error("è rimasta una cartella vuota: sembra che le foto siano perse")
+	}
+	libero = 1e9 + 10 // liberato lo spazio, il ritorno finisce
+	controllaConteggi(t, x.finito(x.avvia()), "COMPLETATO", map[string]int64{"creato": 50, "presente": 2})
+
+	// Il disco si riempie durante il ritorno, per esempio per un altro programma: da lì in poi si guarda prima di scrivere.
+	riempi := func(errore error) StatoRitorno {
+		x := conLibero(lavoroProva(t, moltiFile(60)))
+		x.s.Parallelo, libero = 1, 400e9
+		provati, vera := 0, x.amb.InfoUnita
+		x.amb.InfoUnita = func(p string) (sistema.Unita, error) {
+			if provati > 1 && errore != nil {
+				return sistema.Unita{}, errore
+			}
+			return vera(p)
+		}
+		x.amb.Rinomina = func(da, a string) error {
+			if provati++; provati == 2 {
+				libero = 0
+				return syscall.Errno(112)
+			}
+			return sistema.RinominaSenzaSostituire(da, a)
+		}
+		return x.finito(x.avvia())
+	}
+	controllaConteggi(t, riempi(nil), "COMPLETATO CON ERRORI", map[string]int64{"creato": 1, "errore": 59})
+	// Se Windows non dice quanto spazio c'è, si prova con tutti.
+	controllaConteggi(t, riempi(os.ErrPermission), "COMPLETATO CON ERRORI", map[string]int64{"creato": 59, "errore": 1})
+
+	// Finché c'è posto non si chiede per ogni file.
+	x, libero = conLibero(lavoroProva(t, moltiFile(60))), 400e9
+	chieste.Store(0)
+	controllaConteggi(t, x.finito(x.avvia()), "COMPLETATO", map[string]int64{"creato": 60})
+	if n := chieste.Load(); n > 20 {
+		t.Errorf("lo spazio libero è stato chiesto %d volte per 60 file", n)
+	}
+}
+
 func TestRitornoInsieme(t *testing.T) {
 	altro := formato.Blocco{PID: 4242, PC: "PC-NUOVO", Lavoro: "ritorno", Inizio: ieri}
 	occupa := func(dir string) {
@@ -567,9 +693,14 @@ func TestRitornoInsieme(t *testing.T) {
 	}
 	x.controllaPC(map[string]string{"Documents/altro.txt" + formato.SuffissoParziale: "a metà"})
 
-	// Non c'è più: era rimasto a metà, e quello che stava scrivendo si toglie.
+	// Non c'è più: era rimasto a metà, e quello che stava scrivendo si toglie. Se il suo disco risponde.
 	x.amb.Vivo = func(int, time.Time) bool { return false }
-	controllaConteggi(t, x.finito(x.avvia()), "COMPLETATO", map[string]int64{"creato": 1})
+	x.amb.ServerRisponde = func(disco string, _ time.Duration) bool { return disco != discoDi(parziale) }
+	l = x.avvia()
+	<-l.Fatto()
+	x.controllaPC(map[string]string{"Documents/000.txt": "file 0", "Documents/altro.txt" + formato.SuffissoParziale: "a metà"})
+	x.amb.ServerRisponde = func(string, time.Duration) bool { return true }
+	controllaConteggi(t, x.finito(x.avvia()), "COMPLETATO", map[string]int64{"presente": 1})
 	x.controllaPC(map[string]string{"Documents/000.txt": "file 0"})
 
 	// Un altro Polaris sta lavorando su questa copia.

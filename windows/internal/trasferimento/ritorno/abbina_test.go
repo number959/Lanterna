@@ -52,6 +52,9 @@ func TestEsamina(t *testing.T) {
 		"F/Foto/e.jpg":                        "e",
 		"Rete/nas/Ufficio/f.txt":              "f",
 		"messo a mano.txt":                    "g",
+		// Quello che resta comunque nella copia non si conta.
+		"C/Users/mario/Documents/b.txt.vega-parziale": "a metà",
+		"D/Documenti vecchi/tre.txt.polaris-parziale": "a metà",
 	})
 	l, err := Esamina(context.Background(), x.c.Copia.Percorso, x.amb)
 	if err != nil {

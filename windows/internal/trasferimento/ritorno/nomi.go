@@ -47,8 +47,6 @@ func EsclusoDalRitorno(rel string, byte int64, inNota bool) string {
 		return "anteprime di Windows, che si ricreano da sole"
 	case strings.HasSuffix(n, ".ost"):
 		return "cache di Outlook (.ost), che si ricrea da sola"
-	case formato.Parziale(n):
-		return "file rimasto a metà"
 	case n == "desktop.ini" && inNota:
 		return "aspetto della cartella: resta quello del PC nuovo"
 	}

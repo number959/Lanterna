@@ -323,6 +323,20 @@ describe('3. controlla', () => {
     expect(t).toMatch(/Su C: 35,4 GB da scrivere, 297,0 GB liberi/);
   });
 
+  it('se non c\'è niente da rimettere non si parte', async () => {
+    const vuoto = { file: 0, byte: 0, presenti: 0 };
+    anteprima = async (r) => {
+      const p = await agenteDemo.anteprima(r);
+      return { ...p, domande: [], riepiloghi: p.riepiloghi.map((x) => ({ ...x, ...vuoto, ...(r.scelte.appData && { presenti: 1 }) })) };
+    };
+    const { s, html } = await controlla();
+    expect(html()).toContain('Con queste scelte non c\'è niente da rimettere.');
+    expect(spento(html(), 'Avvia il ritorno')).toBe(true);
+    s.imposta({ appData: true }); // un file che c'è già si può ricontrollare
+    await attendi();
+    expect(spento(html(), 'Avvia il ritorno')).toBe(false);
+  });
+
   it('i nomi che cambiano arrivano fino a 200, e si vede', async () => {
     anteprima = async (r) => ({ ...(await agenteDemo.anteprima(r)), esempi: Array.from({ length: 200 }, (_, i) => ({ rel: `C/${i}.txt`, dest: `C:\\${i}_.txt`, nota: 'x' })) });
     expect((await controlla()).html()).toContain('Nomi che cambiano: 200 o più');
@@ -442,6 +456,7 @@ describe('3. controlla', () => {
     await s.avvia();
     expect(fatte('POST /ritorno')).toHaveLength(0);
     expect(html()).toMatch(/role="dialog"/);
+    expect(html()).toContain('Continuando rimetto i file che ci stanno e lascio libero almeno 1 GB.');
     s.annullaAvvio();
     expect(html()).not.toContain('role="dialog"');
     await s.avvia();
@@ -460,6 +475,35 @@ describe('3. controlla', () => {
     await s.avvia();
     expect(fatte('POST /ritorno')).toMatchObject([{ copia: PORTATILE, scelte: { profilo: 'mario', oneDrive: 'dati', zona: true } }]);
     expect(html()).toMatch(/aria-current="step"(?:(?!<\/li>).)*>Ritorno</);
+  });
+
+  it.each([true, false])('una domanda comparsa dopo l\'anteprima: il ritorno non parte e la pagina la mostra (finito subito: %s)', async (subito) => {
+    anteprima = async (r) => ({ ...(await agenteDemo.anteprima(r)), domande: [], oneDrive: { file: 0, byte: 0 } });
+    const { t, s, html } = await controlla();
+    expect(spento(html(), 'Avvia il ritorno')).toBe(false);
+    anteprima = agenteDemo.anteprima;
+    const errore = 'Alcune cartelle di questo PC stanno in OneDrive: prima scegli dove rimettere i loro file.';
+    if (!subito) {
+      lavoro({ fase: 'controllo' });
+      await s.avvia();
+      expect(fatte('POST /ritorno/anteprima')).toHaveLength(1);
+    }
+    lavoro({ fase: 'finita', errore }, false);
+    await (subito ? s.avvia() : t.dopoAzione());
+    expect(spento(html(), 'Avvia il ritorno')).toBe(true); // rifà i conti
+    await attendi();
+    expect(fatte('POST /ritorno/anteprima')).toHaveLength(2);
+    expect(html()).toMatch(new RegExp(`role="alert"(?:(?!</p>).)*${errore}`));
+    expect(html()).not.toContain('Prima rispondi'); // lo dice già l'errore
+    expect(radio(html())).toEqual([['onedrive', false], ['dati', false]]);
+    expect(spento(html(), 'Avvia il ritorno')).toBe(true);
+    s.imposta({ oneDrive: 'dati' });
+    await attendi();
+    expect(html()).not.toContain(errore);
+    expect(spento(html(), 'Avvia il ritorno')).toBe(false);
+    // Da qui in poi conta solo il prossimo avvio.
+    await t.dopoAzione();
+    expect(fatte('POST /ritorno/anteprima')).toHaveLength(3);
   });
 
   it('un avvio rifiutato dice perché', async () => {
@@ -516,7 +560,7 @@ describe('4. ritorno', () => {
 
 describe('5. rapporto', () => {
   const esito = (p: Partial<EsitoRitorno> = {}): EsitoRitorno => ({
-    testo: 'COMPLETATO', conteggi: { creato: 1200, presente: 3 }, rapporto: `${PORTATILE}\\Rapporto_ritorno.html`, dati: 'C:\\Users\\mario\\Dati dal PC vecchio', gruppi: [], ...p,
+    testo: 'COMPLETATO', conteggi: { creato: 1200, presente: 3 }, rapporto: `${PORTATILE}\\Rapporto_ritorno.html`, dati: 'C:\\Users\\mario\\Dati dal PC vecchio', avvisi: [], gruppi: [], ...p,
   });
   const finito = async (p: Partial<EsitoRitorno> = {}, errore?: string) => {
     lavoro({ fase: 'finita', esito: esito(p), errore }, false);
@@ -561,6 +605,19 @@ describe('5. rapporto', () => {
     expect(spento(h, 'Rifai il ritorno')).toBe(false);
   });
 
+  it('gli avvisi della copia e del piano restano anche a lavoro finito', async () => {
+    const h = (await finito({ avvisi: ['La copia è stata interrotta: possono mancare dei file.', 'La cartella Musica non risponde.'] })).html();
+    expect(h.match(/class="notice warn"/g)).toHaveLength(2);
+    expect(h).toContain('La copia è stata interrotta: possono mancare dei file.');
+    expect((await finito()).html()).not.toContain('class="notice warn"');
+  });
+
+  it('di un file che manca non si sa quanto era grande', async () => {
+    const causa = { id: 'mancante', numero: 2, titolo: 'File che mancano nella copia', gravita: 'errore' as const, perche: 'Sull\'unità non ci sono più.', passi: ['Ricopiali.'] };
+    const t = soloTesto((await finito({ testo: 'COMPLETATO CON ERRORI', gruppi: [{ causa, file: 1, byte: 0, esempi: ['C/a.txt'] }] })).html());
+    expect(t).toMatch(/File che mancano nella copia 1 file Perché/);
+  });
+
   it('interrotto, con il motivo', async () => {
     const h = (await finito({ testo: 'INTERROTTO', conteggi: { interrotto: 9 } }, 'L\'unità con la copia si è scollegata durante il ritorno.')).html();
     expect(soloTesto(h)).toMatch(/Ritorno interrotto/);
@@ -574,10 +631,10 @@ describe('5. rapporto', () => {
     const { t, s, html } = await controlla();
     s.imposta({ oneDrive: 'dati' });
     await attendi();
+    const prima = fatte('POST /ritorno/anteprima').length;
     lavoro({ fase: 'finita', esito: esito({ testo: 'INTERROTTO' }) }, false);
     await s.avvia();
     expect(html()).toContain('Ritorno interrotto');
-    const prima = fatte('POST /ritorno/anteprima').length;
     await s.rifai();
     expect(fatte('POST /ritorno/anteprima')).toHaveLength(prima + 1); // quello che c'è già sul PC è cambiato
     expect(html()).toMatch(/aria-current="step"(?:(?!<\/li>).)*>Controlla</);

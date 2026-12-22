@@ -365,7 +365,9 @@ Per le cartelle degli altri utenti serve «Riavvia come amministratore», nella 
   Rifare il ritorno non crea doppioni.
 - **Le cartelle dell'utente** vanno al loro posto, anche se sul PC nuovo stanno altrove. Se stanno in OneDrive o su un server il
   ritorno chiede prima. Il resto va in `Dati dal PC vecchio`, nel profilo.
-- **Ogni file si confronta con la sua impronta**: quelli rovinati sulla penna si mettono da parte e il rapporto li elenca.
+- **Ogni file si confronta con la sua impronta**, se la copia ce l'ha: quelli rovinati sulla penna si mettono da parte, quelli
+  che non ci sono più si segnalano, e il rapporto li elenca.
+- **Se lo spazio non basta** rimette i file che ci stanno e lascia sempre libero almeno 1 GB.
 - Parte solo se Polaris è aperto con l'utente entrato in Windows; altrimenti si riapre con quello giusto.
 
 Il caricamento su MEGA non c'è ancora.

@@ -2,6 +2,7 @@ package ritorno
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -139,4 +140,31 @@ func TestMaiSovrascrivereWindows(t *testing.T) {
 	x.controllaPC(map[string]string{"Documents/protetto.txt": "del PC", "Documents/protetto (dal PC vecchio).txt": "della copia",
 		"Documents/aperto.txt": "del PC", "Documents/aperto (dal PC vecchio).txt": "della copia"})
 	sistema.ImpostaAttributi(protetto, 0) // altrimenti la cartella temporanea non si cancella
+}
+
+// Il ritorno non passa dai collegamenti nascosti che Windows mette nei profili. Quelli fatti dall'utente li segue.
+func TestGiunzioniWindows(t *testing.T) {
+	x := nuovaProva(t, map[string]string{formato.NomeRapporto: rapportoVega, "C/Users/mario/Menu Avvio/a.lnk": "menu",
+		"C/Users/mario/Documents/Immagini/b.jpg": "foto", "C/Users/mario/Documents/Miei/c.txt": "dell'utente"})
+	x.amb.Giunzione = sistema.GiunzioneNascosta
+	documenti, altrove := x.d.Note["Documents"], filepath.Join(x.d.Profilo, "Altrove")
+	for link, dove := range map[string]string{filepath.Join(x.d.Profilo, "Menu Avvio"): filepath.Join(x.d.Profilo, "AppData", "Menu"),
+		filepath.Join(documenti, "Immagini"): x.d.Note["Pictures"], filepath.Join(documenti, "Miei"): altrove} {
+		if err := os.MkdirAll(dove, 0o777); err != nil {
+			t.Fatalf("cartella: codice %d", copia.CodiceWindows(err))
+		}
+		if err := exec.Command("cmd", "/c", "mklink", "/J", link, dove).Run(); err != nil {
+			t.Fatalf("mklink /J: %v", err)
+		}
+		if dove == altrove {
+			continue
+		}
+		if err := sistema.ImpostaAttributi(link, sistema.AttrNascosto|sistema.AttrSistema); err != nil {
+			t.Fatalf("attributi: codice %d", copia.CodiceWindows(err))
+		}
+	}
+	controllaFatti(t, x.ritorna(), map[string]string{"C/Users/mario/Menu Avvio/a.lnk": "creato",
+		"C/Users/mario/Documents/Immagini/b.jpg": "creato", "C/Users/mario/Documents/Miei/c.txt": "creato"})
+	x.controllaPC(map[string]string{"Menu Avvio (dal PC vecchio)/a.lnk": "menu",
+		"Documents/Immagini (dal PC vecchio)/b.jpg": "foto", "Altrove/c.txt": "dell'utente"})
 }

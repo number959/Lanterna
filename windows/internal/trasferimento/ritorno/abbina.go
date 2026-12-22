@@ -3,6 +3,7 @@ package ritorno
 import (
 	"context"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -35,12 +36,14 @@ const attesaServer = 3 * time.Second
 
 // Regole di esclusione che dipendono dalle scelte; quelle fisse sono in EsclusoDalRitorno.
 const (
-	regolaAltro    = "profilo di un altro utente"
-	regolaAppData  = "AppData del vecchio profilo"
-	regolaOneDrive = "vecchia cartella OneDrive"
-	regolaNascosti = "nascosto e di sistema"
-	mancaOneDrive  = "manca una scelta: OneDrive"
-	mancaServer    = "manca una scelta: server"
+	regolaAltro        = "profilo di un altro utente"
+	regolaAppData      = "AppData del vecchio profilo"
+	regolaOneDrive     = "vecchia cartella OneDrive"
+	regolaNascosti     = "nascosto e di sistema"
+	regolaCollegamento = "collegamento, che il ritorno non segue"
+	regolaParziale     = "file rimasto a metà"
+	mancaOneDrive      = "manca una scelta: OneDrive"
+	mancaServer        = "manca una scelta: server"
 )
 
 // italiane sono le cartelle note con il nome che hanno in Dati dal PC vecchio.
@@ -116,6 +119,9 @@ func Esamina(ctx context.Context, percorso string, amb AmbienteR) (*Lettura, err
 		l.Profili = append(l.Profili, Profilo{Nome: p})
 	}
 	for _, e := range c.Elementi {
+		if e.Escluso != "" {
+			continue
+		}
 		if e.Profilo != "" {
 			i := slices.IndexFunc(l.Profili, func(p Profilo) bool { return p.Nome == e.Profilo })
 			l.Profili[i].aggiungi(e.Byte)
@@ -150,12 +156,13 @@ type abbinatore struct {
 	dati      string // Dati dal PC vecchio
 	posta     string // per i .pst
 	note      map[string]posto
-	originali map[string]bool // radici che possono tornare al loro posto, fra quelle chieste
+	originali map[string]bool   // radici che possono tornare al loro posto, fra quelle chieste
+	cartelle  map[string]string // cartella prevista → quella vera (cartella)
 }
 
 func nuovoAbbinatore(c *Contenuto, s Scelte, d Destinazioni, amb AmbienteR) *abbinatore {
 	a := &abbinatore{s: s, d: d, amb: amb, dati: nelPC(d.Profilo, nomeDati), note: map[string]posto{},
-		originali: map[string]bool{}}
+		originali: map[string]bool{}, cartelle: map[string]string{}}
 	risposte := map[string]bool{} // disco o condivisione → risponde
 	for _, n := range note {
 		a.note[n] = a.cartellaNota(n, risposte)
@@ -252,9 +259,48 @@ func (a *abbinatore) dove(e Elemento) (dir, resto, regola string) {
 	return a.dati, unisci(daParte[e.Gruppo], e.Resto, "/"), ""
 }
 
+// destino è dove, più le regole che non dipendono dal posto: i file che non tornano mai, i collegamenti e i file nascosti.
+func (a *abbinatore) destino(e Elemento) (dir, resto, regola string) {
+	dir, resto, regola = a.dove(e)
+	if regola != "" && domande[regola] == "" {
+		return dir, resto, regola
+	}
+	nota := a.notaDi(e)
+	inNota := nota != "" && dir == a.d.Note[nota] && !strings.Contains(resto, "/")
+	switch fissa := EsclusoDalRitorno(e.Rel, e.Byte, inNota); {
+	case e.Escluso != "":
+		regola = e.Escluso
+	case fissa != "":
+		regola = fissa
+	case e.Attributi&nascostoSistema == nascostoSistema && !a.s.NascostiSistema:
+		regola = regolaNascosti
+	}
+	return dir, resto, regola
+}
+
+// cartella è la cartella resto, con «/», dentro dir. Dove sul PC nuovo c'è un collegamento nascosto di Windows prende un
+// altro nome: passandoci, i file finirebbero altrove, anche in AppData.
+func (a *abbinatore) cartella(dir, resto string) string {
+	if resto == "" {
+		return dir
+	}
+	prevista := nelPC(dir, resto)
+	if vera, ok := a.cartelle[prevista]; ok {
+		return vera
+	}
+	sopra, nome := path.Split(resto)
+	sopra = a.cartella(dir, strings.TrimSuffix(sopra, "/"))
+	vera := nelPC(sopra, nome)
+	for n := 1; a.amb.Giunzione(vera); n++ {
+		vera = nelPC(sopra, NomeDalPCVecchio(nome, n))
+	}
+	a.cartelle[prevista] = vera
+	return vera
+}
+
 // puoTornare dice se una cartella copiata da fuori dei profili può tornare dov'era: solo su un disco fisso del PC nuovo,
-// diverso da quello della copia, e mai nelle cartelle di Windows e dei programmi. radice viene dalla copia, che può
-// essere messa ad arte: nomi come «..» non passano.
+// diverso da quello della copia, e mai nelle cartelle di Windows e dei programmi, nemmeno passando da un suo collegamento
+// nascosto. radice viene dalla copia, che può essere messa ad arte: nomi come «..» non passano.
 func puoTornare(radice string, c formato.Copia, amb AmbienteR) bool {
 	disco := discoDi(radice)
 	resto, _ := sotto(disco, radice)
@@ -269,12 +315,19 @@ func puoTornare(radice string, c formato.Copia, amb AmbienteR) bool {
 	if err != nil || strings.EqualFold(penna.Radice, u.Radice) {
 		return false
 	}
+	for p := resto; p != "."; p = path.Dir(p) {
+		if amb.Giunzione(nelPC(disco, p)) {
+			return false
+		}
+	}
 	prima, _, _ := strings.Cut(strings.ToLower(resto), "/")
-	return !slices.Contains(cartelleDiWindows, prima) && !copia.CartellaDiSistema(prima, true)
+	return !slices.Contains(cartelleDiWindows, prima) && !strings.HasPrefix(prima, "$") && !copia.CartellaDiSistema(prima, true)
 }
 
+// cartelleDiWindows sono quelle nella radice del disco, anche con i nomi di Windows XP e di Windows in italiano.
 var cartelleDiWindows = []string{"windows", "windows.old", "program files", "program files (x86)", "programdata", "users",
-	"recovery", "boot", "efi", "perflogs"}
+	"recovery", "boot", "efi", "perflogs", "documents and settings", "programmi", "programmi (x86)", "msocache", "inetpub",
+	"onedrivetemp"}
 
 // discoDi è la radice del disco («C:\») o la condivisione («\\server\cartella\») di un percorso di Windows.
 func discoDi(p string) string {

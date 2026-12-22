@@ -243,7 +243,8 @@ export function Problemi({ g, aperto, elenco }: { g: Gruppo; aperto: boolean; el
         <span>
           {c.titolo}{' '}
           <span className="faint">
-            {quanti}, {sizeText(g.byte)}
+            {quanti}
+            {g.byte > 0 && `, ${sizeText(g.byte)}`}
           </span>
         </span>
       </summary>

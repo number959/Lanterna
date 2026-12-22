@@ -8,6 +8,8 @@ import (
 	"testing"
 )
 
+func raggiungibile(string) bool { return true }
+
 func TestGiornale(t *testing.T) {
 	dir := t.TempDir()
 	percorso := filepath.Join(dir, "STARNET Polaris", "ritorno.giornale")
@@ -45,7 +47,7 @@ func TestGiornale(t *testing.T) {
 	if g, err = ApriGiornale(percorso); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := g.Pulisci(); n != 1 || err != nil {
+	if n, err := g.Pulisci(raggiungibile); n != 1 || err != nil {
 		t.Errorf("cancellati %d (%v), voluto solo b", n, err)
 	}
 	for p, resta := range map[string]bool{a: true, b: false, altro: true, utente: true} {
@@ -53,7 +55,7 @@ func TestGiornale(t *testing.T) {
 			t.Errorf("%q: c'è %v, voluto %v", filepath.Base(p), err == nil, resta)
 		}
 	}
-	if n, err := g.Pulisci(); n != 0 || err != nil {
+	if n, err := g.Pulisci(raggiungibile); n != 0 || err != nil {
 		t.Errorf("seconda pulizia: %d, %v", n, err)
 	}
 	g.Chiudi()
@@ -83,7 +85,7 @@ func TestGiornale(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer g.Chiudi()
-	if n, err := g.Pulisci(); n != 1 || err != nil {
+	if n, err := g.Pulisci(raggiungibile); n != 1 || err != nil {
 		t.Errorf("dopo l'accorciamento: cancellati %d (%v), voluto 1", n, err)
 	}
 	if _, err := os.Stat(a); err != nil {
@@ -105,7 +107,7 @@ func TestGiornaleNonCancella(t *testing.T) {
 	}
 	g.Annota(pieno)
 	g.Annota(filepath.Join(dir, "sparito.polaris-parziale"))
-	if n, err := g.Pulisci(); n != 0 || err == nil {
+	if n, err := g.Pulisci(raggiungibile); n != 0 || err == nil {
 		t.Errorf("cancellati %d, errore %v", n, err)
 	}
 	g.Chiudi()
@@ -116,7 +118,49 @@ func TestGiornaleNonCancella(t *testing.T) {
 	if err := os.Remove(filepath.Join(pieno, "dentro")); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := g.Pulisci(); n != 1 || err != nil {
+	if n, err := g.Pulisci(raggiungibile); n != 1 || err != nil {
 		t.Errorf("la volta dopo: cancellati %d (%v), voluto 1", n, err)
+	}
+}
+
+// Un parziale su un server spento, o su un disco che non è collegato, per Windows «non c'è»: resta nel giornale finché
+// il suo disco risponde.
+func TestGiornaleDiscoStaccato(t *testing.T) {
+	dir := t.TempDir()
+	percorso := filepath.Join(dir, "ritorno.giornale")
+	g, err := ApriGiornale(percorso)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { g.Chiudi() }()
+	qui := filepath.Join(dir, "qui.polaris-parziale")
+	if err := errors.Join(os.WriteFile(qui, nil, 0o666), g.Annota(qui), g.Annota(`Z:\Documenti\a.polaris-parziale`),
+		g.Annota(`Z:\Documenti\b.polaris-parziale`)); err != nil {
+		t.Fatal(err)
+	}
+	acceso, chieste := false, 0
+	disco := func(d string) bool {
+		if d == `Z:\` {
+			chieste++
+			return acceso
+		}
+		return true
+	}
+	for _, voluto := range []struct{ cancellati, restano int }{{1, 2}, {0, 2}} {
+		chieste = 0
+		if n, err := g.Pulisci(disco); n != voluto.cancellati || err != nil || len(g.aperti) != voluto.restano {
+			t.Errorf("disco staccato: cancellati %d (%v), nel giornale %d; voluti %+v", n, err, len(g.aperti), voluto)
+		}
+		if chieste != 1 {
+			t.Errorf("chiesto %d volte se il disco risponde: un server spento fa aspettare ogni volta", chieste)
+		}
+		g.Chiudi()
+		if g, err = ApriGiornale(percorso); err != nil {
+			t.Fatal(err)
+		}
+	}
+	acceso = true
+	if n, err := g.Pulisci(disco); n != 0 || err != nil || len(g.aperti) != 0 {
+		t.Errorf("disco tornato, senza i file: cancellati %d (%v), nel giornale %d", n, err, len(g.aperti))
 	}
 }

@@ -1934,6 +1934,45 @@ guida: copiare i dati dal PC vecchio su una penna, riportarli sul PC nuovo e man
 - Nel browser, con Polaris amministratore, un programma già in esecuzione sul PC può ottenere il cookie della pagina
   (`README.md`, «Privacy e sicurezza»).
 
+### Consegna 2: ritorno sul PC nuovo
+
+**Cosa è nuovo.**
+- **Scheda «Ritorno sul PC nuovo»**, in cinque passi: scelta della copia, abbinamento, controllo prima di scrivere, ritorno, rapporto.
+- **Agente** (`windows/internal/trasferimento/ritorno/`): legge le copie di Polaris, del vecchio Vega e di SalvaDati.iso, decide dove va
+  ogni file e lo scrive senza mai sostituire, spostare o cancellare quello che c'è già.
+- **Con quale utente**: il ritorno parte solo se Polaris è aperto con l'utente entrato in Windows; altrimenti lo riapre con quello.
+- **Rapporto** in testo, pagina ed elenco per Excel, con i problemi per causa e che cosa fare di posta, preferiti, firme e note.
+
+**Verifiche fatte.**
+- **Test su Linux** con il file system vero: i tre formati di copia, abbinamento, anteprima, scrittura con un altro programma che prende il
+  nome all'ultimo momento, file rovinati, interruzione, penna staccata o in sola lettura, quaranta errori di fila, due Polaris insieme,
+  ritorno rifatto, rapporto, API. Una prova intera copia le cartelle di un PC finto con Polaris e le rimette su un altro. Anche qui ogni
+  regola è stata provata al contrario: gli errori che nessun test vede sono equivalenti, oppure cambiano la larghezza delle righe del
+  rapporto o le parole di un errore.
+- **Revisione indipendente** della versione c3c3cb3: nessun difetto critico, quattro importanti e nove minori, tutti corretti il 22/12/2026.
+  I quattro importanti: un file sparito dalla penna non veniva segnalato; i collegamenti nascosti di Windows (`Menu Avvio`,
+  `Documenti\Immagini`) portavano i file altrove; una mancanza di corrente poteva lasciare file pieni di zeri che al ritorno dopo
+  risultavano «già presenti»; con il disco pieno il ritorno andava avanti fino all'ultimo byte.
+- **CI su Windows reale** (Windows Server 2025, da amministratore): su NTFS date, attributi, contrassegno di Internet, percorsi lunghi e
+  nomi riservati; file del PC di sola lettura o aperti da un altro programma, che restano com'erano; collegamenti nascosti veri; la prova
+  intera di andata e ritorno.
+- **Interfaccia** in Chromium, con la pagina servita da Polaris e le API del trasferimento finte: 1280 pixel nei due temi, 390 e 320.
+  Tutti i passi, spazio che non basta, interruzione, esito con errori, altro utente di Windows, una domanda che compare dopo l'anteprima.
+  Nessuna barra orizzontale, il fuoco segue ogni passaggio.
+
+**Avvertenze: cosa resta da provare.**
+- Nessuna prova su un PC vero: cartelle in OneDrive o su un server, «Accesso alle cartelle controllato» acceso, un disco davvero pieno, i
+  collegamenti di un Windows in italiano, una mancanza di corrente vera, la velocità con molte migliaia di file piccoli (ognuno ora si
+  forza sul disco prima di avere il suo nome).
+- «Riapri Polaris con l'utente di Windows» passa da `explorer.exe`: mai provato con due account veri.
+- I nomi di menu e pulsanti di Windows, di Outlook e dei browser citati nel rapporto e nella guida, su un PC in italiano.
+
+**Limiti noti.**
+- «Già presente» vuol dire stesso nome, stessa dimensione e stessa data: il contenuto non si rilegge. Lo dice anche il rapporto.
+- Un file rimesso e poi modificato sul PC nuovo è diverso da quello della copia: rifacendo il ritorno, quello della copia arriva accanto.
+- I collegamenti creati dall'utente si seguono: i file finiscono dove portano.
+- Se si preme «Interrompi» dopo l'ultimo file, prima del rapporto, l'esito dice «interrotto» anche se i file ci sono tutti.
+
 ## 20. Apertura cinematografica
 
 **Perché.** Giovanni ha chiesto, all'apertura dell'app, una transizione cinematografica col logo al centro che si apre, scansiona uno

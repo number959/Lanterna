@@ -72,6 +72,15 @@ func CreaNuovo(percorso string, scritturaDiretta bool) (*os.File, error) {
 	return os.OpenFile(PercorsoLungo(percorso), flag, 0o666)
 }
 
+// GiunzioneNascosta dice se percorso è uno dei collegamenti che Windows mette nel disco e in ogni profilo con i nomi di
+// una volta («Documents and Settings», «Menu Avvio»). Sono insieme nascosti e di sistema e portano altrove, anche in
+// AppData.
+func GiunzioneNascosta(percorso string) bool {
+	fi, err := os.Lstat(PercorsoLungo(percorso))
+	const nascosto = AttrNascosto | AttrSistema
+	return err == nil && Collegamento(fi) && Attributi(fi)&nascosto == nascosto
+}
+
 // ServerRisponde dice se una cartella si raggiunge entro il tempo dato. Un server spento può far aspettare Windows
 // molto più a lungo: la domanda resta allora in sospeso da sola e non blocca nessuno.
 func ServerRisponde(percorso string, attesa time.Duration) bool {

@@ -150,19 +150,22 @@ func TestLeggiPolaris(t *testing.T) {
 		"C/Users/mario/Documents/a.txt":                   {`C:\Users\mario\Documents\a.txt`, "mario", "Documents", "profilo", "", "a.txt", 0},
 		"C/Users/mario/Documents/Posta/vecchia.PST":       {`C:\Users\mario\Documents\Posta\vecchia.PST`, "mario", "", "pst", "", "vecchia.PST", 0},
 		"C/Users/mario/Documents/" + formato.NomeRapporto: {`C:\Users\mario\Documents\` + formato.NomeRapporto, "mario", "Documents", "profilo", "", formato.NomeRapporto, 0},
-		"C/Users/mario/Documents/Foto/z.jpg":              {`C:\Users\mario\Documents\Foto\z.jpg`, "mario", "Pictures", "profilo", "", "z.jpg", 0},
-		"D/Lavoro/Clienti vecchi/t.txt":                   {`D:\Lavoro\Clienti vecchi\t.txt`, "", "", "fuori", `D:\Lavoro`, "Clienti vecchi/t.txt", 0},
-		"C/Users/mario/Downloads/setup.exe":               {`C:\Users\mario\Downloads\setup.exe`, "mario", "Downloads", "profilo", "", "setup.exe", 3},
-		"C/Users/mario/Downloads/fatto-in-casa.txt":       {`C:\Users\mario\Downloads\fatto-in-casa.txt`, "mario", "Downloads", "profilo", "", "fatto-in-casa.txt", 0},
-		"C/Users/mario/OneDrive/Desktop/d.txt":            {`C:\Users\mario\OneDrive\Desktop\d.txt`, "mario", "Desktop", "profilo", "", "d.txt", 0},
-		"C/Users/mario/OneDrive/altro/e.txt":              {`C:\Users\mario\OneDrive\altro\e.txt`, "mario", "", "onedrive", "", "OneDrive/altro/e.txt", 0},
-		"C/Users/mario/OneDrive - Studio/f.txt":           {`C:\Users\mario\OneDrive - Studio\f.txt`, "mario", "", "onedrive", "", "OneDrive - Studio/f.txt", 0},
-		"C/Users/mario/AppData/Roaming/x.ini":             {`C:\Users\mario\AppData\Roaming\x.ini`, "mario", "", "appdata", "", "Roaming/x.ini", 0},
-		"C/Users/mario/Progetti/g.txt":                    {`C:\Users\mario\Progetti\g.txt`, "mario", "", "profilo", "", "Progetti/g.txt", 0},
-		"C/Users/mario/h.txt":                             {`C:\Users\mario\h.txt`, "mario", "", "profilo", "", "h.txt", 0},
-		"D/Documenti/i.txt":                               {`D:\Documenti\i.txt`, "anna", "Documents", "profilo", "", "i.txt", 0},
-		"C/Users/anna/Documents/vecchi.txt":               {`C:\Users\anna\Documents\vecchi.txt`, "anna", "Documents", "profilo", "", "vecchi.txt", 0},
-		"D/Lavoro/Clienti/l.txt":                          {`D:\Lavoro\Clienti\l.txt`, "", "", "fuori", `D:\Lavoro\Clienti`, "l.txt", 2},
+		// I file a metà si leggono: è il piano che li lascia nella copia, e lo dice.
+		"C/Users/mario/Documents/tesi.docx.polaris-parziale": {`C:\Users\mario\Documents\tesi.docx.polaris-parziale`, "mario", "Documents", "profilo", "", "tesi.docx.polaris-parziale", 0},
+		"C/Users/mario/Documents/tesi.docx.Vega-Parziale":    {`C:\Users\mario\Documents\tesi.docx.Vega-Parziale`, "mario", "Documents", "profilo", "", "tesi.docx.Vega-Parziale", 0},
+		"C/Users/mario/Documents/Foto/z.jpg":                 {`C:\Users\mario\Documents\Foto\z.jpg`, "mario", "Pictures", "profilo", "", "z.jpg", 0},
+		"D/Lavoro/Clienti vecchi/t.txt":                      {`D:\Lavoro\Clienti vecchi\t.txt`, "", "", "fuori", `D:\Lavoro`, "Clienti vecchi/t.txt", 0},
+		"C/Users/mario/Downloads/setup.exe":                  {`C:\Users\mario\Downloads\setup.exe`, "mario", "Downloads", "profilo", "", "setup.exe", 3},
+		"C/Users/mario/Downloads/fatto-in-casa.txt":          {`C:\Users\mario\Downloads\fatto-in-casa.txt`, "mario", "Downloads", "profilo", "", "fatto-in-casa.txt", 0},
+		"C/Users/mario/OneDrive/Desktop/d.txt":               {`C:\Users\mario\OneDrive\Desktop\d.txt`, "mario", "Desktop", "profilo", "", "d.txt", 0},
+		"C/Users/mario/OneDrive/altro/e.txt":                 {`C:\Users\mario\OneDrive\altro\e.txt`, "mario", "", "onedrive", "", "OneDrive/altro/e.txt", 0},
+		"C/Users/mario/OneDrive - Studio/f.txt":              {`C:\Users\mario\OneDrive - Studio\f.txt`, "mario", "", "onedrive", "", "OneDrive - Studio/f.txt", 0},
+		"C/Users/mario/AppData/Roaming/x.ini":                {`C:\Users\mario\AppData\Roaming\x.ini`, "mario", "", "appdata", "", "Roaming/x.ini", 0},
+		"C/Users/mario/Progetti/g.txt":                       {`C:\Users\mario\Progetti\g.txt`, "mario", "", "profilo", "", "Progetti/g.txt", 0},
+		"C/Users/mario/h.txt":                                {`C:\Users\mario\h.txt`, "mario", "", "profilo", "", "h.txt", 0},
+		"D/Documenti/i.txt":                                  {`D:\Documenti\i.txt`, "anna", "Documents", "profilo", "", "i.txt", 0},
+		"C/Users/anna/Documents/vecchi.txt":                  {`C:\Users\anna\Documents\vecchi.txt`, "anna", "Documents", "profilo", "", "vecchi.txt", 0},
+		"D/Lavoro/Clienti/l.txt":                             {`D:\Lavoro\Clienti\l.txt`, "", "", "fuori", `D:\Lavoro\Clienti`, "l.txt", 2},
 		// La cartella Video di due utenti insieme non è di nessuno dei due: altrimenti l'altro non la ritroverebbe.
 		"E/Video/m.mp4": {`E:\Video\m.mp4`, "", "", "fuori", `E:\Video`, "m.mp4", 0},
 		// Un disco intero si divide nelle sue cartelle, che si possono assegnare una per una.
@@ -182,6 +185,11 @@ func TestLeggiPolaris(t *testing.T) {
 	}
 	if a := per["C/Users/mario/Documents/a.txt"]; cont.Algoritmo != "sha256" || a.Impronta != impronta || a.Byte != 3 {
 		t.Errorf("algoritmo %q, impronta %q, byte %d", cont.Algoritmo, a.Impronta, a.Byte)
+	}
+	for rel, e := range per {
+		if voluto := map[bool]string{true: regolaParziale}[strings.Contains(rel, "tesi.docx.")]; e.Escluso != voluto {
+			t.Errorf("%s: escluso %q, voluto %q", rel, e.Escluso, voluto)
+		}
 	}
 	if h := per["C/Users/mario/h.txt"]; h.Impronta != "" || !h.Modifica.Equal(modifica) || h.Creazione.IsZero() {
 		t.Errorf("file senza impronta: impronta %q, modifica %v, creazione %v", h.Impronta, h.Modifica, h.Creazione)
@@ -370,6 +378,50 @@ func TestLeggiAvvisi(t *testing.T) {
 	}
 }
 
+// Quello che l'elenco delle impronte ha e la copia no, la copia l'ha perso: va detto.
+func TestLeggiMancanti(t *testing.T) {
+	riga := func(rel string) string { return strings.Repeat("ab", 32) + " *" + rel + "\n" }
+	c := copiaFinta(t, map[string]string{
+		formato.NomeRapporto: rapportoVega + "Esito: COMPLETATA\r\n",
+		formato.NomeManifesto: riga("C/Users/mario/Documents/ancora qui.txt") + riga(`C\Users\mario\Documents\Lavoro\Sparito.docx`) +
+			riga("./C/Users/mario/Downloads/archivio.PST") + riga("D/Dati/x.txt") + riga("../../in cima.txt") + riga(".") + riga(formato.NomeRapporto),
+		"C/Users/mario/Documents/Ancora qui.txt": "uno",
+	})
+	cont, letti := leggiCopia(t, c)
+	per, ordine := map[string]Elemento{}, []string{}
+	for _, e := range cont.Mancanti {
+		per[e.Rel], ordine = e, append(ordine, e.Rel)
+	}
+	if !slices.Equal(ordine, []string{"in cima.txt", "C/Users/mario/Documents/Lavoro/Sparito.docx", "C/Users/mario/Downloads/archivio.PST", "D/Dati/x.txt"}) {
+		t.Errorf("ordine %q", ordine)
+	}
+	controllaPosizioni(t, per, map[string]posizione{
+		"C/Users/mario/Documents/Lavoro/Sparito.docx": {`C:\Users\mario\Documents\Lavoro\Sparito.docx`, "mario", "Documents", "profilo", "", "Lavoro/Sparito.docx", 0},
+		"C/Users/mario/Downloads/archivio.PST":        {`C:\Users\mario\Downloads\archivio.PST`, "mario", "", "pst", "", "archivio.PST", 3},
+		"D/Dati/x.txt":                                {`D:\Dati\x.txt`, "", "", "fuori", `D:\Dati`, "x.txt", 0},
+		"in cima.txt":                                 {"", "", "", "fuori", "", "in cima.txt", 0},
+	})
+	if letti["C/Users/mario/Documents/Ancora qui.txt"].Impronta == "" || len(letti) != 1 {
+		t.Errorf("letti %+v", letti)
+	}
+	voluto := "Nella copia non ci sono più 4 file (il primo è in cima.txt): li elenca il rapporto del ritorno."
+	if !slices.Equal(cont.Avvisi, []string{voluto}) {
+		t.Errorf("avvisi %q\nvoluto %q", cont.Avvisi, voluto)
+	}
+
+	c = copiaFinta(t, map[string]string{formato.NomeRapporto: rapportoVega + "Esito: COMPLETATA\r\n", formato.NomeManifesto: riga("D/a.txt")})
+	if cont, _ := leggiCopia(t, c); !slices.Equal(cont.Avvisi, []string{"Nella copia non c'è più un file: D/a.txt."}) {
+		t.Errorf("un file solo: avvisi %q", cont.Avvisi)
+	}
+
+	// Quello che sta in una cartella che non si legge non si sa se manca.
+	l := &lettore{Contenuto: &Contenuto{NonLette: []NonLetta{{"D/chiusa", os.ErrPermission}}}, lettere: true,
+		impronte: map[string]formato.Riga{"d/chiusa/a.txt": {Rel: "D/chiusa/a.txt"}, "d/chiusa e aperta/b.txt": {Rel: "D/chiusa e aperta/b.txt"}}}
+	if l.mancano(); len(l.Mancanti) != 1 || l.Mancanti[0].Rel != "D/chiusa e aperta/b.txt" {
+		t.Errorf("con una cartella che non si legge: mancanti %+v", l.Mancanti)
+	}
+}
+
 func TestLeggiErrori(t *testing.T) {
 	c := copiaFinta(t, map[string]string{formato.NomeRapporto: rapportoVega + "Esito: COMPLETATA\r\n", "D/a/b.txt": "x"})
 	ctx, annulla := context.WithCancel(context.Background())
@@ -417,7 +469,24 @@ func TestLeggiCollegamenti(t *testing.T) {
 			t.Skip("link simbolici non permessi qui")
 		}
 	}
-	if _, per := leggiCopia(t, c); len(per) != 1 {
-		t.Errorf("la copia ha un file solo e dei collegamenti, letti %d: %s", len(per), fmt.Sprint(per))
+	cont, per := leggiCopia(t, c)
+	if len(per) != 3 || per["D/a.txt"].Escluso != "" {
+		t.Errorf("la copia ha un file e due collegamenti, letti %d: %s", len(per), fmt.Sprint(per))
+	}
+	for _, nome := range []string{"cartella", "file"} { // non si seguono, e si dice
+		if e := per["D/"+nome]; e.Escluso != regolaCollegamento || e.Byte != 0 || e.Resto != nome {
+			t.Errorf("collegamento %s: %+v", nome, e)
+		}
+	}
+	if len(cont.Vuote) != 0 {
+		t.Errorf("cartelle vuote %+v", cont.Vuote)
+	}
+	// Un utente di cui è rimasto solo un collegamento non si propone.
+	anna := filepath.Join(c.Percorso, "C/Users/anna/Documents")
+	if err := errors.Join(os.MkdirAll(anna, 0o777), os.Symlink(fuori, filepath.Join(anna, "link"))); err != nil {
+		t.Fatal(err)
+	}
+	if cont, _ := leggiCopia(t, c); len(cont.Profili) != 0 {
+		t.Errorf("profili %q", cont.Profili)
 	}
 }

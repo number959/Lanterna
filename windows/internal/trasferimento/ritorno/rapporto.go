@@ -31,6 +31,13 @@ var cause = []copia.Causa{
 			"Se il PC vecchio c'è ancora, ricopiali da lì con un'altra unità.",
 			"Non fidarti più di questa penna: provala con H2testw e, se dà errori, sostituiscila.",
 		}},
+	{ID: "mancante", Titolo: "File che mancano nella copia",
+		Perche: "Questi file erano stati copiati dal PC vecchio, ma sull'unità non ci sono più: sono stati cancellati o spostati, " +
+			"oppure l'unità li ha persi.",
+		Passi: []string{
+			"Se il PC vecchio c'è ancora, ricopiali da lì.",
+			"Se nessuno li ha cancellati, non fidarti più di questa penna: provala con H2testw e, se dà errori, sostituiscila.",
+		}},
 	{ID: "dispositivo", Titolo: "Unità scollegata durante il ritorno",
 		Perche: "L'unità con la copia, o il server dove andavano questi file, non risponde più: si è staccata o si è spenta.",
 		Passi:  []string{"Ricollegala; se è un'unità USB, meglio a una porta sul retro del PC e senza hub.", rifai}},
@@ -42,7 +49,7 @@ var cause = []copia.Causa{
 			rifai,
 		}},
 	{ID: "spazio", Titolo: "Spazio finito su questo PC",
-		Perche: "Sul disco di questo PC non c'è più posto per questi file.",
+		Perche: "Per questi file sul disco non c'è posto: ne lascio sempre libero almeno 1 GB. Quelli che ci stavano li ho rimessi.",
 		Passi:  []string{"Libera spazio: Impostazioni → Sistema → Archiviazione.", rifai}},
 	{ID: "accesso", Titolo: "Accesso negato da Windows",
 		Perche: "Windows non lascia scrivere questi file nella loro cartella.",
@@ -131,7 +138,12 @@ func conta(g *copia.Gruppo, f *Fatto) {
 	g.Byte += f.Byte
 }
 
-func quanti(g copia.Gruppo) string { return g.Quantita() + " (" + formato.Dimensione(g.Byte) + ")" }
+func quanti(g copia.Gruppo) string {
+	if g.Byte == 0 { // di un file che manca non si sa quanto era grande
+		return g.Quantita()
+	}
+	return g.Quantita() + " (" + formato.Dimensione(g.Byte) + ")"
+}
 
 // istruzioni dicono che cosa fare di quello che il ritorno mette da parte, perché non scrive mai nei programmi. I posti
 // sono quelli da cui SalvaDati.iso prende gli stessi dati.
@@ -290,8 +302,8 @@ func (r *rapporto) capitoli(csv string) []capitolo {
 	if len(dove.righe) > 0 {
 		cc = append(cc, dove)
 	}
-	if avvisi := slices.Concat(r.c.Avvisi, r.p.Avvisi); len(avvisi) > 0 {
-		cc = append(cc, capitolo{titolo: "Avvisi", testo: avvisi})
+	if len(r.esito.Avvisi) > 0 {
+		cc = append(cc, capitolo{titolo: "Avvisi", testo: r.esito.Avvisi})
 	}
 
 	if len(r.esito.Gruppi) > 0 {
@@ -305,9 +317,12 @@ func (r *rapporto) capitoli(csv string) []capitolo {
 		titolo, testo string
 		quali         func(*Fatto) bool
 	}{
-		{"Arrivati accanto a un file diverso", "Sul PC nuovo c'era già un file con lo stesso nome e un altro contenuto: è " +
-			"rimasto com'era, e quello della copia ha preso un altro nome.",
+		{"Arrivati accanto a un file diverso", "Sul PC nuovo c'era già un file con lo stesso nome ma con dimensione o data " +
+			"diverse: è rimasto com'era, e quello della copia ha preso un altro nome.",
 			func(f *Fatto) bool { return f.Azione == "rinominato" }},
+		{"Cartelle con un altro nome", "Sul PC nuovo il nome di queste cartelle è già quello di un collegamento nascosto di " +
+			"Windows, che porta altrove. Per non finire lì, i loro file sono in una cartella con «(dal PC vecchio)» nel nome.",
+			func(f *Fatto) bool { return strings.Contains(f.Nota, notaGiunzione) }},
 		{"Nomi corretti", "Windows non accetta il nome che questi file avevano nella copia.",
 			func(f *Fatto) bool { return strings.Contains(f.Nota, notaNome) }},
 		{"Percorsi lunghi", "Molti programmi non aprono i file con un percorso di oltre 259 caratteri, e OneDrive non carica " +

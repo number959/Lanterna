@@ -286,6 +286,8 @@ export interface EsitoRitorno {
   rapporto: string;
   /** "" se non c'è. */
   dati: string;
+  /** Della copia e del piano. */
+  avvisi: string[];
   gruppi: Gruppo[];
 }
 

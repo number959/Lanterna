@@ -316,6 +316,48 @@ func TestCartellaNotaWindows(t *testing.T) {
 	if _, err := CartellaNota("Nessuna"); err == nil {
 		t.Error("cartella nota inventata accettata")
 	}
+	// La cartella dell'utente la dice Windows, non la variabile d'ambiente.
+	casa, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("USERPROFILE", t.TempDir())
+	if p, err := CartellaNota("Profile"); err != nil || !strings.EqualFold(p, casa) {
+		t.Errorf("la cartella dell'utente non è quella vera (%v)", err)
+	}
+}
+
+// Windows mette i collegamenti con i nomi di una volta, nascosti e di sistema, nel disco e in ogni profilo.
+func TestGiunzioneNascostaWindows(t *testing.T) {
+	dir := t.TempDir()
+	cartella, giunzione := filepath.Join(dir, "cartella"), filepath.Join(dir, "giunzione")
+	if err := os.Mkdir(cartella, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("cmd", "/c", "mklink", "/J", giunzione, cartella).CombinedOutput(); err != nil {
+		t.Fatalf("mklink /J: %v %s", err, out)
+	}
+	controlla := func(p string, voluto bool) {
+		t.Helper()
+		if g := GiunzioneNascosta(p); g != voluto {
+			t.Errorf("%s: %v, voluto %v", filepath.Base(p), g, voluto)
+		}
+	}
+	controlla(os.Getenv("SystemDrive")+`\Documents and Settings`, true)
+	controlla(giunzione, false) // l'ha fatta l'utente: si segue
+	controlla(cartella, false)
+	controlla(filepath.Join(dir, "non c'è"), false)
+	for _, p := range []string{giunzione, cartella} {
+		if err := ImpostaAttributi(p, AttrNascosto|AttrSistema); err != nil {
+			t.Fatal(err)
+		}
+	}
+	controlla(giunzione, true)
+	controlla(cartella, false)
+	if err := ImpostaAttributi(giunzione, AttrNascosto); err != nil {
+		t.Fatal(err)
+	}
+	controlla(giunzione, false)
 }
 
 func TestProcessoWindows(t *testing.T) {

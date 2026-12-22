@@ -12,7 +12,7 @@ import (
 
 // Destinazioni sono le cartelle dell'utente sul PC nuovo.
 type Destinazioni struct {
-	Profilo  string            // %USERPROFILE%
+	Profilo  string            // la cartella dell'utente
 	Note     map[string]string // "Desktop" → percorso vero; manca se Windows non lo dice
 	OneDrive []string          // le cartelle di OneDrive dell'utente
 }
@@ -29,7 +29,10 @@ type AmbienteR struct {
 	InfoUnita            func(percorso string) (sistema.Unita, error)
 	Meccanico            func(percorso string) (bool, error)
 	ServerRisponde       func(percorso string, attesa time.Duration) bool
-	Rinomina             func(da, a string) error // sistema.RinominaSenzaSostituire
+	Giunzione            func(percorso string) bool                            // sistema.GiunzioneNascosta
+	Date                 func(f *os.File, creazione, modifica time.Time) error // sistema.ImpostaDate
+	Sincronizza          func(*os.File) error                                  // (*os.File).Sync: i dati sul disco
+	Rinomina             func(da, a string) error                              // sistema.RinominaSenzaSostituire
 	Rileggi              func(percorso string, h hash.Hash) (bool, error)
 	SegnaZona            func(percorso string, zona int) error
 	AccessoControllato   func() bool
@@ -54,6 +57,9 @@ func AmbienteRitornoVero(versione string) AmbienteR {
 		InfoUnita:          sistema.InfoUnita,
 		Meccanico:          sistema.Meccanico,
 		ServerRisponde:     sistema.ServerRisponde,
+		Giunzione:          sistema.GiunzioneNascosta,
+		Date:               sistema.ImpostaDate,
+		Sincronizza:        (*os.File).Sync,
 		Rinomina:           sistema.RinominaSenzaSostituire,
 		Rileggi:            sistema.RileggiSenzaCache,
 		SegnaZona:          sistema.ScriviZona,
@@ -64,8 +70,20 @@ func AmbienteRitornoVero(versione string) AmbienteR {
 	}
 }
 
+// disco è il volume di una cartella; se non c'è ancora, è quello della cartella sopra.
+func (amb AmbienteR) disco(dir string) (sistema.Unita, error) {
+	u, err := amb.InfoUnita(dir)
+	if sopra := cartellaDi(dir); err != nil && sopra != "" && sopra != dir {
+		return amb.disco(sopra)
+	}
+	return u, err
+}
+
 func destinazioni() (Destinazioni, error) {
-	casa, err := os.UserHomeDir()
+	casa, err := sistema.CartellaNota("Profile")
+	if err != nil {
+		casa, err = os.UserHomeDir()
+	}
 	if err != nil {
 		return Destinazioni{}, err
 	}

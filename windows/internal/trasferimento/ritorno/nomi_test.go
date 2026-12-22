@@ -50,8 +50,6 @@ func TestEsclusoDalRitorno(t *testing.T) {
 		{"D/Dati/Thumbs.db", 1 << 20, false, true},
 		{"D/Dati/ehthumbs.db", 1 << 20, false, true},
 		{"D/Dati/x.OST", 1 << 20, false, true},
-		{"D/Dati/a.polaris-parziale", 1, false, true},
-		{"D/Dati/a.vega-parziale", 1, false, true},
 		{"C/Users/mario/Documents/desktop.ini", 100, true, true},
 		{"C/Users/mario/Documents/Progetti/desktop.ini", 100, false, false},
 		{"C/Users/mario/Documents/Guida al file.ost.pdf", 100, true, false},

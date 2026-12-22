@@ -92,12 +92,20 @@ func (g *Giornale) riscrivi() error {
 	return err
 }
 
-// Pulisci cancella i parziali registrati e non tolti. Quelli che Windows non lascia cancellare restano nel giornale per
-// la volta dopo.
-func (g *Giornale) Pulisci() (cancellati int, err error) {
+// Pulisci cancella i parziali registrati e non tolti. Restano nel giornale per la volta dopo quelli che Windows non
+// lascia cancellare e quelli dei dischi che non rispondono: lì ogni file risulta sparito.
+func (g *Giornale) Pulisci(risponde func(disco string) bool) (cancellati int, err error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	risposte := map[string]bool{}
 	for p := range g.aperti {
+		disco := discoDi(p)
+		if _, chiesto := risposte[disco]; !chiesto {
+			risposte[disco] = risponde(disco)
+		}
+		if !risposte[disco] {
+			continue
+		}
 		e := os.Remove(sistema.PercorsoLungo(p))
 		if e != nil && !errors.Is(e, fs.ErrNotExist) {
 			err = errors.Join(err, e)

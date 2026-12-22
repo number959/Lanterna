@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"lanterna/internal/trasferimento/copia"
@@ -39,8 +40,9 @@ type Fatto struct {
 }
 
 const (
-	soglia       = 32 << 20 // da qui in su un file si scrive senza cache e si chiude con Sync
+	soglia       = 32 << 20 // da qui in su un file si scrive senza cache, e uno alla volta
 	prealloca    = 8 << 20  // da qui in su lo spazio si prende prima di scrivere: se non basta, l'errore è subito
+	minimo       = 1e9      // byte che restano liberi sul disco: senza spazio Windows non funziona più bene
 	notaRovinato = "rovinato sulla penna"
 )
 
@@ -48,6 +50,7 @@ var (
 	errRovinato = errors.New("l'impronta non è quella della copia")
 	errVerifica = errors.New("riletto dal disco, il contenuto è diverso da quello della penna")
 	errCartella = errors.New("al posto della cartella c'è un file")
+	errSpazio   = errors.New("non ci sta: sul disco resterebbe meno di 1 GB libero")
 )
 
 // lettura è un errore dalla parte della copia.
@@ -65,6 +68,7 @@ type scrittore struct {
 	g     *Giornale
 	letti func(byte int64) // a ogni blocco letto
 	fat   bool             // la copia sta su FAT: le date possono avere un'ora di differenza
+	pieno atomic.Bool      // lo spazio può non bastare: si guarda prima di ogni file
 
 	mu     sync.Mutex
 	create map[string]string // cartella creata adesso → la sua nella copia
@@ -104,6 +108,9 @@ func (w *scrittore) uno(ctx context.Context, a Azione, buf []byte) Fatto {
 // sbaglia scrive in f perché un file o una cartella non è tornato.
 func (w *scrittore) sbaglia(f *Fatto, err error) {
 	f.Azione, f.Nota, f.Causa, f.Codice = "errore", copia.Messaggio(err), causa(err), copia.CodiceWindows(err)
+	if f.Causa == "spazio" {
+		w.pieno.Store(true)
+	}
 	// A un programma che non conosce, «Accesso alle cartelle controllato» risponde «file non trovato» quando crea un file.
 	if f.Causa == "sparito" && w.amb.AccessoControllato() {
 		f.Causa = "accesso"
@@ -116,6 +123,8 @@ func causa(err error) string {
 	switch {
 	case errors.Is(err, errVerifica):
 		return "verifica"
+	case errors.Is(err, errSpazio):
+		return "spazio"
 	case errors.As(err, new(lettura)) && id != "dispositivo" && id != "virus":
 		return "lettura" // anche un accesso negato: le cartelle protette del PC non c'entrano
 	}
@@ -135,6 +144,11 @@ func (w *scrittore) scrivi(ctx context.Context, e *Elemento, dest string, buf []
 		return nil
 	}
 
+	if w.pieno.Load() {
+		if u, err := w.amb.disco(cartellaDi(dest)); err == nil && u.Libero-e.Byte < minimo {
+			return errSpazio
+		}
+	}
 	src, err := sistema.ApriLettura(filepath.Join(w.c.Copia.Percorso, filepath.FromSlash(e.Rel)), sistema.Modo{})
 	if err != nil {
 		return lettura{err}
@@ -168,11 +182,13 @@ func (w *scrittore) scrivi(ctx context.Context, e *Elemento, dest string, buf []
 			f.Nota = unisci(f.Nota, "senza il contrassegno di Internet", ", ")
 		}
 	}
-	sistema.ImpostaDate(dst, e.Creazione, e.Modifica)
-	if e.Byte >= soglia {
-		if err := dst.Sync(); err != nil {
-			return err
-		}
+	if w.amb.Date(dst, e.Creazione, e.Modifica) != nil {
+		f.Nota = unisci(f.Nota, "senza la data originale", ", ")
+	}
+	// Prima i dati sul disco e poi il nome: se manca la corrente, un file con il nome, la dimensione e la data giusti ma
+	// pieno di zeri passerebbe per buono, anche rifacendo il ritorno.
+	if err := w.amb.Sincronizza(dst); err != nil {
+		return err
 	}
 	if err := dst.Close(); err != nil {
 		return err

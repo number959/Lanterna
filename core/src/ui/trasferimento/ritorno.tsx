@@ -244,7 +244,7 @@ function Controlla({ s, snap, agente, errore, dopo }: Passo) {
           <Opzioni s={s} scelte={scelte} />
           <div className="card trasf-avvia">
             {errore && <Allarme>{errore}</Allarme>}
-            {p?.domande.map((d) => (
+            {!errore && p?.domande.map((d) => (
               <Attenzione key={d}>Prima rispondi alla domanda {DOMANDE[d]}.</Attenzione>
             ))}
             {!p && !attesa ? (
@@ -260,7 +260,7 @@ function Controlla({ s, snap, agente, errore, dopo }: Passo) {
             )}
             <div className="trasf-azioni">
               <Indietro s={s} snap={snap} />
-              <button className="btn primary" onClick={s.avvia} disabled={!agente || !p || !!attesa || p.domande.length > 0}>
+              <button className="btn primary" onClick={s.avvia} disabled={!agente || !p?.riepiloghi.some(daFare) || !!attesa || p.domande.length > 0}>
                 {attesa === 'avvio' ? <HexLoader size={16} /> : <FolderInput size={16} aria-hidden />} Avvia il ritorno
               </button>
             </div>
@@ -274,7 +274,10 @@ function Controlla({ s, snap, agente, errore, dopo }: Passo) {
             .map((d) => (
               <p key={d.nome}>{spazio(d)}</p>
             ))}
-          <p>Se il disco si riempie il ritorno si ferma. I file già rimessi restano, e rifacendolo si saltano.</p>
+          <p>
+            Continuando rimetto i file che ci stanno e lascio libero almeno 1 GB. Gli altri restano nella copia: sono nel rapporto, e dopo aver liberato spazio
+            basta rifare il ritorno.
+          </p>
           <div className="speed-dialog-actions">
             <button className="btn primary" onClick={s.annullaAvvio}>
               Annulla
@@ -288,6 +291,9 @@ function Controlla({ s, snap, agente, errore, dopo }: Passo) {
     </>
   );
 }
+
+/** Ha dei file da rimettere, o già rimessi. */
+const daFare = (r: Riepilogo) => r.file > 0 || r.presenti > 0;
 
 /** Quello che va su ogni disco di questo PC, o su ogni server. */
 function dischi(rr: Riepilogo[]) {
@@ -313,7 +319,7 @@ function Dove({ p }: { p: PianoRitorno }) {
       r.nomiCorretti > 0 && conta(r.nomiCorretti, 'nome corretto', 'nomi corretti'),
       r.lunghi > 0 && conta(r.lunghi, 'percorso lungo', 'percorsi lunghi'),
     ].filter(Boolean);
-  const righe = p.riepiloghi.filter((r) => r.file || r.presenti);
+  const righe = p.riepiloghi.filter(daFare);
   return (
     <section className="card">
       <h3>Dove finiscono i file</h3>
@@ -472,6 +478,9 @@ function Finito({ s, esito: e, errore }: { s: SceltaRitorno; esito: EsitoRitorno
         <SevIcon sev={sev} size={22} className={`c-${sev}`} /> {parole}
       </h3>
       {errore && <Allarme>{errore}</Allarme>}
+      {e.avvisi.map((a) => (
+        <Attenzione key={a}>{a}</Attenzione>
+      ))}
       <div className="trasf-azioni">
         {!bene && (
           <button className="btn primary" onClick={s.rifai}>

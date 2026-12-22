@@ -415,6 +415,7 @@ var cartelleNote = map[string]*windows.KNOWNFOLDERID{
 	"Music":     windows.FOLDERID_Music,
 	"Videos":    windows.FOLDERID_Videos,
 	"Favorites": windows.FOLDERID_Favorites,
+	"Profile":   windows.FOLDERID_Profile,
 }
 
 // CartellaNota è il percorso vero di una cartella nota dell'utente che fa
@@ -454,7 +455,8 @@ func ScriviZona(percorso string, zona int) error {
 func Amministratore() bool { return winapi.Elevated() }
 
 // RinominaSenzaSostituire sposta un file solo se il nome nuovo è libero: altrimenti dà un errore con fs.ErrExist e i due
-// file restano com'erano. os.Rename su Windows invece sostituisce.
+// file restano com'erano. os.Rename su Windows invece sostituisce. Il nome non si forza sul disco: chi la chiama forza prima
+// i dati, e se manca la corrente resta al massimo il nome di prima.
 func RinominaSenzaSostituire(da, a string) error {
 	d, err := windows.UTF16PtrFromString(PercorsoLungo(da))
 	if err != nil {
@@ -464,7 +466,7 @@ func RinominaSenzaSostituire(da, a string) error {
 	if err != nil {
 		return err
 	}
-	return windows.MoveFileEx(d, n, windows.MOVEFILE_WRITE_THROUGH)
+	return windows.MoveFileEx(d, n, 0)
 }
 
 // AccessoControllatoAttivo dice se è acceso «Accesso alle cartelle controllato» di Sicurezza di Windows, che non lascia

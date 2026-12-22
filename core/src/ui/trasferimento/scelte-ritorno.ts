@@ -94,6 +94,17 @@ function ritorno(t: Trasferimento, agente: boolean) {
 
   const nuovo = () => metti({ ...vuoto, nascosto: true });
 
+  /** Un ritorno avviato da qui, finché non finisce. */
+  let avviato = false;
+  /** Un ritorno finito senza esito non è partito: se dopo l'anteprima è comparsa una domanda, un'altra anteprima la mostra. */
+  function seNonParte() {
+    const l = t.leggi().info?.lavoro;
+    if (!avviato || snap.attesa === 'avvio' || !l || l.inCorso) return;
+    avviato = false;
+    if (!l.stato.esito) void anteprima();
+  }
+  t.ascolta(seNonParte);
+
   return {
     ascolta: (f: () => void) => {
       ascolti.add(f);
@@ -134,8 +145,10 @@ function ritorno(t: Trasferimento, agente: boolean) {
       metti({ attesa: 'avvio', errore: '', chiede: false });
       try {
         await avviaRitorno({ copia: snap.copia, scelte: snap.scelte });
+        avviato = true;
         await t.dopoAzione();
         metti({ attesa: '', nascosto: false });
+        seNonParte();
       } catch (e) {
         metti({ attesa: '', errore: readError(e) });
       }

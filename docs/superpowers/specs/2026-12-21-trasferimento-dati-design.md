@@ -284,10 +284,17 @@ Si fa con Polaris aperto da Windows con l'account del cliente, di norma senza am
      `%USERPROFILE%\File di Outlook (dal PC vecchio)`.
    - Preferiti dei browser, profilo di Firefox, firme e Note adesive non si scrivono nei programmi: si mettono da
      parte, con le istruzioni.
+   - Windows tiene nel disco e in ogni profilo dei collegamenti nascosti con i nomi di una volta (`Menu Avvio`,
+     `Documenti\Immagini`, `Documents and Settings`…), che portano altrove, anche in AppData. Il ritorno non ci passa
+     mai: una cartella della copia con lo stesso nome ne prende un altro, `Menu Avvio (dal PC vecchio)`, e una
+     cartella di fuori non torna al suo posto passando da lì. I collegamenti fatti dall'utente invece si seguono
+     [revisione, 22/12].
 5. **Controlla (D4, D6, D18).** Prima di scrivere, un'anteprima mostra per ogni destinazione:
    - file e GB, già presenti, conflitti con il nome che riceveranno, nomi corretti, percorsi lunghi, esclusi;
    - lo spazio libero (`GetDiskFreeSpaceExW`), con un margine pari al più grande fra 2 GB e il 5% del disco
-     (scelta di Claude, proposta in D18).
+     (scelta di Claude, proposta in D18). Se non basta la pagina lo dice e chiede. Continuando, si rimettono i file
+     che ci stanno lasciando sempre libero almeno 1 GB, come fa la copia; gli altri restano nella copia e sono nel
+     rapporto [revisione, 22/12].
 
    Due casi chiedono una scelta:
    - **Cartelle del PC nuovo dentro OneDrive.** Il programma dice quanti file e GB verranno caricati nel cloud e
@@ -308,7 +315,11 @@ Si fa con Polaris aperto da Windows con l'account del cliente, di norma senza am
    - Ogni file si scrive prima in `<nome>.polaris-parziale`. Poi si rinomina con `MoveFileExW` **senza**
      `MOVEFILE_REPLACE_EXISTING`: in Go non si usa `os.Rename`, che sostituisce. Se nel frattempo il nome è stato
      preso, vale la tabella.
-   - Un giornale registra i file temporanei. Alla ripresa si cancellano solo i `.polaris-parziale` registrati lì.
+   - Prima di dare il nome, i dati di ogni file si forzano sul disco (`FlushFileBuffers`). NTFS non lo garantisce: se
+     manca la corrente può restare un file con il nome, la dimensione e la data giusti ma pieno di zeri, che al
+     ritorno dopo risulterebbe «già presente» [revisione, 22/12].
+   - Un giornale registra i file temporanei. Alla ripresa si cancellano solo i `.polaris-parziale` registrati lì. Quelli
+     su un disco o un server che non risponde restano nel giornale per la volta dopo [revisione, 22/12].
 7. **Date e attributi (D9, D10, D11).**
    - Prima i dati, poi le date con `SetFileTime` sullo stesso handle, infine gli attributi (sola lettura, nascosto,
      sistema).
@@ -324,6 +335,7 @@ Si fa con Polaris aperto da Windows con l'account del cliente, di norma senza am
    - i `~$…` fino a 4 KB, `Thumbs.db`, `ehthumbs.db`;
    - i `.ost`;
    - i `*.polaris-parziale` e i `*.vega-parziale`;
+   - i collegamenti che si trovano nella copia, che non si seguono [revisione, 22/12];
    - il `desktop.ini` nella radice di una cartella nota che esiste già.
 10. **Verifica (D19).**
     - L'impronta si calcola mentre si legge dalla penna e si confronta con `Verifica_SalvaDati.sha256` (Polaris e
@@ -333,6 +345,9 @@ Si fa con Polaris aperto da Windows con l'account del cliente, di norma senza am
       penna» (scelta di Claude dopo la revisione). Il motivo: spesso la penna è l'unica copia rimasta, e un file
       rovinato in parte si apre ancora. Rifacendo il ritorno, se lì c'è già un file uguale, si salta.
     - Se il file delle impronte non c'è, si controlla solo la dimensione, e il rapporto lo dice.
+    - Un file che l'elenco delle impronte ha e la copia non ha più si segnala: nell'avviso del passo 2 e, se il
+      ritorno l'avrebbe rimesso, fra i problemi del rapporto. Allora l'esito è «completato con errori»
+      [revisione, 22/12].
     - L'opzione «Rileggi i file scritti», spenta all'inizio, rilegge senza cache ciò che è stato scritto.
 11. **Mark of the Web (D22).** Sui dischi NTFS il contrassegno «scaricato da Internet» (`Zone.Identifier`) si
     rimette:

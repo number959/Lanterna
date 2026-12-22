@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -28,6 +29,7 @@ type EsitoRitorno struct {
 	Conteggi map[string]int64 `json:"conteggi"` // per azione: quelle di Fatto e "interrotto"
 	Rapporto string           `json:"rapporto"` // la pagina da aprire, "" se il rapporto non si è scritto
 	Dati     string           `json:"dati"`     // Dati dal PC vecchio, "" se non c'è
+	Avvisi   []string         `json:"avvisi"`   // della copia e del piano
 	Problemi []Fatto          `json:"problemi"` // al massimo 200
 	Gruppi   []copia.Gruppo   `json:"gruppi"`   // tutti i problemi per causa, con i passi
 }
@@ -222,12 +224,13 @@ func (l *LavoroRitorno) giornale() (g *Giornale, chiudi func(), err error) {
 		libera()
 		return nil, nil, errDati(err)
 	}
-	g.Pulisci() // quello che Windows non lascia cancellare resta nel giornale per la volta dopo
+	g.Pulisci(func(disco string) bool { return l.amb.ServerRisponde(disco, attesaServer) }) // quello che resta si toglie la volta dopo
 	return g, func() { g.Chiudi(); libera() }, nil
 }
 
 // scrivi rimette i file: quelli piccoli da 1 a 16 alla volta e, insieme, uno solo di quelli grandi. Poi le cartelle
-// vuote e le date. Dà un Fatto per ogni file, nell'ordine del piano, e in fondo le cartelle che non sono andate.
+// vuote e le date. Dà un Fatto per ogni file, nell'ordine del piano, e in fondo i file che la copia ha perso e le cartelle che
+// non sono andate.
 func (l *LavoroRitorno) scrivi(c *Contenuto, p *PianoRitorno, g *Giornale) []Fatto {
 	w := nuovoScrittore(c, l.r.Scelte, p.Dati, l.amb, g, func(byte int64) {
 		l.avanza(func(av *copia.Avanzamento) {
@@ -238,6 +241,7 @@ func (l *LavoroRitorno) scrivi(c *Contenuto, p *PianoRitorno, g *Giornale) []Fat
 			}
 		})
 	})
+	w.pieno.Store(slices.ContainsFunc(p.Riepiloghi, func(r Riepilogo) bool { return !r.Basta }))
 	fatti := make([]Fatto, len(p.Azioni))
 	av := copia.Avanzamento{Fase: "scrittura"}
 	var piccoli, grandi []int
@@ -292,6 +296,9 @@ func (l *LavoroRitorno) scrivi(c *Contenuto, p *PianoRitorno, g *Giornale) []Fat
 		f := Fatto{Rel: rel, Dest: dest, Cartella: true}
 		w.sbaglia(&f, err)
 		fatti = append(fatti, f)
+	}
+	for _, e := range p.Mancanti {
+		fatti = append(fatti, Fatto{Azione: "errore", Rel: e.Rel, Nota: "nella copia non c'è più", Causa: "mancante"})
 	}
 	for _, n := range c.NonLette {
 		cartella(n.Rel, "", lettura{n.Err})
@@ -348,7 +355,8 @@ func (l *LavoroRitorno) avanza(cambia func(*copia.Avanzamento)) {
 
 // riassumi fa l'esito e scrive il rapporto.
 func (l *LavoroRitorno) riassumi(c *Contenuto, p *PianoRitorno, fatti []Fatto) (*EsitoRitorno, error) {
-	e := &EsitoRitorno{Testo: "COMPLETATO", Conteggi: map[string]int64{}, Problemi: []Fatto{}, Gruppi: gruppi(fatti, l.amb)}
+	e := &EsitoRitorno{Testo: "COMPLETATO", Conteggi: map[string]int64{}, Problemi: []Fatto{}, Gruppi: gruppi(fatti, l.amb),
+		Avvisi: append(append([]string{}, c.Avvisi...), p.Avvisi...)}
 	for _, f := range fatti {
 		e.Conteggi[f.Azione]++
 		if gruppoDi(&f) != "" {

@@ -39,6 +39,7 @@ func pcFinto(t *testing.T) (AmbienteR, Destinazioni) {
 			return sistema.Unita{Radice: `C:\`, Tipo: "fisso", FS: "NTFS", Libero: 400e9, Totale: 500e9, Sistema: true}, nil
 		},
 		ServerRisponde: func(string, time.Duration) bool { return true },
+		Giunzione:      func(string) bool { return false },
 	}, d
 }
 
@@ -188,6 +189,90 @@ func TestPianifica(t *testing.T) {
 
 	if _, err := Pianifica(c, Scelte{Profilo: "luigi"}, d, amb); err == nil {
 		t.Error("profilo che nella copia non c'è: nessun errore")
+	}
+}
+
+// Di quello che la copia ha perso conta solo quello che il ritorno avrebbe rimesso.
+func TestPianificaMancanti(t *testing.T) {
+	amb, d := pcFinto(t)
+	di := func(profilo, gruppo, nota, resto string) Elemento {
+		return Elemento{Rel: profilo + "/" + gruppo + "/" + resto, Profilo: profilo, Gruppo: gruppo, Nota: nota, Resto: resto}
+	}
+	c := contenutoFinto(deiMieiDocumenti("a.txt"))
+	c.Mancanti = []Elemento{di("mario", "profilo", "Documents", "b.txt"), di("anna", "profilo", "Documents", "c.txt"),
+		di("mario", "appdata", "", "Roaming/d.ini"), di("mario", "profilo", "Documents", "~$e.docx"), di("mario", "pst", "", "f.pst")}
+	mancanti := func(s Scelte) (rel []string) {
+		p := pianifica(t, c, s, d, amb)
+		for _, e := range p.Mancanti {
+			rel = append(rel, e.Rel)
+		}
+		return rel
+	}
+	if m := mancanti(Scelte{Profilo: "mario"}); !slices.Equal(m, []string{"mario/profilo/b.txt", "mario/pst/f.pst"}) {
+		t.Errorf("mancanti %q", m)
+	}
+	if m := mancanti(Scelte{Profilo: "mario", AppData: true}); len(m) != 3 {
+		t.Errorf("con AppData messa da parte, mancanti %q", m)
+	}
+	d.Note["Documents"] = filepath.Join(d.Profilo, "OneDrive", "Documenti") // la domanda aperta non li nasconde
+	if m := mancanti(Scelte{Profilo: "mario"}); len(m) != 2 {
+		t.Errorf("con una domanda aperta, mancanti %q", m)
+	}
+}
+
+// I collegamenti restano nella copia, e il piano lo dice.
+func TestPianificaCollegamenti(t *testing.T) {
+	amb, d := pcFinto(t)
+	link, diAnna, aMeta := deiMieiDocumenti("link"), deiMieiDocumenti("di anna"), deiMieiDocumenti("b.txt.polaris-parziale")
+	link.Escluso, diAnna.Escluso, diAnna.Profilo, diAnna.Rel, aMeta.Escluso = regolaCollegamento, regolaCollegamento, "anna", "anna", regolaParziale
+	p := pianifica(t, contenutoFinto(deiMieiDocumenti("a.txt"), link, diAnna, aMeta), Scelte{Profilo: "mario"}, d, amb)
+	controllaDest(t, p, d.Profilo, map[string]string{"C/Users/mario/Documents/a.txt": "Documents/a.txt",
+		"C/Users/mario/Documents/link":                   "- collegamento, che il ritorno non segue",
+		"C/Users/mario/Documents/b.txt.polaris-parziale": "- file rimasto a metà", "anna": "- profilo di un altro utente"})
+}
+
+// Windows mette in ogni profilo dei collegamenti nascosti con i nomi di una volta: portano altrove, anche in AppData. Una
+// cartella della copia con lo stesso nome ne prende un altro.
+func TestPianificaGiunzioni(t *testing.T) {
+	amb, d := pcFinto(t)
+	guardate := map[string]int{}
+	nascoste := map[string]bool{filepath.Join(d.Note["Documents"], "Immagini"): true, filepath.Join(d.Profilo, "Menu Avvio"): true,
+		filepath.Join(d.Profilo, "Menu Avvio (dal PC vecchio)"): true}
+	amb.Giunzione = func(p string) bool {
+		guardate[p]++
+		return nascoste[p]
+	}
+	menu := Elemento{Rel: "m", Profilo: "mario", Gruppo: "profilo", Resto: "Menu Avvio/Programs/Startup/x.lnk", Modifica: ieri}
+	desktop := Elemento{Rel: "d", Profilo: "mario", Gruppo: "profilo", Nota: "Desktop", Resto: "Immagini/e.jpg", Modifica: ieri}
+	c := contenutoFinto(deiMieiDocumenti("Immagini/a.jpg"), deiMieiDocumenti("Immagini/2020/b.jpg"), deiMieiDocumenti("Immagini/2020/<c>.jpg"),
+		deiMieiDocumenti("Lavoro/Immagini/d.jpg"), menu, desktop)
+	vuota := deiMieiDocumenti("Immagini/Vuota")
+	c.Vuote = []Elemento{vuota}
+	p := pianifica(t, c, Scelte{Profilo: "mario"}, d, amb)
+	controllaDest(t, p, d.Profilo, map[string]string{
+		"C/Users/mario/Documents/Immagini/a.jpg":        "Documents/Immagini (dal PC vecchio)/a.jpg",
+		"C/Users/mario/Documents/Immagini/2020/b.jpg":   "Documents/Immagini (dal PC vecchio)/2020/b.jpg",
+		"C/Users/mario/Documents/Immagini/2020/<c>.jpg": "Documents/Immagini (dal PC vecchio)/2020/_c_.jpg",
+		"C/Users/mario/Documents/Lavoro/Immagini/d.jpg": "Documents/Lavoro/Immagini/d.jpg",
+		"m": "Menu Avvio (dal PC vecchio 2)/Programs/Startup/x.lnk",
+		"d": "Desktop/Immagini/e.jpg",
+	})
+	if len(p.Vuote) != 1 || p.Vuote[0].Dest != filepath.Join(d.Note["Documents"], "Immagini (dal PC vecchio)", "Vuota") {
+		t.Errorf("cartelle vuote %+v", p.Vuote)
+	}
+	note := []string{notaGiunzione, notaGiunzione, notaNome + ", " + notaGiunzione, "", notaGiunzione, ""}
+	for i, a := range p.Azioni {
+		if a.Nota != note[i] {
+			t.Errorf("%s: nota %q, voluta %q", a.Elemento.Rel, a.Nota, note[i])
+		}
+	}
+	if len(p.Esempi) != 4 || p.Esempi[0] != (Esempio{"C/Users/mario/Documents/Immagini/a.jpg", p.Azioni[0].Dest, "c'è già un collegamento di Windows"}) {
+		t.Errorf("esempi %+v", p.Esempi)
+	}
+	for p, n := range guardate {
+		if n != 1 {
+			t.Errorf("%s guardata %d volte: le cartelle con migliaia di file si guardano una volta sola", filepath.Base(p), n)
+		}
 	}
 }
 
@@ -349,7 +434,9 @@ func TestPianificaFuori(t *testing.T) {
 	posta := fuori(`D:\Posta`, "2020/archivio.pst")
 	posta.Gruppo, posta.Resto = "pst", "archivio.pst"
 	c := contenutoFinto(fuori(`D:\Documenti`, "x/a.txt"), fuori(`D:\Documenti`, "desktop.ini"), fuori(`D:\Lavoro`, "b.txt"), fuori(`F:\Penna`, "c.txt"),
-		fuori(`E:\Sulla penna`, "d.txt"), fuori(`C:\Windows`, "e.txt"), posta)
+		fuori(`E:\Sulla penna`, "d.txt"), fuori(`C:\Windows`, "e.txt"), posta, fuori(`C:\Programmi`, "g.txt"),
+		fuori(`C:\Documents and Settings\mario`, "h.txt"), fuori(`C:\$SysReset`, "i.txt"), fuori(`D:\Ufficio\Nascosta\Dati`, "l.txt"))
+	amb.Giunzione = func(p string) bool { return p == `D:\Ufficio\Nascosta` }
 	vera := amb.InfoUnita
 	amb.InfoUnita = func(p string) (sistema.Unita, error) {
 		if strings.HasPrefix(p, `E:\`) {
@@ -365,36 +452,45 @@ func TestPianificaFuori(t *testing.T) {
 	storta.Rel, storta.Radice, storta.Origine = "storta", `D:\Dati\..\Windows`, `D:\Dati\..\Windows\f.txt`
 	c.Elementi = append(c.Elementi, storta, Elemento{Rel: "a mano.txt", Gruppo: "fuori", Resto: "a mano.txt", Modifica: ieri})
 	c.Elementi = append(c.Elementi, fuori(`D:\`, "sciolto.txt"), fuori(`C:\`, "sciolto.txt"))
-	tutte := []string{"", `D:\`, `C:\`, `D:\Dati\..\Windows`, `D:\Documenti`, `D:\Lavoro`, `D:\Posta`, `F:\Penna`, `E:\Sulla penna`, `C:\Windows`}
+	tutte := []string{"", `D:\`, `C:\`, `D:\Dati\..\Windows`, `D:\Documenti`, `D:\Lavoro`, `D:\Posta`, `F:\Penna`, `E:\Sulla penna`, `C:\Windows`,
+		`C:\Programmi`, `C:\Documents and Settings\mario`, `C:\$SysReset`, `D:\Ufficio\Nascosta\Dati`}
 	voluti := map[string]string{
 		"D/Documenti/x/a.txt":       `D:\Documenti\x\a.txt`,
 		"D/Documenti/desktop.ini":   `D:\Documenti\desktop.ini`,
 		"D/Lavoro/b.txt":            `D:\Lavoro\b.txt`,
 		"D/Posta/2020/archivio.pst": `D:\Posta\2020\archivio.pst`,
 		// Una penna, il disco della copia e le cartelle di Windows no: i file si mettono da parte.
-		"F/Penna/c.txt":       "Dati dal PC vecchio/F/Penna/c.txt",
-		"E/Sulla penna/d.txt": "Dati dal PC vecchio/E/Sulla penna/d.txt",
-		"C/Windows/e.txt":     "Dati dal PC vecchio/C/Windows/e.txt",
-		"storta":              "Dati dal PC vecchio/D/Dati/_/Windows/f.txt",
-		"a mano.txt":          "Dati dal PC vecchio/a mano.txt",
-		"D/sciolto.txt":       `D:\sciolto.txt`,
-		"C/sciolto.txt":       "Dati dal PC vecchio/C/sciolto.txt", // lì solo un amministratore crea file
+		"F/Penna/c.txt":                        "Dati dal PC vecchio/F/Penna/c.txt",
+		"E/Sulla penna/d.txt":                  "Dati dal PC vecchio/E/Sulla penna/d.txt",
+		"C/Windows/e.txt":                      "Dati dal PC vecchio/C/Windows/e.txt",
+		"storta":                               "Dati dal PC vecchio/D/Dati/_/Windows/f.txt",
+		"a mano.txt":                           "Dati dal PC vecchio/a mano.txt",
+		"D/sciolto.txt":                        `D:\sciolto.txt`,
+		"C/sciolto.txt":                        "Dati dal PC vecchio/C/sciolto.txt", // lì solo un amministratore crea file
+		"C/Programmi/g.txt":                    "Dati dal PC vecchio/C/Programmi/g.txt",
+		"C/Documents and Settings/mario/h.txt": "Dati dal PC vecchio/C/Documents and Settings/mario/h.txt",
+		"C/$SysReset/i.txt":                    "Dati dal PC vecchio/C/$SysReset/i.txt",
+		"D/Ufficio/Nascosta/Dati/l.txt":        "Dati dal PC vecchio/D/Ufficio/Nascosta/Dati/l.txt",
 	}
 	controllaDest(t, pianifica(t, c, Scelte{InOriginale: tutte}, d, amb), d.Profilo, voluti)
 
 	assegnate := map[string]string{`D:\Documenti`: "Documents", `D:\Lavoro`: "una cartella che non c'è"}
 	voluti = map[string]string{
-		"D/Documenti/x/a.txt":       "Documents/x/a.txt",
-		"D/Documenti/desktop.ini":   "- aspetto della cartella: resta quello del PC nuovo",
-		"D/Lavoro/b.txt":            "Dati dal PC vecchio/D/Lavoro/b.txt",
-		"D/Posta/2020/archivio.pst": "Documents/File di Outlook/archivio.pst",
-		"F/Penna/c.txt":             "Dati dal PC vecchio/F/Penna/c.txt",
-		"E/Sulla penna/d.txt":       "Dati dal PC vecchio/E/Sulla penna/d.txt",
-		"C/Windows/e.txt":           "Dati dal PC vecchio/C/Windows/e.txt",
-		"storta":                    "Dati dal PC vecchio/D/Dati/_/Windows/f.txt",
-		"a mano.txt":                "Dati dal PC vecchio/a mano.txt",
-		"D/sciolto.txt":             "Dati dal PC vecchio/D/sciolto.txt",
-		"C/sciolto.txt":             "Dati dal PC vecchio/C/sciolto.txt",
+		"D/Documenti/x/a.txt":                  "Documents/x/a.txt",
+		"D/Documenti/desktop.ini":              "- aspetto della cartella: resta quello del PC nuovo",
+		"D/Lavoro/b.txt":                       "Dati dal PC vecchio/D/Lavoro/b.txt",
+		"D/Posta/2020/archivio.pst":            "Documents/File di Outlook/archivio.pst",
+		"F/Penna/c.txt":                        "Dati dal PC vecchio/F/Penna/c.txt",
+		"E/Sulla penna/d.txt":                  "Dati dal PC vecchio/E/Sulla penna/d.txt",
+		"C/Windows/e.txt":                      "Dati dal PC vecchio/C/Windows/e.txt",
+		"storta":                               "Dati dal PC vecchio/D/Dati/_/Windows/f.txt",
+		"a mano.txt":                           "Dati dal PC vecchio/a mano.txt",
+		"D/sciolto.txt":                        "Dati dal PC vecchio/D/sciolto.txt",
+		"C/sciolto.txt":                        "Dati dal PC vecchio/C/sciolto.txt",
+		"C/Programmi/g.txt":                    "Dati dal PC vecchio/C/Programmi/g.txt",
+		"C/Documents and Settings/mario/h.txt": "Dati dal PC vecchio/C/Documents and Settings/mario/h.txt",
+		"C/$SysReset/i.txt":                    "Dati dal PC vecchio/C/$SysReset/i.txt",
+		"D/Ufficio/Nascosta/Dati/l.txt":        "Dati dal PC vecchio/D/Ufficio/Nascosta/Dati/l.txt",
 	}
 	controllaDest(t, pianifica(t, c, Scelte{Assegnate: assegnate}, d, amb), d.Profilo, voluti)
 }
@@ -577,6 +673,18 @@ func TestPianificaSpazio(t *testing.T) {
 	piccolo.Byte, altro.Byte, grande.Byte = 200e9, 200e9, 1
 	if b := basta(contenutoFinto(grande, piccolo, altro)); !slices.Equal(b, []bool{false, true, false}) {
 		t.Errorf("C: è troppo piccolo per i due insieme: %v", b)
+	}
+	// Il disco di una cartella che non c'è ancora è quello della cartella sopra.
+	vera := amb.InfoUnita
+	amb.InfoUnita = func(p string) (sistema.Unita, error) {
+		if strings.HasPrefix(p, `D:\Documenti`) || strings.Contains(p, nomeDati) {
+			return sistema.Unita{Radice: "?"}, os.ErrNotExist
+		}
+		return vera(p)
+	}
+	grande.Byte, altro = 376e9, Elemento{Rel: "p", Profilo: "mario", Gruppo: "pubblica", Resto: "p.txt", Byte: 376e9, Modifica: ieri}
+	if b := basta(contenutoFinto(grande, altro)); !slices.Equal(b, []bool{false, false}) {
+		t.Errorf("cartelle ancora da creare: %v", b)
 	}
 	// Se Windows non dice quanto spazio c'è, il ritorno non si blocca.
 	amb.InfoUnita = func(string) (sistema.Unita, error) { return sistema.Unita{}, os.ErrPermission }
