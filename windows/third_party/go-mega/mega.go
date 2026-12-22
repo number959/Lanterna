@@ -1575,7 +1575,7 @@ func (u *Upload) UploadChunk(id int, chunk []byte) (err error) {
 	}
 
 	if code, ok := codiceNelCorpo(chunk_resp); ok { // STARNET
-		return parseError(ErrorMsg(code))
+		return &PezzoRifiutato{parseError(ErrorMsg(code))}
 	}
 
 	if !bytes.Equal(chunk_resp, nil) {

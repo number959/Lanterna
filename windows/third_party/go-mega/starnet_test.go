@@ -19,7 +19,7 @@ func TestCodiceNelCorpo(t *testing.T) {
 		corpo string
 		n     int
 		ok    bool
-	}{{" -9 ", -9, true}, {"-15\n", -15, true}, {"-", 0, false}, {"abc", 0, false}, {"", 0, false}, {"-9x", 0, false}, {"9", 0, false}} {
+	}{{" -9 ", -9, true}, {"-15\n", -15, true}, {"-", 0, false}, {"abc", 0, false}, {"", 0, false}, {"-9x", 0, false}, {"9", 0, false}, {"-0", 0, false}} {
 		if n, ok := codiceNelCorpo([]byte(p.corpo)); n != p.n || ok != p.ok {
 			t.Errorf("%q: %d %v, atteso %d %v", p.corpo, n, ok, p.n, p.ok)
 		}
@@ -116,7 +116,8 @@ func TestPezzoRifiutato(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := u.UploadChunk(0, []byte("abc")); err != EFAILED {
+	var pezzo *PezzoRifiutato
+	if err := u.UploadChunk(0, []byte("abc")); !errors.As(err, &pezzo) || !errors.Is(err, EFAILED) {
 		t.Errorf("pezzo rifiutato: %v", err)
 	}
 	if len(u.completion_handle) != 0 {

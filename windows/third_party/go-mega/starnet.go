@@ -6,7 +6,7 @@ package mega
 //   - PBKDF2 dalla libreria standard al posto di golang.org/x/crypto;
 //   - chiavi di file e cartelle da crypto/rand (casuale32) al posto di math/rand;
 //   - iv e mac del nodo letti sotto il mutex, perché un evento del server può riscriverli durante uno scaricamento;
-//   - una risposta «-N» del server dei file è un errore, non la chiave che chiude il caricamento;
+//   - una risposta «-N» del server dei file è un errore (PezzoRifiutato), non la chiave che chiude il caricamento;
 //   - Ferma fa finire il ciclo degli eventi;
 //   - attributi vuoti o tagliati danno EBADATTR: prima facevano cadere il programma;
 //   - una richiesta non riuscita dà il suo errore (anche StatoHTTP): prima si perdeva;
@@ -31,7 +31,7 @@ func codiceNelCorpo(b []byte) (int, bool) {
 		return 0, false
 	}
 	n, err := strconv.Atoi(string(b))
-	return n, err == nil
+	return n, err == nil && n != 0
 }
 
 // Ferma fa finire il ciclo che ascolta gli eventi del server, al prossimo giro.
@@ -66,3 +66,9 @@ func (m *Mega) Logout() error {
 type StatoHTTP int
 
 func (s StatoHTTP) Error() string { return "Http Status: " + strconv.Itoa(int(s)) }
+
+// PezzoRifiutato è un codice d'errore dato dal server dei file per un pezzo: quasi sempre il file va rispedito da capo.
+type PezzoRifiutato struct{ Err error }
+
+func (p *PezzoRifiutato) Error() string { return p.Err.Error() }
+func (p *PezzoRifiutato) Unwrap() error { return p.Err }
