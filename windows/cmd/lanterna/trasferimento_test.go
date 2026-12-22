@@ -42,12 +42,13 @@ func TestIndirizzoFinestra(t *testing.T) {
 
 // Solo la finestra può riaprirsi come amministratore: con «serve» la pagina non lo propone.
 func TestDipTrasferimento(t *testing.T) {
-	if d := dipTrasferimento(false, nil); d.Riavvia != nil {
-		t.Error("«serve» propone il riavvio come amministratore")
+	if d := dipTrasferimento(false, nil); d.Riavvia != nil || d.Riapri != nil {
+		t.Error("«serve» propone di riaprire Polaris")
 	}
 	uscito := false
 	d := dipTrasferimento(true, func() { uscito = true })
-	if d.Riavvia == nil || d.Ambiente == nil || d.Unita == nil || d.Utenti == nil || d.Figli == nil || d.Conta == nil || d.Apri == nil {
+	if d.Riavvia == nil || d.Riapri == nil || d.Ambiente == nil || d.Ritorno == nil || d.Unita == nil || d.Utenti == nil ||
+		d.Figli == nil || d.Conta == nil || d.Apri == nil {
 		t.Errorf("mancano delle funzioni: %+v", d)
 	}
 	if d.Esci(); !uscito {
@@ -62,6 +63,10 @@ func TestDomandaChiusura(t *testing.T) {
 	}
 	if d := domandaChiusura("copia"); !strings.Contains(d, "Sì: ") || !strings.Contains(d, "No: interrompo la copia ed esco.") {
 		t.Errorf("con una copia in corso: %q", d)
+	}
+	if d := domandaChiusura("ritorno"); !strings.HasPrefix(d, "Il ritorno è ancora in corso.") ||
+		!strings.Contains(d, "Sì: ") || !strings.Contains(d, "No: interrompo il ritorno ed esco.") {
+		t.Errorf("con un ritorno in corso: %q", d)
 	}
 }
 

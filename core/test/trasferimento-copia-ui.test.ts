@@ -60,7 +60,7 @@ async function apri(agente = true) {
   const smetti = s.segui();
   await attendi();
   smetti();
-  return { s, html: (occupata?: string) => testo(renderToStaticMarkup(createElement(SchedaCopia, { t, agente, occupata }))) };
+  return { t, s, html: () => testo(renderToStaticMarkup(createElement(SchedaCopia, { t, agente }))) };
 }
 
 /** Gli attributi del pulsante con quel ruolo che si riferisce alla riga chiamata nome. */
@@ -71,7 +71,7 @@ function casella(html: string, nome: string) {
 }
 /** L'apertura del pulsante che contiene quel testo. */
 const pulsante = (html: string, scritta: string) => [...html.matchAll(/(<button[^>]*>)((?:(?!<\/button>).)*)<\/button>/g)].find((x) => x[2].replace(/<[^>]*>/g, '').trim() === scritta)?.[1];
-const spento = (html: string, scritta: string) => pulsante(html, scritta)?.includes('disabled=""');
+const spento = (html: string, scritta: string) => /disabled="(true)?"/.test(pulsante(html, scritta) ?? '');
 const soloTesto = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
 
 describe('cosa copiare', () => {
@@ -228,10 +228,7 @@ describe('dove e come', () => {
     expect(spento(html(), 'Avvia la copia')).toBe(true);
   });
 
-  it('con un altro lavoro in corso, o con i dati dimostrativi, la copia non parte', async () => {
-    const { html } = await apri();
-    expect(spento(html('Aspetta la fine del ritorno.'), 'Avvia la copia')).toBe(true);
-    expect(html('Aspetta la fine del ritorno.')).toContain('Aspetta la fine del ritorno.');
+  it('con i dati dimostrativi la copia non parte', async () => {
     expect(spento((await apri(false)).html(), 'Avvia la copia')).toBe(true);
   });
 
@@ -322,9 +319,9 @@ describe('copia in corso', () => {
 
   it('confermato «Interrompi», il pulsante si spegne finché la copia si ferma', async () => {
     lavoro({ fase: 'copia', trovati: 100 });
-    const { s, html } = await apri();
+    const { t, html } = await apri();
     expect(spento(html(), 'Interrompi')).toBe(false);
-    void s.interrompi();
+    void t.interrompi();
     expect(spento(html(), 'Interrompi')).toBe(true);
     expect(html()).toMatch(/role="status"[^>]*>Interrompo la copia…</);
   });

@@ -47,6 +47,11 @@ var rotteTrasf = [][2]string{
 	{"DELETE", "/api/trasferimento/lavoro"},
 	{"POST", "/api/trasferimento/apri"},
 	{"POST", "/api/trasferimento/amministratore"},
+	{"GET", "/api/trasferimento/ritorno"},
+	{"POST", "/api/trasferimento/ritorno/leggi"},
+	{"POST", "/api/trasferimento/ritorno/anteprima"},
+	{"POST", "/api/trasferimento/ritorno"},
+	{"POST", "/api/trasferimento/riapri"},
 }
 
 // trasfProva è un server con il trasferimento su un «PC» e una «penna» in una cartella temporanea. I campi si cambiano
@@ -720,7 +725,7 @@ func TestTrasferimentoApri(t *testing.T) {
 			p.rifiuta(t, "POST", "/api/trasferimento/apri", apri(cosa, percorso), 403, "copia non valida")
 		}
 	}
-	p.chiede(t, "POST", "/api/trasferimento/apri", apri("dati", buona), 400, nil)
+	p.chiede(t, "POST", "/api/trasferimento/apri", apri("altro", buona), 400, nil)
 	if len(p.aperti) != 0 {
 		t.Fatalf("aperti senza motivo: %q", p.aperti)
 	}
@@ -773,7 +778,7 @@ func TestTrasferimentoAmministratore(t *testing.T) {
 	var attesa sync.WaitGroup
 	attesa.Go(func() { doChiave(t, p.h, "POST", "/api/trasferimento/amministratore", "") })
 	aspetta(t, chiesto, "la richiesta di Windows")
-	const riapre = "Polaris si sta riaprendo come amministratore."
+	const riapre = "Polaris si sta riaprendo."
 	p.rifiuta(t, "POST", "/api/trasferimento/copia", p.richiesta(t), 409, riapre)
 	p.rifiuta(t, "POST", "/api/trasferimento/copia/riprova", "", 409, riapre)
 	p.rifiuta(t, "POST", "/api/trasferimento/amministratore", "", 409, riapre)

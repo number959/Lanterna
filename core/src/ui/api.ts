@@ -1,7 +1,7 @@
 import type { CertData, CertTarget, CpuBench, DefenderInfo, DiskBench, Inventory, RamTest, ReachData, ReachTarget, Scan, SpaceReport, SpeedServer, SpeedTest, SurveySample, Threat } from '../engine';
 import type { ADSubnets, CrashData, L2Discovery, OpzioniMappa, ProcessesData, SnmpResult, Win11CPUCheck } from '../engine';
 import type { Anteprima, VistoInRete } from '../engine/inventario';
-import type { Albero, Conteggio, Elenco, Impostazioni, InfoTrasferimento, RichiestaCopia, UnitaECopie } from './trasferimento/tipi';
+import type { Albero, Conteggio, Elenco, Impostazioni, InfoRitorno, InfoTrasferimento, LetturaCopia, PianoRitorno, RichiestaCopia, RichiestaRitorno, UnitaECopie } from './trasferimento/tipi';
 
 // Comunicazione con l'agente locale (Polaris.exe serve / finestra).
 // L'interfaccia è servita dallo stesso agente, quindi i percorsi sono relativi.
@@ -849,7 +849,7 @@ export function isScan(x: unknown): x is Scan {
   return !!s && typeof s === 'object' && typeof s.schema === 'number' && !!s.agent && Array.isArray(s.adapters) && Array.isArray(s.errors);
 }
 
-// ---- Trasferimento dati: scrive solo quando parte una copia, e solo sull'unità scelta.
+// ---- Trasferimento dati: scrive solo quando parte un lavoro, la copia sull'unità scelta e il ritorno nelle cartelle dell'utente.
 
 export const trasferimentoInfo = () => chiedi<InfoTrasferimento>('api/trasferimento');
 export const trasferimentoUnita = () => chiedi<UnitaECopie>('api/trasferimento/unita');
@@ -868,10 +868,17 @@ export const riprovaCopia = () => chiedi<{ started: boolean }>('api/trasferiment
 /** Risponde agli avvisi che il lavoro ha mostrato prima di copiare. */
 export const confermaLavoro = (continua: boolean) => chiedi<object>('api/trasferimento/lavoro/conferma', 'POST', { continua });
 export const fermaLavoro = () => chiedi<{ stopping: boolean }>('api/trasferimento/lavoro', 'DELETE');
-/** Apre in Windows la cartella o il rapporto di una copia. */
-export const apriCopia = (cosa: 'copia' | 'rapporto', percorso: string) => chiedi<void>('api/trasferimento/apri', 'POST', { cosa, percorso });
+/** Apre in Windows la cartella o il rapporto di una copia, o quelli dell'ultimo ritorno, che non hanno bisogno del percorso. */
+export const apriInWindows = (cosa: 'copia' | 'rapporto' | 'dati' | 'rapporto-ritorno', percorso?: string) => chiedi<void>('api/trasferimento/apri', 'POST', { cosa, percorso });
 /** Windows chiede il permesso: la risposta arriva dopo la scelta dell'utente, poi questa finestra si chiude. */
 export async function riavviaAmministratore(): Promise<void> {
   const { riavvio } = await chiedi<{ riavvio: boolean }>('api/trasferimento/amministratore', 'POST', {});
   if (riavvio === false) throw new Error('Windows non ha concesso i permessi di amministratore (richiesta annullata).');
 }
+export const ritornoInfo = () => chiedi<InfoRitorno>('api/trasferimento/ritorno');
+export const leggiCopia = (copia: string) => chiedi<LetturaCopia>('api/trasferimento/ritorno/leggi', 'POST', { copia });
+/** Dove andrebbe ogni file: non scrive niente. */
+export const anteprimaRitorno = (r: RichiestaRitorno, signal?: AbortSignal) => chiedi<PianoRitorno>('api/trasferimento/ritorno/anteprima', 'POST', r, signal);
+export const avviaRitorno = (r: RichiestaRitorno) => chiedi<{ started: boolean }>('api/trasferimento/ritorno', 'POST', r);
+/** Apre un altro Polaris con l'utente di Windows; poi questa finestra si chiude. */
+export const riapriConUtente = () => chiedi<{ riapri: boolean }>('api/trasferimento/riapri', 'POST', {});

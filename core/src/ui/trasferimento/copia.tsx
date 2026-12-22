@@ -1,100 +1,41 @@
-import { Check, Circle, Copy, FileText, FolderOpen, HardDrive, Network, OctagonX, RotateCw, Square, TriangleAlert, Usb } from 'lucide-react';
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
-import type { ReactNode } from 'react';
+import { Copy, FileText, FolderOpen, HardDrive, Network, RotateCw, TriangleAlert, Usb } from 'lucide-react';
+import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { thousands } from '../../engine/fmt';
-import { dateIt } from '../../engine/pc';
 import { sizeText } from '../../engine/space';
-import type { Severity } from '../../engine/types';
 import { HexLoader } from '../anim';
-import { apriCopia, confermaLavoro } from '../api';
+import { confermaLavoro } from '../api';
 import { SevIcon, Stat } from '../components';
-import { Progress } from '../discovery';
-import { readError } from '../errors';
-import { ora } from '../inventario-dialoghi';
 import { Modale } from '../modale';
-import { duration } from '../views';
 import { AlberoCopia } from './albero';
+import { Allarme, Attenzione, Barra, Distintivo, Interrompi, Parallelo, Passi, Problemi, quando, STATI, useApri, useTitolo } from './comuni';
 import { scelteDi, usabile } from './scelte';
 import type { IstantaneaScelte, Scelte } from './scelte';
 import { somma, vuota } from './selezione';
-import type { Avviso, Causa, Chiave, Copia, EsitoCopia, Gruppo, StatoCopia, Unita } from './tipi';
+import type { Avviso, Copia, EsitoCopia, StatoCopia, Unita } from './tipi';
 import { useIstantaneaTrasferimento } from './stato';
 import type { Trasferimento } from './stato';
 
 // Scheda «Copia dal PC vecchio»: le scelte, la copia in corso e com'è finita.
 
-/** Come dire lo stato di una copia, mai solo con il colore. */
-const STATI: Record<Chiave['stato'], [Severity, string]> = {
-  ok: ['ok', 'completata'],
-  note: ['info', 'completata con note'],
-  avvisi: ['warn', 'con errori'],
-  incompleta: ['crit', 'non terminata'],
-  interrotta: ['crit', 'interrotta'],
-  sconosciuto: ['unknown', 'esito non noto'],
-};
-const GRAVITA: Record<Causa['gravita'], Severity> = { errore: 'crit', avviso: 'warn', nota: 'info' };
-
-const quando = (iso: string) => `${dateIt(iso.slice(0, 10))} alle ${ora(iso)}`;
 const nomeUnita = ({ radice, etichetta, sistema }: Unita) => {
   const lettera = radice.replace(/\\$/, '');
   return sistema ? `Disco di Windows (${lettera})` : etichetta ? `${etichetta} (${lettera})` : `Unità ${lettera}`;
 };
 
-export function SchedaCopia({ t, agente, occupata }: { t: Trasferimento; agente: boolean; /** Un altro lavoro in corso: perché la copia non può partire. */ occupata?: string }) {
+export function SchedaCopia({ t, agente }: { t: Trasferimento; agente: boolean }) {
   const s = scelteDi(t, agente);
   const snap = useSyncExternalStore(s.ascolta, s.leggi, s.leggi);
-  const lavoro = useIstantaneaTrasferimento(t).info?.lavoro;
-  if (lavoro?.inCorso) return <InCorso s={s} snap={snap} t={t} stato={lavoro.stato} />;
+  const { info } = useIstantaneaTrasferimento(t);
+  const lavoro = info?.lavoro?.tipo === 'copia' ? info.lavoro : null;
+  if (lavoro?.inCorso) return <InCorso rapida={snap.impostazioni.verifica === 'rapida'} t={t} stato={lavoro.stato} />;
   const stato = snap.nascosto ? undefined : lavoro?.stato;
   if (stato?.esito) return <Finita s={s} snap={snap} esito={stato.esito} cartella={stato.cartella} errore={stato.errore} />;
-  return <Scelta s={s} snap={snap} agente={agente} occupata={occupata} errore={snap.errori.avvio ?? stato?.errore} dopo={!!lavoro} />;
-}
-
-/** Finestra per un'azione non riuscita. */
-export function Rifiuto({ titolo, testo, onChiudi }: { titolo: string; testo: string; onChiudi: () => void }) {
-  return (
-    <Modale titolo={titolo} icona={<OctagonX size={20} aria-hidden />} onChiudi={onChiudi}>
-      <p>{testo}</p>
-      <div className="speed-dialog-actions">
-        <button className="btn primary" onClick={onChiudi}>
-          Chiudi
-        </button>
-      </div>
-    </Modale>
-  );
-}
-
-function Allarme({ children }: { children: ReactNode }) {
-  return (
-    <p className="notice alert" role="alert">
-      <OctagonX size={18} aria-hidden />
-      <span>{children}</span>
-    </p>
-  );
-}
-
-/** Apre in Windows una copia o il suo rapporto; se non riesce, una finestra dice perché. */
-function useApri() {
-  const [errore, setErrore] = useState('');
-  return {
-    apri: (cosa: 'copia' | 'rapporto', percorso: string) => void apriCopia(cosa, percorso).catch((e) => setErrore(readError(e))),
-    finestra: errore && <Rifiuto titolo="Non riesco ad aprirlo" testo={errore} onChiudi={() => setErrore('')} />,
-  };
-}
-
-/** Quando la schermata cambia da sola, il fuoco del pulsante sparito passa al titolo nuovo. */
-function useTitolo(cambiata = true) {
-  const titolo = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    if (cambiata && document.activeElement === document.body) titolo.current?.focus({ preventScroll: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return titolo;
+  return <Scelta s={s} snap={snap} agente={agente} errore={snap.errori.avvio ?? stato?.errore} dopo={!!lavoro} />;
 }
 
 // ---------------------------------------------------------------- Scelte
 
-function Scelta({ s, snap, agente, occupata, errore, dopo }: { s: Scelte; snap: IstantaneaScelte; agente: boolean; occupata?: string; errore?: string; /** Al posto di un lavoro finito. */ dopo: boolean }) {
+function Scelta({ s, snap, agente, errore, dopo }: { s: Scelte; snap: IstantaneaScelte; agente: boolean; errore?: string; /** Al posto di un lavoro finito. */ dopo: boolean }) {
   useEffect(() => s.segui(), [s]);
   const titolo = useTitolo(dopo);
   const { errori } = snap;
@@ -117,10 +58,7 @@ function Scelta({ s, snap, agente, occupata, errore, dopo }: { s: Scelte; snap: 
             <>
               <AlberoCopia s={s} albero={snap.albero} />
               {snap.staccate.map(({ unita: u }) => (
-                <p key={nomeUnita(u) + u.totale} className="notice warn" role="status">
-                  <TriangleAlert size={18} aria-hidden />
-                  <span>{nomeUnita(u)} non è più collegata: le sue cartelle non finiscono nella copia.</span>
-                </p>
+                <Attenzione key={nomeUnita(u) + u.totale}>{nomeUnita(u)} non è più collegata: le sue cartelle non finiscono nella copia.</Attenzione>
               ))}
               <Totale snap={snap} unita={unita} />
             </>
@@ -143,13 +81,7 @@ function Scelta({ s, snap, agente, occupata, errore, dopo }: { s: Scelte; snap: 
           <Come s={s} snap={snap} />
           <div className="card trasf-avvia">
             {errore && <Allarme>{errore}</Allarme>}
-            {occupata && (
-              <p className="notice warn">
-                <TriangleAlert size={18} aria-hidden />
-                <span>{occupata}</span>
-              </p>
-            )}
-            <button className="btn primary" onClick={s.avvia} disabled={!agente || !!occupata || snap.avvio || !unita || vuota(snap.selezione)}>
+            <button className="btn primary" onClick={s.avvia} disabled={!agente || snap.avvio || !unita || vuota(snap.selezione)}>
               {snap.avvio ? <HexLoader size={16} /> : <Copy size={16} aria-hidden />} Avvia la copia
             </button>
           </div>
@@ -302,31 +234,12 @@ function Come({ s, snap: { impostazioni: i } }: { s: Scelte; snap: IstantaneaSce
           <small>I file di OneDrive che sul PC non ci sono: servono Internet e OneDrive acceso.</small>
         </span>
       </label>
-      <details className="trasf-avanzate">
-        <summary>Opzioni avanzate</summary>
-        <label htmlFor={`${id}-parallelo`}>Copie in parallelo dei file piccoli</label>
-        <select id={`${id}-parallelo`} className="field" value={i.parallelo} onChange={(e) => s.imposta({ parallelo: Number(e.target.value) })}>
-          <option value={0}>Automatico (consigliato)</option>
-          {Array.from({ length: 16 }, (_, n) => (
-            <option key={n} value={n + 1}>
-              {n + 1}
-            </option>
-          ))}
-        </select>
-        <p className="faint">In automatico Polaris ne usa 4, oppure 2 se il disco del PC è meccanico. I file grandi vanno sempre uno alla volta, con lettura anticipata.</p>
-      </details>
+      <Parallelo etichetta="Copie in parallelo dei file piccoli" valore={i.parallelo} onScelta={(parallelo) => s.imposta({ parallelo })}>
+        In automatico Polaris ne usa 4, oppure 2 se il disco del PC è meccanico. I file grandi vanno sempre uno alla volta, con lettura anticipata.
+      </Parallelo>
     </section>
   );
 }
-
-const Distintivo = ({ stato }: { stato: Chiave['stato'] }) => {
-  const [sev, parola] = STATI[stato];
-  return (
-    <span className={`sev ${sev}`}>
-      <SevIcon sev={sev} size={14} /> {parola}
-    </span>
-  );
-};
 
 function CopiePresenti({ copie, agente }: { copie: Copia[]; agente: boolean }) {
   const { apri, finestra } = useApri();
@@ -373,53 +286,25 @@ const TITOLI: Record<StatoCopia['fase'], string> = {
   finita: '',
 };
 
-function InCorso({ s, snap: { impostazioni, interrompe }, t, stato }: { s: Scelte; snap: IstantaneaScelte; t: Trasferimento; stato: StatoCopia }) {
-  const [chiede, setChiede] = useState(false);
+function InCorso({ t, stato, rapida }: { t: Trasferimento; stato: StatoCopia; rapida: boolean }) {
   const titolo = useTitolo();
+  const { interrompe } = useIstantaneaTrasferimento(t);
   const { fase, avanzamento: a } = stato;
-  const passi = ['Analisi', 'Copia', impostazioni.verifica === 'rapida' ? 'Controllo' : 'Verifica', 'Rapporto'];
   const ora = fase === 'copia' ? 1 : fase === 'verifica' ? 2 : 0;
-  const interrompi = () => {
-    setChiede(false);
-    void s.interrompi();
-  };
-  const fatto = a ? (a.byteTotali ? a.byte / a.byteTotali : a.file / (a.fileTotali || 1)) : 0;
   return (
     <section className="card trasf-lavoro">
-      <ol className="speed-steps" aria-label="Fasi della copia">
-        {passi.map((p, i) => {
-          const come = i < ora ? 'done' : i === ora ? 'current' : 'todo';
-          return (
-            <li key={p} data-state={come} aria-current={come === 'current' ? 'step' : undefined}>
-              {come === 'done' ? <Check size={15} aria-hidden /> : come === 'current' ? <HexLoader size={15} /> : <Circle size={13} aria-hidden />}
-              <span>{p}</span>
-              <span className="sr-only">{come === 'done' ? ' (fatta)' : come === 'current' ? ' (in corso)' : ' (da fare)'}</span>
-            </li>
-          );
-        })}
-      </ol>
+      <Passi nomi={['Analisi', 'Copia', rapida ? 'Controllo' : 'Verifica', 'Rapporto']} ora={ora} etichetta="Fasi della copia" />
       <h3 ref={titolo} tabIndex={-1} role="status">
         {interrompe ? 'Interrompo la copia…' : TITOLI[fase]}
       </h3>
-      {a && ora > 0 ? (
-        <>
-          <p>
-            {thousands(a.file)} di {thousands(a.fileTotali)} file{ora === 2 ? ' riletti e confrontati con l\'originale' : `, ${sizeText(a.byte)} di ${sizeText(a.byteTotali)}`}
-          </p>
-          <Progress label={TITOLI[fase]} value={Math.floor(fatto * 100)} max={100} text={`${Math.floor(fatto * 100)} %`} />
-          <div className="stats">
-            <Stat k={ora === 2 ? 'velocità di rilettura' : 'velocità'} v={a.velocita > 0 ? `${sizeText(a.velocita)}/s` : '—'} />
-            <Stat k="tempo rimasto" v={a.velocita > 0 ? duration((a.byteTotali - a.byte) / a.velocita) : '—'} />
-          </div>
-        </>
-      ) : (
-        <>
-          <p>{stato.trovati === 1 ? '1 file trovato' : `${thousands(stato.trovati)} file trovati`}</p>
-          <div className="progress indeterminate" role="progressbar" aria-label={TITOLI[fase]}>
-            <i />
-          </div>
-        </>
-      )}
+      <p>
+        {a && ora > 0
+          ? `${thousands(a.file)} di ${thousands(a.fileTotali)} file${ora === 2 ? ' riletti e confrontati con l\'originale' : `, ${sizeText(a.byte)} di ${sizeText(a.byteTotali)}`}`
+          : stato.trovati === 1
+            ? '1 file trovato'
+            : `${thousands(stato.trovati)} file trovati`}
+      </p>
+      <Barra a={ora > 0 ? a : undefined} etichetta={TITOLI[fase]} velocita={ora === 2 ? 'velocità di rilettura' : undefined} />
       <p className="trasf-corrente mono faint">{stato.corrente || '…'}</p>
       <div className="trasf-fondo">
         {stato.cartella && (
@@ -427,27 +312,12 @@ function InCorso({ s, snap: { impostazioni, interrompe }, t, stato }: { s: Scelt
             Destinazione: <b>{stato.cartella}</b>
           </span>
         )}
-        <button className="btn" onClick={() => setChiede(true)} disabled={interrompe}>
-          {interrompe ? <HexLoader size={15} /> : <Square size={15} aria-hidden />} Interrompi
-        </button>
+        {/* key: gli avvisi prendono il posto della domanda, se era aperta. */}
+        <Interrompi key={fase === 'conferma' ? 'conferma' : ''} t={t} titolo="Interrompere la copia?" continua="Continua a copiare">
+          Quello che è già stato copiato resta sulla destinazione e viene elencato nel rapporto. Potrai completarla dopo con «Riprendi la copia».
+        </Interrompi>
       </div>
-      {fase === 'conferma' && stato.avvisi ? (
-        <Conferma t={t} avvisi={stato.avvisi} />
-      ) : (
-        chiede && (
-          <Modale titolo="Interrompere la copia?" onChiudi={() => setChiede(false)}>
-            <p>Quello che è già stato copiato resta sulla destinazione e viene elencato nel rapporto. Potrai completarla dopo con «Riprendi la copia».</p>
-            <div className="speed-dialog-actions">
-              <button className="btn primary" onClick={() => setChiede(false)}>
-                Continua a copiare
-              </button>
-              <button className="btn" onClick={interrompi}>
-                <Square size={15} aria-hidden /> Interrompi
-              </button>
-            </div>
-          </Modale>
-        )
-      )}
+      {fase === 'conferma' && stato.avvisi && <Conferma t={t} avvisi={stato.avvisi} />}
     </section>
   );
 }
@@ -531,7 +401,7 @@ function Finita({ s, snap, esito: e, cartella, errore }: { s: Scelte; snap: Ista
         Destinazione: <b>{cartella}</b>. Prima di staccare l'unità: chiudi Polaris e usa «Rimozione sicura dell'hardware» di Windows.
       </p>
       {e.gruppi.map((g, i) => (
-        <Problemi key={g.causa.id} g={g} aperto={i === 0 || e.gruppi.length <= 3} />
+        <Problemi key={g.causa.id} g={g} aperto={i === 0 || e.gruppi.length <= 3} elenco={g.causa.gravita === 'avviso' ? 'File interessati' : 'Che cosa è rimasto fuori'} />
       ))}
       {e.note.map((n) => (
         <div key={n.titolo} className="notice">
@@ -551,42 +421,5 @@ function Finita({ s, snap, esito: e, cartella, errore }: { s: Scelte; snap: Ista
       ))}
       {finestra}
     </section>
-  );
-}
-
-function Problemi({ g, aperto }: { g: Gruppo; aperto: boolean }) {
-  const { causa: c, file, cartelle = 0, esempi } = g;
-  const sev = GRAVITA[c.gravita];
-  const quanti = [file > 0 && `${thousands(file)} file`, cartelle > 0 && (cartelle === 1 ? '1 cartella' : `${thousands(cartelle)} cartelle`)].filter(Boolean).join(' e ');
-  const altri = file + cartelle - esempi.length;
-  return (
-    <details className="smart-box" open={aperto}>
-      <summary>
-        <SevIcon sev={sev} size={17} className={`c-${sev}`} />
-        <span>
-          {c.titolo}{' '}
-          <span className="faint">
-            {quanti}, {sizeText(g.byte)}
-          </span>
-        </span>
-      </summary>
-      <div className="trasf-problema">
-        <h4>Perché</h4>
-        <p>{c.perche}</p>
-        <h4>Cosa fare</h4>
-        <ol>
-          {c.passi.map((p) => (
-            <li key={p}>{p}</li>
-          ))}
-        </ol>
-        <h4>{c.gravita === 'avviso' ? 'File interessati' : 'Che cosa è rimasto fuori'}</h4>
-        <ul className="mono">
-          {esempi.map((p) => (
-            <li key={p}>{p}</li>
-          ))}
-        </ul>
-        {altri > 0 && <p className="faint">… e altri {thousands(altri)}: l'elenco completo è nel rapporto</p>}
-      </div>
-    </details>
   );
 }

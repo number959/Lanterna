@@ -95,15 +95,23 @@ func Anteprima(ctx context.Context, r RichiestaRitorno, amb AmbienteR) (*PianoRi
 	return p, err
 }
 
-// prepara legge la copia e decide dove va ogni file.
-func prepara(ctx context.Context, r RichiestaRitorno, amb AmbienteR) (*Contenuto, *PianoRitorno, error) {
-	cop, ok := formato.Riconosci(r.Copia)
+func apriCopia(ctx context.Context, percorso string) (*Contenuto, error) {
+	cop, ok := formato.Riconosci(percorso)
 	if !ok {
-		return nil, nil, fmt.Errorf("In %s non c'è una copia: controlla che l'unità sia collegata.", r.Copia)
+		return nil, fmt.Errorf("In %s non c'è una copia: controlla che l'unità sia collegata.", percorso)
 	}
 	c, err := Leggi(ctx, cop)
 	if err != nil {
-		return nil, nil, fmt.Errorf("La copia non si legge: %s", copia.Messaggio(err))
+		return nil, fmt.Errorf("La copia non si legge: %s", copia.Messaggio(err))
+	}
+	return c, nil
+}
+
+// prepara legge la copia e decide dove va ogni file.
+func prepara(ctx context.Context, r RichiestaRitorno, amb AmbienteR) (*Contenuto, *PianoRitorno, error) {
+	c, err := apriCopia(ctx, r.Copia)
+	if err != nil {
+		return nil, nil, err
 	}
 	d, err := amb.Destinazioni()
 	if err != nil {

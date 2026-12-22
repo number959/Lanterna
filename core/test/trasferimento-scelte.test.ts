@@ -98,7 +98,6 @@ describe('apertura della scheda', () => {
       impostazioni,
       errori: {},
       avvio: false,
-      interrompe: false,
       nascosto: false,
     });
     expect(figli).toEqual({ 'c:\\users\\mario': figliMario });
@@ -578,27 +577,26 @@ describe('avvio della copia', () => {
     expect(s.leggi().aggiorna).toBe('');
   });
 
-  it('«Interrompi» si chiede una volta sola e aspetta che la copia si fermi', async () => {
+  it('«Interrompi» si chiede una volta sola e aspetta che il lavoro si fermi', async () => {
     agente['GET '] = inCorso;
     const t = trasferimento(true);
     await t.dopoAzione();
-    const s = scelteDi(t, true);
     agente['DELETE /lavoro'] = () => rifiuto('Errore interno.', 500);
-    void s.interrompi();
-    expect(s.leggi().interrompe).toBe(true);
+    void t.interrompi();
+    expect(t.leggi().interrompe).toBe(true);
     await passano(0);
-    expect(s.leggi().interrompe).toBe(false); // si può richiedere
+    expect(t.leggi().interrompe).toBe(false); // si può richiedere
     agente['DELETE /lavoro'] = { stopping: true };
     const letture = chiesto('GET ').length;
-    void s.interrompi();
-    void s.interrompi();
+    void t.interrompi();
+    void t.interrompi();
     await passano(0);
     expect(chiesto('DELETE /lavoro')).toHaveLength(2);
     expect(chiesto('GET ')).toHaveLength(letture + 1); // lo stato si rilegge subito
-    expect(s.leggi().interrompe).toBe(true);
+    expect(t.leggi().interrompe).toBe(true);
     agente['GET '] = info({ lavoro: { tipo: 'copia', inCorso: false, stato: { fase: 'finita', cartella: '', trovati: 1 } } });
     await t.dopoAzione();
-    expect(s.leggi().interrompe).toBe(false);
+    expect(t.leggi().interrompe).toBe(false);
   });
 
   it('riprova: chiede solo i file rimasti fuori', async () => {

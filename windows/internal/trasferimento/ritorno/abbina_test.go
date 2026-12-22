@@ -1,8 +1,14 @@
 package ritorno
 
 import (
+	"context"
+	"encoding/json"
 	"maps"
+	"slices"
+	"strings"
 	"testing"
+
+	"lanterna/internal/trasferimento/formato"
 )
 
 func TestSuggerisci(t *testing.T) {
@@ -29,5 +35,53 @@ func TestSuggerisci(t *testing.T) {
 
 	if s := Suggerisci(&Contenuto{Profili: []string{"anna", "mario"}}); s.Profilo != "" {
 		t.Errorf("due profili: scelto %q, deve sceglierlo il tecnico", s.Profilo)
+	}
+}
+
+// Quello che la pagina mostra di una copia prima dell'abbinamento.
+func TestEsamina(t *testing.T) {
+	x := lavoroProva(t, map[string]string{
+		formato.NomeRapporto:                  rapportoVega + "Esito: INTERROTTA\r\nPC di origine: PC-VECCHIO\r\n",
+		"C/Users/mario/Documents/a.txt":       "tre",
+		"C/Users/mario/AppData/Roaming/x.dat": "12345",
+		"C/Users/anna/Desktop/b.txt":          "b",
+		"C/Users/Public/Documents/c.txt":      "c",
+		"C/Windows/d.ini":                     "d",
+		"D/Documenti vecchi/2020/uno.txt":     "uno",
+		"D/Documenti vecchi/due.txt":          "due2",
+		"F/Foto/e.jpg":                        "e",
+		"Rete/nas/Ufficio/f.txt":              "f",
+		"messo a mano.txt":                    "g",
+	})
+	l, err := Esamina(context.Background(), x.c.Copia.Percorso, x.amb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l.Origine != formato.OrigineVega || !slices.Equal(l.Avvisi, []string{"La copia è stata interrotta: possono mancare dei file."}) {
+		t.Errorf("origine %q, avvisi %q", l.Origine, l.Avvisi)
+	}
+	if voluti := []Profilo{{"anna", Quanti{1, 1}}, {"mario", Quanti{2, 8}}}; !slices.Equal(l.Profili, voluti) {
+		t.Errorf("profili %+v, voluti %+v", l.Profili, voluti)
+	}
+	// Le cartelle di Windows, i dischi rimovibili e la rete non tornano al loro posto.
+	if voluti := []Radice{{`C:\Windows`, Quanti{1, 1}, false}, {`D:\Documenti vecchi`, Quanti{2, 7}, true}, {`F:\Foto`, Quanti{1, 1}, false},
+		{`\\nas\Ufficio`, Quanti{1, 1}, false}}; !slices.Equal(l.Radici, voluti) {
+		t.Errorf("radici %+v, volute %+v", l.Radici, voluti)
+	}
+	if s := l.Suggerite; s.Profilo != "" || s.Assegnate[`D:\Documenti vecchi`] != "Documents" || s.Assegnate[`F:\Foto`] != "Pictures" {
+		t.Errorf("suggerite %+v", s)
+	}
+
+	// La pagina scorre gli elenchi: vuoti sì, null no.
+	vuota := lavoroProva(t, map[string]string{formato.NomeRapporto: finitaVega})
+	l, err = Esamina(context.Background(), vuota.c.Copia.Percorso, vuota.amb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := json.Marshal(l); strings.Contains(string(b), "null") {
+		t.Errorf("copia vuota: %s", b)
+	}
+	if _, err := Esamina(context.Background(), t.TempDir(), x.amb); err == nil || !strings.Contains(err.Error(), "non c'è una copia") {
+		t.Errorf("una cartella qualunque: %v", err)
 	}
 }

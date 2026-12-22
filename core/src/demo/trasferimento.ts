@@ -1,4 +1,4 @@
-import type { Albero, Conteggio, Elenco, Impostazioni, InfoTrasferimento, Nodo, Unita, UnitaECopie } from '../ui/trasferimento/tipi';
+import type { Albero, Conteggio, Elenco, Impostazioni, InfoRitorno, InfoTrasferimento, LetturaCopia, Nodo, PianoRitorno, RichiestaRitorno, Riepilogo, Unita, UnitaECopie } from '../ui/trasferimento/tipi';
 
 // Dati dimostrativi della pagina «Trasferimento dati»: lo stesso PC delle altre (sample.ts).
 
@@ -102,6 +102,66 @@ const unitaECopie: UnitaECopie = {
   proposta: 'E:\\',
 };
 
+// ---- Ritorno: il PC nuovo ha Desktop, Documenti e Immagini in OneDrive.
+
+const letture: LetturaCopia[] = [
+  {
+    origine: 'polaris',
+    profili: [{ nome: 'mario', file: 13_234, byte: 29_974 * MB }],
+    radici: [
+      { radice: 'D:\\Foto', file: 1840, byte: 5200 * MB, puoTornare: true },
+      { radice: 'D:\\Gestionale', file: 312, byte: 1100 * MB, puoTornare: true },
+    ],
+    suggerite: { profilo: 'mario', assegnate: { 'D:\\Foto': 'Pictures' }, inOriginale: [], oneDrive: '', server: '', vecchiaOneDrive: false, appData: false, nascostiSistema: false, rileggi: false, zona: true, parallelo: 0 },
+    avvisi: [],
+  },
+  {
+    origine: 'iso',
+    profili: [
+      { nome: 'anna', file: 5102, byte: 9400 * MB },
+      { nome: 'mario', file: 3109, byte: 5800 * MB },
+    ],
+    radici: [],
+    suggerite: { profilo: '', assegnate: {}, inOriginale: [], oneDrive: '', server: '', vecchiaOneDrive: false, appData: false, nascostiSistema: false, rileggi: false, zona: true, parallelo: 0 },
+    avvisi: ['La copia è finita con errori: i file che mancano sono nel suo rapporto.'],
+  },
+];
+
+const DATI = `${mario}\\Dati dal PC vecchio`;
+/** Le cartelle di mario che il PC nuovo tiene in OneDrive. */
+const nuvola: [string, number, number][] = [['Desktop', 214, 1320], ['Documenti', 6480, 3140], ['Immagini', 4950, 12_600]];
+
+/** Come il piano dell'agente, per la copia di mario. */
+function piano({ scelte: s }: RichiestaRitorno): PianoRitorno {
+  const riepiloghi: Riepilogo[] = [];
+  const va = (dest: string, file: number, mb: number, p: Partial<Riepilogo> = {}) => {
+    const r = riepiloghi.find((x) => x.dest === dest);
+    if (r) Object.assign(r, { file: r.file + file, byte: r.byte + mb * MB });
+    else riepiloghi.push({ dest, file, byte: mb * MB, presenti: 0, conflitti: 0, nomiCorretti: 0, lunghi: 0, esclusi: 0, libero: 297e9, margine: 25.6e9, basta: true, ...p });
+  };
+  if (s.oneDrive === 'onedrive') for (const [n, file, mb] of nuvola) va(`${mario}\\OneDrive\\${n}`, file, mb);
+  va(`${mario}\\Downloads`, 318, 2410, { presenti: 12, conflitti: 1 });
+  va(`${mario}\\Music`, 86, 702);
+  va(`${mario}\\Videos`, 41, 8900);
+  if (s.oneDrive === 'dati') for (const [, file, mb] of nuvola) va(DATI, file, mb);
+  for (const { radice, file, byte } of letture[0].radici) va(s.inOriginale.includes(radice) ? radice : DATI, file, byte / MB);
+  if (s.appData) va(DATI, 48_312, 11_420);
+  if (s.vecchiaOneDrive) va(DATI, 1120, 905);
+  return {
+    riepiloghi,
+    avvisi: [],
+    domande: s.oneDrive ? [] : ['onedrive'],
+    oneDrive: { file: 11_644, byte: 17_060 * MB },
+    server: { file: 0, byte: 0 },
+    esclusi: [
+      ...(s.appData ? [] : [{ regola: 'AppData del vecchio profilo', file: 48_312, byte: 11_420 * MB }]),
+      ...(s.vecchiaOneDrive ? [] : [{ regola: 'vecchia cartella OneDrive', file: 1120, byte: 905 * MB }]),
+    ],
+    esempi: [{ rel: 'C/Users/mario/Downloads/listino.pdf', dest: `${mario}\\Downloads\\listino (dal PC vecchio).pdf`, nota: "c'è già un file diverso" }],
+    dati: DATI,
+  };
+}
+
 let impostazioni: Impostazioni = { verifica: 'completa', oneDrive: false, parallelo: 0 };
 
 /** Risponde come l'agente, senza leggere né scrivere niente. */
@@ -116,4 +176,7 @@ export const agenteDemo = {
   nome: async (radice: string, nome: string) => ({ nome, percorso: `${radice}SalvaDati_${nome.trim().replace(/\s+/g, '_') || PC}_2026-12-21_1530` }),
   impostazioni: async () => impostazioni,
   salva: async (i: Partial<Impostazioni>) => (impostazioni = { ...impostazioni, ...i }),
+  ritorno: async (): Promise<InfoRitorno> => ({ copie: unitaECopie.copie, utente: 'mario', stessoUtente: true, motivo: '', riapri: true }),
+  leggiCopia: async (copia: string) => letture[unitaECopie.copie.findIndex((c) => c.percorso === copia)],
+  anteprima: async (r: RichiestaRitorno, _signal?: AbortSignal) => piano(r),
 };

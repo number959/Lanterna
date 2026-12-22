@@ -111,7 +111,7 @@ export interface Avviso {
 }
 
 export interface Avanzamento {
-  fase: 'copia' | 'verifica';
+  fase: 'copia' | 'verifica' | 'scrittura';
   file: number;
   fileTotali: number;
   byte: number;
@@ -179,11 +179,124 @@ export interface StatoCopia {
   errore?: string;
 }
 
+// ---- Ritorno sul PC nuovo (windows/internal/trasferimento/ritorno)
+
+export interface Quanti {
+  file: number;
+  byte: number;
+}
+
+/** Cartelle note del profilo, con il nome che hanno sul disco. */
+export type CartellaNota = 'Desktop' | 'Documents' | 'Downloads' | 'Pictures' | 'Music' | 'Videos' | 'Favorites';
+
+export interface ScelteRitorno {
+  /** Profilo della copia per l'utente di questo PC. */
+  profilo: string;
+  /** Cartelle fuori dai profili da rimettere in una cartella nota. */
+  assegnate: Record<string, CartellaNota>;
+  /** Cartelle fuori dai profili da rimettere al loro posto. */
+  inOriginale: string[];
+  /** Cartelle di questo PC che stanno in OneDrive: "" se non si è ancora scelto. */
+  oneDrive: '' | 'onedrive' | 'dati';
+  server: '' | 'server' | 'dati';
+  vecchiaOneDrive: boolean;
+  appData: boolean;
+  nascostiSistema: boolean;
+  /** Rileggi i file scritti. */
+  rileggi: boolean;
+  /** Rimetti il contrassegno «scaricato da Internet». */
+  zona: boolean;
+  /** 0 = automatico. */
+  parallelo: number;
+}
+
+export interface RichiestaRitorno {
+  copia: string;
+  scelte: ScelteRitorno;
+}
+
+export interface InfoRitorno {
+  copie: Copia[];
+  /** Chi riceve i file. */
+  utente: string;
+  stessoUtente: boolean;
+  /** Perché con questo utente il ritorno non parte, o "". */
+  motivo: string;
+  /** Polaris si può riaprire con l'utente di Windows: falso nel browser. */
+  riapri: boolean;
+}
+
+export interface LetturaCopia {
+  origine: Copia['origine'];
+  profili: ({ nome: string } & Quanti)[];
+  /** Cartelle che sul PC vecchio stavano fuori dai profili. */
+  radici: ({ radice: string; puoTornare: boolean } & Quanti)[];
+  suggerite: ScelteRitorno;
+  avvisi: string[];
+}
+
+/** Che cosa finisce in una cartella. */
+export interface Riepilogo extends Quanti {
+  dest: string;
+  presenti: number;
+  /** Da scrivere con «(dal PC vecchio)». */
+  conflitti: number;
+  nomiCorretti: number;
+  lunghi: number;
+  esclusi: number;
+  /** Sul suo disco; 0 se non si sa. */
+  libero: number;
+  margine: number;
+  /** Per tutto quello che va su quel disco. */
+  basta: boolean;
+}
+
+export interface PianoRitorno {
+  riepiloghi: Riepilogo[];
+  avvisi: string[];
+  /** Scelte che mancano. */
+  domande: ('onedrive' | 'server')[];
+  /** File delle cartelle che questo PC tiene in OneDrive. */
+  oneDrive: Quanti;
+  server: Quanti;
+  esclusi: ({ regola: string } & Quanti)[];
+  /** I primi 200 file che cambiano nome. */
+  esempi: { rel: string; dest: string; nota: string }[];
+  /** Percorso di «Dati dal PC vecchio». */
+  dati: string;
+}
+
+export interface EsitoRitorno {
+  testo: 'COMPLETATO' | 'COMPLETATO CON ERRORI' | 'INTERROTTO';
+  /** Per azione. */
+  conteggi: Partial<Record<'creato' | 'rinominato' | 'presente' | 'rovinato' | 'errore' | 'interrotto' | 'escluso', number>>;
+  /** "" se non si è scritto. */
+  rapporto: string;
+  /** "" se non c'è. */
+  dati: string;
+  gruppi: Gruppo[];
+}
+
+export interface StatoRitorno {
+  fase: 'controllo' | 'scrittura' | 'finita';
+  avanzamento?: Avanzamento;
+  esito?: EsitoRitorno;
+  /** Perché non è partito o si è fermato, o rapporto non scritto. */
+  errore?: string;
+}
+
+/** Un lavoro in corso, o l'ultimo finito. */
+interface Lavoro<T extends string, S> {
+  tipo: T;
+  inCorso: boolean;
+  stato: S;
+}
+
 export interface InfoTrasferimento {
   amministratore: boolean;
   pc: string;
   /** Polaris si può riaprire come amministratore: falso nel browser. */
   riavvio: boolean;
   /** L'ultimo lavoro, anche se è finito. */
-  lavoro: { tipo: 'copia'; inCorso: boolean; stato: StatoCopia } | null;
+  lavoro: Lavoro<'copia', StatoCopia> | Lavoro<'ritorno', StatoRitorno> | null;
 }

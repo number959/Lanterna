@@ -313,7 +313,7 @@ kbd {
 }
 .btn:hover { background: var(--surface-2); border-color: color-mix(in srgb, var(--accent) 35%, var(--line-strong)); }
 .btn:active { transform: scale(0.97); }
-.btn:disabled { opacity: 0.6; cursor: progress; }
+.btn:is(:disabled, [aria-disabled='true']) { opacity: 0.6; cursor: progress; }
 .btn.primary {
   color: var(--primary-ink); border-color: transparent; font-weight: 650;
   background: linear-gradient(135deg, var(--primary-a), var(--primary-b));

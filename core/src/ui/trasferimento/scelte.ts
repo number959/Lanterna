@@ -1,5 +1,5 @@
 import { agenteDemo } from '../../demo/trasferimento';
-import { alberoCopia, avviaCopia, fermaLavoro, figliCopia, leggiImpostazioni, misureCopia, nomeCopia, riprovaCopia, salvaImpostazioni, trasferimentoUnita } from '../api';
+import { alberoCopia, avviaCopia, figliCopia, leggiImpostazioni, misureCopia, nomeCopia, riprovaCopia, salvaImpostazioni, trasferimentoUnita } from '../api';
 import { readError } from '../errors';
 import { cartellaInclusa, chiave, daContare, segna, segnaSciolti, senza, vuota } from './selezione';
 import type { Trasferimento } from './stato';
@@ -38,8 +38,6 @@ export interface IstantaneaScelte {
   errori: Partial<Record<'cartelle' | 'unita' | 'nome' | 'avvio', string>>;
   /** Avvio chiesto, senza ancora la risposta. */
   avvio: boolean;
-  /** «Interrompi» confermato: si aspetta che la copia si fermi. */
-  interrompe: boolean;
   /** L'ultimo lavoro finito non si mostra più: si sceglie una copia nuova. */
   nascosto: boolean;
 }
@@ -79,7 +77,6 @@ function scelte(t: Trasferimento, agente: boolean) {
     impostazioni: { verifica: 'completa', oneDrive: false, parallelo: 0 },
     errori: {},
     avvio: false,
-    interrompe: false,
     nascosto: false,
   };
   const ascolti = new Set<() => void>();
@@ -92,11 +89,7 @@ function scelte(t: Trasferimento, agente: boolean) {
   /** Una scelta nuova: l'errore dell'avvio e l'ultimo lavoro finito non valgono più. */
   const scegli = (p: Partial<IstantaneaScelte>) => metti({ ...p, ...bene('avvio'), nascosto: true });
 
-  const inCorso = () => !!t.leggi().info?.lavoro?.inCorso;
-  const occupato = () => snap.avvio || inCorso();
-  t.ascolta(() => {
-    if (snap.interrompe && !inCorso()) metti({ interrompe: false });
-  });
+  const occupato = () => snap.avvio || !!t.leggi().info?.lavoro?.inCorso;
 
   // ---- Albero
 
@@ -306,12 +299,6 @@ function scelte(t: Trasferimento, agente: boolean) {
     avvia: () =>
       parti(() => avviaCopia({ ...snap.selezione, ...snap.impostazioni, unita: snap.unitaScelta, nome: snap.nome, aggiorna: snap.aggiorna })),
     riprova: () => parti(riprovaCopia),
-    interrompi: async () => {
-      if (snap.interrompe) return;
-      metti({ interrompe: true });
-      await fermaLavoro().catch(() => metti({ interrompe: false })); // come sta il lavoro lo dice lo stato
-      await t.dopoAzione();
-    },
     /** Dopo una copia finita si torna alle scelte proposte, con le cartelle rilette. */
     nuova: () => {
       scegli(vuote(pc()));

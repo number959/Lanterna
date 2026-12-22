@@ -12,7 +12,7 @@
 .trasf-scelta .card > .muted { margin: 0 0 12px; font-size: 14px; }
 .trasf-scelta .card-head { margin-bottom: 4px; }
 .trasf-scelta .card-head h3 { margin: 0; }
-.trasf-scelta small, .trasf-copie small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; line-height: 1.45; color: var(--text-2); }
+:is(.trasf-scelta, .trasf-lavoro, .trasf-copie) small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; line-height: 1.45; color: var(--text-2); }
 .trasf-scelta .notice, .trasf-lavoro .notice { margin: 0; }
 .trasf-scelta .trasf-albero ~ .notice { margin-top: 10px; }
 .trasf-scelta fieldset p { margin: 6px 0 0; font-size: 14px; }
@@ -89,6 +89,7 @@ p.trasf-totale { display: flex; align-items: center; gap: 8px; color: var(--text
 .trasf-corrente { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .trasf-fondo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; }
 .trasf-fondo span { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.trasf-fondo .primary { margin-left: auto; }
 .trasf-problema { padding: 0 14px 14px; font-size: 14px; }
 .trasf-problema h4 { margin: 14px 0 4px; font-size: 13px; color: var(--text-2); }
 .trasf-problema p { margin: 0; }
@@ -101,6 +102,28 @@ p.trasf-totale { display: flex; align-items: center; gap: 8px; color: var(--text
 .trasf-avviso p { margin: 0; }
 .trasf-avviso ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
 
+/* Ritorno sul PC nuovo */
+.trasf-schede { margin-top: 16px; }
+.trasf-lavoro > .invt-scelte > legend, .trasf-destra legend:not(.sr-only) { padding: 0; margin-bottom: 8px; font-size: 14.5px; font-weight: 650; color: var(--text); }
+.trasf-lavoro .invt-scelta > span:not(.sev) { flex: 1 1 auto; min-width: 0; }
+.trasf-lavoro .invt-scelta .mono { font-size: 13px; font-weight: 500; }
+.trasf-lavoro .invt-scelta .sev { flex: none; }
+.trasf-radice { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 260px); align-items: center; gap: 6px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.trasf-radice label { font-size: 14.5px; font-weight: 600; overflow-wrap: anywhere; }
+.trasf-radice p { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font-size: 14px; }
+.trasf-dove, .trasf-nomi { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.trasf-dove li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 9px 0; border-top: 1px solid var(--line); }
+.trasf-dove b { flex: 1 1 260px; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.trasf-dove li > span { font-variant-numeric: tabular-nums; }
+.trasf-dove small { flex: 1 0 100%; }
+.trasf-nomi { display: grid; gap: 6px; }
+.trasf-nomi li { overflow-wrap: anywhere; }
+.trasf-nomi .mono { font-size: 12.5px; }
+.trasf-esclusi li::first-letter { text-transform: uppercase; }
+.trasf-scelta .smart-box { margin: 14px 0 0; }
+.trasf-scelta .smart-box > ul { max-height: 320px; overflow: auto; padding: 0 14px 14px; }
+.trasf-scelta h4 { margin: 16px 0 6px; font-size: 13px; color: var(--text-2); }
+
 @media (max-width: 900px) {
   /* Una colonna sola, con il pulsante che accompagna anche le cartelle. */
   .trasf-scelta { display: flex; flex-direction: column; align-items: stretch; }
@@ -111,5 +134,11 @@ p.trasf-totale { display: flex; align-items: center; gap: 8px; color: var(--text
   .trasf-avvia { bottom: calc(68px + env(safe-area-inset-bottom)); }
   .trasf-scelta :is(button, input, select, summary) { scroll-margin-bottom: 160px; }
   .trasf-riga { flex-wrap: wrap; min-height: 42px; }
+  .trasf-radice { grid-template-columns: minmax(0, 1fr); }
   .trasf-apri, .trasf-casella { height: 38px; }
+}
+@media (max-width: 620px) {
+  .trasf-lavoro .invt-scelta { flex-wrap: wrap; }
+  .trasf-lavoro .invt-scelta > span:not(.sev) { flex-basis: calc(100% - 28px); }
+  .trasf-lavoro .invt-scelta .sev { margin-left: 28px; }
 }

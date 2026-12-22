@@ -8,12 +8,13 @@ import (
 	"lanterna/internal/server"
 	"lanterna/internal/space"
 	"lanterna/internal/trasferimento/copia"
+	"lanterna/internal/trasferimento/ritorno"
 	"lanterna/internal/trasferimento/sistema"
 )
 
 const (
 	paginaTrasferimento = "trasferimento"
-	// attesaChiusura è il tempo che Polaris dà a una copia per fermarsi bene e scrivere il rapporto.
+	// attesaChiusura è il tempo che Polaris dà a un lavoro per fermarsi bene e scrivere il rapporto.
 	attesaChiusura = 10 * time.Second
 )
 
@@ -28,11 +29,14 @@ func indirizzoFinestra(base, chiave, pagina string) string {
 
 // domandaChiusura è quello che Polaris chiede prima di chiudersi con un lavoro in corso; "" se non ce n'è.
 func domandaChiusura(lavoro string) string {
-	if lavoro == "" {
-		return ""
+	const avanti = " è ancora in corso.\n\nSì: va avanti, e Polaris resta aperto.\nNo: interrompo "
+	switch lavoro {
+	case "copia":
+		return "La copia" + avanti + "la copia ed esco. Quello che è già stato copiato resta e la copia si può riprendere."
+	case "ritorno":
+		return "Il ritorno" + avanti + "il ritorno ed esco. I file già rimessi restano e il ritorno si può rifare: quelli si saltano."
 	}
-	return "La copia è ancora in corso.\n\nSì: va avanti, e Polaris resta aperto.\n" +
-		"No: interrompo la copia ed esco. Quello che è già stato copiato resta e la copia si può riprendere."
+	return ""
 }
 
 // paginaIniziale toglie dagli argomenti «--pagina=…», che Polaris passa a se stesso quando si riapre come
@@ -51,8 +55,8 @@ func paginaIniziale(args []string) (pagina string, resto []string) {
 	return p, args[1:]
 }
 
-// dipTrasferimento collega il server alle funzioni del PC. Solo la finestra di Polaris si può riaprire come
-// amministratore; esci la chiude.
+// dipTrasferimento collega il server alle funzioni del PC. Solo la finestra di Polaris si può riaprire, come
+// amministratore o con l'utente di Windows; esci la chiude.
 func dipTrasferimento(finestra bool, esci func()) *server.TrasferimentoDip {
 	d := &server.TrasferimentoDip{
 		// La pagina lo chiede ogni secondo e non cambia finché Polaris è aperto.
@@ -61,12 +65,14 @@ func dipTrasferimento(finestra bool, esci func()) *server.TrasferimentoDip {
 		Utenti:       copia.Utenti,
 		Figli:        copia.Figli,
 		Conta:        copia.Conta,
+		Ritorno:      sync.OnceValue(func() ritorno.AmbienteR { return ritorno.AmbienteRitornoVero(version) }),
 		CartellaDati: copia.CartellaDati(),
 		Apri:         space.Open,
 		Esci:         esci,
 	}
 	if finestra {
 		d.Riavvia = func() error { return sistema.Riavvia([]string{"--pagina=" + paginaTrasferimento}) }
+		d.Riapri = sistema.RiapriDaExplorer
 	}
 	return d
 }

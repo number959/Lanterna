@@ -1,6 +1,7 @@
 package ritorno
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -64,7 +65,7 @@ var somiglia = map[string]string{
 // Suggerisci propone le scelte iniziali. Il profilo è già scelto solo se nella copia ce n'è uno: fra due sceglie il
 // tecnico. Le cartelle di fuori dai profili si suggeriscono dal nome.
 func Suggerisci(c *Contenuto) Scelte {
-	s := Scelte{Zona: true, Assegnate: map[string]string{}}
+	s := Scelte{Zona: true, Assegnate: map[string]string{}, InOriginale: []string{}}
 	if len(c.Profili) == 1 {
 		s.Profilo = c.Profili[0]
 	}
@@ -80,6 +81,56 @@ func Suggerisci(c *Contenuto) Scelte {
 		}
 	}
 	return s
+}
+
+// Profilo è un utente del PC vecchio.
+type Profilo struct {
+	Nome string `json:"nome"`
+	Quanti
+}
+
+// Radice è una cartella che sul PC vecchio stava fuori dai profili.
+type Radice struct {
+	Radice string `json:"radice"`
+	Quanti
+	PuoTornare bool `json:"puoTornare"` // dov'era
+}
+
+// Lettura è quello che la pagina mostra di una copia prima dell'abbinamento.
+type Lettura struct {
+	Origine   formato.Origine `json:"origine"`
+	Profili   []Profilo       `json:"profili"`
+	Radici    []Radice        `json:"radici"`
+	Suggerite Scelte          `json:"suggerite"`
+	Avvisi    []string        `json:"avvisi"`
+}
+
+// Esamina legge una copia e dice di chi sono i suoi file, che cosa stava fuori dai profili e le scelte da proporre.
+func Esamina(ctx context.Context, percorso string, amb AmbienteR) (*Lettura, error) {
+	c, err := apriCopia(ctx, percorso)
+	if err != nil {
+		return nil, err
+	}
+	l := &Lettura{Origine: c.Copia.Origine, Profili: []Profilo{}, Radici: []Radice{}, Suggerite: Suggerisci(c), Avvisi: append([]string{}, c.Avvisi...)}
+	for _, p := range c.Profili {
+		l.Profili = append(l.Profili, Profilo{Nome: p})
+	}
+	for _, e := range c.Elementi {
+		if e.Profilo != "" {
+			i := slices.IndexFunc(l.Profili, func(p Profilo) bool { return p.Nome == e.Profilo })
+			l.Profili[i].aggiungi(e.Byte)
+		}
+		if e.Radice == "" {
+			continue
+		}
+		i := slices.IndexFunc(l.Radici, func(r Radice) bool { return r.Radice == e.Radice })
+		if i < 0 {
+			i = len(l.Radici)
+			l.Radici = append(l.Radici, Radice{Radice: e.Radice, PuoTornare: puoTornare(e.Radice, c.Copia, amb)})
+		}
+		l.Radici[i].aggiungi(e.Byte)
+	}
+	return l, nil
 }
 
 // posto è una cartella nota del PC nuovo, con la destinazione secondo le scelte.

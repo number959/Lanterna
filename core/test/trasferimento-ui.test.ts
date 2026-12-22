@@ -12,13 +12,14 @@ afterEach(() => vi.unstubAllGlobals());
 const testo = (html: string) => html.replace(/&#x27;/g, "'");
 
 /** La pagina collegata a un agente che risponde così. */
-async function rendi(corpo: Partial<InfoTrasferimento> | { error: string }, status = 200) {
+async function apri(corpo: Partial<InfoTrasferimento> | { error: string }, status = 200) {
   const pieno = 'error' in corpo ? corpo : { ...infoDemo, ...corpo };
   vi.stubGlobal('fetch', async () => new Response(JSON.stringify(pieno), { status }));
   const t = trasferimento(true);
   await t.dopoAzione();
-  return testo(renderToStaticMarkup(createElement(PaginaTrasferimento, { t, agente: true })));
+  return { t, html: () => testo(renderToStaticMarkup(createElement(PaginaTrasferimento, { t, agente: true }))) };
 }
+const rendi = async (corpo: Partial<InfoTrasferimento> | { error: string }, status = 200) => (await apri(corpo, status)).html();
 
 describe('pagina del trasferimento', () => {
   it('con i dati dimostrativi', () => {
@@ -27,8 +28,40 @@ describe('pagina del trasferimento', () => {
     expect(html).toContain('Copia dal PC vecchio');
     expect(html).toContain(infoDemo.pc);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*Riavvia come amministratore/);
-    expect(html).not.toContain('role="tablist"'); // una scheda sola non è una scelta
     expect(html).toContain('dati dimostrativi');
+  });
+
+  it('due schede: si apre quella dell\'ultimo lavoro, poi quella scelta', async () => {
+    const accesa = (html: string) => html.match(/role="tab" aria-selected="true"[^>]*>(?:<span[^>]*><\/span>)?([^<]*)</)?.[1];
+    const { t, html } = await apri({});
+    expect(html().match(/role="tab"/g)).toHaveLength(2);
+    expect(accesa(html())).toBe('Copia dal PC vecchio');
+    expect(html()).toContain('Il disco del PC viene solo letto');
+    t.mostra('ritorno');
+    expect(accesa(html())).toBe('Ritorno sul PC nuovo');
+    expect(html()).toContain('Non sostituisce e non cancella mai un file che c\'è già.');
+    expect(html()).toContain('Scegli la copia');
+
+    const finito: InfoTrasferimento['lavoro'] = { tipo: 'ritorno', inCorso: false, stato: { fase: 'finita', errore: 'Ritorno annullato.' } };
+    const dopo = await apri({ lavoro: finito });
+    expect(accesa(dopo.html())).toBe('Ritorno sul PC nuovo');
+    dopo.t.mostra('copia'); // il ritorno finito non è una copia finita
+    expect(dopo.html()).toContain('Cosa copiare');
+    expect(dopo.html()).not.toContain('Ritorno annullato.');
+  });
+
+  it('con un lavoro in corso l\'altra scheda dice quale, e non se ne avvia un altro', async () => {
+    const copia = await apri({ lavoro: { tipo: 'copia', inCorso: true, stato: { fase: 'analisi', cartella: '', trovati: 0 } } });
+    expect(copia.html()).toContain('Analisi: conto i file da copiare…');
+    copia.t.mostra('ritorno');
+    expect(copia.html()).toContain('C\'è una copia in corso: un altro lavoro si può avviare quando finisce.');
+    expect(copia.html()).not.toContain('Avanti');
+
+    const ritorno = await apri({ lavoro: { tipo: 'ritorno', inCorso: true, stato: { fase: 'controllo' } } });
+    expect(ritorno.html()).toContain('Controllo: rileggo la copia');
+    ritorno.t.mostra('copia');
+    expect(ritorno.html()).toContain('C\'è un ritorno in corso: un altro lavoro si può avviare quando finisce.');
+    expect(ritorno.html()).not.toContain('Avvia la copia');
   });
 
   it('il pulsante per diventare amministratore', async () => {

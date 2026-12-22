@@ -18,6 +18,7 @@ import (
 
 	"lanterna/internal/trasferimento/copia"
 	"lanterna/internal/trasferimento/formato"
+	"lanterna/internal/trasferimento/ritorno"
 	"lanterna/internal/trasferimento/sistema"
 )
 
@@ -32,10 +33,16 @@ import (
 //	GET    /api/trasferimento/impostazioni    PUT cambia quelle che riceve
 //	POST   /api/trasferimento/copia           avvia una copia (copia.Richiesta; 409 se c'è già un lavoro)
 //	POST   /api/trasferimento/copia/riprova   rifà la copia finita: si tentano solo i file rimasti fuori
+//	GET    /api/trasferimento/ritorno         copie da rimettere e utente che le riceve
+//	POST   /api/trasferimento/ritorno/leggi   profili e cartelle di una copia, con le scelte da proporre ({"copia"})
+//	POST   /api/trasferimento/ritorno/anteprima  dove andrebbe ogni file (ritorno.RichiestaRitorno); non scrive niente
+//	POST   /api/trasferimento/ritorno         avvia il ritorno (ritorno.RichiestaRitorno; 409 se c'è già un lavoro)
 //	POST   /api/trasferimento/lavoro/conferma risponde agli avvisi ({"continua": true})
 //	DELETE /api/trasferimento/lavoro          interrompe il lavoro
-//	POST   /api/trasferimento/apri            apre una copia trovata dal server o il suo rapporto ({"cosa", "percorso"})
+//	POST   /api/trasferimento/apri            apre una copia trovata dal server o il suo rapporto ({"cosa", "percorso"}),
+//	                                          oppure Dati dal PC vecchio o il rapporto dell'ultimo ritorno ({"cosa"})
 //	POST   /api/trasferimento/amministratore  riapre Polaris come amministratore e chiude questo
+//	POST   /api/trasferimento/riapri          riapre Polaris con l'utente di Windows e chiude questo
 
 // TrasferimentoDip sono le funzioni del PC che servono al trasferimento.
 type TrasferimentoDip struct {
@@ -44,21 +51,21 @@ type TrasferimentoDip struct {
 	Utenti       func() []copia.Utente
 	Figli        func(dir string) (copia.Elenco, error)
 	Conta        func(ctx context.Context, dir string) copia.Conteggio
+	Ritorno      func() ritorno.AmbienteR
 	CartellaDati string // impostazioni
 	Apri         func(percorso string, seleziona bool) error
 	Riavvia      func() error // riapre Polaris come amministratore; nil = non si può
-	Esci         func()       // chiude Polaris dopo un riavvio riuscito
+	Riapri       func() error // riapre Polaris con l'utente di Windows; nil = non si può
+	Esci         func()       // chiude Polaris dopo che se n'è aperto un altro
 }
 
 // trasfJob è il lavoro in corso o l'ultimo finito. Il suo mutex non si prende mai insieme a s.mu o invTec.mu.
 type trasfJob struct {
 	mu      sync.Mutex
-	tipo    string
 	lavoro  lavoroTrasf // nil = nessun lavoro da quando Polaris è aperto
-	stato   func() any
-	riavvio bool   // Windows sta chiedendo se riaprire Polaris come amministratore
-	chiave  string // per il prossimo indirizzo della pagina; "" = già usata
-	cookie  string // di chi ha usato una chiave; "" = ancora nessuno
+	riavvio bool        // si sta aprendo un altro Polaris al posto di questo
+	chiave  string      // per il prossimo indirizzo della pagina; "" = già usata
+	cookie  string      // di chi ha usato una chiave; "" = ancora nessuno
 }
 
 type lavoroTrasf interface {
@@ -74,40 +81,57 @@ type statoLavoro struct {
 }
 
 var (
-	errCopiaInCorso = errors.New("C'è già una copia in corso.")
-	errNoRiprova    = errors.New("Non c'è una copia terminata da riprendere.")
-	errRiavvio      = errors.New("Polaris si sta riaprendo come amministratore.")
+	errNoRiprova = errors.New("Non c'è una copia terminata da riprendere.")
+	errRiavvio   = errors.New("Polaris si sta riaprendo.")
+
+	// occupato dice, per tipo di lavoro, perché non se ne può avviare un altro e perché non si può riaprire Polaris.
+	occupato = map[string][2]error{
+		"copia":   {errors.New("C'è già una copia in corso."), errors.New("Aspetta la fine della copia.")},
+		"ritorno": {errors.New("C'è già un ritorno in corso."), errors.New("Aspetta la fine del ritorno.")},
+	}
 )
 
-// inCorso si chiama con il mutex preso.
-func (j *trasfJob) inCorso() bool {
+// descrivi dà il tipo di un lavoro e il suo stato per la pagina.
+func descrivi(l lavoroTrasf) (tipo string, stato any) {
+	switch l := l.(type) {
+	case *copia.Lavoro:
+		return "copia", l.Stato()
+	case *ritorno.LavoroRitorno:
+		return "ritorno", l.Stato()
+	}
+	return "", nil
+}
+
+// inCorso dà il tipo del lavoro in corso, "" se non ce n'è. Si chiama con il mutex preso.
+func (j *trasfJob) inCorso() string {
 	if j.lavoro == nil {
-		return false
+		return ""
 	}
 	select {
 	case <-j.lavoro.Fatto():
-		return false
+		return ""
 	default:
-		return true
+		tipo, _ := descrivi(j.lavoro)
+		return tipo
 	}
 }
 
-// avviaCopia fa partire una copia se non c'è un altro lavoro in corso. nuova riceve l'ultimo lavoro e dà nil se la
-// copia non può partire.
-func (j *trasfJob) avviaCopia(nuova func(ultimo lavoroTrasf) *copia.Lavoro) error {
+// avvia fa partire un lavoro se non ce n'è un altro in corso. nuovo riceve l'ultimo e dà nil se non c'è una copia da
+// riprendere.
+func (j *trasfJob) avvia(nuovo func(ultimo lavoroTrasf) lavoroTrasf) error {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	if j.inCorso() {
-		return errCopiaInCorso
+	if tipo := j.inCorso(); tipo != "" {
+		return occupato[tipo][0]
 	}
 	if j.riavvio {
 		return errRiavvio
 	}
-	l := nuova(j.lavoro)
+	l := nuovo(j.lavoro)
 	if l == nil {
 		return errNoRiprova
 	}
-	j.tipo, j.lavoro, j.stato = "copia", l, func() any { return l.Stato() }
+	j.lavoro = l
 	return nil
 }
 
@@ -122,10 +146,7 @@ func (s *Server) LavoroInCorso() string {
 	j := &s.trasf
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	if !j.inCorso() {
-		return ""
-	}
-	return j.tipo
+	return j.inCorso()
 }
 
 // ChiudiTrasferimento interrompe il lavoro in corso e aspetta che finisca, al massimo attesa.
@@ -283,7 +304,8 @@ func (s *Server) trasferimentoRoutes(mux *http.ServeMux) {
 		var lavoro *statoLavoro
 		j.mu.Lock()
 		if j.lavoro != nil {
-			lavoro = &statoLavoro{Tipo: j.tipo, InCorso: j.inCorso(), Stato: j.stato()}
+			lavoro = &statoLavoro{InCorso: j.inCorso() != ""}
+			lavoro.Tipo, lavoro.Stato = descrivi(j.lavoro)
 		}
 		j.mu.Unlock()
 		writeJSON(w, http.StatusOK, map[string]any{"amministratore": amb.Amministratore, "pc": amb.PC, "riavvio": d.Riavvia != nil,
@@ -372,8 +394,8 @@ func (s *Server) trasferimentoRoutes(mux *http.ServeMux) {
 		writeJSON(w, http.StatusOK, copia.LeggiImpostazioni(d.CartellaDati))
 	})
 
-	avvia := func(w http.ResponseWriter, nuova func(ultimo lavoroTrasf) *copia.Lavoro) {
-		if err := j.avviaCopia(nuova); err != nil {
+	avvia := func(w http.ResponseWriter, nuovo func(ultimo lavoroTrasf) lavoroTrasf) {
+		if err := j.avvia(nuovo); err != nil {
 			errore(w, http.StatusConflict, err.Error())
 			return
 		}
@@ -384,15 +406,59 @@ func (s *Server) trasferimentoRoutes(mux *http.ServeMux) {
 		if !leggi(w, r, &body) {
 			return
 		}
-		avvia(w, func(lavoroTrasf) *copia.Lavoro { return copia.Avvia(body, d.Ambiente()) })
+		avvia(w, func(lavoroTrasf) lavoroTrasf { return copia.Avvia(body, d.Ambiente()) })
 	})
 	rotta("POST /api/trasferimento/copia/riprova", func(w http.ResponseWriter, r *http.Request, d *TrasferimentoDip) {
-		avvia(w, func(ultimo lavoroTrasf) *copia.Lavoro {
+		avvia(w, func(ultimo lavoroTrasf) lavoroTrasf {
 			if l, ok := ultimo.(*copia.Lavoro); ok {
-				return l.Riprova()
+				if nuovo := l.Riprova(); nuovo != nil {
+					return nuovo
+				}
 			}
 			return nil
 		})
+	})
+
+	rotta("GET /api/trasferimento/ritorno", func(w http.ResponseWriter, r *http.Request, d *TrasferimentoDip) {
+		amb, motivo := d.Ritorno(), ""
+		if err := ritorno.StessoUtente(amb); err != nil {
+			motivo = err.Error()
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"copie": lista(copieTrovate(d.Unita())), "utente": amb.Utente,
+			"stessoUtente": motivo == "", "motivo": motivo, "riapri": d.Riapri != nil})
+	})
+	rotta("POST /api/trasferimento/ritorno/leggi", func(w http.ResponseWriter, r *http.Request, d *TrasferimentoDip) {
+		var body struct {
+			Copia string `json:"copia"`
+		}
+		if !leggi(w, r, &body) {
+			return
+		}
+		l, err := ritorno.Esamina(r.Context(), body.Copia, d.Ritorno())
+		if err != nil {
+			errore(w, http.StatusUnprocessableEntity, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, l)
+	})
+	rotta("POST /api/trasferimento/ritorno/anteprima", func(w http.ResponseWriter, r *http.Request, d *TrasferimentoDip) {
+		var body ritorno.RichiestaRitorno
+		if !leggi(w, r, &body) {
+			return
+		}
+		p, err := ritorno.Anteprima(r.Context(), body, d.Ritorno())
+		if err != nil {
+			errore(w, http.StatusUnprocessableEntity, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, p)
+	})
+	rotta("POST /api/trasferimento/ritorno", func(w http.ResponseWriter, r *http.Request, d *TrasferimentoDip) {
+		var body ritorno.RichiestaRitorno
+		if !leggi(w, r, &body) {
+			return
+		}
+		avvia(w, func(lavoroTrasf) lavoroTrasf { return ritorno.AvviaRitorno(body, d.Ritorno()) })
 	})
 
 	rotta("POST /api/trasferimento/lavoro/conferma", func(w http.ResponseWriter, r *http.Request, d *TrasferimentoDip) {
@@ -421,31 +487,45 @@ func (s *Server) trasferimentoRoutes(mux *http.ServeMux) {
 		if !leggi(w, r, &body) {
 			return
 		}
-		if body.Cosa != "copia" && body.Cosa != "rapporto" {
+		apri := ""
+		switch body.Cosa {
+		case "copia", "rapporto":
+			// Si apre solo una copia che il server trova da sé: il percorso della richiesta serve a sceglierla.
+			for _, c := range copieTrovate(d.Unita()) {
+				if strings.EqualFold(c.Percorso, body.Percorso) {
+					apri = c.Percorso
+				}
+			}
+			if apri == "" {
+				errore(w, http.StatusForbidden, "copia non valida")
+				return
+			}
+			if body.Cosa == "rapporto" {
+				dir := apri
+				apri = filepath.Join(dir, formato.NomeRapportoHTML)
+				if _, err := os.Stat(apri); err != nil {
+					apri = filepath.Join(dir, formato.NomeRapporto) // le copie di SalvaDati.iso hanno solo questo
+				}
+			}
+		case "dati", "rapporto-ritorno":
+			if l, ok := j.corrente().(*ritorno.LavoroRitorno); ok {
+				if e := l.Stato().Esito; e != nil && body.Cosa == "dati" {
+					apri = e.Dati
+				} else if e != nil {
+					apri = e.Rapporto
+				}
+			}
+			if apri == "" {
+				errore(w, http.StatusNotFound, "Non c'è un ritorno finito.")
+				return
+			}
+		default:
 			errore(w, http.StatusBadRequest, "richiesta non valida")
 			return
 		}
-		// Si apre solo una copia che il server trova da sé: il percorso della richiesta serve a sceglierla.
-		apri := ""
-		for _, c := range copieTrovate(d.Unita()) {
-			if strings.EqualFold(c.Percorso, body.Percorso) {
-				apri = c.Percorso
-			}
-		}
-		if apri == "" {
-			errore(w, http.StatusForbidden, "copia non valida")
+		if _, err := os.Stat(apri); err != nil {
+			errore(w, http.StatusNotFound, "Non lo trovo più: "+apri)
 			return
-		}
-		if body.Cosa == "rapporto" {
-			dir := apri
-			apri = filepath.Join(dir, formato.NomeRapportoHTML)
-			if _, err := os.Stat(apri); err != nil {
-				apri = filepath.Join(dir, formato.NomeRapporto) // le copie di SalvaDati.iso hanno solo questo
-			}
-			if _, err := os.Stat(apri); err != nil {
-				errore(w, http.StatusNotFound, "Non lo trovo più: "+apri)
-				return
-			}
 		}
 		if err := d.Apri(apri, false); err != nil {
 			errore(w, http.StatusInternalServerError, "Windows non è riuscito ad aprirlo: "+testoErrore(err))
@@ -454,24 +534,21 @@ func (s *Server) trasferimentoRoutes(mux *http.ServeMux) {
 		w.WriteHeader(http.StatusNoContent)
 	})
 
-	rotta("POST /api/trasferimento/amministratore", func(w http.ResponseWriter, r *http.Request, d *TrasferimentoDip) {
-		if d.Riavvia == nil {
-			errore(w, http.StatusNotImplemented, "Da qui Polaris non si può riaprire come amministratore.")
-			return
-		}
+	// riavvia apre un altro Polaris con apri e chiude questo. campo è il nome della risposta.
+	riavvia := func(w http.ResponseWriter, d *TrasferimentoDip, campo string, apri func() error) {
 		j.mu.Lock()
-		inCorso, gia := j.inCorso(), j.riavvio
-		j.riavvio = gia || !inCorso
+		tipo, gia := j.inCorso(), j.riavvio
+		j.riavvio = gia || tipo == ""
 		j.mu.Unlock()
-		if inCorso {
-			errore(w, http.StatusConflict, "Aspetta la fine della copia.")
+		if tipo != "" {
+			errore(w, http.StatusConflict, occupato[tipo][1].Error())
 			return
 		}
 		if gia {
 			errore(w, http.StatusConflict, errRiavvio.Error())
 			return
 		}
-		err := d.Riavvia()
+		err := apri()
 		if err != nil {
 			j.mu.Lock()
 			j.riavvio = false
@@ -479,12 +556,29 @@ func (s *Server) trasferimentoRoutes(mux *http.ServeMux) {
 		}
 		switch {
 		case errors.Is(err, sistema.ErrRifiutato):
-			writeJSON(w, http.StatusOK, map[string]bool{"riavvio": false})
+			writeJSON(w, http.StatusOK, map[string]bool{campo: false})
 		case err != nil:
 			errore(w, http.StatusInternalServerError, "Windows non è riuscito ad aprirlo: "+testoErrore(err))
 		default:
-			writeJSON(w, http.StatusOK, map[string]bool{"riavvio": true})
+			writeJSON(w, http.StatusOK, map[string]bool{campo: true})
 			time.AfterFunc(500*time.Millisecond, d.Esci) // prima arriva la risposta alla pagina
+		}
+	}
+	rotta("POST /api/trasferimento/amministratore", func(w http.ResponseWriter, r *http.Request, d *TrasferimentoDip) {
+		if d.Riavvia == nil {
+			errore(w, http.StatusNotImplemented, "Da qui Polaris non si può riaprire come amministratore.")
+			return
+		}
+		riavvia(w, d, "riavvio", d.Riavvia)
+	})
+	rotta("POST /api/trasferimento/riapri", func(w http.ResponseWriter, r *http.Request, d *TrasferimentoDip) {
+		switch {
+		case d.Riapri == nil:
+			errore(w, http.StatusNotImplemented, "Da qui Polaris non si può riaprire con l'utente di Windows.")
+		case ritorno.StessoUtente(d.Ritorno()) == nil:
+			errore(w, http.StatusConflict, "Polaris è già aperto con l'utente di Windows.")
+		default:
+			riavvia(w, d, "riapri", d.Riapri)
 		}
 	})
 }
