@@ -24,16 +24,13 @@ import type { AnswerValue, AssessAreaId, Inventory, InventoryHost, MapNode, Reac
 import { simulatedInventory, simulatedReach } from '../demo/simulate';
 import { guideById } from '../guides';
 import { download, inventoryStatus, runInventory, runReach } from './api';
-import { CertsCard } from './certs';
-import { DiscoveryCard } from './discovery';
 import { onReachProposal } from './reachbus';
 import { KIND_ICON, kindColor } from './netmap';
 import type { InventoryProgress } from './api';
-import { FindingList, SevIcon, Stat, TableWrap, fmtNum, sevColor, useOpenGuide, useToast } from './components';
+import { SevIcon, Stat, TableWrap, fmtNum, sevColor, useOpenGuide, useToast } from './components';
 import { useLocalState } from './hooks';
 import { toCsv } from './monitor';
 import { cascade, ease, rise, spring } from './motion';
-import { Section } from './views';
 import type { ViewProps } from './views';
 
 // Sezione Infrastruttura: gli strumenti per le reti complesse. Inventario e
@@ -47,78 +44,49 @@ const fmtWhen = (iso?: string) => {
   return isNaN(d.getTime()) ? iso : d.toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
 };
 
-export function InfraView(props: ViewProps) {
-  const { analysis: a, go } = props;
+/** Che cosa fanno gli strumenti di questa pagina, e che cosa non fanno mai. */
+export function RegoleReti() {
   const openGuide = useOpenGuide();
-  const findings = a.findings.filter((f) => f.category === 'infra');
   const guides = ['inventario-documentazione', 'segmentazione', 'certificati-servizi-interni', 'analisi-reti-grandi'].map(guideById).filter((g) => g !== undefined);
   return (
-    <>
-      <m.section variants={rise} className="card infra-intro">
-        <span className="infra-mark" aria-hidden>
-          <Building2 size={26} />
-        </span>
-        <div style={{ minWidth: 0 }}>
-          <h2>Strumenti per reti complesse</h2>
-          <p className="muted">
-            Inventario della sottorete, test di segmentazione, verifica dei servizi critici, certificati dei servizi interni e autovalutazione delle misure
-            organizzative: le analisi che servono in uno studio, in un'azienda o in una struttura sanitaria. Ripetile da ogni zona della rete ed esporta ogni volta
-            il rapporto.
+    <section className="card infra-intro">
+      <span className="infra-mark" aria-hidden>
+        <Building2 size={26} />
+      </span>
+      <div style={{ minWidth: 0 }}>
+        <h2>Strumenti per reti complesse</h2>
+        <p className="muted">
+          Inventario della sottorete, test di segmentazione, verifica dei servizi critici, certificati dei servizi interni e autovalutazione delle misure
+          organizzative: le analisi che servono in uno studio, in un'azienda o in una struttura sanitaria. Ripetile da ogni zona della rete ed esporta ogni volta
+          il rapporto.
+        </p>
+        <ul className="infra-rules" aria-label="Regole di sicurezza delle analisi">
+          <li>
+            <Lock size={14} aria-hidden /> Solo su tua richiesta
+          </li>
+          <li>
+            <ShieldCheck size={14} aria-hidden /> Solo indirizzi privati
+          </li>
+          <li>
+            <Waypoints size={14} aria-hidden /> Ritmo prudente
+          </li>
+          <li>
+            <Unplug size={14} aria-hidden /> Nessuna scansione di porte
+          </li>
+        </ul>
+        {openGuide && (
+          <p className="plan-guides">
+            <BookOpenText size={14} aria-hidden />
+            <span>Approfondisci:</span>
+            {guides.map((g) => (
+              <button key={g.id} className="link-btn" onClick={() => openGuide(g.id)}>
+                {g.title}
+              </button>
+            ))}
           </p>
-          <ul className="infra-rules" aria-label="Regole di sicurezza delle analisi">
-            <li>
-              <Lock size={14} aria-hidden /> Solo su tua richiesta
-            </li>
-            <li>
-              <ShieldCheck size={14} aria-hidden /> Solo indirizzi privati
-            </li>
-            <li>
-              <Waypoints size={14} aria-hidden /> Ritmo prudente
-            </li>
-            <li>
-              <Unplug size={14} aria-hidden /> Nessuna scansione di porte
-            </li>
-          </ul>
-          {openGuide && (
-            <p className="plan-guides">
-              <BookOpenText size={14} aria-hidden />
-              <span>Approfondisci:</span>
-              {guides.map((g) => (
-                <button key={g.id} className="link-btn" onClick={() => openGuide(g.id)}>
-                  {g.title}
-                </button>
-              ))}
-            </p>
-          )}
-        </div>
-      </m.section>
-
-      {findings.length > 0 && (
-        <Section title="Valutazione">
-          <FindingList findings={findings} onAction={(id) => go('plan', id)} />
-        </Section>
-      )}
-
-      <Section title="Inventario della sottorete">
-        <InventoryCard {...props} />
-      </Section>
-
-      <Section title="Reti e VLAN">
-        <DiscoveryCard {...props} />
-      </Section>
-
-      <Section title="Segmentazione e servizi critici">
-        <ReachCard {...props} />
-      </Section>
-
-      <Section title="Certificati dei servizi">
-        <CertsCard {...props} />
-      </Section>
-
-      <Section title="Autovalutazione">
-        <AssessmentCard {...props} />
-      </Section>
-    </>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -211,7 +179,7 @@ function isLocalInventory(inv: Inventory, scan: Scan): boolean {
   return !ip || !c || inCidr(ip, c);
 }
 
-function InventoryCard({ scan, live, source, setInfra }: ViewProps) {
+export function InventoryCard({ scan, live, source, setInfra }: ViewProps) {
   const toast = useToast();
   const inv = scan.infra?.inventory;
   const [authorized, setAuthorized] = useState(false);
@@ -513,7 +481,7 @@ function resultSev(r: ReachResult): Severity {
   return r.expect === 'isolated' && r.status === 'closed' ? 'warn' : 'crit';
 }
 
-function ReachCard({ scan, live, source, setInfra }: ViewProps) {
+export function ReachCard({ scan, live, source, setInfra }: ViewProps) {
   const toast = useToast();
   const reach = scan.infra?.reach;
   // Le destinazioni dipendono dalla zona: si ricordano per rete (gateway), separate dalla demo.
@@ -846,7 +814,7 @@ function Choice({ value, onChange, label, disabled }: { value?: AnswerValue; onC
 
 const scoreSev = (s: number): Severity => (s >= 80 ? 'ok' : s >= 50 ? 'warn' : 'crit');
 
-function AssessmentCard({ assessment, go }: ViewProps) {
+export function AssessmentCard({ assessment, go }: ViewProps) {
   const openGuide = useOpenGuide();
   const [open, setOpen] = useState<AssessAreaId | null>('segmentazione');
   const [confirm, setConfirm] = useState(false);

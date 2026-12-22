@@ -250,7 +250,7 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis, opzioni?: Opzio
     if (h.ip === selfIp) h.self = true;
     if (h.ip === gwIp) h.gateway = true;
   }
-  if (!inv && !inventario) notes.push('Ci sono solo i dispositivi che il PC ha contattato di recente: l\'inventario della sezione Infrastruttura li trova tutti.');
+  if (!inv && !inventario) notes.push('Ci sono solo i dispositivi che il PC ha contattato di recente: l\'inventario in Rete locale > Apparecchi li trova tutti.');
 
   const nodes: MapNode[] = [];
   const byIp = new Map<string, MapNode>();

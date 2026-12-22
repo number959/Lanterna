@@ -2,11 +2,11 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ACTIONS, analyze, documentParts, failedUpdates, lastQualityUpdate, METRICS, WU_ERRORS, wuErrorText, wuGroup } from '../src/engine';
-import type { Finding, Scan, UpdateEntry } from '../src/engine';
+import type { Finding, PcData, Scan, UpdateEntry } from '../src/engine';
 import { clinicScan } from '../src/demo/clinic';
 import { demoScan } from '../src/demo/sample';
 import { guideById } from '../src/guides';
-import { MaintCard } from '../src/ui/maint';
+import { AggiornamentiCard, FileSystemCard, MemDiagCard } from '../src/ui/maint';
 
 // Aggiornamenti non riusciti e servizio di Windows Update, esito di
 // Diagnostica memoria, file system da controllare.
@@ -159,18 +159,20 @@ describe('catalogo, guida, documento e scheda', () => {
     expect(table && table.t === 'table' ? table.rows.length : 0).toBe(Object.keys(WU_ERRORS).length);
   });
 
-  it('documento e scheda', () => {
+  // Aggiornamenti, memoria e file system stanno in tre stelle diverse.
+  const schede = (p: { pc: PcData; live: boolean; now: number }) => [AggiornamentiCard, MemDiagCard, FileSystemCard].map((C) => renderToStaticMarkup(createElement(C, p))).join('');
+  it('documento e schede', () => {
     const s = clone(demoScan);
     const html = documentParts(s, analyze(s)).body;
     expect(html).toContain('<h2>Aggiornamenti e controlli di Windows</h2>');
     expect(html).toContain('KB5066835');
     expect(html).toContain('nessun esito registrato');
-    const card = renderToStaticMarkup(createElement(MaintCard, { pc: s.pc!, live: false, now: NOW }));
+    const card = schede({ pc: s.pc!, live: false, now: NOW });
     expect(card).toContain('2 ancora da installare');
     expect(card).toContain('Test pianificato il 28/09/2026');
     expect(card).not.toContain('KB2267602');
     expect(card).not.toContain('Apri');
-    const live = renderToStaticMarkup(createElement(MaintCard, { pc: clone(clinicScan).pc!, live: true, now: NOW }));
+    const live = schede({ pc: clone(clinicScan).pc!, live: true, now: NOW });
     expect(live).toContain('gestito dall&#x27;organizzazione');
     expect(live).toContain('serve una correzione rapida');
     expect(live).toContain('Apri la cronologia degli aggiornamenti');

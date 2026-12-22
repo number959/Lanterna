@@ -1,10 +1,8 @@
-import { Activity, AppWindow, Timer } from 'lucide-react';
-import { m } from 'motion/react';
+import { Activity, AppWindow } from 'lucide-react';
 import { appHint, bootSample, bootSeverity, bootTypical, dateIt, failText, msText, reliabilityFalling, reliabilitySeverity, SLOW_KIND } from '../engine';
 import type { PcData, Reliability, Severity } from '../engine';
 import { openTool } from './api';
 import { SevIcon, TableWrap, useToast } from './components';
-import { rise } from './motion';
 
 // Avvio e affidabilità, come "Impatto di avvio" di Gestione attività e
 // Monitoraggio affidabilità: durata dell'avvio misurata da Windows, i
@@ -249,45 +247,36 @@ function ReliabilityPart({ pc, live }: { pc: PcData; live: boolean }) {
   );
 }
 
-export function StabilityCard({ pc, live }: { pc: PcData; live: boolean }) {
-  if (!pc.boot && !pc.apps && !pc.reliability) return null;
-  return (
-    <m.section variants={rise} className="card stability-card">
-      <div className="card-head">
-        <h2 className="disk-title">
-          <Timer size={19} aria-hidden /> Avvio e affidabilità
-        </h2>
-        <span className="sub">misure di Windows: avvii, programmi che si chiudono, indice di stabilità</span>
-      </div>
-      {pc.boot && (
-        <>
-          <h3 className="dev-h">Durata dell'avvio</h3>
-          <BootPart pc={pc} />
-          <h3 className="dev-h">Componenti segnalati come lenti</h3>
-          <SlowPart pc={pc} />
-        </>
-      )}
-      {pc.apps && (
-        <>
-          <h3 className="dev-h">Programmi che si chiudono da soli</h3>
-          <AppsPart pc={pc} />
-        </>
-      )}
-      {pc.reliability && (
-        <>
-          <h3 className="dev-h">
-            <Activity size={16} aria-hidden /> Indice di stabilità (Monitoraggio affidabilità)
-          </h3>
-          <ReliabilityPart pc={pc} live={live} />
-          <p className="faint card-foot">
-            L'indice lo calcola Windows con una formula non pubblicata, dando più peso ai problemi recenti: Polaris lo riporta così com'è.
-          </p>
-        </>
-      )}
-      <p className="faint card-foot">
-        Letture in sola lettura dai registri eventi di Windows. Dei programmi Polaris mostra solo il nome del file, mai il percorso; non legge identificativi dei
-        processi né dei rapporti inviati a Microsoft.
-      </p>
-    </m.section>
-  );
-}
+const PIEDE = 'Letture in sola lettura dai registri eventi di Windows. Dei programmi Polaris mostra solo il nome del file, mai il percorso; non legge identificativi dei processi né dei rapporti inviati a Microsoft.';
+
+export const AvvioCard = ({ pc }: { pc: PcData }) => (
+  <section className="card stability-card">
+    <BootPart pc={pc} />
+    <h3 className="dev-h">Componenti segnalati come lenti</h3>
+    <SlowPart pc={pc} />
+    <p className="faint card-foot">{PIEDE}</p>
+  </section>
+);
+
+export const AffidabilitaCard = ({ pc, live }: { pc: PcData; live: boolean }) => (
+  <section className="card stability-card">
+    {pc.apps && (
+      <>
+        <h3 className="dev-h">Programmi che si chiudono da soli</h3>
+        <AppsPart pc={pc} />
+      </>
+    )}
+    {pc.reliability && (
+      <>
+        <h3 className="dev-h">
+          <Activity size={16} aria-hidden /> Indice di stabilità (Monitoraggio affidabilità)
+        </h3>
+        <ReliabilityPart pc={pc} live={live} />
+        <p className="faint card-foot">
+          L'indice lo calcola Windows con una formula non pubblicata, dando più peso ai problemi recenti: Polaris lo riporta così com'è.
+        </p>
+      </>
+    )}
+    <p className="faint card-foot">{PIEDE}</p>
+  </section>
+);

@@ -85,8 +85,8 @@ export function analyzeDefender(pc: PcData, now: number, add: Add) {
       if (sev === 'ok') sev = 'info';
       issues.push(
         last === Infinity
-          ? 'Non risulta alcuna scansione completata: di solito Defender ne esegue una durante la manutenzione automatica, quando il PC è acceso e inattivo. Si avvia anche dalla sezione Computer di Polaris.'
-          : `L'ultima scansione risale a ${num(last, 'giorno', 'giorni')} fa: di solito Defender ne esegue una durante la manutenzione automatica, quando il PC è acceso e inattivo. Si avvia anche dalla sezione Computer di Polaris.`,
+          ? 'Non risulta alcuna scansione completata: di solito Defender ne esegue una durante la manutenzione automatica, quando il PC è acceso e inattivo. Si avvia anche da Router e sicurezza > Difese > Antivirus di Polaris.'
+          : `L'ultima scansione risale a ${num(last, 'giorno', 'giorni')} fa: di solito Defender ne esegue una durante la manutenzione automatica, quando il PC è acceso e inattivo. Si avvia anche da Router e sicurezza > Difese > Antivirus di Polaris.`,
       );
     }
     const scanText = last === Infinity ? 'nessuna scansione' : last === 0 ? 'scansione oggi' : `ultima scansione ${num(last, 'giorno', 'giorni')} fa`;

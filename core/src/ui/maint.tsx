@@ -1,10 +1,8 @@
-import { AppWindow, HardDrive, MemoryStick, RefreshCw } from 'lucide-react';
-import { m } from 'motion/react';
+import { AppWindow } from 'lucide-react';
 import { dateIt, failedUpdates, lastQualityUpdate, memDiagPending, wuErrorText } from '../engine';
 import type { PcData, ServiceState, Severity, UpdateEntry, Volume } from '../engine';
 import { openTool } from './api';
 import { SevIcon, TableWrap, useToast } from './components';
-import { rise } from './motion';
 
 // Aggiornamenti e controlli di Windows: cronologia di Windows Update con i
 // codici spiegati, esito di Diagnostica memoria, file system da controllare.
@@ -199,29 +197,20 @@ function FsPart({ pc }: { pc: PcData }) {
   );
 }
 
-export function MaintCard({ pc, live, now }: { pc: PcData; live: boolean; now: number }) {
-  return (
-    <m.section variants={rise} className="card maint-card">
-      <div className="card-head">
-        <h2 className="disk-title">
-          <RefreshCw size={19} aria-hidden /> Aggiornamenti e controlli di Windows
-        </h2>
-        <span className="sub">Windows Update, test della memoria, file system</span>
-      </div>
-      <h3 className="dev-h">Windows Update</h3>
-      <UpdatesPart pc={pc} now={now} live={live} />
-      <h3 className="dev-h">
-        <MemoryStick size={16} aria-hidden /> Test della memoria (Diagnostica memoria Windows)
-      </h3>
-      <MemDiagPart pc={pc} live={live} now={now} />
-      <h3 className="dev-h">
-        <HardDrive size={16} aria-hidden /> File system
-      </h3>
-      <FsPart pc={pc} />
-      <p className="faint card-foot">
-        I significati dei codici di Windows Update vengono dalle pagine Microsoft; i codici non in elenco sono mostrati senza spiegazione. Un test della memoria senza
-        errori esclude i guasti evidenti, non quelli intermittenti.
-      </p>
-    </m.section>
-  );
-}
+export const AggiornamentiCard = (p: { pc: PcData; live: boolean; now: number }) => (
+  <section className="card maint-card">
+    <UpdatesPart {...p} />
+    <p className="faint card-foot">I significati dei codici di Windows Update vengono dalle pagine Microsoft; i codici non in elenco sono mostrati senza spiegazione.</p>
+  </section>
+);
+export const MemDiagCard = (p: { pc: PcData; live: boolean; now: number }) => (
+  <section className="card maint-card">
+    <MemDiagPart {...p} />
+    <p className="faint card-foot">Un test della memoria senza errori esclude i guasti evidenti, non quelli intermittenti.</p>
+  </section>
+);
+export const FileSystemCard = ({ pc }: { pc: PcData }) => (
+  <section className="card maint-card">
+    <FsPart pc={pc} />
+  </section>
+);

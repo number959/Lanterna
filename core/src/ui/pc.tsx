@@ -46,32 +46,18 @@ import {
   THREAT_STATUS,
   unresolvedThreat,
   wddmText,
-  win11Requirements,
-} from '../engine';
+  } from '../engine';
 import type { AttrState, ChannelMode, CpuBench, DiskBench, Display, Hardware, EventGroup, EventKind, Finding, NVMeHealth, PcData, PhysicalDisk, Scan, Severity, StartupItem, Volume } from '../engine';
 import { simulatedCpuBench, simulatedDiskBench } from '../demo/simulate';
 import { guideById } from '../guides';
 import { benchStatus, defenderStatus, runBench, runDefender, stopBench, stopDefender } from './api';
 import type { BenchRequest, DefenderAction, DefenderResult } from './api';
-import { FindingList, Segmented, SevIcon, Stat, TableWrap, fmtNum, sevColor, useOpenGuide, useToast } from './components';
+import { Segmented, SevIcon, Stat, TableWrap, fmtNum, sevColor, useOpenGuide, useToast } from './components';
 import { useWidth } from './hooks';
-import { ToolShortcut, Toolbox } from './toolbox';
 import { Anim } from './anim';
 import { CoreClock } from './clock';
-import { SensorsCard } from './sensors';
-import { SpaceCard, useSpaceRun } from './space';
-import { CrashesCard } from './crashes';
-import { DevicesCard } from './devices';
-import { UsbCard } from './usb';
-import { StabilityCard } from './stability';
-import { RamTestCard } from './ramtest';
-import { MaintCard } from './maint';
-import { PrintersCard, ProtectionCard } from './protect';
-import { ProcsCard } from './procs';
-import { AutorunsCard } from './autoruns';
-import { Win11Card } from './win11';
+import { useSpaceRun } from './space';
 import { cascade, ease, rise, spring } from './motion';
-import { Section } from './views';
 import type { ViewProps } from './views';
 
 // Sezione Computer: lo stato del PC da cui parte l'analisi. Tutto ciò che si
@@ -101,175 +87,23 @@ const isFlash = (d: PhysicalDisk) => d.media === 'ssd' || d.media === 'scm';
 const isUsbDisk = (d?: PhysicalDisk) => !!d && /usb/i.test(d.bus ?? '');
 const MEDIA: Record<PhysicalDisk['media'], string> = { ssd: 'SSD', hdd: 'Disco meccanico (HDD)', scm: 'Memoria persistente', unknown: 'Tipo non dichiarato' };
 
-export function PcView(props: ViewProps) {
-  const { scan, analysis: a, go } = props;
-  const pc = scan.pc;
-  const findings = a.findings.filter((f) => f.id.startsWith('pc.'));
-  return (
-    <>
-      <PcIntro scan={scan} />
+/** Quello che la lettura del PC ha da dire su se stessa: dati mancanti, permessi. */
+export const NotePc = ({ scan }: ViewProps) => (
+  <div className="notice">
+    <TriangleAlert size={18} aria-hidden />
+    {scan.pc ? (
+      <ul style={{ margin: 0, paddingLeft: 18 }}>
+        {scan.pc.notes!.map((n, i) => (
+          <li key={i}>{n}</li>
+        ))}
+      </ul>
+    ) : (
+      <span>Questo rapporto non contiene i dati del computer: è stato creato con una versione precedente di Polaris o da una sonda che non li raccoglie.</span>
+    )}
+  </div>
+);
 
-      {!pc && (
-        <m.div variants={rise} className="notice" style={{ marginTop: 16 }}>
-          <TriangleAlert size={18} aria-hidden />
-          <span>
-            Questo rapporto non contiene i dati del computer: è stato creato con una versione precedente di Polaris o da una sonda che non li raccoglie.
-          </span>
-        </m.div>
-      )}
-      {pc?.notes && pc.notes.length > 0 && (
-        <m.div variants={rise} className="notice" style={{ marginTop: 16 }}>
-          <TriangleAlert size={18} aria-hidden />
-          <ul style={{ margin: 0, paddingLeft: 18 }}>
-            {pc.notes.map((n, i) => (
-              <li key={i}>{n}</li>
-            ))}
-          </ul>
-        </m.div>
-      )}
-
-      {findings.length > 0 && (
-        <Section title="Valutazione">
-          <FindingList findings={findings} onAction={(id) => go('plan', id)} />
-        </Section>
-      )}
-
-      {pc && ((pc.disks?.length ?? 0) > 0 || (pc.volumes?.length ?? 0) > 0) && (
-        <Section title="Dischi e spazio">
-          <DisksGrid pc={pc} findings={a.findings} elevated={scan.agent.elevated} />
-          <ToolShortcut id="crystaldiskinfo" live={props.live} text="per una seconda opinione: cronologia dei valori SMART e avviso continuo dalla barra delle applicazioni" />
-        </Section>
-      )}
-
-      <Section title="Cosa occupa spazio">
-        <SpaceCard {...props} />
-        <ToolShortcut id="wiztree" live={props.live} text="per l'elenco di ogni singolo file e, da amministratore, la lettura diretta della tabella dei file di NTFS" />
-      </Section>
-
-      <Section title="Test della RAM">
-        <RamTestCard {...props} />
-        <ToolShortcut id="memtest86plus" live={props.live} text="per provare tutta la RAM da chiavetta, prima di Windows" />
-      </Section>
-
-      <Section title="Test di velocità">
-        <BenchCard {...props} />
-        <ToolShortcut id="crystaldiskmark" live={props.live} text="per il test completo, con passate, dimensione del file e unità a scelta" />
-      </Section>
-
-      {pc && (pc.defender || pc.threats || pc.antivirus) && (
-        <Section title="Antivirus">
-          <DefenderCard {...props} />
-        </Section>
-      )}
-
-      {pc && (pc.startup || pc.processes) && (
-        <Section title="Avvio e processi">
-          <m.div className="grid cols-2" variants={cascade(0.06)}>
-            {pc.startup && <StartupCard items={pc.startup} />}
-            {pc.processes && <ProcessesCard pc={pc} />}
-          </m.div>
-        </Section>
-      )}
-
-      {pc && (pc.procs || props.live) && (
-        <Section title="Processi">
-          <ProcsCard {...props} />
-          <ToolShortcut id="process-explorer" live={props.live} text="per l'albero completo dei processi, i file e le DLL aperte e la verifica dei file su VirusTotal" />
-          <ToolShortcut id="tcpview" live={props.live} text="per ogni connessione in tempo reale, con gli indirizzi remoti: attenzione alle schermate che condividi" />
-        </Section>
-      )}
-
-      {pc?.autoruns && (
-        <Section title="Avvio automatico">
-          <AutorunsCard {...props} />
-          <ToolShortcut id="autoruns" live={props.live} text="per vedere anche le voci di Windows e disattivare una voce senza cancellarla" />
-        </Section>
-      )}
-
-      {pc?.eventsDays ? (
-        <Section title={`Eventi degli ultimi ${pc.eventsDays} giorni`}>
-          <EventsCard pc={pc} />
-        </Section>
-      ) : null}
-
-      {pc && (pc.encryption || pc.backup || pc.accounts || pc.access) && (
-        <Section title="Protezione dei dati e degli accessi">
-          <ProtectionCard pc={pc} findings={a.findings} live={props.live} />
-        </Section>
-      )}
-
-      {pc && (pc.updates || pc.memDiag || (pc.volumes?.length ?? 0) > 0) && (
-        <Section title="Aggiornamenti e controlli di Windows">
-          <MaintCard pc={pc} live={props.live} now={Date.parse(scan.agent.startedAt) || Date.now()} />
-        </Section>
-      )}
-
-      {pc && (pc.boot || pc.apps || pc.reliability) && (
-        <Section title="Avvio e affidabilità">
-          <StabilityCard pc={pc} live={props.live} />
-        </Section>
-      )}
-
-      {pc?.printing && (
-        <Section title="Stampanti">
-          <PrintersCard pc={pc} live={props.live} />
-        </Section>
-      )}
-
-      {pc?.devices && (
-        <Section title="Dispositivi e driver">
-          <DevicesCard pc={pc} live={props.live} now={Date.parse(scan.agent.startedAt) || Date.now()} />
-        </Section>
-      )}
-
-      {pc?.usb && (
-        <Section title="Dispositivi USB">
-          <UsbCard pc={pc} live={props.live} />
-          <ToolShortcut id="usbtreeview" live={props.live} text="per vedere anche le porte vuote, i descrittori completi e la corrente dichiarata" />
-        </Section>
-      )}
-
-      {pc && (
-        <Section title="Schermate blu">
-          <CrashesCard {...props} />
-          <ToolShortcut id="bluescreenview" live={props.live} text="per un secondo parere e l'elenco completo dei driver di ogni file" />
-        </Section>
-      )}
-
-      {pc?.hardware && (
-        <Section title="Scheda tecnica">
-          <HardwareCard pc={pc} live={props.live} source={props.source} />
-        </Section>
-      )}
-
-      {pc && win11Requirements(scan).length > 0 && (
-        <Section title="Requisiti di Windows 11">
-          <Win11Card {...props} />
-          <ToolShortcut id="pc-health-check" live={props.live} text="per la verifica ufficiale di Microsoft, compreso il modello del processore" />
-        </Section>
-      )}
-
-      {pc && (
-        <Section title="Sensori">
-          <SensorsCard scan={scan} live={props.live} source={props.source} />
-          <ToolShortcut id="hwinfo" live={props.live} text="per temperature, tensioni e ventole di processore e scheda madre, che richiedono un driver" />
-        </Section>
-      )}
-
-      {pc && (
-        <Section title="Dettagli del sistema">
-          <SystemDetails pc={pc} />
-        </Section>
-      )}
-
-      <Section title="Cassetta degli attrezzi">
-        <Toolbox live={props.live} source={props.source} />
-      </Section>
-    </>
-  );
-}
-
-function PcIntro({ scan }: { scan: Scan }) {
+export function PcIntro({ scan }: { scan: Scan }) {
   const openGuide = useOpenGuide();
   const pc = scan.pc;
   const os = pc?.os;
@@ -365,7 +199,7 @@ function VolumeBar({ v, finding }: { v: Volume; finding?: Finding }) {
   );
 }
 
-function DisksGrid({ pc, findings, elevated }: { pc: PcData; findings: Finding[]; elevated?: boolean }) {
+export function DisksGrid({ pc, findings, elevated }: { pc: PcData; findings: Finding[]; elevated?: boolean }) {
   const disks = (pc.disks ?? []).filter((d) => d.sizeGB > 0);
   const volFinding = (v: Volume) => findings.find((f) => f.id === `pc.space.${v.letter.replace(':', '')}`);
   const orphan = (pc.volumes ?? []).filter((v) => !disks.some((d) => d.id !== undefined && d.id === v.disk));
@@ -929,7 +763,8 @@ function BenchProgress({ run, onStop }: { run: BenchRun; onStop: () => void }) {
   );
 }
 
-function BenchCard({ scan, live, source, analysis, addBench }: ViewProps) {
+/** I due test di velocità: del processore o del disco. Partono da due stelle diverse, ma ne gira uno alla volta. */
+export function BenchCard({ parte, scan, live, source, analysis, addBench }: ViewProps & { parte: BenchKind }) {
   const toast = useToast();
   const [run, setRun] = useState<BenchRun | null>(benchLast);
   const [error, setError] = useState<string | null>(null);
@@ -1023,8 +858,8 @@ function BenchCard({ scan, live, source, analysis, addBench }: ViewProps) {
           </div>
         )
       )}
-      <m.div className="grid cols-2" variants={cascade(0.06)}>
-        <m.section variants={rise} className="card bench-panel">
+      {parte === 'cpu' ? (
+        <section className="card bench-panel">
           <div className="card-head">
             <h2 className="disk-title">
               <Anim kind="pulse" on={run?.kind === 'cpu'}>
@@ -1078,9 +913,9 @@ function BenchCard({ scan, live, source, analysis, addBench }: ViewProps) {
               onClear={() => writeHistory(histKey, { ...readHistory(histKey), cpu: cpu ? [cpu] : [] })}
             />
           )}
-        </m.section>
-
-        <m.section variants={rise} className="card bench-panel">
+        </section>
+      ) : (
+        <section className="card bench-panel">
           <div className="card-head">
             <h2 className="disk-title">
               <Anim kind="blink" on={run?.kind === 'disk'}>
@@ -1155,8 +990,8 @@ function BenchCard({ scan, live, source, analysis, addBench }: ViewProps) {
               }}
             />
           )}
-        </m.section>
-      </m.div>
+        </section>
+      )}
       {error && (
         <div className={`notice ${/interrott/i.test(error) ? '' : 'alert'}`} role="alert" style={{ marginTop: 14 }}>
           <TriangleAlert size={18} aria-hidden />
@@ -1199,7 +1034,7 @@ const LOCATION: Record<StartupItem['location'], string> = {
   'common-folder': 'Esecuzione automatica, tutti',
 };
 
-function StartupCard({ items }: { items: StartupItem[] }) {
+export function StartupCard({ items }: { items: StartupItem[] }) {
   const openGuide = useOpenGuide();
   const rows = [...items].sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.name.localeCompare(b.name, 'it'));
   const on = items.filter((i) => i.enabled).length;
@@ -1250,7 +1085,7 @@ function StartupCard({ items }: { items: StartupItem[] }) {
   );
 }
 
-function ProcessesCard({ pc }: { pc: PcData }) {
+export function ProcessesCard({ pc }: { pc: PcData }) {
   const reduce = useReducedMotion();
   const list = pc.processes ?? [];
   const maxMem = Math.max(1, ...list.map((p) => p.memoryMB));
@@ -1353,7 +1188,7 @@ function eventDetail(e: EventGroup, pc: PcData): string {
   return e.detail;
 }
 
-function EventsCard({ pc }: { pc: PcData }) {
+export function EventsCard({ pc }: { pc: PcData }) {
   const openGuide = useOpenGuide();
   const ev = pc.events ?? [];
   return (
@@ -1497,7 +1332,7 @@ const mmss = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-function DefenderCard({ scan, live, source, analysis, patchPc }: ViewProps) {
+export function DefenderCard({ scan, live, source, analysis, patchPc }: ViewProps) {
   const toast = useToast();
   const pc = scan.pc!;
   const d = pc.defender;
@@ -1948,7 +1783,7 @@ export function HardwareCard({ pc, live, source, initialTab = 'cpu' }: { pc: PcD
   );
 }
 
-function SystemDetails({ pc }: { pc: PcData }) {
+export function SystemDetails({ pc }: { pc: PcData }) {
   const os = pc.os;
   const b = pc.battery;
   const health = b?.designMWh && b.fullMWh ? Math.min(100, (100 * b.fullMWh) / b.designMWh) : undefined;

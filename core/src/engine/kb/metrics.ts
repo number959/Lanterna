@@ -368,7 +368,7 @@ const list: Metric[] = [
     label: 'Dispositivi rilevati in rete',
     category: 'lan',
     what: 'Gli altri dispositivi con cui il PC ha comunicato di recente (tabella ARP/neighbor del sistema operativo).',
-    why: 'Aiuta a riconoscere dispositivi sconosciuti. Non è un inventario completo: compaiono solo quelli con cui c\'è stato traffico. Per l\'elenco completo consulta la pagina "dispositivi connessi" del router o esegui l\'inventario della sezione Infrastruttura.',
+    why: 'Aiuta a riconoscere dispositivi sconosciuti. Non è un inventario completo: compaiono solo quelli con cui c\'è stato traffico. Per l\'elenco completo consulta la pagina "dispositivi connessi" del router o esegui l\'inventario in Rete locale > Apparecchi.',
   },
   {
     id: 'lan.dupmac',
@@ -1064,7 +1064,7 @@ const list: Metric[] = [
       { range: 'non verificabile', severity: 'unknown', meaning: 'Windows è impostato per non annotare le schermate blu nel registro e i minidump non si sono potuti leggere (di solito servono i permessi di amministratore) o non vengono salvati.' },
     ],
     why: 'Una schermata blu isolata può capitare; se si ripetono c\'è quasi sempre un driver, un componente o un disco difettoso.',
-    limits: 'Il codice orienta la ricerca ma non sempre nomina il colpevole: il dettaglio è nei file delle schermate blu, che Polaris legge da amministratore (Computer > File delle schermate blu). Se il registro eventi non è stato letto, si contano solo i minidump degli ultimi 30 giorni e il giudizio lo dice.',
+    limits: 'Il codice orienta la ricerca ma non sempre nomina il colpevole: il dettaglio è nei file delle schermate blu, che Polaris legge da amministratore (Computer > Stabilità > Schermate blu). Se il registro eventi non è stato letto, si contano solo i minidump degli ultimi 30 giorni e il giudizio lo dice.',
   },
   {
     id: 'pc.crash.driver',

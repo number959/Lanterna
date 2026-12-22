@@ -42,10 +42,9 @@ import { GuideLinkContext, Segmented, ToastProvider, useToast } from './componen
 import { readError } from './errors';
 import { setFxPref, useFx } from './fx';
 import { useLocalState } from './hooks';
-import { InfraView } from './infra';
 import { InventarioBarra, InventarioView, useInventario, useIstantanea } from './inventario';
 import { DialogoSalva, DialogoScelta } from './inventario-dialoghi';
-import { PcView } from './pc';
+import { Fogli, type PaginaFogli } from './cielo/fogli';
 import { useMonitor } from './monitor';
 import { installAudioUnlock, play, useSound } from './sound';
 import { ease, page, spring } from './motion';
@@ -66,8 +65,6 @@ import type { SpaceTarget } from './space';
 import { useTheme } from './theme';
 import type { ThemePref } from './theme';
 import { TrasferimentoView } from './trasferimento/pagina';
-import { GuideView } from './guides';
-import { InternetView, LanView, MonitorView, Overview, PlanView, RouterView, WifiView } from './views';
 import type { AssessmentState, GatewayMacChange, View, ViewProps } from './views';
 
 type Source = 'agent' | 'demo' | 'file';
@@ -871,16 +868,7 @@ function Shell() {
               </m.div>
             ) : props ? (
               <m.div key={`${view}|${source}|${props.scan.agent.startedAt}`} variants={page} initial="hidden" animate="show" exit="exit">
-                {view === 'overview' && <Overview {...props} />}
-                {view === 'pc' && <PcView {...props} />}
-                {view === 'wifi' && <WifiView {...props} />}
-                {view === 'lan' && <LanView {...props} />}
-                {view === 'internet' && <InternetView {...props} />}
-                {view === 'router' && <RouterView {...props} />}
-                {view === 'infra' && <InfraView {...props} />}
-                {view === 'plan' && <PlanView {...props} />}
-                {view === 'monitor' && <MonitorView {...props} />}
-                {view === 'guide' && <GuideView {...props} />}
+                <Fogli p={props} pagina={view as PaginaFogli} />
               </m.div>
             ) : null}
           </AnimatePresence>

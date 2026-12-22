@@ -1,7 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ACTIONS } from '../src/engine';
 import { ACTION_APPS, ACTION_TOOLS, TOOLS, WINDOWS_TOOLS } from '../src/tools';
+import { FOGLI, type PaginaFogli } from '../src/ui/cielo/fogli';
+import { STELLE, type PaginaAnalisi } from '../src/ui/cielo/frasi';
 
 describe('cassetta degli attrezzi', () => {
   it('identificativi unici, siti https e licenza dichiarata', () => {
@@ -47,19 +49,26 @@ describe('cassetta degli attrezzi', () => {
     }
   });
 
-  it('«Polaris fa già» rimanda a sezioni che esistono nella vista Computer', () => {
-    const pc = readFileSync(new URL('../src/ui/pc.tsx', import.meta.url), 'utf-8');
-    const sections = new Set([...pc.matchAll(/<Section title="([^"]+)"/g)].map((m) => m[1]));
-    expect(sections.has('Processi')).toBe(true);
-    for (const t of TOOLS) {
-      for (const m of (t.polaris ?? '').matchAll(/Computer > ((?:(?! e Computer)[^:;,.])+)/g)) expect(sections.has(m[1].trim()), `${t.id}: ${m[1]}`).toBe(true);
+  it('ogni rimando «pagina > stella > scheda» porta a una scheda che c\'è', () => {
+    const PAGINE: Record<string, PaginaFogli> = { Computer: 'pc', 'Wi-Fi': 'wifi', 'Rete locale': 'lan', Internet: 'internet', 'Router e sicurezza': 'router', Infrastruttura: 'infra' };
+    const vie = Object.entries(PAGINE).flatMap(([nome, id]) => FOGLI[id].flatMap((f) => (f.stelle ?? [undefined]).map((s) => [nome, ...(s ? [STELLE[id as PaginaAnalisi].find((x) => x.id === s)!.nome] : []), typeof f.titolo === 'string' ? f.titolo : '\0'].join(' > '))));
+    const cartella = (d: string): string[] => readdirSync(new URL(d, import.meta.url), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? cartella(`${d}${e.name}/`) : /\.tsx?$/.test(e.name) ? [`${d}${e.name}`] : []));
+    let visti = 0;
+    for (const file of [...cartella('../src/engine/'), ...cartella('../src/guides/'), '../src/tools.ts']) {
+      const testo = readFileSync(new URL(file, import.meta.url), 'utf-8').replace(/\\'/g, "'");
+      for (const m of testo.matchAll(/(Computer|Wi-Fi|Rete locale|Internet|Router e sicurezza|Infrastruttura) > .{3,60}/g)) {
+        if (/Impostazioni > [^.;]*$/.test(testo.slice(Math.max(0, m.index! - 80), m.index!))) continue;
+        visti++;
+        expect(vie.some((v) => m[0].startsWith(v)) || vie.some((v) => v.split(' > ').length === 3 && new RegExp(`^${v.split(' > ').slice(0, 2).join(' > ')}(?! >)`).test(m[0])), `${file}: ${m[0]}`).toBe(true);
+      }
     }
+    expect(visti).toBeGreaterThan(30);
     const ref = (id: string) => TOOLS.find((t) => t.id === id)!.polaris!;
-    expect(ref('process-explorer')).toMatch(/^Computer > Processi:/);
-    expect(ref('tcpview')).toMatch(/^Computer > Processi:/);
-    expect(ref('autoruns')).toMatch(/^Computer > Avvio automatico:/);
-    expect(ref('process-monitor')).toContain('Computer > Processi');
-    expect(ref('pc-health-check')).toMatch(/^Computer > Requisiti di Windows 11:/);
+    expect(ref('process-explorer')).toMatch(/^Computer > Memoria > Processi:/);
+    expect(ref('tcpview')).toMatch(/^Computer > Memoria > Processi:/);
+    expect(ref('autoruns')).toMatch(/^Computer > Avvio > Avvio automatico:/);
+    expect(ref('process-monitor')).toContain('Computer > Memoria > Processi');
+    expect(ref('pc-health-check')).toMatch(/^Router e sicurezza > Difese > Requisiti di Windows 11:/);
     // La scheda Processi ha l'albero: non si dice più che serve Process Explorer per vederlo.
     expect(ref('process-explorer')).not.toMatch(/per l'albero/);
   });

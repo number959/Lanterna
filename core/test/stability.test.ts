@@ -19,7 +19,7 @@ import type { Finding, Scan } from '../src/engine';
 import { clinicScan } from '../src/demo/clinic';
 import { demoScan } from '../src/demo/sample';
 import { guideById } from '../src/guides';
-import { StabilityCard } from '../src/ui/stability';
+import { AffidabilitaCard, AvvioCard } from '../src/ui/stability';
 
 // Avvio, programmi che si chiudono da soli e indice di stabilità: soglie,
 // casi senza misura, demo, documento e scheda.
@@ -173,22 +173,17 @@ describe('catalogo, guida, documento e scheda', () => {
     expect(html).toContain('<b>4,2 su 10</b>');
   });
 
-  it('la scheda mostra i quattro blocchi e il pulsante solo con l\'agente', () => {
+  it('le schede mostrano i quattro blocchi e il pulsante solo con l\'agente', () => {
     const s = clone(demoScan);
-    const html = renderToStaticMarkup(createElement(StabilityCard, { pc: s.pc!, live: false }));
-    expect(html).toContain('Durata dell&#x27;avvio');
+    const html = renderToStaticMarkup(createElement(AvvioCard, { pc: s.pc! })) + renderToStaticMarkup(createElement(AffidabilitaCard, { pc: s.pc!, live: false }));
+    expect(html).toContain('Componenti segnalati come lenti');
     expect(html).toContain('Acme Update Service');
     expect(html).toContain('AcmePhotoStudio.exe');
     expect(html).toContain('4,2');
     expect(html).toContain('dopo un aggiornamento');
     expect(html).not.toContain('Apri Monitoraggio affidabilità');
-    const live = renderToStaticMarkup(createElement(StabilityCard, { pc: clone(clinicScan).pc!, live: true }));
+    const live = renderToStaticMarkup(createElement(AffidabilitaCard, { pc: clone(clinicScan).pc!, live: true }));
     expect(live).toContain('Apri Monitoraggio affidabilità');
     expect(live).toContain('Nessun programma si è chiuso da solo');
-    const none = clone(s.pc!);
-    delete none.boot;
-    delete none.apps;
-    delete none.reliability;
-    expect(renderToStaticMarkup(createElement(StabilityCard, { pc: none, live: false }))).toBe('');
   });
 });
