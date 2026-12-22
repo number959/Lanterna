@@ -1,0 +1,39 @@
+:root { --fondo: #020a18; --luce: #eaf3ff; --tenue: #a9b8cd; --acceso: #5cc8ff; --filo: #ffffff1f; color-scheme: dark; --lato: max(16px, env(safe-area-inset-left, 0px)); --altro: max(16px, env(safe-area-inset-right, 0px)); }
+* { box-sizing: border-box; min-width: 0; }
+html { background: var(--fondo); -webkit-text-size-adjust: 100%; }
+body { margin: 0; padding-left: max(5vw, var(--lato)); padding-right: max(5vw, var(--altro)); background: var(--fondo); color: var(--luce); font: 400 16px/1.5 Inter, "Segoe UI", system-ui, sans-serif; overflow-x: clip; }
+.ferma, .ferma body { overflow: hidden; }
+h1, h2, p, ol { margin: 0; padding: 0; }
+h1, h2, .num, .titolo b { font-family: Saira, "Segoe UI", sans-serif; }
+h1 { padding-top: 26px; font-size: clamp(34px, 5vw, 52px); font-weight: 300; line-height: 1.05; }
+h2 { padding-top: 46px; font-size: 27px; font-weight: 300; line-height: 1.15; }
+header p, h2 + p { max-width: 62ch; padding-top: 8px; color: var(--tenue); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--acceso); outline-offset: 3px; }
+ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(42%, 190px), 1fr)); gap: 30px 14px; padding-top: 18px; list-style: none; }
+.video { position: relative; }
+.guarda { display: block; width: 100%; }
+.guarda img { display: block; width: 100%; height: auto; aspect-ratio: 3/4; background: #010713; }
+.guarda b { display: flex; align-items: baseline; gap: 9px; padding-top: 8px; font-weight: 400; font-size: 17px; line-height: 1.25; }
+.num { font-size: 30px; font-weight: 250; line-height: 1; font-variant-numeric: tabular-nums; color: var(--acceso); }
+.guarda small { display: block; padding-top: 5px; font-size: 14px; line-height: 1.4; color: var(--tenue); }
+.segna { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 48px; height: 48px; }
+.segna svg, .voto svg { width: 24px; height: 24px; fill: #020a1899; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; }
+[aria-pressed="true"] { color: var(--acceso); } [aria-pressed="true"] svg { fill: currentColor; filter: drop-shadow(0 0 6px var(--acceso)); }
+.segnati { position: sticky; z-index: 2; top: env(safe-area-inset-top, 0px); display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin: 12px calc(-1 * max(5vw, 16px)) 0; padding: 0 max(5vw, 16px); background: var(--fondo); border-bottom: 1px solid var(--filo); color: var(--tenue); }
+.segnati button { min-width: 44px; min-height: 44px; text-align: center; font: 400 21px/1 Saira, "Segoe UI", sans-serif; color: var(--acceso); }
+.senza { color: #fec783; }
+footer { margin-top: 48px; padding: 20px 0 calc(34px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--filo); font-size: 14px; color: var(--tenue); }
+footer p { max-width: 74ch; } footer a { color: var(--luce); }
+.sala { position: fixed; z-index: 9; inset: 0; background: var(--fondo); overflow: hidden; }
+.sala canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.titolo, .tasti { position: absolute; left: var(--lato); right: var(--altro); display: flex; justify-content: space-between; color: var(--tenue); transition: color .6s; }
+.titolo { top: calc(env(safe-area-inset-top, 0px) + 6px); align-items: flex-start; }
+.titolo p { padding-top: 10px; } .titolo b { display: block; font-size: 18px; font-weight: 400; line-height: 1.3; } .titolo span { font-size: 14px; }
+.tasti { bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); }
+.tasto { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 6px; font-weight: 600; white-space: nowrap; }
+.finito .titolo, .finito .tasti { color: var(--luce); }
+.finito .dopo, .finito .ancora { text-shadow: 0 0 14px var(--acceso); }
+@media (min-width: 700px) { ol { gap: 40px 22px; } }
+@media (min-width: 1100px) { ol { grid-template-columns: repeat(5, 1fr); } .titolo, .tasti { left: 44px; right: 44px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
