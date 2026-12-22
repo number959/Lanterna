@@ -1,0 +1,419 @@
+import { primaryAdapter, scoreAssessment, spectrum, switchPort, type Analysis, type Bss, type Finding, type Scan } from '../../engine';
+import { cochannel } from '../../engine/wifi';
+import type { Disegno, Rete } from './disegni';
+import type { PaginaId, Tono } from './figure';
+import { frase, fraseIntera, risposta, STELLE, valoreBreve, type PaginaAnalisi, type StellaId } from './frasi';
+
+// Dal rapporto alle quattro stelle di una pagina. Solo conti: chi giudica è il motore, qui si sceglie quale giudizio parla, si
+// prende il suo valore e si preparano i dati del disegno. Quello che non è stato misurato resta spento e dice perché.
+
+/** Dove sta un valore tra i gradini del motore. Con `su` più alto è meglio. */
+export interface Scala {
+  da: number;
+  a: number;
+  su?: boolean;
+  unita: string;
+  /** Dal migliore al peggiore: fin dove vale, come si chiama, che giudizio è. */
+  g: [limite: number, parola: string, tono: Tono][];
+}
+
+export interface Stella {
+  id: string;
+  nome: string;
+  tono: Tono;
+  /** La risposta in poche parole, e sotto il valore da cui viene. */
+  titolo: string;
+  sotto: string;
+  /** Il valore che si scrive con la luce della stella; vuoto se non c'è o non ci sta. */
+  breve: string;
+  perche: string;
+  misura: string;
+  /** Che cosa si vede nel disegno. */
+  che: string;
+  azione?: { id: string; titolo: string };
+  v?: number;
+  scala?: Scala;
+  disegno: Disegno | null;
+  /** I giudizi del motore che appartengono alla stella, il più grave per primo. */
+  giudizi: Finding[];
+  /** Un posto senza stella: nel piano, quando le cose da fare sono meno di quattro. */
+  vuota?: boolean;
+  /** Toccandola si va a questa pagina invece di entrarci. */
+  va?: PaginaId;
+}
+
+export interface Quadro {
+  stelle: Stella[];
+  /** La stella che sta peggio, raccontata: la frase in alto, il perché, la misura per il tecnico, che cosa fare. */
+  frase: string;
+  perche: string;
+  misura: string;
+  fare: string;
+  /** Il passo del piano da cui cominciare. */
+  azione?: string;
+}
+
+const DI_TONO: Partial<Record<Finding['severity'], Tono>> = { crit: 'problema', warn: 'attenzione' };
+export const male = (t: Tono | undefined) => t === 'problema' || t === 'attenzione';
+const grande = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const elenco = (v: string[]) => (v.length > 1 ? `${v.slice(0, -1).join(', ')} e ${v[v.length - 1]}` : v[0] ?? '');
+const conta = (n: number, uno: string, tanti: string) => `${n} ${n === 1 ? uno : tanti}`;
+const cl = (v: number) => Math.min(1, Math.max(0, v));
+/** Le parole del motore come le scrive la pagina: apostrofo tipografico e segno meno vero. */
+export const bello = (t: string) => t.replace(/(\S)'/g, '$1’').replace(/(^|[ «(])-(?=\d)/g, '$1−');
+const frasetta = (t: string) => bello(grande(t)) + (/[.!?]$/.test(t) ? '' : '.');
+/** La prima frase di un giudizio, e il resto. */
+const taglia = (t: string): [string, string] => {
+  const m = /^.*?[.!?](?= [A-ZÈÀ«\d]|$)/.exec(t);
+  return m ? [bello(m[0]), bello(t.slice(m[0].length).trim())] : [frasetta(t), ''];
+};
+const di = (k: string, f: Finding) => (k.endsWith('*') ? f.id.indexOf(k.slice(0, -1)) === 0 : f.id === k);
+const voce = <T>(t: Record<string, T>, id: string): T | undefined => t[id] ?? t[Object.keys(t).find((k) => k.endsWith('*') && id.indexOf(k.slice(0, -1)) === 0) ?? ''];
+
+// ---- I gradini -------------------------------------------------------------------------------------------------------------------
+const giu = (a: number, unita: string, ok: [number, string], warn: [number, string], crit?: string): Scala => ({ da: 0, a, unita, g: [[...ok, 'ok'], [...warn, 'attenzione'], ...(crit ? [[Infinity, crit, 'problema'] as [number, string, Tono]] : [])] });
+const su = (da: number, a: number, unita: string, ok: [number, string], warn: [number, string], crit?: string): Scala => ({ da, a, su: true, unita, g: [[...ok, 'ok'], [...warn, 'attenzione'], ...(crit ? [[-Infinity, crit, 'problema'] as [number, string, Tono]] : [])] });
+const PERSI = giu(10, '%', [0, 'nessuna'], [2, 'qualcuna'], 'troppe');
+const SCATTI = giu(50, 'ms', [9.99, 'regolare'], [30, 'a scatti'], 'molto a scatti');
+
+/** Le soglie sono quelle di `engine/`: la prova fa passare ogni misura per tutti i valori e controlla che coincidano. */
+const SCALE: Record<string, Scala | ((f: Finding, s: Scan) => Scala)> = {
+  'pc.boot': giu(240, 's', [59.9, 'veloce'], [180, 'lento'], 'molto lento'),
+  'pc.boot.firmware': giu(90, 's', [45, 'normale'], [Infinity, 'lento']),
+  'pc.boot.shutdown': giu(300, 's', [180, 'normale'], [Infinity, 'lento']),
+  'pc.startup': giu(30, 'programmi', [15, 'normale'], [Infinity, 'troppi']),
+  'pc.uptime': giu(60, 'giorni', [30, 'normale'], [Infinity, 'da riavviare']),
+  'pc.ramuse': giu(100, '%', [90, 'c’è posto'], [Infinity, 'quasi piena']),
+  'pc.ram': su(0, 32, 'GB', [7, 'basta'], [3, 'poca'], 'troppo poca'),
+  'pc.cpuload': giu(100, '%', [79.99, 'tranquillo'], [Infinity, 'al limite']),
+  // Il disco di Windows vuole anche un minimo di spazio in GB: su un disco piccolo le percentuali si spostano.
+  'pc.space.*': (f, s) => {
+    const v = s.pc?.volumes?.find((x) => x.letter === `${f.id.slice(9)}:`);
+    if (!v?.system) return su(0, 100, '% libero', [5, 'largo'], [-Infinity, 'quasi pieno']);
+    const pct = (gb: number, min: number) => Math.max(min, (100 * gb) / v.sizeGB), largo = pct(15, 10);
+    return su(0, Math.max(60, Math.min(100, largo * 2)), '% libero', [largo, 'largo'], [pct(5, 5), 'poco'], 'quasi pieno');
+  },
+  'pc.reliability': su(0, 10, 'su 10', [5, 'stabile'], [3, 'instabile'], 'molto instabile'),
+  'pc.battery': su(0, 100, '%', [50, 'tiene'], [-Infinity, 'consumata']),
+  'pc.updates': giu(120, 'giorni', [60, 'recente'], [Infinity, 'vecchio']),
+  'wifi.rssi': su(-95, -35, 'dBm', [-67, 'buono'], [-75, 'debole'], 'molto debole'),
+  'wifi.room.*': su(-95, -35, 'dBm', [-72, 'buono'], [-80, 'debole'], 'molto debole'),
+  'wifi.linkrate': su(0, 600, 'Mbit/s', [144, 'alta'], [54, 'bassa'], 'minima'),
+  'wifi.bssload': giu(100, '%', [40, 'libero'], [70, 'occupato'], 'saturo'),
+  'wifi.cochannel': giu(10, 'reti', [0, 'libero'], [3, 'condiviso'], 'intasato'),
+  'lan.gwlatency': giu(80, 'ms', [20, 'pronto'], [50, 'lento'], 'molto lento'),
+  'lan.gwloss': PERSI,
+  'lan.jitter': SCATTI,
+  'lan.linkspeed.*': su(0, 1000, 'Mbit/s', [1000, 'piena'], [100, 'un decimo'], 'quasi ferma'),
+  'net.latency': giu(150, 'ms', [40, 'pronto'], [80, 'si sente'], 'lento'),
+  'net.loss': PERSI,
+  'net.jitter': SCATTI,
+  'net.http': giu(2000, 'ms', [800, 'pronte'], [Infinity, 'lente']),
+  'net.mtu': su(1300, 1500, 'byte', [1400, 'normali'], [-Infinity, 'piccoli']),
+  'net.bufferbloat': giu(200, 'ms', [29.99, 'regge'], [100, 'si ingolfa'], 'si blocca'),
+  'dns.time': giu(400, 'ms', [100, 'pronti'], [250, 'lenti'], 'molto lenti'),
+  'assess.*': su(0, 100, 'su 100', [80, 'a posto'], [50, 'da completare'], 'mancano cose'),
+};
+export const gradino = (s: Scala, v: number) => s.g.find(([q]) => (s.su ? v >= q : v <= q)) ?? s.g[s.g.length - 1];
+export function scala(f: Finding, s: Scan): Scala | undefined {
+  const q = voce(SCALE, f.id);
+  return f.numeric === undefined ? undefined : typeof q === 'function' ? q(f, s) : q;
+}
+
+// ---- Quando va tutto bene, e quando non si sa ------------------------------------------------------------------------------------
+type Detto = string | ((f: Finding) => string);
+/** Chi parla quando non c'è niente che non va: il primo giudizio che c'è. Il terzo testo vale se il motore lo segnala come informazione. */
+const BENE: Record<StellaId, [id: string, ok: Detto, info?: Detto][]> = {
+  avvio: [['pc.boot', 'Parte in fretta'], ['pc.startup', 'Pochi programmi partono da soli', 'Diversi programmi partono da soli'], ['pc.uptime', 'È stato riavviato da poco', 'È acceso da qualche giorno']],
+  memoria: [['pc.ramuse', 'Ce n’è abbastanza', 'Ne resta poca, ma basta'], ['pc.ram', 'Ce n’è abbastanza'], ['pc.cpuload', 'Il processore è tranquillo', 'Il processore sta lavorando']],
+  disco: [['pc.space.*', 'Ha spazio', 'Ha ancora un po’ di spazio'], ['pc.disk.*', 'Sta bene'], ['pc.systemdisk', 'Windows sta su un disco veloce']],
+  stabilita: [['pc.reliability', 'Regge bene', 'Qualche errore, niente di serio'], ['pc.events.bsod', 'Nessuna schermata blu'], ['pc.events.shutdown', 'Nessuno spegnimento improvviso', 'Qualche spegnimento improvviso'], ['pc.apps', 'I programmi non si bloccano', 'Qualche programma si è chiuso da solo'], ['pc.devices', 'I dispositivi funzionano', 'I dispositivi funzionano']],
+  segnale: [['wifi.rssi', 'Arriva bene'], ['wifi.room.*', 'Arriva bene nelle stanze', 'Nelle stanze arriva abbastanza bene']],
+  canale: [['wifi.cochannel', 'È libero'], ['wifi.bssload', 'È poco occupato'], ['wifi.width', 'È della larghezza giusta', 'Va bene così']],
+  velocita: [['wifi.linkrate', 'Corre'], ['wifi.phy', 'Usa uno standard recente']],
+  protezione: [['wifi.security', 'È protetto', 'È cifrato, ma aperto a tutti']],
+  risposta: [['lan.gwlatency', 'Risponde subito'], ['lan.gwloss', 'Non si perde niente', 'Non risponde alle prove, ma funziona'], ['lan.gateway', 'Il router c’è', 'I router sono più di uno']],
+  cavi: [['lan.linkspeed.*', 'Il cavo corre']],
+  switch: [['lan.switchport', 'La porta è a posto', 'La porta è a posto'], ['lan.vlan1', 'La porta è a posto', 'La porta è a posto'], ['lan.stp', 'La porta è a posto', 'La porta è a posto']],
+  apparecchi: [['infra.inventory', (f) => `Ce ne sono ${f.numeric}`, (f) => (f.numeric === 1 ? 'Ce n’è uno' : `Ce ne sono ${f.numeric}`)], ['lan.neighbors', (f) => `Visti da poco: ${f.numeric}`, (f) => `Visti da poco: ${f.numeric}`], ['lan.address', 'Il PC ha il suo indirizzo', 'Il PC ha il suo indirizzo']],
+  sito: [['net.latency', 'Risponde bene', 'Non risponde alle prove, ma funziona'], ['net.http', 'Le pagine si aprono', 'Le pagine si aprono']],
+  percorso: [['net.trace', 'La strada è pulita', 'La strada è pulita'], ['net.mtu', 'I pacchetti passano interi', 'I pacchetti passano, un po’ più piccoli']],
+  nomi: [['dns.time', 'Arrivano subito']],
+  linea: [['net.speed', 'La linea è misurata', (f) => `Arrivano ${numero(f.numeric ?? 0)} Mbit/s`]],
+  porte: [['router.port*', 'Nessuna di troppo', 'Nessuna di troppo']],
+  upnp: [['router.upnp', 'Non apre niente da solo', 'Non apre niente da solo']],
+  difese: [['sec.firewall', 'Il firewall è acceso'], ['pc.av', 'L’antivirus è acceso'], ['pc.updates', 'Windows è aggiornato', 'Windows è quasi aggiornato'], ['pc.os', 'Windows riceve le correzioni', 'Windows riceve le correzioni']],
+  accessi: [['pc.encryption', 'Il disco è chiuso a chiave', 'Il disco non è chiuso a chiave'], ['pc.uac', 'Windows chiede conferma', 'Windows chiede conferma'], ['pc.secureboot', 'L’accensione è protetta', 'L’accensione è protetta']],
+  apparati: [['lan.snmp.*', 'Si leggono in modo sicuro', 'Si leggono in modo sicuro']],
+  separazione: [['infra.seg', 'Le reti sono separate']],
+  servizi: [['infra.services', 'Rispondono tutti'], ['infra.cert.*', 'I certificati sono validi', 'I certificati sono validi']],
+  autovalutazione: [['assess.*', 'Le misure ci sono']],
+};
+const numero = (v: number) => (v < 10 ? String(Math.round(v * 10) / 10).replace('.', ',') : String(Math.round(v)));
+
+/** I passi dell'analisi, come li chiama l'agente (`collect.go`): gli errori portano il nome, l'avanzamento anche la sigla. */
+export const PASSI: Record<string, string> = {
+  adapters: 'Schede di rete e indirizzi', wifi: 'Reti Wi-Fi e segnale', gateway: 'Router: risposta e stabilità', router: 'Router: servizi e pannello', internet: 'Latenza verso Internet', trace: 'Percorso e MTU', dns: 'Server DNS', web: 'Navigazione web (HTTPS)', upnp: 'UPnP', firewall: 'Firewall di Windows', lan: 'Dispositivi in rete',
+  pc: 'Computer: sistema, dischi ed eventi', autoruns: 'Computer: avvio automatico', load: 'Computer: carico e processi', procs: 'Computer: processi, firme e connessioni',
+};
+/** Quali passi riempiono una stella; nessuno se si misura solo su richiesta. */
+export const SONDE: Record<StellaId, string[]> = {
+  avvio: ['pc', 'autoruns'], memoria: ['load', 'pc', 'procs'], disco: ['pc'], stabilita: ['pc'],
+  segnale: ['wifi'], canale: ['wifi'], velocita: ['wifi'], protezione: ['wifi'],
+  risposta: ['gateway', 'adapters'], cavi: ['adapters'], switch: [], apparecchi: ['lan', 'adapters'],
+  sito: ['internet', 'web'], percorso: ['trace'], nomi: ['dns'], linea: [],
+  porte: ['router', 'adapters'], upnp: ['upnp', 'adapters'], difese: ['firewall', 'pc', 'procs'], accessi: ['pc'],
+  apparati: [], separazione: [], servizi: [], autovalutazione: [],
+};
+const NM = 'Non misurato', WIFI = { segnale: 1, canale: 1, velocita: 1, protezione: 1 };
+function manca(id: StellaId, s: Scan): [titolo: string, perche: string] {
+  if (id in WIFI) return s.wifi?.connected ? [NM, 'La scheda Wi-Fi non dà questo valore.'] : ['Non in uso', 'Questo PC non è collegato al Wi-Fi.'];
+  if (id === 'cavi') return primaryAdapter(s)?.kind === 'wifi' ? ['Nessun cavo in uso', 'Questo PC è in rete con il Wi-Fi.'] : ['Nessun cavo in uso', 'Non c’è una scheda cablata collegata.'];
+  if (id === 'switch') return s.infra?.discovery?.l2?.read === 'none' ? ['Lo switch non si presenta', 'Lo switch non dice a quale porta arriva il PC: succede con quelli non gestiti.'] : ['Da cercare', 'Per sapere a quale porta arriva il PC serve la ricerca delle reti.'];
+  if (id === 'linea') return ['Da provare', 'Il test di velocità parte solo quando lo chiedi tu.'];
+  if (id === 'apparati') return ['Da leggere', 'Switch, router e firewall si leggono con SNMP, quando lo chiedi tu.'];
+  if (id === 'separazione') return ['Da provare', 'Scrivi quali reti devono restare separate: Polaris prova ad arrivarci.'];
+  if (id === 'servizi') return ['Da provare', 'Scrivi quali servizi devono rispondere: Polaris li prova uno per uno.'];
+  if (id === 'autovalutazione') return ['Da compilare', 'Sono domande sull’organizzazione: le risposte le dai tu.'];
+  if (id === 'porte' || id === 'upnp' || id === 'risposta') return [NM, s.gateway ? 'Il router non ha dato questo dato.' : 'Il router non è stato trovato.'];
+  if (id === 'sito' || id === 'percorso' || id === 'nomi') return [NM, 'In questo rapporto la misura verso Internet non c’è.'];
+  if (id === 'apparecchi') return [NM, 'In questo rapporto non ci sono i dispositivi della rete.'];
+  return [NM, s.pc ? 'Windows non ha dato questo dato.' : 'In questo rapporto non ci sono i dati del computer.'];
+}
+
+const CHE: Record<StellaId, string> = {
+  avvio: 'Ogni scia è un programma che parte da solo. Il muro è il momento in cui il PC è pronto: meno scie ci sono, prima arriva.',
+  memoria: 'Ogni cella è un pezzo di memoria, accesa se è occupata. Quando finisce, Windows si appoggia al disco e tutto rallenta.',
+  disco: 'Il disco che gira è pieno di file. Lo spicchio buio è lo spazio libero.',
+  stabilita: 'Un giro è un giorno. I getti sono i giorni in cui Windows si è fermato: se succede sempre alla stessa ora si mettono in fila da soli.',
+  segnale: 'L’antenna è al centro. Il PC e le stanze misurate sono lontani quanto è debole il segnale che ci arriva.',
+  canale: 'Ogni palazzo è una rete, alto quanto arriva forte. Quelli davanti occupano la stessa aria della tua, e si parla uno alla volta.',
+  velocita: 'Più corsie, più roba passa insieme tra il PC e l’access point: azzurra quella che arriva, bianca quella che parte. Un file vero va circa alla metà.',
+  protezione: 'Lo scudo ferma chi sta fuori dalla rete. Dove mancano le celle, si passa.',
+  risposta: 'Ogni apparecchio è una corda. Se risponde subito vibra veloce, se ci mette tanto è larga e lenta.',
+  cavi: 'Dentro il cavo ci sono quattro coppie di fili: a 1000 Mbit/s lavorano tutte, a 100 solo due.',
+  switch: 'È lo switch a cui è attaccato questo PC, con la sua porta accesa.',
+  apparecchi: 'Il router è al centro, e ogni apparecchio ha la sua orbita. È tratteggiata se si è fatto vedere ma non risponde alla prova.',
+  sito: 'Quanto ci mette un sito vicino a rispondere, andata e ritorno. Le prove che si fermano a metà strada sono quelle perse.',
+  percorso: 'Ogni colonna è un passaggio verso Internet: più è alta, più tempo ci vuole. Qualcuno non risponde, ed è normale.',
+  nomi: 'Prima di aprire un sito il PC ne chiede l’indirizzo. Se questa risposta è lenta, ogni pagina nuova parte in ritardo.',
+  linea: 'Quanta roba passa insieme: più corsie, più cose alla volta.',
+  porte: 'Ogni arco è una porta del router, provata da questo PC. Quelle chiuse fermano chi bussa.',
+  upnp: 'Con UPnP acceso qualunque apparecchio può far aprire una porta al router, senza chiedere niente a nessuno. Sono i buchi nello scudo.',
+  difese: 'Le difese una dietro l’altra: quello che arriva senza essere stato chiesto si ferma alla prima che sta in piedi.',
+  accessi: 'Ogni anello è una serratura: se è chiusa resta allineato, se no gira a vuoto.',
+  apparati: 'Gli apparati letti, uno per ripiano, con una luce per ogni porta.',
+  separazione: 'Ogni recinto è una rete che deve restare separata. Se è aperto, da questo PC ci si arriva.',
+  servizi: 'Una candela per servizio. Per i certificati l’altezza è il tempo che resta prima della scadenza.',
+  autovalutazione: 'Un gradino per area, pieno fin dove ci si è arrivati. Sono risposte vostre, non misure di Polaris.',
+};
+
+// ---- I disegni -------------------------------------------------------------------------------------------------------------------
+const GIORNO = 86400000;
+/** `q`: il giudizio che parla; `g`: tutti quelli della stella. */
+const DISEGNI: Record<StellaId, (s: Scan, q: Finding, g: Finding[]) => Disegno | null> = {
+  avvio: ({ pc }, _q, g) => ({ tipo: 'scie', programmi: pc?.startup?.filter((x) => x.enabled).length ?? 0, lente: pc?.boot?.slow?.filter((x) => x.phase === 'boot').length ?? 0, secondi: g.find((f) => f.id === 'pc.boot')?.numeric }),
+  memoria: ({ pc }) => (pc?.memory ? { tipo: 'cristallo', usata: cl(1 - pc.memory.availableMB / pc.memory.totalMB) } : null),
+  disco({ pc }, q) {
+    const v = pc?.volumes?.filter((x) => x.kind === 'fixed' && x.sizeGB >= 1) ?? [], x = v.find((d) => q.id === `pc.space.${d.letter.replace(':', '')}` || (!!d.disk && q.id === `pc.disk.${d.disk}`)) ?? v.find((d) => d.system) ?? v[0];
+    return x ? { tipo: 'disco', libero: cl(x.freeGB / x.sizeGB) } : null;
+  },
+  stabilita({ pc, agent }) {
+    const G = 30, ora = Date.parse(agent.startedAt) || Date.now(), oggi = new Date(ora).setHours(0, 0, 0, 0), x = (t: string | undefined) => (t ? (Date.parse(t) - oggi) / GIORNO + G - 1 : NaN), adesso = x(new Date(ora).toISOString());
+    const fatti = [
+      ...(pc?.crashes?.dumps ?? []).map((d) => ({ x: x(d.time ?? d.modified), nome: 'schermata blu' })),
+      ...(pc?.events ?? []).filter((e) => e.kind === 'unexpected-shutdown' || (e.kind === 'bugcheck' && !pc?.crashes?.dumps.length)).map((e) => ({ x: x(e.last), nome: e.kind === 'bugcheck' ? 'schermata blu' : 'spento male' })),
+    ];
+    return { tipo: 'giorni', giorni: G, adesso, fatti: fatti.filter((f) => f.x >= 0 && f.x <= adesso) };
+  },
+  segnale: ({ wifi }, q) => ({
+    tipo: 'segnale',
+    dbm: mia(wifi)?.rssiDbm ?? wifi?.connected?.rssiDbm ?? (q.id === 'wifi.rssi' ? q.numeric : undefined),
+    stanze: (wifi?.survey?.rooms ?? []).filter((r) => r.samples.length).map((r) => ({ nome: r.name, dbm: Math.min(...r.samples.map((x) => x.medianDbm)) })),
+  }),
+  canale({ wifi }) {
+    const m = mia(wifi);
+    if (!wifi || !m) return null;
+    const blocco = (b: Bss): Rete => ({ nome: b.ssid, da: spectrum(b)[0], a: spectrum(b)[1], dbm: b.rssiDbm }), sopra = cochannel(m, wifi.networks).all;
+    return { tipo: 'canale', banda: m.band, mia: blocco(m), altre: wifi.networks.filter((b) => b !== m && b.band === m.band).map((b) => ({ ...blocco(b), sopra: sopra.indexOf(b) >= 0 })), occupato: m.bssLoad?.utilizationPct };
+  },
+  velocita: ({ wifi }) => (wifi?.connected?.rxMbps ?? wifi?.connected?.txMbps ? { tipo: 'corsie', giu: wifi?.connected?.rxMbps ?? 0, su: wifi?.connected?.txMbps ?? 0 } : null),
+  protezione: (_s, _q, g) => ({ tipo: 'scudo', buchi: buchi(g) }),
+  risposta: ({ gateway, infra }) => ({
+    tipo: 'corde',
+    corde: [
+      ...(gateway?.ping ? [{ nome: 'router', ms: gateway.ping.received ? gateway.ping.avgMs ?? null : null }] : []),
+      ...(infra?.inventory?.hosts ?? []).filter((h) => !h.self && !h.gateway && h.rttMs !== undefined).slice(0, 7).map((h) => ({ nome: chi(h), ms: h.rttMs! })),
+    ],
+  }),
+  cavi: (_s, q) => ({ tipo: 'coppie', piene: (q.numeric ?? 0) >= 1000 ? 4 : 2 }),
+  switch(s) {
+    const p = switchPort(s);
+    return p ? { tipo: 'interruttore', nome: p.name, porta: p.port, vlan: p.vlan } : null;
+  },
+  apparecchi({ infra, lan, gateway }) {
+    const inv = infra?.inventory?.hosts, altri = inv ? inv.filter((h) => !h.gateway).map((h) => ({ nome: h.self ? 'questo PC' : chi(h), spento: !h.self && h.rttMs === undefined })) : (lan?.neighbors ?? []).filter((n) => n.ip !== gateway?.ip).map((n) => ({ nome: n.ip, spento: false }));
+    return altri.length ? { tipo: 'orbite', centro: 'router', altri } : null;
+  },
+  sito({ internet }) {
+    const t = (internet?.targets ?? []).filter((x) => x.received > 0), sent = t.reduce((n, x) => n + x.sent, 0);
+    return t.length ? { tipo: 'sito', ms: Math.min(...t.map((x) => x.avgMs ?? 1e9)), persi: (100 * (sent - t.reduce((n, x) => n + x.received, 0))) / Math.max(1, sent) } : null;
+  },
+  percorso: ({ internet }) => (internet?.traceroute?.length ? { tipo: 'salti', ms: internet.traceroute.map((h) => h.rttMs ?? null) } : null),
+  nomi({ dns }) {
+    const ok = (v: { server: string; label?: string; ok: boolean; timeMs?: number }[] = []) => v.filter((x) => x.ok && x.timeMs !== undefined).map((x) => ({ nome: x.label || x.server, ms: x.timeMs! })).sort((a, b) => a.ms - b.ms);
+    const server = [...ok(dns?.system).slice(0, 1), ...ok(dns?.public).slice(0, 3)];
+    return server.length ? { tipo: 'domande', server } : null;
+  },
+  linea: ({ internet }) => (internet?.speed?.download?.mbps ? { tipo: 'corsie', giu: internet.speed.download.mbps, su: internet.speed.upload?.mbps ?? 0 } : null),
+  porte: ({ gateway }, _q, g) => (gateway?.ports ? { tipo: 'porte', porte: gateway.ports.map((p) => ({ n: p.port, aperta: p.open, male: g.some((f) => f.id === `router.port.${p.port}` && !!DI_TONO[f.severity]) })) } : null),
+  upnp: (_s, _q, g) => ({ tipo: 'scudo', buchi: buchi(g) }),
+  difese({ firewall, pc }) {
+    const nomi = { domain: 'dominio', private: 'rete privata', public: 'rete pubblica' }, barriere: { nome: string; su: boolean | null }[] = (firewall?.profiles ?? []).map((p) => ({ nome: nomi[p.name], su: p.enabled }));
+    if (pc?.antivirus) barriere.push({ nome: 'antivirus', su: pc.antivirus.some((a) => a.enabled) });
+    return barriere.length ? { tipo: 'muro', barriere } : null;
+  },
+  accessi({ pc }) {
+    const c = pc?.encryption?.volumes?.find((v) => v.kind === 'os'), a = pc?.access, h = pc?.hardware, anelli: { nome: string; ok: boolean | null }[] = [];
+    if (c) anelli.push({ nome: 'disco', ok: c.conversion === 'encrypted' && c.protection === 'on' });
+    if (h?.secureBoot !== undefined) anelli.push({ nome: 'accensione', ok: h.secureBoot });
+    if (a?.autologon) anelli.push({ nome: 'password', ok: !a.autologon.enabled });
+    if (a?.uac) anelli.push({ nome: 'conferme', ok: a.uac.enabled && a.uac.consentAdmin !== 0 });
+    if (a?.rdp) anelli.push({ nome: 'desktop remoto', ok: !a.rdp.enabled || a.rdp.nla });
+    return anelli.length ? { tipo: 'combinazione', anelli } : null;
+  },
+  apparati: ({ infra }) => (infra?.discovery?.snmp?.length ? { tipo: 'unita', apparati: infra.discovery.snmp.map((x) => ({ nome: x.system?.name || x.target, porte: x.interfaces.length, vlan: x.vlans.length })) } : null),
+  separazione({ infra }) {
+    const reti = (infra?.reach?.results ?? []).filter((r) => r.expect === 'isolated').map((r) => ({ nome: r.label || r.host, aperta: r.status === 'open' || r.status === 'reply' ? true : r.status === 'unresolved' || r.status === 'refused' || r.status === 'error' ? null : false }));
+    return reti.length ? { tipo: 'recinti', reti } : null;
+  },
+  servizi({ infra }, _q, g) {
+    const voci = [
+      ...(infra?.reach?.results ?? []).filter((r) => r.expect === 'reachable').map((r) => ({ nome: r.label || r.host, testo: r.ok ? (r.rttMs === undefined ? 'risponde' : `${numero(r.rttMs)} ms`) : 'non risponde', alta: r.ok ? 1 : 0, male: r.ok ? 0 : 1 })),
+      ...(infra?.certs?.results ?? []).filter((r) => r.ok).map((r) => {
+        const f = g.find((x) => x.id.indexOf('infra.cert.') === 0 && x.id.slice(11) === `${r.host}:${r.port || 443}`);
+        return { nome: r.label || r.host, testo: r.daysLeft < 0 ? 'scaduto' : r.daysLeft > 730 ? `${Math.floor(r.daysLeft / 365)} anni` : conta(r.daysLeft, 'giorno', 'giorni'), alta: cl(r.daysLeft / 365), male: f?.severity === 'crit' ? 1 : f?.severity === 'warn' ? 0.6 : 0 };
+      }),
+    ];
+    return voci.length ? { tipo: 'candele', voci: voci.sort((a, b) => b.male - a.male) } : null;
+  },
+  autovalutazione: ({ infra }) => (infra?.assessment ? { tipo: 'gradini', aree: scoreAssessment(infra.assessment.answers).map((a) => ({ nome: a.area.title, parte: a.score === null ? null : a.score / 100 })) } : null),
+};
+const mia = (w: Scan['wifi']): Bss | undefined => w?.networks.find((b) => b.connected) ?? w?.networks.find((b) => !!w.connected?.bssid && b.bssid.toLowerCase() === w.connected.bssid.toLowerCase());
+const chi = (h: { ip: string; name?: string; netbios?: string }) => (h.name || h.netbios || h.ip).split('.local')[0];
+const buchi = (g: Finding[]) => (g.some((f) => f.severity === 'crit') ? 1 : Math.min(0.9, 0.6 * Math.min(1, g.filter((f) => f.severity === 'warn').length) + 0.15 * Math.max(0, g.filter((f) => f.severity === 'warn').length - 1)));
+
+// ---- Dal giudizio alle parole ----------------------------------------------------------------------------------------------------
+/** Il valore del giudizio, detto da solo: con il suo titolo quando da solo non dice niente. */
+export function sotto(f: Finding, s?: Scan): string {
+  if (f.id.indexOf('router.port') === 0 && !DI_TONO[f.severity] && s?.gateway?.ports) {
+    const p = s.gateway.ports.filter((x) => x.open).map((x) => `la ${x.port}`);
+    return !p.length ? 'Tutte chiuse' : `${p.length === 1 ? 'Aperta' : 'Aperte'} ${elenco(p)}`;
+  }
+  if (f.id.indexOf('pc.space.') === 0) return f.value.replace(' su ', ' liberi su ');
+  if (f.id === 'sec.firewall' && s?.firewall) {
+    const nomi = { domain: 'dominio', private: 'reti private', public: 'reti pubbliche' }, su = (v: boolean, t: string) => {
+      const p = s.firewall!.profiles.filter((x) => x.enabled === v).map((x) => nomi[x.name]);
+      return p.length ? `${t} per ${elenco(p)}` : '';
+    };
+    return grande([su(true, 'acceso'), su(false, 'spento')].filter((x) => !!x).join(', ') || 'non letto');
+  }
+  if (f.id === 'infra.inventory' && s?.infra?.inventory) {
+    const altri = s.infra.inventory.hosts.filter((h) => !h.self), si = altri.filter((h) => h.rttMs !== undefined).length;
+    return si === altri.length ? 'Rispondono tutti' : `${conta(si, 'risponde', 'rispondono')} alla prova, ${altri.length - si} no`;
+  }
+  const dopo = f.title.split(' · ')[1], cifre = /\d/.test(f.value);
+  const t = bello(f.id.indexOf('lan.snmp.') === 0 ? `${f.title.replace('SNMP di ', '')}: ${f.value}` : dopo && cifre ? `${dopo}: ${f.value}` : cifre || f.value.length > 24 ? f.value : `${f.title}: ${f.value}`);
+  return /^[a-zàèéìòù]+ /.test(t) ? grande(t) : t;
+}
+const misura = (f: Finding) => bello(`${f.title}: ${f.value}`) + '.';
+/** Il giudizio più urgente, come nel rapporto: un disco che cede viene prima di tutto. */
+export const primo = (g: Finding[]) => g.find((f) => f.severity === 'crit' && f.metric === 'pc.disk.health') ?? g.find((f) => f.severity === 'crit') ?? g.find((f) => f.severity === 'warn');
+
+/** Il primo passo del piano che sistema quel giudizio. */
+const passo = (f: Finding, a: Analysis) => a.plan.find((p) => f.actions.indexOf(p.action.id) >= 0);
+
+const TUTTE = Object.entries(STELLE).flatMap(([p, v]) => v.map((x) => [x.id, p] as [string, PaginaAnalisi]));
+/** La pagina a cui appartiene un giudizio. */
+export const paginaDi = (f: Finding): PaginaAnalisi => TUTTE.find(([id]) => id === frase(f.id)?.[0])?.[1] ?? 'pc';
+
+function stella(id: StellaId, nome: string, s: Scan, a: Analysis): Stella {
+  const suoi = a.findings.filter((f) => frase(f.id)?.[0] === id), grave = primo(suoi), comune = { id, nome, che: CHE[id] };
+  // A pari gravità parla la misura principale della stella: per l'avvio la durata, non il riavvio in sospeso.
+  const guasto = grave?.metric === 'pc.disk.health' ? grave : BENE[id].map(([k]) => suoi.find((f) => f.severity === grave?.severity && di(k, f))).find((f) => !!f) ?? grave;
+  let titolo = guasto ? risposta(guasto) : '', q = guasto;
+  if (!q)
+    for (const [k, ok, info] of BENE[id]) {
+      q = suoi.find((f) => (f.severity === 'ok' || (f.severity === 'info' && !!info)) && f.value !== 'non disponibile' && di(k, f));
+      const detto = q?.severity === 'info' ? info! : ok;
+      if (q) titolo = typeof detto === 'string' ? detto : detto(q);
+      if (q) break;
+    }
+  if (!q) {
+    const nomi = SONDE[id].map((x) => PASSI[x]), e = s.errors.find((x) => nomi.indexOf(x.probe) >= 0), [t, perche] = e && !(id in WIFI && s.wifi?.source === 'none') ? [NM, frasetta(e.message)] : manca(id, s);
+    return { ...comune, tono: 'niente', titolo: t, sotto: perche, breve: '', perche, misura: '', disegno: null, giudizi: suoi };
+  }
+  const [perche, resto] = taglia(q.verdict), tono = DI_TONO[q.severity] ?? 'ok', g = scala(q, s), piano = guasto && passo(guasto, a);
+  // Un giudizio può pesare più cose insieme: se il gradino dicesse altro, la scala non si mostra.
+  const mostra = g && gradino(g, q.numeric!)[2] === tono;
+  return {
+    ...comune, tono, titolo, sotto: sotto(q, s), breve: bello(valoreBreve(q)), perche, misura: `${misura(q)}${resto ? ` ${resto}` : ''}`,
+    ...(piano ? { azione: { id: piano.action.id, titolo: bello(piano.action.title) } } : {}),
+    ...(mostra ? { scala: g, v: q.numeric } : {}),
+    disegno: DISEGNI[id](s, q, suoi), giudizi: q === suoi[0] ? suoi : [q, ...suoi.filter((f) => f !== q)],
+  };
+}
+
+// ---- La pagina -------------------------------------------------------------------------------------------------------------------
+const BENE_TUTTE: Record<PaginaAnalisi | 'overview', [frase: string, perche: string, vuoto: string]> = {
+  overview: ['Va tutto bene.', 'Internet, router, rete e computer sono a posto.', 'Non c’è ancora nessuna misura.'],
+  pc: ['Il PC sta bene.', 'Parte in fretta, ha memoria e spazio, non si blocca.', 'Il computer non è stato misurato.'],
+  wifi: ['Il Wi-Fi va bene.', 'Arriva bene, corre, ed è protetto.', 'Questo PC non è collegato al Wi-Fi.'],
+  lan: ['La rete locale va bene.', 'Router, cavi e apparecchi rispondono.', 'La rete locale non è stata misurata.'],
+  internet: ['Internet va bene.', 'I siti rispondono subito, e i nomi arrivano in fretta.', 'Internet non è stata misurata.'],
+  router: ['Il router è chiuso bene.', 'Nessuna porta di troppo, e il PC si difende da solo.', 'Il router non è stato misurato.'],
+  infra: ['L’infrastruttura è a posto.', 'Apparati, reti separate e servizi rispondono come devono.', 'Qui si misura solo quando lo chiedi.'],
+};
+/** Le quattro punte della Panoramica: quali pagine riassumono. */
+const PUNTE: [id: string, nome: string, pagine: PaginaAnalisi[], che: string][] = [
+  ['internet', 'Internet', ['internet'], 'La linea, il percorso e i nomi dei siti.'],
+  ['router', 'Sicurezza', ['router'], 'Router, firewall, antivirus e aggiornamenti.'],
+  ['rete', 'Rete', ['wifi', 'lan', 'infra'], 'Wi-Fi, cavi, apparecchi e servizi.'],
+  ['computer', 'Computer', ['pc'], 'Il PC su cui gira Polaris.'],
+];
+const quanti = (g: Finding[]) => {
+  const c = g.filter((f) => f.severity === 'crit').length, w = g.filter((f) => f.severity === 'warn').length;
+  return [c && conta(c, 'problema', 'problemi'), w && conta(w, 'avviso', 'avvisi')].filter((x): x is string => !!x);
+};
+const stelleDi = (p: PaginaAnalisi, s: Scan, a: Analysis) => STELLE[p].map((x) => stella(x.id, x.nome, s, a));
+/** Tra le stelle, il giudizio che parla per tutte: il più grave, nell'ordine del rapporto. */
+const urgente = (v: Stella[], a: Analysis) => primo(v.map((x) => x.giudizi[0]).filter((f) => !!f).sort((x, y) => a.findings.indexOf(x) - a.findings.indexOf(y)));
+function punte(s: Scan, a: Analysis): Stella[] {
+  return PUNTE.map(([id, nome, pagine, che]) => {
+    const suoi = a.findings.filter((f) => pagine.indexOf(paginaDi(f)) >= 0), q = urgente(pagine.flatMap((p) => stelleDi(p, s, a)), a), n = quanti(suoi), ok = suoi.some((f) => f.severity === 'ok' || f.severity === 'info');
+    const va = q ? paginaDi(q) : id === 'rete' && primaryAdapter(s)?.kind !== 'wifi' ? 'lan' : pagine[0];
+    return {
+      id, nome, che, va, disegno: null, giudizi: q ? [q, ...suoi.filter((f) => f !== q)] : suoi, tono: q ? DI_TONO[q.severity]! : ok ? 'ok' : 'niente',
+      titolo: q ? fraseIntera(q) : ok ? 'Tutto bene' : NM, sotto: n.join(', ') || che, breve: n[0] ?? (ok ? 'bene' : ''), perche: q ? taglia(q.verdict)[0] : che, misura: q ? misura(q) : '',
+    };
+  });
+}
+
+/** Le quattro stelle di una pagina dell'analisi, e la frase che la racconta. */
+export function quadro(p: PaginaAnalisi | 'overview', s: Scan, a: Analysis): Quadro {
+  const stelle = p === 'overview' ? punte(s, a) : stelleDi(p, s, a);
+  const suoi = p === 'overview' ? a.findings : stelle.flatMap((x) => x.giudizi);
+  const q = urgente(stelle, a), [frase, perche, vuoto] = BENE_TUTTE[p], spente = stelle.filter((x) => x.tono === 'niente'), n = quanti(suoi);
+  const punteggio = p === 'overview' ? `Punteggio ${a.score} su 100: ${n.join(' e ') || 'nessun avviso'} su ${conta(suoi.length, 'controllo', 'controlli')}.` : '';
+  if (q) {
+    const piano = passo(q, a);
+    return { stelle, frase: `${fraseIntera(q)}.`, perche: taglia(q.verdict)[0], misura: `${misura(q)}${punteggio && ` ${punteggio}`}`, fare: piano ? `${bello(piano.action.title)}.` : '', azione: piano?.action.id };
+  }
+  if (spente.length === 4) {
+    const reti = s.wifi?.networks.length ?? 0;
+    const poi = p === 'infra' ? 'Scegli che cosa controllare: apparati, reti separate, servizi, autovalutazione.' : p !== 'wifi' ? spente[0].perche : reti ? `Qui attorno ${reti === 1 ? 'c’è una rete' : `ci sono ${reti} reti`}: l’elenco è più sotto.` : 'Collegalo a una rete senza fili e rifai l’analisi.';
+    return { stelle, frase: vuoto, perche: poi, misura: '', fare: '' };
+  }
+  const valori = stelle.filter((x) => x.breve && x.tono === 'ok').map((x) => `${x.nome}: ${x.breve}`).join(', ');
+  return { stelle, frase, perche: spente.length ? `Da misurare: ${spente.map((x) => x.nome).join(', ')}.` : perche, misura: punteggio || (valori && `${valori}.`), fare: '' };
+}

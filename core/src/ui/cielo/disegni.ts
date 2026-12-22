@@ -4,7 +4,7 @@ import { ELEMENTI, solido, type IdElemento } from '../apertura/modelli';
 import { cl, dadi, giro, hash, mix, onda, TAU, type P3 } from './lib';
 import type { Nuvola, Verso } from './luce';
 
-// Che cosa si vede dentro una stella: un disegno per tipo di misura, mosso dai valori veri. Misure: x e z da -1 a 1, y è
+// Che cosa si vede dentro una stella (i colori cambiano alle soglie di engine/): un disegno per tipo di misura, mosso dai valori veri. Misure: x e z da -1 a 1, y è
 // l'altezza. I dati li prepara stelle.ts; quelli che mancano si vedono (fili spenti, corde rotte), non si inventano.
 
 export interface Rete {
@@ -70,6 +70,8 @@ interface Corsa {
 
 const CALDO = { ok: -0.45, info: 0.3, warn: 0.68, crit: 1, unknown: 0.2 };
 const caldo = (dbm: number) => CALDO[rssiSeverity(dbm)];
+/** Il collegamento del PC ha le soglie di `wifi.rssi`, più strette di quelle delle stanze. */
+const caldoPc = (dbm: number) => (dbm >= -67 ? -0.45 : dbm >= -75 ? 0.68 : 1);
 const forza = (dbm: number) => cl((dbm + 92) / 42);
 
 type Cosa = { p: [number, number, number, number][]; alto: number };
@@ -181,7 +183,7 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
     }
     const chi = [...(dbm === undefined ? [] : [{ nome: 'questo PC', dbm }]), ...stanze.slice(0, 12)];
     chi.forEach(({ nome, dbm: v }, i) => {
-      const a = 1.1 + (i * TAU) / Math.max(3, chi.length), r = raggio(v), c: P3 = [r * Math.cos(a), 0, r * Math.sin(a)], h = 0.1 + 0.36 * forza(v), t = caldo(v);
+      const a = 1.1 + (i * TAU) / Math.max(3, chi.length), r = raggio(v), c: P3 = [r * Math.cos(a), 0, r * Math.sin(a)], h = 0.1 + 0.36 * forza(v), t = !i && dbm !== undefined ? caldoPc(v) : caldo(v);
       q.seg(c, [c[0], h, c[2]], 26, 1.8, t, 1.5, (u) => 0.4 + 0.6 * u);
       q.p(c[0], h, c[2], 3, t, 4);
       S.scrivi([c[0], h + 0.08, c[2]], [nome, `${v} dBm`.replace('-', '−')], t, S.k);
@@ -206,7 +208,7 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
     const a = X(mia.da), b = Math.max(a + 0.05, X(mia.a)), n = Math.max(6, Math.round((b - a) / 0.034)), v = S.t * 7;
     for (let j = 0; j < 34; j++) {
       if (hash(Math.floor(v) - j) * 100 > occupato) continue;
-      for (let i = 0; i < n; i++) q.p(mix(a, b, (i + 0.5) / n), 0.012, 0.27 + ((j + giro(v)) * 0.7) / 34, 0.9 * (1 - (0.75 * j) / 34), occupato > 50 ? 0.72 : 0.15, 1.15);
+      for (let i = 0; i < n; i++) q.p(mix(a, b, (i + 0.5) / n), 0.012, 0.27 + ((j + giro(v)) * 0.7) / 34, 0.9 * (1 - (0.75 * j) / 34), occupato > 40 ? 0.72 : 0.15, 1.15);
     }
   },
   /** Più Mbit/s, più corsie: azzurre quelle che arrivano, bianche quelle che partono. */
@@ -256,7 +258,7 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
         if (nome) S.scrivi([0.93, 0.26, z], `${nome}, nessuna risposta`, 0.95, S.k, 'right');
         return;
       }
-      const e = giro(S.t * 0.32 + i * 0.21), a = (0.035 + 0.15 * cl(ms / 45)) * Math.exp(-3.2 * e), w = 62 / (1 + ms * 0.16), t = ms > 30 ? 0.68 : ms > 10 ? 0.35 : -0.5;
+      const e = giro(S.t * 0.32 + i * 0.21), a = (0.035 + 0.15 * cl(ms / 45)) * Math.exp(-3.2 * e), w = 62 / (1 + ms * 0.16), t = ms > 50 ? 1 : ms > 20 ? 0.68 : -0.5;
       for (let j = 0; j < 130; j++) {
         const u = j / 129;
         q.p(mix(-0.93, 0.93, u), 0.2 + a * Math.sin(Math.PI * u) * Math.sin(w * S.t), z, 0.55 + 1.3 * Math.exp(-3 * e) * Math.sin(Math.PI * u), t, 1.2);
@@ -354,7 +356,7 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
   domande(q, S, { server }) {
     const v = server.slice(0, 5), A: P3 = [0.86, 0.06, 0.3];
     v.forEach(({ nome, ms }, i) => {
-      const B: P3 = [-0.55 - 0.12 * (i % 2), 0.24, lungo(i, Math.max(2, v.length), 0.85) - 0.1], vel = cl(9 / (8 + ms), 0.03, 0.55), t = ms > 50 ? 0.68 : -0.6, usato = i === 0;
+      const B: P3 = [-0.55 - 0.12 * (i % 2), 0.24, lungo(i, Math.max(2, v.length), 0.85) - 0.1], vel = cl(9 / (8 + ms), 0.03, 0.55), t = ms > 250 ? 1 : ms > 100 ? 0.68 : -0.6, usato = i === 0;
       const via = (w: number) => [mix(A[0], B[0], w), mix(A[1], B[1], w) + 0.2 * Math.sin(Math.PI * w), mix(A[2], B[2], w)];
       metti(q, 'dns', 420, B[0] - 0.1, B[2], 0.17, usato ? 1 : 0.5, 0.15);
       q.curva(via, 70, usato ? 0.4 : 0.14, 0.2);
@@ -457,7 +459,7 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
   gradini(q, S, { aree }) {
     const n = Math.max(1, Math.min(9, aree.length)), w = 1.7 / n;
     aree.slice(0, 9).forEach(({ nome, parte }, i) => {
-      const x = lungo(i, n, 0.85), h = 0.12 + (0.42 * (i + 1)) / n, t = parte === null ? 0.2 : parte < 0.4 ? 0.95 : parte < 0.7 ? 0.68 : -0.4;
+      const x = lungo(i, n, 0.85), h = 0.12 + (0.42 * (i + 1)) / n, t = parte === null ? 0.2 : parte < 0.5 ? 0.95 : parte < 0.8 ? 0.68 : -0.4;
       q.scatola([x, h / 2, 0], [w * 0.92, h, 0.9], 0.04, 0.45, t);
       q.velo([x - w * 0.46, h, -0.45], [w * 0.92, 0, 0], [0, 0, 0.9 * (parte ?? 0)], Math.round(170 * (parte ?? 0)), 1.1, t, 1.2, i + 3);
       S.scrivi([x, h + 0.08 + (i % 2 ? 0.09 : 0), -0.45], nome, t, S.k, 'center');
