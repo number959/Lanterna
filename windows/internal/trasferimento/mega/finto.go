@@ -22,7 +22,7 @@ type Finto struct {
 	guasti map[string]*guasto
 
 	// Prima, se c'è, si chiama prima di ogni operazione, una alla volta, con il nome del file o della cartella: se dà
-	// errore è quello dell'operazione.
+	// errore è quello dell'operazione. Quella che lascia passare finisce prima che si chieda della prossima.
 	Prima func(op, nome string) error
 	turno sync.Mutex // di Prima
 }
@@ -55,8 +55,8 @@ func (f *Finto) Inietta(op string, volte int, err error) {
 func (f *Finto) inizia(ctx context.Context, op, nome string) (err error) {
 	if f.Prima != nil {
 		f.turno.Lock()
+		defer f.turno.Unlock()
 		err = f.Prima(op, nome)
-		f.turno.Unlock()
 	}
 	f.mu.Lock()
 	if err == nil {

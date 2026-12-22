@@ -18,6 +18,7 @@ import (
 
 	"lanterna/internal/trasferimento/copia"
 	"lanterna/internal/trasferimento/formato"
+	"lanterna/internal/trasferimento/mega"
 	"lanterna/internal/trasferimento/ritorno"
 	"lanterna/internal/trasferimento/sistema"
 )
@@ -37,9 +38,14 @@ import (
 //	POST   /api/trasferimento/ritorno/leggi   profili e cartelle di una copia, con le scelte da proporre ({"copia"})
 //	POST   /api/trasferimento/ritorno/anteprima  dove andrebbe ogni file (ritorno.RichiestaRitorno); non scrive niente
 //	POST   /api/trasferimento/ritorno         avvia il ritorno (ritorno.RichiestaRitorno; 409 se c'è già un lavoro)
+//	GET    /api/trasferimento/mega            account MEGA collegato, attesa prima di riprovare e copie da caricare
+//	POST   /api/trasferimento/mega/accesso    entra in un account ({"email", "password", "codice"}) e risponde quando è dentro;
+//	                                          401 {"error", "codice": MEGA vuole il codice, "attesa": secondi}
+//	POST   /api/trasferimento/mega/esci       esce dall'account
+//	POST   /api/trasferimento/mega            carica una copia trovata dal server ({"copia"}; 409 se c'è già un lavoro)
 //	POST   /api/trasferimento/lavoro/conferma risponde agli avvisi ({"continua": true})
 //	DELETE /api/trasferimento/lavoro          interrompe il lavoro
-//	POST   /api/trasferimento/apri            apre una copia trovata dal server o il suo rapporto ({"cosa", "percorso"}),
+//	POST   /api/trasferimento/apri            apre una copia trovata dal server o uno dei suoi rapporti ({"cosa", "percorso"}),
 //	                                          oppure Dati dal PC vecchio o il rapporto dell'ultimo ritorno ({"cosa"})
 //	POST   /api/trasferimento/amministratore  riapre Polaris come amministratore e chiude questo
 //	POST   /api/trasferimento/riapri          riapre Polaris con l'utente di Windows e chiude questo
@@ -52,6 +58,8 @@ type TrasferimentoDip struct {
 	Figli        func(dir string) (copia.Elenco, error)
 	Conta        func(ctx context.Context, dir string) copia.Conteggio
 	Ritorno      func() ritorno.AmbienteR
+	MEGA         func(ctx context.Context, a mega.Accesso, provaDiCalcolo func()) (mega.Cloud, error)
+	TempiMEGA    mega.Tempi
 	CartellaDati string // impostazioni
 	Apri         func(percorso string, seleziona bool) error
 	Riavvia      func() error // riapre Polaris come amministratore; nil = non si può
@@ -64,8 +72,9 @@ type trasfJob struct {
 	mu      sync.Mutex
 	lavoro  lavoroTrasf // nil = nessun lavoro da quando Polaris è aperto
 	riavvio bool        // si sta aprendo un altro Polaris al posto di questo
-	chiave  string      // per il prossimo indirizzo della pagina; "" = già usata
-	cookie  string      // di chi ha usato una chiave; "" = ancora nessuno
+	mega    sessioneMEGA
+	chiave  string // per il prossimo indirizzo della pagina; "" = già usata
+	cookie  string // di chi ha usato una chiave; "" = ancora nessuno
 }
 
 type lavoroTrasf interface {
@@ -88,6 +97,7 @@ var (
 	occupato = map[string][2]error{
 		"copia":   {errors.New("C'è già una copia in corso."), errors.New("Aspetta la fine della copia.")},
 		"ritorno": {errors.New("C'è già un ritorno in corso."), errors.New("Aspetta la fine del ritorno.")},
+		"mega":    {errors.New("C'è già un caricamento su MEGA in corso."), errors.New("Aspetta la fine del caricamento su MEGA.")},
 	}
 )
 
@@ -98,6 +108,8 @@ func descrivi(l lavoroTrasf) (tipo string, stato any) {
 		return "copia", l.Stato()
 	case *ritorno.LavoroRitorno:
 		return "ritorno", l.Stato()
+	case *mega.LavoroMEGA:
+		return "mega", l.Stato()
 	}
 	return "", nil
 }
@@ -116,9 +128,8 @@ func (j *trasfJob) inCorso() string {
 	}
 }
 
-// avvia fa partire un lavoro se non ce n'è un altro in corso. nuovo riceve l'ultimo e dà nil se non c'è una copia da
-// riprendere.
-func (j *trasfJob) avvia(nuovo func(ultimo lavoroTrasf) lavoroTrasf) error {
+// avvia fa partire un lavoro se non ce n'è un altro in corso. nuovo riceve l'ultimo e ha il mutex preso.
+func (j *trasfJob) avvia(nuovo func(ultimo lavoroTrasf) (lavoroTrasf, error)) error {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if tipo := j.inCorso(); tipo != "" {
@@ -127,12 +138,11 @@ func (j *trasfJob) avvia(nuovo func(ultimo lavoroTrasf) lavoroTrasf) error {
 	if j.riavvio {
 		return errRiavvio
 	}
-	l := nuovo(j.lavoro)
-	if l == nil {
-		return errNoRiprova
+	l, err := nuovo(j.lavoro)
+	if err == nil {
+		j.lavoro = l
 	}
-	j.lavoro = l
-	return nil
+	return err
 }
 
 func (j *trasfJob) corrente() lavoroTrasf {
@@ -149,16 +159,24 @@ func (s *Server) LavoroInCorso() string {
 	return j.inCorso()
 }
 
-// ChiudiTrasferimento interrompe il lavoro in corso e aspetta che finisca, al massimo attesa.
+// ChiudiTrasferimento interrompe il lavoro in corso e aspetta che finisca, al massimo attesa. Poi esce da MEGA.
 func (s *Server) ChiudiTrasferimento(attesa time.Duration) {
-	l := s.trasf.corrente()
-	if l == nil {
-		return
+	j := &s.trasf
+	if l := j.corrente(); l != nil {
+		l.Ferma()
+		select {
+		case <-l.Fatto():
+		case <-time.After(attesa):
+		}
 	}
-	l.Ferma()
-	select {
-	case <-l.Fatto():
-	case <-time.After(attesa):
+	j.mu.Lock()
+	if j.mega.annulla != nil {
+		j.mega.annulla()
+	}
+	c := j.mega.togli()
+	j.mu.Unlock()
+	if c != nil {
+		c.Esci()
 	}
 }
 
@@ -253,6 +271,16 @@ func copieTrovate(unita []sistema.Unita) []formato.Copia {
 		}
 	}
 	return formato.CercaCopie(radici)
+}
+
+// copiaScelta è la copia con quel percorso, se il server la trova da sé; altrimenti "".
+func copiaScelta(d *TrasferimentoDip, percorso string) string {
+	for _, c := range copieTrovate(d.Unita()) {
+		if strings.EqualFold(c.Percorso, percorso) {
+			return c.Percorso
+		}
+	}
+	return ""
 }
 
 // testoErrore toglie da un errore il percorso, che la pagina ha già.
@@ -394,7 +422,7 @@ func (s *Server) trasferimentoRoutes(mux *http.ServeMux) {
 		writeJSON(w, http.StatusOK, copia.LeggiImpostazioni(d.CartellaDati))
 	})
 
-	avvia := func(w http.ResponseWriter, nuovo func(ultimo lavoroTrasf) lavoroTrasf) {
+	avvia := func(w http.ResponseWriter, nuovo func(ultimo lavoroTrasf) (lavoroTrasf, error)) {
 		if err := j.avvia(nuovo); err != nil {
 			errore(w, http.StatusConflict, err.Error())
 			return
@@ -406,16 +434,16 @@ func (s *Server) trasferimentoRoutes(mux *http.ServeMux) {
 		if !leggi(w, r, &body) {
 			return
 		}
-		avvia(w, func(lavoroTrasf) lavoroTrasf { return copia.Avvia(body, d.Ambiente()) })
+		avvia(w, func(lavoroTrasf) (lavoroTrasf, error) { return copia.Avvia(body, d.Ambiente()), nil })
 	})
 	rotta("POST /api/trasferimento/copia/riprova", func(w http.ResponseWriter, r *http.Request, d *TrasferimentoDip) {
-		avvia(w, func(ultimo lavoroTrasf) lavoroTrasf {
+		avvia(w, func(ultimo lavoroTrasf) (lavoroTrasf, error) {
 			if l, ok := ultimo.(*copia.Lavoro); ok {
 				if nuovo := l.Riprova(); nuovo != nil {
-					return nuovo
+					return nuovo, nil
 				}
 			}
-			return nil
+			return nil, errNoRiprova
 		})
 	})
 
@@ -458,7 +486,136 @@ func (s *Server) trasferimentoRoutes(mux *http.ServeMux) {
 		if !leggi(w, r, &body) {
 			return
 		}
-		avvia(w, func(lavoroTrasf) lavoroTrasf { return ritorno.AvviaRitorno(body, d.Ritorno()) })
+		avvia(w, func(lavoroTrasf) (lavoroTrasf, error) { return ritorno.AvviaRitorno(body, d.Ritorno()), nil })
+	})
+
+	rotta("GET /api/trasferimento/mega", func(w http.ResponseWriter, r *http.Request, d *TrasferimentoDip) {
+		copie, ora, email := copieTrovate(d.Unita()), d.Ambiente().Ora(), ""
+		j.mu.Lock()
+		m := j.mega
+		j.mu.Unlock()
+		if m.cloud != nil {
+			email = m.cloud.Email()
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"accesso": m.cloud != nil, "email": email, "spazio": m.spazio,
+			"attesa": m.accessi.Attesa(ora).Seconds(), "messaggio": m.messaggio(ora), "copie": lista(copie)})
+	})
+	rotta("POST /api/trasferimento/mega/accesso", func(w http.ResponseWriter, r *http.Request, d *TrasferimentoDip) {
+		var body struct {
+			Email    string `json:"email"`
+			Password string `json:"password"`
+			Codice   string `json:"codice"`
+		}
+		if !leggi(w, r, &body) {
+			return
+		}
+		email, codice := strings.Join(strings.Fields(body.Email), ""), strings.Join(strings.Fields(body.Codice), "")
+		switch {
+		case !strings.Contains(email, "@") || len(email) > 254:
+			errore(w, http.StatusBadRequest, "Scrivi l'indirizzo email dell'account MEGA.")
+			return
+		case body.Password == "":
+			errore(w, http.StatusBadRequest, "Scrivi la password dell'account MEGA.")
+			return
+		case codice != "" && (len(codice) != 6 || strings.Trim(codice, "0123456789") != ""):
+			errore(w, http.StatusBadRequest, "Il codice della verifica in due passaggi è di 6 cifre.")
+			return
+		}
+		respinto := func(stato int, testo string, vuoleCodice bool, attesa time.Duration) {
+			writeJSON(w, stato, map[string]any{"error": testo, "codice": vuoleCodice, "attesa": attesa.Seconds()})
+		}
+
+		ctx, annulla := context.WithCancel(r.Context()) // «Annulla» chiude la richiesta
+		defer annulla()
+		ora, m, stato, testo := d.Ambiente().Ora, &j.mega, 0, ""
+		j.mu.Lock()
+		attesa := m.accessi.Attesa(ora())
+		switch {
+		case m.cloud != nil:
+			stato, testo = http.StatusConflict, "Sei già collegato a MEGA."
+		case m.annulla != nil:
+			stato, testo = http.StatusConflict, "L'accesso è già in corso."
+		case attesa > 0:
+			stato, testo = http.StatusTooManyRequests, "Aspetta ancora qualche secondo prima di riprovare: troppi tentativi ravvicinati "+
+				"fanno bloccare l'account."
+		default:
+			m.annulla, m.inizio, m.calcolo = annulla, ora(), false
+		}
+		j.mu.Unlock()
+		if stato != 0 {
+			respinto(stato, testo, false, attesa)
+			return
+		}
+
+		c, err := d.MEGA(ctx, mega.Accesso{Email: email, Password: body.Password, Codice: codice}, func() {
+			j.mu.Lock()
+			defer j.mu.Unlock()
+			m.calcolo = true
+		})
+		var spazio mega.Quota
+		if err == nil {
+			breve, basta := context.WithTimeout(ctx, 10*time.Second)
+			spazio, _ = c.Quota(breve) // se non si sa, la pagina non lo dice
+			basta()
+		}
+		j.mu.Lock()
+		if err == nil {
+			err = ctx.Err() // nessuno aspetta più: la sessione appena aperta si chiude
+		}
+		m.annulla = nil
+		m.accessi.Esito(err, ora())
+		attesa = m.accessi.Attesa(ora())
+		if err == nil {
+			m.cloud, m.spazio = c, spazio
+		}
+		j.mu.Unlock()
+		if err != nil {
+			if c != nil {
+				c.Esci()
+			}
+			respinto(http.StatusUnauthorized, err.Error(), errors.Is(err, mega.ErrCodice) || errors.Is(err, mega.ErrCodiceErrato), attesa)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"email": c.Email()})
+	})
+	rotta("POST /api/trasferimento/mega/esci", func(w http.ResponseWriter, r *http.Request, d *TrasferimentoDip) {
+		var c mega.Cloud
+		j.mu.Lock()
+		carica := j.inCorso() == "mega"
+		if !carica {
+			c = j.mega.togli()
+		}
+		j.mu.Unlock()
+		if carica {
+			errore(w, http.StatusConflict, "Prima ferma il caricamento in corso.")
+			return
+		}
+		if c != nil {
+			c.Esci()
+		}
+		writeJSON(w, http.StatusOK, struct{}{})
+	})
+	rotta("POST /api/trasferimento/mega", func(w http.ResponseWriter, r *http.Request, d *TrasferimentoDip) {
+		var body struct {
+			Copia string `json:"copia"`
+		}
+		if !leggi(w, r, &body) {
+			return
+		}
+		dir := copiaScelta(d, body.Copia)
+		if dir == "" {
+			errore(w, http.StatusForbidden, "copia non valida")
+			return
+		}
+		avvia(w, func(lavoroTrasf) (lavoroTrasf, error) {
+			c := j.mega.cloud
+			if c == nil {
+				return nil, errFuori
+			}
+			l := mega.AvviaCaricamento(dir, c, d.Ambiente(), d.TempiMEGA)
+			go j.segui(l, c)
+			return l, nil
+		})
 	})
 
 	rotta("POST /api/trasferimento/lavoro/conferma", func(w http.ResponseWriter, r *http.Request, d *TrasferimentoDip) {
@@ -489,23 +646,20 @@ func (s *Server) trasferimentoRoutes(mux *http.ServeMux) {
 		}
 		apri := ""
 		switch body.Cosa {
-		case "copia", "rapporto":
-			// Si apre solo una copia che il server trova da sé: il percorso della richiesta serve a sceglierla.
-			for _, c := range copieTrovate(d.Unita()) {
-				if strings.EqualFold(c.Percorso, body.Percorso) {
-					apri = c.Percorso
-				}
-			}
-			if apri == "" {
+		case "copia", "rapporto", "rapporto-mega":
+			dir := copiaScelta(d, body.Percorso)
+			if dir == "" {
 				errore(w, http.StatusForbidden, "copia non valida")
 				return
 			}
-			if body.Cosa == "rapporto" {
-				dir := apri
+			switch apri = dir; body.Cosa {
+			case "rapporto":
 				apri = filepath.Join(dir, formato.NomeRapportoHTML)
 				if _, err := os.Stat(apri); err != nil {
 					apri = filepath.Join(dir, formato.NomeRapporto) // le copie di SalvaDati.iso hanno solo questo
 				}
+			case "rapporto-mega":
+				apri = filepath.Join(dir, formato.NomeRapportoMEGA)
 			}
 		case "dati", "rapporto-ritorno":
 			if l, ok := j.corrente().(*ritorno.LavoroRitorno); ok {

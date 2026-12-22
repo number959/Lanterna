@@ -178,11 +178,25 @@ func firewallRegistry() (*scan.FirewallData, error) {
 	return fw, nil
 }
 
+const impostazioniInternet = `Software\Microsoft\Windows\CurrentVersion\Internet Settings`
+
+// ProxyAutomatico dice se Windows ha uno script di configurazione automatica
+// del proxy (PAC), che Polaris non sa leggere.
+func ProxyAutomatico() bool {
+	k, err := registry.OpenKey(registry.CURRENT_USER, impostazioniInternet, registry.QUERY_VALUE)
+	if err != nil {
+		return false
+	}
+	defer k.Close()
+	pac, _, _ := k.GetStringValue("AutoConfigURL")
+	return pac != ""
+}
+
 // SystemProxy legge il proxy statico dalle impostazioni Internet di Windows
 // (quelle usate da Edge e Chrome). Restituisce nil se non è configurato o se
 // è impostato solo uno script di configurazione automatica (PAC).
 func SystemProxy() func(*http.Request) (*url.URL, error) {
-	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Internet Settings`, registry.QUERY_VALUE)
+	k, err := registry.OpenKey(registry.CURRENT_USER, impostazioniInternet, registry.QUERY_VALUE)
 	if err != nil {
 		return nil
 	}

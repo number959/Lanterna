@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"lanterna/internal/assets"
 )
@@ -48,7 +49,7 @@ func TestDipTrasferimento(t *testing.T) {
 	uscito := false
 	d := dipTrasferimento(true, func() { uscito = true })
 	if d.Riavvia == nil || d.Riapri == nil || d.Ambiente == nil || d.Ritorno == nil || d.Unita == nil || d.Utenti == nil ||
-		d.Figli == nil || d.Conta == nil || d.Apri == nil {
+		d.Figli == nil || d.Conta == nil || d.Apri == nil || d.MEGA == nil || d.TempiMEGA.Pausa == nil || d.TempiMEGA.Rete != 10*time.Minute {
 		t.Errorf("mancano delle funzioni: %+v", d)
 	}
 	if d.Esci(); !uscito {
@@ -67,6 +68,10 @@ func TestDomandaChiusura(t *testing.T) {
 	if d := domandaChiusura("ritorno"); !strings.HasPrefix(d, "Il ritorno è ancora in corso.") ||
 		!strings.Contains(d, "Sì: ") || !strings.Contains(d, "No: interrompo il ritorno ed esco.") {
 		t.Errorf("con un ritorno in corso: %q", d)
+	}
+	if d := domandaChiusura("mega"); !strings.HasPrefix(d, "Il caricamento su MEGA è ancora in corso.") || !strings.Contains(d, "Sì: ") ||
+		!strings.HasSuffix(d, "No: interrompo il caricamento ed esco. Quello che è già su MEGA resta e il caricamento si può riprendere.") {
+		t.Errorf("con un caricamento in corso: %q", d)
 	}
 }
 

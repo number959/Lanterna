@@ -46,7 +46,6 @@ type EsitoMEGA struct {
 	Titolo      string         `json:"titolo"`
 	Sotto       string         `json:"sotto"`
 	Causa       string         `json:"causa,omitempty"` // INTERROTTO: una chiave di fermate
-	Dove        string         `json:"dove"`            // "STARNET Vega/<cartella della copia>"
 	Copia       Conto          `json:"copia"`
 	Caricati    Conto          `json:"caricati"` // adesso
 	GiaPresenti Conto          `json:"giaPresenti"`
@@ -67,7 +66,10 @@ type EsitoMEGA struct {
 
 // StatoMEGA è quello che la pagina vede di un caricamento.
 type StatoMEGA struct {
-	Fase        string             `json:"fase"` // "analisi", "prova", "cartelle", "caricamento", "controllo", "finita"
+	Fase        string             `json:"fase"`     // "analisi", "prova", "cartelle", "caricamento", "controllo", "finita"
+	Cartella    string             `json:"cartella"` // la copia, sulla penna
+	Dove        string             `json:"dove"`     // "STARNET Vega/<cartella della copia>"
+	Account     string             `json:"account"`
 	Avanzamento *copia.Avanzamento `json:"avanzamento,omitempty"`
 	Messaggio   string             `json:"messaggio,omitempty"` // «La rete non risponde: aspetto e riprovo…»
 	Esito       *EsitoMEGA         `json:"esito,omitempty"`     // fase "finita"
@@ -132,8 +134,8 @@ func (l *LavoroMEGA) fermaPer(causa string) error {
 func AvviaCaricamento(dir string, c Cloud, amb copia.Ambiente, t Tempi) *LavoroMEGA {
 	ctx, ferma := context.WithCancelCause(context.Background())
 	l := &LavoroMEGA{dir: dir, cloud: c, amb: amb, tempi: t, ctx: ctx, ferma: ferma, fatto: make(chan struct{}),
-		inizio: amb.Ora(), stato: StatoMEGA{Fase: "analisi"}}
-	l.esito = EsitoMEGA{Dove: radiceMEGA + "/" + filepath.Base(dir), Problemi: []ProblemaMEGA{}, Note: []string{}}
+		inizio: amb.Ora(), esito: EsitoMEGA{Problemi: []ProblemaMEGA{}, Note: []string{}},
+		stato: StatoMEGA{Fase: "analisi", Cartella: dir, Dove: radiceMEGA + "/" + filepath.Base(dir), Account: c.Email()}}
 	go func() {
 		defer close(l.fatto)
 		defer ferma(nil)

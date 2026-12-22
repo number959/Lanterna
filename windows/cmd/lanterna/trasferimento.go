@@ -1,15 +1,19 @@
 package main
 
 import (
+	"context"
 	"strings"
 	"sync"
 	"time"
 
+	"lanterna/internal/probe"
 	"lanterna/internal/server"
 	"lanterna/internal/space"
 	"lanterna/internal/trasferimento/copia"
+	"lanterna/internal/trasferimento/mega"
 	"lanterna/internal/trasferimento/ritorno"
 	"lanterna/internal/trasferimento/sistema"
+	"lanterna/internal/winapi"
 )
 
 const (
@@ -35,6 +39,8 @@ func domandaChiusura(lavoro string) string {
 		return "La copia" + avanti + "la copia ed esco. Quello che è già stato copiato resta e la copia si può riprendere."
 	case "ritorno":
 		return "Il ritorno" + avanti + "il ritorno ed esco. I file già rimessi restano e il ritorno si può rifare: quelli si saltano."
+	case "mega":
+		return "Il caricamento su MEGA" + avanti + "il caricamento ed esco. Quello che è già su MEGA resta e il caricamento si può riprendere."
 	}
 	return ""
 }
@@ -60,12 +66,17 @@ func paginaIniziale(args []string) (pagina string, resto []string) {
 func dipTrasferimento(finestra bool, esci func()) *server.TrasferimentoDip {
 	d := &server.TrasferimentoDip{
 		// La pagina lo chiede ogni secondo e non cambia finché Polaris è aperto.
-		Ambiente:     sync.OnceValue(func() copia.Ambiente { return copia.AmbienteVero(version) }),
-		Unita:        sistema.ElencoUnita,
-		Utenti:       copia.Utenti,
-		Figli:        copia.Figli,
-		Conta:        copia.Conta,
-		Ritorno:      sync.OnceValue(func() ritorno.AmbienteR { return ritorno.AmbienteRitornoVero(version) }),
+		Ambiente: sync.OnceValue(func() copia.Ambiente { return copia.AmbienteVero(version) }),
+		Unita:    sistema.ElencoUnita,
+		Utenti:   copia.Utenti,
+		Figli:    copia.Figli,
+		Conta:    copia.Conta,
+		Ritorno:  sync.OnceValue(func() ritorno.AmbienteR { return ritorno.AmbienteRitornoVero(version) }),
+		MEGA: func(ctx context.Context, a mega.Accesso, provaDiCalcolo func()) (mega.Cloud, error) {
+			return mega.Accedi(ctx, a, mega.OpzioniRete{Proxy: probe.HTTPProxy, PAC: winapi.ProxyAutomatico(),
+				UserAgent: "STARNET-Polaris/" + version + " (go-mega)", ProvaDiCalcolo: provaDiCalcolo})
+		},
+		TempiMEGA:    mega.TempiVeri(),
 		CartellaDati: copia.CartellaDati(),
 		Apri:         space.Open,
 		Esci:         esci,

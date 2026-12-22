@@ -369,7 +369,10 @@ func (l *LavoroMEGA) cercaMadre() error {
 func (l *LavoroMEGA) dellaCopia(n Nodo) bool { return n.Cartella && n.Nome == filepath.Base(l.dir) }
 
 func (l *LavoroMEGA) fissaMadre(n Nodo) {
-	l.madre, l.esito.Dove = n, n.Nome+"/"+filepath.Base(l.dir)
+	l.madre = n
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.stato.Dove = n.Nome + "/" + filepath.Base(l.dir)
 }
 
 // leggiRemoto elenca quello che c'è su MEGA nella cartella della copia. Le cartelle doppie si fondono.
@@ -417,7 +420,7 @@ func (l *LavoroMEGA) stessoPC() error {
 	if altro := formato.RigheChiave(formato.LeggiTesto(dati)).PC; altro != "" && !strings.EqualFold(altro, l.copia.Chiave.PC) {
 		return &erroreNostro{testo: fmt.Sprintf("Su MEGA, in %s, c'è già la copia di un altro PC (%s): questa è di %s. Per "+
 			"mandarla, cambia il nome di quella cartella dal sito di MEGA e riprova. Non ho caricato nulla.",
-			strings.ReplaceAll(l.esito.Dove, "/", " › "), altro, l.copia.Chiave.PC)}
+			strings.ReplaceAll(l.stato.Dove, "/", " › "), altro, l.copia.Chiave.PC)}
 	}
 	return nil
 }

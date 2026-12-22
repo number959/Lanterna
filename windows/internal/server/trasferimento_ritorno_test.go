@@ -217,13 +217,5 @@ func TestRitornoPrivacy(t *testing.T) {
 	analisiFinta(t, p.s, scanMinimo("2026-12-21T10:00:00Z"))
 	p.chiede(t, "POST", "/api/trasferimento/ritorno", p.scelte(t), 202, nil)
 	p.finito(t)
-	for _, url := range []string{"/api/info", "/api/scan", "/api/progress", "/api/inventory", "/api/inventario", "/api/bench", "/api/space",
-		"/api/tools", "/api/reach", "/api/certs", "/api/wifi/survey", "/api/speedtest", "/api/defender"} {
-		corpo := doChiave(t, p.h, "GET", url, "").Body.String()
-		for _, x := range []string{"SalvaDati_", "mario", "lettera.txt", "PC-VECCHIO"} {
-			if strings.Contains(corpo, x) {
-				t.Errorf("%s contiene %q", url, x)
-			}
-		}
-	}
+	p.fuoriNiente(t, "SalvaDati_", "mario", "lettera.txt", "PC-VECCHIO")
 }

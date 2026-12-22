@@ -147,3 +147,50 @@ func TestCercaCopie(t *testing.T) {
 		t.Errorf("copie trovate: %s", n)
 	}
 }
+
+// §13.4 di mega.md: l'elenco delle copie dice com'è andato l'ultimo caricamento, anche quelli del vecchio Vega.
+func TestRiconosciMEGA(t *testing.T) {
+	radice := t.TempDir()
+	leggi := func(nome string, rapporto *string) *CopiaMEGA {
+		t.Helper()
+		file := map[string]string{NomeRapporto: "STARNET Polaris 0.15.0 - Rapporto della copia\r\nEsito: COMPLETATA\r\n"}
+		if rapporto != nil {
+			file[NomeRapportoMEGA] = *rapporto
+		}
+		c, ok := Riconosci(copiaFinta(t, radice, nome, file))
+		if !ok {
+			t.Fatalf("%s: non riconosciuta", nome)
+		}
+		return c.Mega
+	}
+	if m := leggi("mai", nil); m != nil {
+		t.Errorf("senza caricamenti: %+v", m)
+	}
+	testa := "\uFEFFSTARNET Vega per Windows 1.3.0 - Caricamento su MEGA\r\n====\r\n\r\n"
+	intero := testa + "Esito: COMPLETATO\r\nCaricamento completato. Tutti i 3 file della copia.\r\n\r\n" +
+		"Copia: E:\\SalvaDati_CAFFÈ_2026-12-20_1700\r\nAccount MEGA: copie@esempio.it\r\n" +
+		"Cartella su MEGA: Cloud Drive/SalvaDati/SalvaDati_CAFFÈ_2026-12-20_1700\r\n" +
+		"Inizio: 20/12/2026 17:58   Fine: 20/12/2026 18:02   Durata: 4 min\r\n"
+	voluto := CopiaMEGA{Stato: "ok", Account: "copie@esempio.it", Dove: "SalvaDati/SalvaDati_CAFFÈ_2026-12-20_1700", Quando: "20/12/2026 18:02"}
+	if m := leggi("intero", &intero); m == nil || *m != voluto {
+		t.Errorf("letto %+v, voluto %+v", m, voluto)
+	}
+	// Oltre i primi 8 KiB non si guarda, e il taglio non rovina gli accenti di prima.
+	lungo := intero + strings.Repeat("è", 8<<10) + "\r\nAccount MEGA: altro@esempio.it\r\n"
+	if m := leggi("lungo", &lungo); m == nil || *m != voluto {
+		t.Errorf("rapporto lungo: %+v", m)
+	}
+	for esito, stato := range map[string]string{
+		"COMPLETATO (con note)": "note", "COMPLETATO CON ERRORI": "errori", "INTERROTTO": "interrotta", "NON AVVIATO": "bloccato",
+		"COMPLETATO, credo": "sconosciuto", "": "sconosciuto",
+	} {
+		r := testa + "Esito: " + esito + "\r\n"
+		if m := leggi("esito", &r); m == nil || *m != (CopiaMEGA{Stato: stato}) {
+			t.Errorf("esito %q: %+v, voluto %q", esito, m, stato)
+		}
+	}
+	vuoto := ""
+	if m := leggi("vuoto", &vuoto); m == nil || m.Stato != "sconosciuto" {
+		t.Errorf("rapporto vuoto: %+v", m)
+	}
+}

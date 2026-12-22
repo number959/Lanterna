@@ -66,7 +66,7 @@ func (l *LavoroMEGA) chiudi(err error) (errore string) {
 	case errors.As(err, &nostro), err != nil && !l.cominciato:
 		e.Testo = "NON AVVIATO"
 	case err != nil:
-		tutti = append(tutti, ProblemaMEGA{e.Dove, Spiega(err)})
+		tutti = append(tutti, ProblemaMEGA{l.stato.Dove, Spiega(err)})
 		fallthrough
 	case l.rovinato, len(tutti) > 0:
 		e.Testo = "COMPLETATO CON ERRORI"
@@ -97,7 +97,7 @@ func (l *LavoroMEGA) chiudi(err error) (errore string) {
 
 func (l *LavoroMEGA) titoli(err error) {
 	e := &l.esito
-	dove := "nella cartella " + strings.ReplaceAll(e.Dove, "/", " › ")
+	dove := "nella cartella " + strings.ReplaceAll(l.stato.Dove, "/", " › ")
 	su := e.Caricati.File + e.GiaPresenti.File
 	fuori := e.Copia.File - su
 	sono := func(n int64) string {
@@ -160,8 +160,8 @@ func (l *LavoroMEGA) rapporto(fine string, problemi []ProblemaMEGA, inAttesa int
 	riga("Esito: %s", e.Testo)
 	riga("%s. %s\r\n", e.Titolo, e.Sotto)
 	riga("Copia: %s", l.dir)
-	riga("Account MEGA: %s", l.cloud.Email())
-	riga("Cartella su MEGA: Cloud Drive/%s", e.Dove)
+	riga("Account MEGA: %s", l.stato.Account)
+	riga("Cartella su MEGA: Cloud Drive/%s", l.stato.Dove)
 	riga("Inizio: %s   Fine: %s   Durata: %s", l.inizio.Format(formatoOra), fine, formato.Durata(l.amb.Ora().Sub(l.inizio)))
 	if e.Velocita > 0 {
 		riga("Velocità media: %s/s", formato.Dimensione(e.Velocita))

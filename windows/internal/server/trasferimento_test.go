@@ -52,6 +52,10 @@ var rotteTrasf = [][2]string{
 	{"POST", "/api/trasferimento/ritorno/anteprima"},
 	{"POST", "/api/trasferimento/ritorno"},
 	{"POST", "/api/trasferimento/riapri"},
+	{"GET", "/api/trasferimento/mega"},
+	{"POST", "/api/trasferimento/mega/accesso"},
+	{"POST", "/api/trasferimento/mega/esci"},
+	{"POST", "/api/trasferimento/mega"},
 }
 
 // trasfProva è un server con il trasferimento su un «PC» e una «penna» in una cartella temporanea. I campi si cambiano
@@ -830,6 +834,20 @@ func TestChiudiTrasferimento(t *testing.T) {
 	}
 }
 
+// fuoriNiente controlla che le API delle altre pagine non dicano niente di quello che sa il trasferimento.
+func (p *trasfProva) fuoriNiente(t *testing.T, segreti ...string) {
+	t.Helper()
+	for _, url := range []string{"/api/info", "/api/scan", "/api/progress", "/api/inventory", "/api/inventario", "/api/bench", "/api/space",
+		"/api/tools", "/api/reach", "/api/certs", "/api/wifi/survey", "/api/speedtest", "/api/defender"} {
+		corpo := doChiave(t, p.h, "GET", url, "").Body.String()
+		for _, x := range segreti {
+			if strings.Contains(corpo, x) {
+				t.Errorf("%s contiene %q", url, x)
+			}
+		}
+	}
+}
+
 func TestTrasferimentoPrivacy(t *testing.T) {
 	p := trasfServer(t)
 	analisiFinta(t, p.s, scanMinimo("2026-12-21T10:00:00Z"))
@@ -838,15 +856,7 @@ func TestTrasferimentoPrivacy(t *testing.T) {
 	if copiata == "" {
 		t.Fatal("copia non riuscita")
 	}
-	for _, url := range []string{"/api/info", "/api/scan", "/api/progress", "/api/inventory", "/api/inventario", "/api/bench", "/api/space",
-		"/api/tools", "/api/reach", "/api/certs", "/api/wifi/survey", "/api/speedtest", "/api/defender"} {
-		corpo := doChiave(t, p.h, "GET", url, "").Body.String()
-		for _, x := range []string{"SalvaDati_", filepath.Base(p.penna), "uno.txt", "PC-RECEPTION"} {
-			if strings.Contains(corpo, x) {
-				t.Errorf("%s contiene %q", url, x)
-			}
-		}
-	}
+	p.fuoriNiente(t, "SalvaDati_", filepath.Base(p.penna), "uno.txt", "PC-RECEPTION")
 	if corpo := do(t, p.h, "GET", "/api/scan", nil).Body.String(); !strings.Contains(corpo, "2026-12-21T10:00:00Z") {
 		t.Errorf("/api/scan non ha l'analisi: %s", corpo)
 	}

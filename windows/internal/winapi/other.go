@@ -19,3 +19,4 @@ func Elevated() bool                                       { return false }
 func Domain() string                                       { return "" }
 func OSDescription() string                                { return "sistema non Windows" }
 func SystemProxy() func(*http.Request) (*url.URL, error)   { return nil }
+func ProxyAutomatico() bool                                { return false }

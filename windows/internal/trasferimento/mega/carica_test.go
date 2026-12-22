@@ -16,6 +16,7 @@ import (
 	"sync"
 	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	gomega "github.com/t3rm1n4l/go-mega"
@@ -241,9 +242,12 @@ func TestCaricamentoCompleto(t *testing.T) {
 		e.Rinominati != 0 || e.Cartelle != 6 || len(e.Problemi) != 0 || len(e.Note) != 0 {
 		t.Errorf("esito %+v", e)
 	}
-	if e.Dove != "STARNET Vega/"+nomeCopia || e.Titolo != "Caricamento completato" ||
+	if s := p.stato(); s.Cartella != dir || s.Account != mia || s.Dove != "STARNET Vega/"+nomeCopia {
+		t.Errorf("caricamento di %q su %q in %q", s.Cartella, s.Account, s.Dove)
+	}
+	if e.Titolo != "Caricamento completato" ||
 		e.Sotto != "Tutti i 5 file della copia ("+formato.Dimensione(byte)+") sono su MEGA, nella cartella STARNET Vega › "+nomeCopia+"." {
-		t.Errorf("titolo %q, sotto %q, dove %q", e.Titolo, e.Sotto, e.Dove)
+		t.Errorf("titolo %q, sotto %q", e.Titolo, e.Sotto)
 	}
 	if e.Prova != "riuscita: un file di prova è andato su MEGA, è tornato indietro identico ed è stato tolto" ||
 		e.Controllo != "5 file presenti su MEGA con la dimensione giusta" ||
@@ -277,8 +281,14 @@ func TestCaricamentoCompleto(t *testing.T) {
 var errRete = &url.Error{Op: "Post", URL: "https://g.api.mega.co.nz/cs?id=1&sid=SEGRETO",
 	Err: &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connectex", syscall.Errno(10051))}}
 
-func TestRipresa(t *testing.T) {
+func TestRipresa(t *testing.T) { synctest.Test(t, ripresa) }
+
+func ripresa(t *testing.T) {
 	p := nuovaProva(t, nuovaCopia(t, diUtente))
+	p.pausa = func(ctx context.Context, d time.Duration) error {
+		time.Sleep(d / 1000) // in synctest passa solo quando sono fermi tutti: i tre caricamenti aspettano insieme
+		return p.o.Pausa(ctx, d)
+	}
 	arrivati := map[string]bool{}
 	p.f.Prima = func(op, nome string) error {
 		if len(arrivati) == 2 && op != "Figli" {
@@ -435,9 +445,15 @@ func TestRadici(t *testing.T) {
 			}
 			x.f.CreaCartella(ctx, m, figlia)
 		}
-		e := x.carica("COMPLETATO")
-		if e.Dove != p.voluta+"/"+nomeCopia {
-			t.Errorf("%s: è andata in %s", p.cosa, e.Dove)
+		x.f.Prima = func(op, nome string) error { // la pagina lo dice già mentre si carica
+			if d := x.stato().Dove; op == "Chiudi" && d != p.voluta+"/"+nomeCopia {
+				t.Errorf("%s: durante il caricamento va in %s", p.cosa, d)
+			}
+			return nil
+		}
+		x.carica("COMPLETATO")
+		if d := x.stato().Dove; d != p.voluta+"/"+nomeCopia {
+			t.Errorf("%s: è andata in %s", p.cosa, d)
 		}
 		n := 0
 		for percorso := range x.suMEGA() {
@@ -1157,7 +1173,9 @@ func TestPennaStrana(t *testing.T) {
 
 // Quello che si vede mentre va: i messaggi delle attese, il file in corso, la velocità, il PC sveglio e la copia segnata.
 func TestStato(t *testing.T) {
-	p := nuovaProva(t, nuovaCopia(t, diUtente))
+	file := maps.Clone(diUtente)
+	file["C/Users/Mario/a.txt"] = strings.Repeat("ciao", 10) // da solo, nei 6 secondi delle attese, fa più di 1 byte al secondo
+	p := nuovaProva(t, nuovaCopia(t, file))
 	guasti := []error{errRete, gomega.EAGAIN}
 	var visti []string
 	p.f.Prima = func(op, nome string) error {

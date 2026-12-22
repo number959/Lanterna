@@ -28,13 +28,29 @@ type Copia struct {
 	Chiave    Chiave    `json:"chiave"`
 	Manifesto string    `json:"manifesto,omitempty"` // nome del file delle impronte, "" se manca
 	Data      time.Time `json:"data"`                // dal nome, se c'è; altrimenti modifica della cartella
+
+	Mega *CopiaMEGA `json:"mega,omitempty"` // nil = mai caricata
+}
+
+// CopiaMEGA è l'ultimo caricamento di una copia, dal suo rapporto (§13.4 di mega.md).
+type CopiaMEGA struct {
+	Stato   string `json:"stato"` // un valore di esitiMEGA, o "sconosciuto"
+	Account string `json:"account"`
+	Dove    string `json:"dove"`   // «STARNET Vega/<cartella della copia>»
+	Quando  string `json:"quando"` // la fine, com'è scritta nel rapporto
+}
+
+var esitiMEGA = map[string]string{
+	"COMPLETATO": "ok", "COMPLETATO (con note)": "note", "COMPLETATO CON ERRORI": "errori", "INTERROTTO": "interrotta", "NON AVVIATO": "bloccato",
 }
 
 // nomeLauncher è l'espressione con cui il launcher della penna elenca le copie.
 var nomeLauncher = regexp.MustCompile(`(?i)^SalvaDati_.+_(\d{4}-\d{2}-\d{2}_\d{4})$`)
 
-// limiteRapporto: del rapporto si leggono al massimo i primi 256 KiB, come il launcher.
-const limiteRapporto = 256 << 10
+const (
+	limiteRapporto = 256 << 10 // del rapporto si leggono al massimo i primi 256 KiB, come il launcher
+	limiteMEGA     = 8 << 10
+)
 
 // Riconosci dice se dir è una copia di Polaris, del vecchio Vega o di
 // SalvaDati.iso. Lo è se contiene il rapporto o un manifesto: il nome da solo
@@ -43,7 +59,7 @@ func Riconosci(dir string) (Copia, bool) {
 	if !haFile(dir, NomeRapporto) && !haFile(dir, NomeManifesto) && !haFile(dir, NomeManifestoMD5) {
 		return Copia{}, false
 	}
-	testo := leggiRapporto(filepath.Join(dir, NomeRapporto))
+	testo := leggiRapporto(filepath.Join(dir, NomeRapporto), limiteRapporto)
 	c := Copia{Percorso: dir, Nome: filepath.Base(dir), Origine: OrigineVega, Chiave: RigheChiave(testo)}
 	prima := primaRiga(testo)
 	switch {
@@ -70,7 +86,31 @@ func Riconosci(dir string) (Copia, bool) {
 	if st, err := os.Stat(dir); c.Data.IsZero() && err == nil {
 		c.Data = st.ModTime()
 	}
+	if haFile(dir, NomeRapportoMEGA) {
+		c.Mega = leggiMEGA(leggiRapporto(filepath.Join(dir, NomeRapportoMEGA), limiteMEGA))
+	}
 	return c, true
+}
+
+func leggiMEGA(testo string) *CopiaMEGA {
+	m := &CopiaMEGA{Stato: "sconosciuto"}
+	for _, riga := range strings.Split(testo, "\n") {
+		riga = strings.TrimSpace(riga)
+		if v, ok := strings.CutPrefix(riga, "Esito:"); ok {
+			if s := esitiMEGA[strings.TrimSpace(v)]; s != "" {
+				m.Stato = s
+			}
+		} else if v, ok := strings.CutPrefix(riga, "Account MEGA:"); ok {
+			m.Account = strings.TrimSpace(v)
+		} else if v, ok := strings.CutPrefix(riga, "Cartella su MEGA: Cloud Drive/"); ok {
+			m.Dove = v
+		} else if strings.HasPrefix(riga, "Inizio:") {
+			_, fine, _ := strings.Cut(riga, "Fine:")
+			fine, _, _ = strings.Cut(fine, "   ")
+			m.Quando = strings.TrimSpace(fine)
+		}
+	}
+	return m
 }
 
 // CercaCopie cerca le copie al primo livello di ogni radice (di solito la
@@ -98,14 +138,14 @@ func haFile(dir, nome string) bool {
 	return err == nil && st.Mode().IsRegular()
 }
 
-func leggiRapporto(percorso string) string {
+func leggiRapporto(percorso string, limite int) string {
 	f, err := os.Open(percorso)
 	if err != nil {
 		return ""
 	}
 	defer f.Close()
-	b, _ := io.ReadAll(io.LimitReader(f, limiteRapporto))
-	if len(b) == limiteRapporto {
+	b, _ := io.ReadAll(io.LimitReader(f, int64(limite)))
+	if len(b) == limite {
 		// Rapporto tagliato: si tiene fino all'ultimo a capo, così nessun carattere resta spezzato a metà.
 		if i := bytes.LastIndexByte(b, '\n'); i > 0 {
 			b = b[:i]
