@@ -115,5 +115,5 @@ export const agenteDemo = {
   unita: async () => unitaECopie,
   nome: async (radice: string, nome: string) => ({ nome, percorso: `${radice}SalvaDati_${nome.trim().replace(/\s+/g, '_') || PC}_2026-12-21_1530` }),
   impostazioni: async () => impostazioni,
-  salva: async (i: Impostazioni) => (impostazioni = i),
+  salva: async (i: Partial<Impostazioni>) => (impostazioni = { ...impostazioni, ...i }),
 };

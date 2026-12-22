@@ -860,7 +860,8 @@ export const misureCopia = (percorsi: string[], signal?: AbortSignal) => chiedi<
 /** Nome ripulito e percorso che avrebbe una copia nuova. */
 export const nomeCopia = (unita: string, nome: string) => chiedi<{ nome: string; percorso: string }>('api/trasferimento/copia/nome', 'POST', { unita, nome });
 export const leggiImpostazioni = () => chiedi<Impostazioni>('api/trasferimento/impostazioni');
-export const salvaImpostazioni = (i: Impostazioni) => chiedi<Impostazioni>('api/trasferimento/impostazioni', 'PUT', i);
+/** Manda solo le voci cambiate: le altre restano quelle salvate. */
+export const salvaImpostazioni = (i: Partial<Impostazioni>) => chiedi<Impostazioni>('api/trasferimento/impostazioni', 'PUT', i);
 export const avviaCopia = (r: RichiestaCopia) => chiedi<{ started: boolean }>('api/trasferimento/copia', 'POST', r);
 /** Copia solo i file rimasti fuori dall'ultima copia. */
 export const riprovaCopia = () => chiedi<{ started: boolean }>('api/trasferimento/copia/riprova', 'POST', {});
@@ -870,4 +871,7 @@ export const fermaLavoro = () => chiedi<{ stopping: boolean }>('api/trasferiment
 /** Apre in Windows la cartella o il rapporto di una copia. */
 export const apriCopia = (cosa: 'copia' | 'rapporto', percorso: string) => chiedi<void>('api/trasferimento/apri', 'POST', { cosa, percorso });
 /** Windows chiede il permesso: la risposta arriva dopo la scelta dell'utente, poi questa finestra si chiude. */
-export const riavviaAmministratore = () => chiedi<{ riavvio: boolean }>('api/trasferimento/amministratore', 'POST', {});
+export async function riavviaAmministratore(): Promise<void> {
+  const { riavvio } = await chiedi<{ riavvio: boolean }>('api/trasferimento/amministratore', 'POST', {});
+  if (riavvio === false) throw new Error('Windows non ha concesso i permessi di amministratore (richiesta annullata).');
+}

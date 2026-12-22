@@ -6,7 +6,7 @@ import { dateIt } from '../../engine/pc';
 import { sizeText } from '../../engine/space';
 import type { Severity } from '../../engine/types';
 import { HexLoader } from '../anim';
-import { apriCopia, confermaLavoro, fermaLavoro } from '../api';
+import { apriCopia, confermaLavoro } from '../api';
 import { SevIcon, Stat } from '../components';
 import { Progress } from '../discovery';
 import { readError } from '../errors';
@@ -44,10 +44,10 @@ export function SchedaCopia({ t, agente, occupata }: { t: Trasferimento; agente:
   const s = scelteDi(t, agente);
   const snap = useSyncExternalStore(s.ascolta, s.leggi, s.leggi);
   const lavoro = useIstantaneaTrasferimento(t).info?.lavoro;
-  if (lavoro?.inCorso) return <InCorso t={t} stato={lavoro.stato} rapida={snap.impostazioni.verifica === 'rapida'} />;
+  if (lavoro?.inCorso) return <InCorso s={s} snap={snap} t={t} stato={lavoro.stato} />;
   const stato = snap.nascosto ? undefined : lavoro?.stato;
   if (stato?.esito) return <Finita s={s} snap={snap} esito={stato.esito} cartella={stato.cartella} errore={stato.errore} />;
-  return <Scelta s={s} snap={snap} agente={agente} occupata={occupata} errore={snap.errori.avvio ?? stato?.errore} />;
+  return <Scelta s={s} snap={snap} agente={agente} occupata={occupata} errore={snap.errori.avvio ?? stato?.errore} dopo={!!lavoro} />;
 }
 
 /** Finestra per un'azione non riuscita. */
@@ -83,18 +83,20 @@ function useApri() {
 }
 
 /** Quando la schermata cambia da sola, il fuoco del pulsante sparito passa al titolo nuovo. */
-function useTitolo() {
+function useTitolo(cambiata = true) {
   const titolo = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (document.activeElement === document.body) titolo.current?.focus({ preventScroll: true });
+    if (cambiata && document.activeElement === document.body) titolo.current?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return titolo;
 }
 
 // ---------------------------------------------------------------- Scelte
 
-function Scelta({ s, snap, agente, occupata, errore }: { s: Scelte; snap: IstantaneaScelte; agente: boolean; occupata?: string; errore?: string }) {
+function Scelta({ s, snap, agente, occupata, errore, dopo }: { s: Scelte; snap: IstantaneaScelte; agente: boolean; occupata?: string; errore?: string; /** Al posto di un lavoro finito. */ dopo: boolean }) {
   useEffect(() => s.segui(), [s]);
+  const titolo = useTitolo(dopo);
   const { errori } = snap;
   const unita = snap.unita.find((u) => u.radice === snap.unitaScelta);
   return (
@@ -102,7 +104,9 @@ function Scelta({ s, snap, agente, occupata, errore }: { s: Scelte; snap: Istant
       <div className="trasf-scelta">
         <section className="card">
           <div className="card-head">
-            <h3>Cosa copiare</h3>
+            <h3 ref={titolo} tabIndex={-1}>
+              Cosa copiare
+            </h3>
             <span className="spacer" />
             <button className="btn small" onClick={s.togliTutto} disabled={!snap.albero}>
               Togli tutto
@@ -112,6 +116,12 @@ function Scelta({ s, snap, agente, occupata, errore }: { s: Scelte; snap: Istant
           {snap.albero ? (
             <>
               <AlberoCopia s={s} albero={snap.albero} />
+              {snap.staccate.map(({ unita: u }) => (
+                <p key={nomeUnita(u) + u.totale} className="notice warn" role="status">
+                  <TriangleAlert size={18} aria-hidden />
+                  <span>{nomeUnita(u)} non è più collegata: le sue cartelle non finiscono nella copia.</span>
+                </p>
+              ))}
               <Totale snap={snap} unita={unita} />
             </>
           ) : errori.cartelle ? (
@@ -204,7 +214,8 @@ function Destinazioni({ s, snap }: { s: Scelte; snap: IstantaneaScelte }) {
         const perche = u.sistema ? 'è il disco di Windows, la copia va fatta su un\'unità esterna.' : u.errore;
         return (
           <label key={u.radice} className={`invt-scelta${usabile(u) ? '' : ' rotta'}`}>
-            <input type="radio" name={nome} value={u.radice} checked={u.radice === snap.unitaScelta} disabled={!usabile(u)} onChange={() => s.scegliUnita(u.radice)} />
+            {/* onClick: anche un clic sull'unità proposta è una scelta. */}
+            <input type="radio" name={nome} value={u.radice} checked={u.radice === snap.unitaScelta} disabled={!usabile(u)} onChange={() => {}} onClick={() => s.scegliUnita(u.radice)} />
             <Icona size={18} aria-hidden />
             <span>
               {nomeUnita(u)} {u.diPartenza && <span className="tag accent">Polaris è qui</span>}
@@ -362,17 +373,15 @@ const TITOLI: Record<StatoCopia['fase'], string> = {
   finita: '',
 };
 
-function InCorso({ t, stato, rapida }: { t: Trasferimento; stato: StatoCopia; rapida: boolean }) {
+function InCorso({ s, snap: { impostazioni, interrompe }, t, stato }: { s: Scelte; snap: IstantaneaScelte; t: Trasferimento; stato: StatoCopia }) {
   const [chiede, setChiede] = useState(false);
   const titolo = useTitolo();
   const { fase, avanzamento: a } = stato;
-  const passi = ['Analisi', 'Copia', rapida ? 'Controllo' : 'Verifica', 'Rapporto'];
+  const passi = ['Analisi', 'Copia', impostazioni.verifica === 'rapida' ? 'Controllo' : 'Verifica', 'Rapporto'];
   const ora = fase === 'copia' ? 1 : fase === 'verifica' ? 2 : 0;
   const interrompi = () => {
     setChiede(false);
-    void fermaLavoro()
-      .catch(() => {}) // come sta il lavoro lo dice lo stato
-      .then(t.dopoAzione);
+    void s.interrompi();
   };
   const fatto = a ? (a.byteTotali ? a.byte / a.byteTotali : a.file / (a.fileTotali || 1)) : 0;
   return (
@@ -390,7 +399,7 @@ function InCorso({ t, stato, rapida }: { t: Trasferimento; stato: StatoCopia; ra
         })}
       </ol>
       <h3 ref={titolo} tabIndex={-1} role="status">
-        {TITOLI[fase]}
+        {interrompe ? 'Interrompo la copia…' : TITOLI[fase]}
       </h3>
       {a && ora > 0 ? (
         <>
@@ -418,8 +427,8 @@ function InCorso({ t, stato, rapida }: { t: Trasferimento; stato: StatoCopia; ra
             Destinazione: <b>{stato.cartella}</b>
           </span>
         )}
-        <button className="btn" onClick={() => setChiede(true)}>
-          <Square size={15} aria-hidden /> Interrompi
+        <button className="btn" onClick={() => setChiede(true)} disabled={interrompe}>
+          {interrompe ? <HexLoader size={15} /> : <Square size={15} aria-hidden />} Interrompi
         </button>
       </div>
       {fase === 'conferma' && stato.avvisi ? (
@@ -484,7 +493,8 @@ function Finita({ s, snap, esito: e, cartella, errore }: { s: Scelte; snap: Ista
   const { apri, finestra } = useApri();
   const titolo = useTitolo();
   const [sev] = STATI[e.stato];
-  const riprova = e.stato === 'interrotta' ? 'Riprendi la copia' : e.stato === 'avvisi' ? 'Riprova i file non copiati' : '';
+  const fuori = e.stato === 'avvisi' || e.gruppi.some((g) => g.causa.gravita === 'avviso');
+  const riprova = e.stato === 'interrotta' ? 'Riprendi la copia' : fuori ? 'Riprova i file non copiati' : '';
   return (
     <section className="card trasf-lavoro">
       <h3 ref={titolo} tabIndex={-1} className="trasf-esito">

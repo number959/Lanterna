@@ -93,10 +93,12 @@ describe('apertura della scheda', () => {
       unitaScelta: 'E:\\',
       nome: 'PC-01',
       aggiorna: '',
+      staccate: [],
       destinazione: 'E:\\SalvaDati_PC-01_2026-12-21_1530',
       impostazioni,
       errori: {},
       avvio: false,
+      interrompe: false,
       nascosto: false,
     });
     expect(figli).toEqual({ 'c:\\users\\mario': figliMario });
@@ -158,32 +160,58 @@ describe('unità', () => {
     expect(chiesto('GET /unita')).toHaveLength(4);
   });
 
-  it('una penna collegata dopo si sceglie da sola; l\'unità scelta a mano resta', async () => {
+  it('la prima penna collegata si sceglie da sola; un\'altra collegata dopo non cambia la destinazione', async () => {
     const D = unita('D', { tipo: 'fisso' });
-    agente['GET /unita'] = { unita: [C, D], copie: [], proposta: 'D:\\' };
+    agente['GET /unita'] = { unita: [C], copie: [], proposta: '' };
     const s = await apri();
-    expect(s.leggi().unitaScelta).toBe('D:\\');
+    expect(s.leggi()).toMatchObject({ unitaScelta: '', destinazione: '' });
+    agente['GET /unita'] = { unita: [C, D], copie: [], proposta: 'D:\\' };
+    await passano(3000);
+    expect(s.leggi()).toMatchObject({ unitaScelta: 'D:\\', destinazione: 'D:\\SalvaDati_PC-01_2026-12-21_1530' });
     agente['GET /unita'] = { unita: [C, D, E], copie: [], proposta: 'E:\\' };
     await passano(3000);
-    expect(s.leggi().unitaScelta).toBe('E:\\');
-    expect(s.leggi().destinazione).toBe('E:\\SalvaDati_PC-01_2026-12-21_1530');
-    s.scegliUnita('D:\\');
-    await passano(3000);
     expect(s.leggi().unitaScelta).toBe('D:\\');
+    agente['GET /unita'] = { unita: [C, E], copie: [], proposta: 'E:\\' }; // D: l'aveva scelta Polaris
+    await passano(3000);
+    expect(s.leggi()).toMatchObject({ unitaScelta: 'E:\\', destinazione: 'E:\\SalvaDati_PC-01_2026-12-21_1530' });
   });
 
-  it('staccata quella scelta a mano non ne prende un\'altra, salvo che ne resti una sola', async () => {
-    const F = unita('F');
-    const G = unita('G');
-    agente['GET /unita'] = { unita: [C, E, F, G], copie: [], proposta: 'E:\\' };
+  it('staccata quella scelta a mano non ne prende un\'altra, e quando torna è di nuovo quella', async () => {
+    const F = unita('F', { etichetta: 'ARCHIVIO' });
+    const sua = copia('F:\\SalvaDati_A');
+    const collegate = (copie: Copia[], ...u: Unita[]) => {
+      agente['GET /unita'] = { unita: [C, E, ...u], copie, proposta: 'E:\\' };
+      return passano(3000);
+    };
+    void collegate([sua], F);
     const s = await apri();
     s.scegliUnita('F:\\');
-    agente['GET /unita'] = { unita: [C, E, G], copie: [], proposta: 'E:\\' };
-    await passano(3000);
+    await passano(0);
+    expect(s.leggi().destinazione).toBe('F:\\SalvaDati_PC-01_2026-12-21_1530');
+    s.scegliAggiorna(sua.percorso);
+    await collegate([]); // resta una sola unità
     expect(s.leggi()).toMatchObject({ unitaScelta: '', destinazione: '' });
-    agente['GET /unita'] = { unita: [C, G], copie: [], proposta: 'G:\\' };
+    await collegate([], { ...F, totale: 64e9 }); // un'altra penna sulla stessa lettera
+    expect(s.leggi().unitaScelta).toBe('');
+    await collegate([], { ...F, errore: 'L\'unità non risponde.' });
+    expect(s.leggi().unitaScelta).toBe('');
+    await collegate([sua], { ...F, libero: 1 });
+    expect(s.leggi()).toMatchObject({ unitaScelta: 'F:\\', aggiorna: sua.percorso, destinazione: 'F:\\SalvaDati_PC-01_2026-12-21_1530' });
+  });
+
+  it('un clic sull\'unità già proposta è una scelta, e tiene la copia da aggiornare', async () => {
+    const vega = copia('E:\\SalvaDati_B', { origine: 'vega' });
+    agente['GET /unita'] = { unita: [C, E], copie: [vega], proposta: 'E:\\' };
+    const s = await apri();
+    s.scegliUnita('E:\\');
+    agente['GET /unita'] = { unita: [C, unita('F')], copie: [], proposta: 'F:\\' };
     await passano(3000);
-    expect(s.leggi().unitaScelta).toBe('G:\\');
+    expect(s.leggi().unitaScelta).toBe('');
+    agente['GET /unita'] = { unita: [C, E], copie: [vega], proposta: 'E:\\' };
+    await passano(3000);
+    s.scegliAggiorna(vega.percorso);
+    s.scegliUnita('E:\\');
+    expect(s.leggi()).toMatchObject({ unitaScelta: 'E:\\', aggiorna: vega.percorso });
   });
 
   it('il disco di Windows e un\'unità che non risponde non si scelgono da sole', async () => {
@@ -192,12 +220,13 @@ describe('unità', () => {
     expect(s.leggi()).toMatchObject({ unitaScelta: '', destinazione: '' });
   });
 
-  it('un disco nuovo entra nell\'albero; uno staccato si porta via le sue spunte e i suoi conti', async () => {
+  it('un disco nuovo entra nell\'albero; uno staccato si porta via i suoi conti, e le sue spunte tornano con lui', async () => {
+    const D = unita('D', { etichetta: 'Dati', tipo: 'fisso' });
     const s = await apri();
     const conD: Albero = { ...albero, dischi: [...albero.dischi, { percorso: 'D:\\', nome: 'Unità D:', tipo: 'cartella' }] };
     agente['GET /copia/albero'] = conD;
     agente['GET /copia/albero?percorso=D:\\'] = { nodi: [nodo('D:\\Dati')], sciolti: conto('D:\\') };
-    agente['GET /unita'] = { unita: [C, unita('D'), E], copie: [], proposta: 'E:\\' };
+    agente['GET /unita'] = { unita: [C, D, E], copie: [], proposta: 'E:\\' };
     await passano(3000);
     expect(s.leggi().albero).toEqual(conD);
     expect(s.leggi().selezione).toEqual(albero.selezione);
@@ -211,7 +240,63 @@ describe('unità', () => {
     await passano(3000);
     expect(s.leggi()).toMatchObject({ albero, aperte: ['c:\\users\\mario'] });
     expect(s.leggi().selezione).toEqual(albero.selezione);
+    expect(s.leggi().staccate.map((x) => x.unita)).toEqual([D]);
     expect([...Object.keys(s.leggi().misure), ...Object.keys(s.leggi().figli)].filter((k) => k.startsWith('d:'))).toEqual([]);
+    agente['GET /copia/albero'] = conD;
+    agente['GET /unita'] = { unita: [C, { ...D, etichetta: 'Foto' }, E], copie: [], proposta: 'E:\\' }; // un altro disco
+    await passano(3000);
+    expect(s.leggi().selezione).toEqual(albero.selezione);
+    expect(s.leggi().staccate.map((x) => x.unita)).toEqual([D]);
+    agente['GET /unita'] = { unita: [C, { ...D, libero: 1 }, E], copie: [], proposta: 'E:\\' };
+    await passano(3000);
+    expect(s.leggi().selezione).toEqual({ segni: { ...albero.selezione.segni, 'D:\\Dati': true }, sciolti: { 'D:\\': true } });
+    expect(s.leggi().staccate).toEqual([]);
+    expect(Object.keys(s.leggi().misure)).toContain('d:\\dati'); // ricontata
+  });
+
+  it('su un altro disco con la stessa lettera le spunte non valgono; se il disco tace un momento restano', async () => {
+    const D = unita('D', { etichetta: 'Dati', tipo: 'fisso' });
+    const dischi = (...u: Unita[]) => {
+      agente['GET /unita'] = { unita: [C, E, ...u], copie: [], proposta: 'E:\\' };
+    };
+    dischi(D);
+    const s = await apri();
+    s.spunta('D:\\', true);
+    const con = s.leggi().selezione;
+    dischi({ ...D, etichetta: '', totale: 0, errore: 'L\'unità non risponde.' });
+    await passano(3000);
+    expect(s.leggi()).toMatchObject({ selezione: con, staccate: [] });
+    dischi(D);
+    await passano(3000);
+    expect(s.leggi()).toMatchObject({ selezione: con, staccate: [] });
+    dischi({ ...D, totale: 64e9 });
+    await passano(3000);
+    expect(s.leggi().selezione).toEqual(albero.selezione);
+    expect(s.leggi().staccate.map((x) => x.unita)).toEqual([D]);
+  });
+
+  it('un disco staccato senza spunte non si nomina, e «Togli tutto» e «Nuova copia» dimenticano gli altri', async () => {
+    const D = unita('D');
+    const F = unita('F');
+    const dischi = (...u: Unita[]) => {
+      agente['GET /unita'] = { unita: [C, E, ...u], copie: [], proposta: 'E:\\' };
+      return passano(3000);
+    };
+    const s = await apri();
+    await dischi(D, F);
+    s.spunta('D:\\', true);
+    s.spunta('F:\\', false);
+    await dischi();
+    expect(s.leggi().staccate.map((x) => x.unita)).toEqual([D]);
+    s.togliTutto();
+    expect(s.leggi().staccate).toEqual([]);
+    await dischi(D);
+    expect(s.leggi().selezione).toEqual({ segni: {}, sciolti: {} });
+    s.spunta('D:\\', true);
+    await dischi();
+    s.nuova();
+    await dischi(D);
+    expect(s.leggi()).toMatchObject({ selezione: albero.selezione, staccate: [] });
   });
 
   it('un\'unità che cambia mentre le cartelle si leggono non fa perdere le scelte proposte, e poi entra', async () => {
@@ -334,6 +419,27 @@ describe('conti delle cartelle', () => {
     expect(contate().slice(4)).toEqual(['C:\\', 'C:\\Users\\anna']);
   });
 
+  it('annullata la copia prima di cominciare, i conti riprendono', async () => {
+    agente['POST /copia/misure'] = () => new Promise(() => {});
+    const t = trasferimento(true);
+    await t.dopoAzione();
+    const s = scelteDi(t, true);
+    const chiudi = s.segui();
+    await passano(0);
+    const lavoro = (inCorso: boolean) =>
+      info({ lavoro: { tipo: 'copia', inCorso, stato: { fase: inCorso ? 'conferma' : 'finita', cartella: '', trovati: 1 } } });
+    agente['GET '] = lavoro(true);
+    s.avvia();
+    await passano(0);
+    chiudi(); // al posto delle scelte c'è il lavoro in corso
+    const conti = contate().length;
+    agente['GET '] = lavoro(false);
+    await t.dopoAzione();
+    expect(contate()).toHaveLength(conti);
+    smetti = s.segui();
+    expect(contate()).toHaveLength(conti + 2);
+  });
+
   it('un conto non riuscito resta scritto accanto alla cartella e non si ripete', async () => {
     agente['POST /copia/misure'] = () => rifiuto('Errore interno.', 500);
     const s = await apri();
@@ -372,16 +478,24 @@ describe('cartelle', () => {
 });
 
 describe('impostazioni', () => {
-  it('si salvano a ogni scelta', async () => {
+  it('si salvano a ogni scelta, solo quelle cambiate', async () => {
     const s = await apri();
     s.imposta({ verifica: 'completa' });
     s.imposta({ parallelo: 8 });
     await passano(0);
-    expect(chiesto('PUT /impostazioni').map((r) => r.corpo)).toEqual([
-      { verifica: 'completa', oneDrive: false, parallelo: 0 },
-      { verifica: 'completa', oneDrive: false, parallelo: 8 },
-    ]);
+    expect(chiesto('PUT /impostazioni').map((r) => r.corpo)).toEqual([{ verifica: 'completa' }, { parallelo: 8 }]);
     expect(s.leggi().impostazioni).toEqual({ verifica: 'completa', oneDrive: false, parallelo: 8 });
+  });
+
+  it('quelle salvate che arrivano dopo una scelta non la coprono', async () => {
+    let rispondi = (_: unknown) => {};
+    agente['GET /impostazioni'] = () => new Promise((si) => (rispondi = si));
+    const s = await apri();
+    s.imposta({ oneDrive: true });
+    s.imposta({ parallelo: 2 });
+    rispondi({ verifica: 'rapida', oneDrive: false, parallelo: 8 });
+    await passano(0);
+    expect(s.leggi().impostazioni).toEqual({ verifica: 'rapida', oneDrive: true, parallelo: 2 });
   });
 
   it('se non si salvano lo dice, e per questa copia valgono lo stesso', async () => {
@@ -456,9 +570,35 @@ describe('avvio della copia', () => {
     agente['GET /unita'] = { unita: [C, E, unita('F')], copie: [vega], proposta: 'F:\\' };
     await passano(3000);
     expect(s.leggi()).toMatchObject({ aggiorna: vega.percorso, unitaScelta: 'E:\\' });
+    agente['GET /unita'] = { unita: [C, unita('F')], copie: [], proposta: 'F:\\' };
+    await passano(3000);
+    expect(s.leggi().unitaScelta).toBe(''); // anche la copia da aggiornare è una scelta dell'unità
     agente['GET /unita'] = { unita: [C, E], copie: [], proposta: 'E:\\' };
     await passano(3000);
     expect(s.leggi().aggiorna).toBe('');
+  });
+
+  it('«Interrompi» si chiede una volta sola e aspetta che la copia si fermi', async () => {
+    agente['GET '] = inCorso;
+    const t = trasferimento(true);
+    await t.dopoAzione();
+    const s = scelteDi(t, true);
+    agente['DELETE /lavoro'] = () => rifiuto('Errore interno.', 500);
+    void s.interrompi();
+    expect(s.leggi().interrompe).toBe(true);
+    await passano(0);
+    expect(s.leggi().interrompe).toBe(false); // si può richiedere
+    agente['DELETE /lavoro'] = { stopping: true };
+    const letture = chiesto('GET ').length;
+    void s.interrompi();
+    void s.interrompi();
+    await passano(0);
+    expect(chiesto('DELETE /lavoro')).toHaveLength(2);
+    expect(chiesto('GET ')).toHaveLength(letture + 1); // lo stato si rilegge subito
+    expect(s.leggi().interrompe).toBe(true);
+    agente['GET '] = info({ lavoro: { tipo: 'copia', inCorso: false, stato: { fase: 'finita', cartella: '', trovati: 1 } } });
+    await t.dopoAzione();
+    expect(s.leggi().interrompe).toBe(false);
   });
 
   it('riprova: chiede solo i file rimasti fuori', async () => {
