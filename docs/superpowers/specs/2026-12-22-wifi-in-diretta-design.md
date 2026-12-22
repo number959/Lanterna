@@ -5,8 +5,11 @@ indipendente, che ha controllato le citazioni nel codice; le sue osservazioni so
 
 - Ricerca con le fonti: `2026-12-21-wifi-monitor-ricerca.md` (qui «ricerca §N»).
 - Anteprima da toccare, con dati finti: https://claude.ai/artifact/GFh1VWGUF8XkdTGRZr3Hof. I sorgenti sono in
-  `2026-12-22-wifi-in-diretta/` (vedi il suo `LEGGIMI.md`). Dove questo documento e l'anteprima non dicono la stessa cosa,
-  vale questo documento.
+  `2026-12-22-disegno-unico/` (vedi il suo `LEGGIMI.md`).
+- **[22/12, dopo la prima anteprima]** Giovanni ha scartato la scena a cono e ha chiesto un solo disegno per tutta Polaris:
+  il Wi-Fi in diretta è diventato una delle sue dodici pagine, con quattro lastre (Segnale, Canale, Velocità, Protezione).
+  I punti che parlano dell'aspetto (§5, §6.2, §6.5, §6.7 e §13.6) raccontano ancora la prima scena: si riscrivono quando il
+  disegno nuovo è approvato. Il resto (dati, giudizi, frase, blocchi, sensore, privacy) non cambia.
 
 ## 1. In breve
 
@@ -142,7 +145,7 @@ Tre righe: **che cosa succede** (grande), **perché**, **che cosa fare**. Vince 
 | 12 | Rete aperta, WEP, WPA o TKIP; PMF assente | «La rete è aperta.» / «Il collegamento va bene, la protezione è a metà.» |
 | 13 | Niente di tutto questo | «Va tutto bene.» |
 
-I testi completi sono in `valori.mjs` dell'anteprima, uno per caso; `prova.mjs` li stampa e controlla le regole qui sotto,
+I testi completi sono in `valori.mjs` dell'anteprima, uno per caso; `prova-frase.mjs` li stampa e controlla le regole qui sotto,
 anche con 40.000 letture a caso.
 
 Regole:

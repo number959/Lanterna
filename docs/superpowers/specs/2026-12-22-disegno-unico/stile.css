@@ -1,0 +1,204 @@
+:root {
+  --fondo: #020a18; --luce: #eaf3ff; --tenue: #a9b8cd; --acceso: #5cc8ff; --filo: #ffffff1f; color-scheme: dark;
+  --bordo: max(18px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  --su: env(safe-area-inset-top, 0px); --giu: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; min-width: 0; }
+html { background: var(--fondo); -webkit-text-size-adjust: 100%; }
+/* La luce rossa vale per tutto: gli occhi restano abituati al buio. I giudizi si leggono dalla forma. */
+html.di-notte { filter: url(#rossa); }
+body { margin: 0; background: var(--fondo); color: var(--luce); font: 400 16px/1.5 Inter, "Segoe UI", system-ui, sans-serif; overflow-x: clip; }
+canvas { display: block; }
+p, h1, h2, h3, ol { margin: 0; padding: 0; }
+h1, h2, .frase, .detto b, .numero b, .barra b, .quando b, .idee b { font-family: Saira, "Segoe UI", sans-serif; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--acceso); outline-offset: 3px; }
+.voce, .annuncia { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px currentColor); overflow: visible; }
+svg circle { fill: currentColor; stroke: none; }
+
+/* ---- La scena ---- */
+.app { position: relative; }
+.palco { position: sticky; z-index: 2; top: 0; height: 54svh; min-height: 372px; background: var(--fondo); }
+.scena { position: absolute; inset: var(--su) 0 52px; width: 100%; height: calc(100% - 52px - var(--su)); touch-action: pan-y; }
+.senza-tempo .scena { inset: var(--su) 0 0; height: calc(100% - var(--su)); }
+.palco::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 18px; background: linear-gradient(var(--fondo), transparent); pointer-events: none; }
+.aiuto { position: absolute; left: var(--bordo); top: calc(var(--su) + 12px); font-size: 14px; color: var(--tenue); pointer-events: none; }
+.tempo { position: absolute; left: var(--bordo); right: var(--bordo); bottom: 2px; height: 48px; display: flex; align-items: center; }
+.senza-tempo .tempo { display: none; }
+.senza-tempo .indietro { bottom: 10px; }
+.quando { flex: none; width: 104px; min-height: 48px; }
+.quando b { font-weight: 400; font-size: 15px; }
+.quando:disabled { cursor: default; }
+.quando:not(:disabled) b { border-bottom: 2px solid var(--acceso); padding-bottom: 2px; box-shadow: 0 6px 8px -6px var(--acceso); }
+.tempo canvas { flex: 1; width: 0; height: 48px; cursor: ew-resize; touch-action: pan-y; }
+
+/* ---- Le parole ---- */
+main { position: relative; padding: 10px var(--bordo) 26px; scroll-margin-top: 54svh; }
+.testa { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+h1 { font-weight: 600; font-size: 17px; line-height: 1.3; color: var(--acceso); }
+.chi { display: flex; margin-right: -8px; }
+.chi button, .situazioni button { position: relative; min-height: 44px; padding: 0 8px; color: var(--tenue); white-space: nowrap; }
+.chi button[aria-pressed="true"], .situazioni button[aria-pressed="true"] { color: var(--luce); font-weight: 600; }
+.chi button::after, .situazioni button::after, .tasto::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 7px; height: 2px; background: var(--acceso); box-shadow: 0 0 8px var(--acceso), 0 0 18px var(--acceso); transform: scaleX(0); transform-origin: 0 50%; transition: transform .3s cubic-bezier(.2,.7,.1,1); }
+[aria-pressed="true"]::after, .tasto::after { transform: none !important; }
+.indietro { display: none; position: absolute; left: var(--bordo); bottom: 54px; min-height: 44px; align-items: center; gap: 8px; color: var(--tenue); }
+.indietro svg { width: 18px; height: 18px; margin-left: -4px; }
+.aperta .indietro { display: flex; }
+.frase { font-weight: 300; font-size: clamp(27px, 7.4vw, 40px); line-height: 1.12; text-wrap: pretty; }
+.adesso .perche { margin-top: 8px; max-width: 56ch; }
+.misura { margin-top: 6px; font-size: 14px; color: var(--tenue); max-width: 60ch; }
+.misura:empty, .adesso .fare:empty, .perche:empty, .rimedio:empty { display: none; }
+.adesso .fare { margin-top: 8px; font-weight: 600; max-width: 56ch; }
+.tasto { position: relative; min-height: 44px; padding: 0 8px; margin-left: -8px; font-weight: 600; white-space: nowrap; }
+
+.righe { margin: 18px calc(-1 * var(--bordo)) 0; }
+.riga { position: relative; border-top: 1px solid var(--filo); scroll-margin-top: calc(54svh + 6px); }
+.riga:last-child { border-bottom: 1px solid var(--filo); }
+.riga.vuota { opacity: .4; }
+.capo { display: grid; grid-template-columns: 40px 1fr; gap: 0 14px; width: 100%; min-height: 56px; padding: 10px var(--bordo) 13px; align-items: start; }
+.segno { grid-row: 1 / 3; }
+.segno svg { display: block; width: 40px; height: 20px; margin-top: 21px; }
+.nome { font-size: 15px; line-height: 20px; color: var(--tenue); }
+.nome:empty { display: none; }
+[data-pag="piano"] .detto { padding-right: 62px; }
+.detto b { display: block; font-weight: 400; font-size: 20px; line-height: 26px; }
+.detto small { display: block; font-size: 15px; line-height: 21px; color: var(--tenue); font-variant-numeric: tabular-nums; }
+.detto small:empty { display: none; }
+.riga .fatto { position: absolute; right: calc(var(--bordo) - 8px); top: 22px; margin: 0; }
+.riga.scritta .detto { animation: scrivi .5s cubic-bezier(.3,.6,.2,1) both; }
+@keyframes scrivi { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 -10% 0 0); } }
+.dentro { padding: 0 var(--bordo) 18px calc(var(--bordo) + 54px); }
+.dentro > canvas, .valore canvas { width: 100%; height: 74px; margin: 2px 0 4px; }
+.dentro > canvas { height: 46px; }
+.dentro .perche { margin-top: 4px; }
+.rimedio { margin-top: 6px; font-weight: 600; max-width: 60ch; }
+.che { font-size: 15px; max-width: 60ch; margin-top: 8px; color: var(--tenue); }
+.valore { padding: 10px 0 12px; }
+h3 { font-weight: 600; font-size: 16px; }
+.numero { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.numero b { font-weight: 250; font-size: 44px; line-height: 1.12; font-variant-numeric: tabular-nums; }
+.numero > span { color: var(--tenue); }
+.numero em { font-style: normal; font-weight: 600; margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.numero em svg { width: 32px; height: 16px; }
+.fonte { margin-top: 4px; font-size: 14px; color: var(--tenue); }
+.manca .numero { display: none; }
+
+.comandi { position: relative; display: flex; align-items: center; margin-top: 10px; }
+.lista { display: flex; flex-wrap: wrap; gap: 0 14px; transition: opacity .2s; }
+.dice .lista { opacity: 0; pointer-events: none; }
+.tasto:disabled { color: var(--tenue); cursor: default; }
+.tasto:disabled::after { transform: scaleX(0) !important; }
+.esito { position: absolute; left: 0; font-size: 15px; pointer-events: none; }
+.app:not([data-pag="monitor"]) .ascolta { display: none; }
+
+/* ---- Le prove: fuori dal disegno ---- */
+.prova { margin-top: 18px; }
+.prova > div { display: none; }
+[data-pag="wifi"] .solo-wifi { display: block; }
+.solo-wifi { padding: 10px 12px 6px; margin: 0 -12px; background: #0b1d3d; }
+.solo-wifi p { font-size: 14px; color: var(--tenue); }
+.situazioni { display: flex; flex-wrap: wrap; margin-left: -8px; }
+.leva { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.leva i { flex: none; width: 38px; height: 22px; border: 1.5px solid var(--tenue); position: relative; border-radius: 12px; }
+.leva i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 13px; height: 13px; border-radius: 50%; background: var(--tenue); transition: transform .25s; }
+.leva[aria-checked="true"] i { border-color: var(--acceso); box-shadow: 0 0 10px #5cc8ff80, inset 0 0 10px #5cc8ff66; }
+.leva[aria-checked="true"] i::after { background: #fff; box-shadow: 0 0 8px var(--acceso); transform: translateX(16px); }
+
+/* ---- Il menu: dodici lastre di taglio, sempre allo stesso posto ---- */
+.barra { position: sticky; z-index: 5; bottom: 0; display: block; width: 100%; height: calc(56px + var(--giu)); padding: 6px var(--bordo) var(--giu); background: #061530; text-align: center; }
+.linee { display: flex; gap: 5px; align-items: center; height: 22px; }
+.linee i { flex: 1; opacity: .62; }
+.linee i.qui { opacity: 1; }
+.linee i.qui svg { filter: drop-shadow(0 0 5px currentColor) drop-shadow(0 0 2px #fff); stroke-width: 4; }
+.linee svg { display: block; width: 100%; height: 14px; }
+.barra b { font-weight: 600; font-size: 16px; line-height: 24px; }
+.dove { display: inline-flex; align-items: center; gap: 6px; }
+.dove svg { width: 16px; height: 16px; color: var(--tenue); transition: transform .25s; }
+.col-menu .dove svg { transform: rotate(180deg); }
+.menu { position: fixed; z-index: 6; left: 0; right: 0; bottom: calc(56px + var(--giu)); max-height: calc(100svh - 56px - var(--giu) - var(--su)); overflow-y: auto; padding: 10px var(--bordo) 6px; background: #061530; visibility: hidden; opacity: 0; transform: translateY(16px); transition: opacity .2s, transform .25s cubic-bezier(.2,.7,.1,1), visibility .25s; }
+.col-menu .menu { visibility: visible; opacity: 1; transform: none; }
+.voci button { display: grid; grid-template-columns: 56px 1fr; gap: 14px; align-items: center; width: 100%; min-height: 44px; color: var(--tenue); }
+.voci svg { display: block; width: 56px; height: 24px; }
+.voci button[aria-current] { color: var(--luce); font-weight: 600; }
+.voci button[aria-current] svg { filter: drop-shadow(0 0 6px currentColor) drop-shadow(0 0 2px #fff); stroke-width: 2.8; }
+.menu .leva { margin-top: 4px; border-top: 1px solid var(--filo); width: 100%; min-height: 52px; }
+.guarda { animation: guarda 2.6s ease-out; }
+@keyframes guarda { 0%, 60% { box-shadow: 0 0 0 2px var(--acceso), 0 0 34px #5cc8ff99; } 100% { box-shadow: 0 0 0 2px transparent, 0 0 34px transparent; } }
+
+/* ---- Dove sono finite le idee ---- */
+.idee { padding: 56px var(--bordo) 80px; }
+h2 { font-weight: 300; font-size: clamp(27px, 7vw, 38px); line-height: 1.12; margin-bottom: 10px; }
+.idee ol { margin: 22px 0 0; list-style: none; }
+.idee li { border-top: 1px solid var(--filo); }
+.idee li button { position: relative; display: block; width: 100%; padding: 12px 0 13px 40px; }
+.idee li button::before { content: attr(data-n); position: absolute; left: 0; top: 14px; font-size: 15px; color: var(--tenue); font-variant-numeric: tabular-nums; }
+.idee b { display: block; font-weight: 400; font-size: 20px; line-height: 26px; }
+.idee span { display: block; }
+.idee small { display: block; font-size: 14px; color: var(--tenue); }
+
+/* ---- Senza WebGL restano parole, righe e tempo ---- */
+.senza-luce .palco { height: auto; min-height: 0; padding: 52px 0 0; }
+.senza-luce .scena, .senza-luce .aiuto { display: none; }
+
+@media (min-width: 1000px) {
+  :root { --bordo: 28px; --testo: max(320px, calc(44vw - 204px)); }
+  html:not(.senza-luce) .app { height: 100svh; min-height: 640px; overflow: clip; }
+  html:not(.senza-luce) .palco { position: absolute; inset: 0; height: auto; z-index: 0; }
+  .palco::after { display: none; }
+  .scena, .senza-tempo .scena { inset: 0; height: 100%; }
+  .aiuto { left: auto; right: 4%; top: 26px; }
+  .tempo { left: 48%; right: 4%; bottom: 14px; height: 56px; }
+  .tempo canvas { height: 56px; }
+  .menu { position: absolute; z-index: 3; left: 0; right: auto; top: 0; bottom: 0; max-height: none; width: 220px; padding: 20px 10px 10px 22px; background: none; visibility: visible; opacity: 1; transform: none; display: flex; flex-direction: column; justify-content: space-between; }
+  .voci button { grid-template-columns: 34px 1fr; gap: 12px; min-height: 40px; font-size: 15px; line-height: 1.25; }
+  .voci svg { width: 34px; height: 17px; }
+  .menu .leva { font-size: 15px; }
+  .barra { display: none; }
+  main { z-index: 2; margin-left: 236px; width: var(--testo); height: 100%; padding: 16px 0 0; pointer-events: none; }
+  main > * { pointer-events: auto; }
+  .frase { font-size: clamp(28px, 2.6vw, 38px); }
+  .frase, .perche, .misura, .detto { text-shadow: 0 0 10px var(--fondo); }
+  html:not(.senza-luce) .riga { position: absolute; left: 0; right: 0; top: 0; border: 0; transition: transform .45s cubic-bezier(.3,.7,.1,1); }
+  html:not(.senza-luce) .righe { position: absolute; left: 0; right: 0; top: 0; margin: 0; height: 0; }
+  .capo { padding: 4px 0; min-height: 34px; grid-template-columns: 36px 84px 1fr; gap: 0 12px; }
+  .segno { grid-row: auto; }
+  .segno svg { width: 36px; height: 18px; margin-top: 4px; }
+  .nome { line-height: 26px; }
+  .riga .fatto { right: 0; top: -4px; }
+  .stretta .adesso .misura, .strettissima .adesso .perche { display: none; }
+  .stretta .frase { font-size: 26px; }
+  .corta small { display: none; }
+  .cortissima .detto b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .aperta .riga:not(.su) small { display: none; }
+  .aperta .riga:not(.su) .detto b { font-size: 16px; color: var(--tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .aperta .adesso { visibility: hidden; }
+  .aperta .testa h1 { visibility: hidden; }
+  .indietro, .senza-tempo .indietro { left: 236px; top: 16px; bottom: auto; }
+  main > .testa { pointer-events: none; }
+  .chi { pointer-events: auto; }
+  .riga.su .capo { grid-template-columns: 1fr; }
+  .riga.su .segno { display: none; }
+  .riga.su .detto b { font-size: clamp(28px, 2.6vw, 38px); line-height: 1.12; font-weight: 300; }
+  .dentro { padding: 0 10px 0 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #ffffff40 transparent; }
+  /* Le prove stanno in alto a destra, sopra la scena: non sono parte del disegno. */
+  html:not(.senza-luce) .comandi { position: absolute; left: 0; right: 0; bottom: 14px; min-height: 44px; margin: 0; }
+  .prova { position: absolute; left: calc(100% + 26px); top: 0; margin: 0; width: calc(100vw - 262px - var(--testo)); }
+  .solo-wifi { padding: 8px 14px 4px; margin: 0; }
+  .solo-wifi .leva { min-height: 34px; float: right; margin-left: 20px; }
+  .solo-wifi p { line-height: 34px; }
+  .situazioni { clear: both; }
+  .situazioni button { min-height: 34px; font-size: clamp(12px, 1vw, 15px); padding: 0 7px; }
+  .situazioni button::after { bottom: 4px; left: 7px; right: 7px; }
+  /* Senza WebGL: niente scena, le righe prendono tutto il posto. */
+  .senza-luce .palco { height: 78px; padding: 0; }
+  .senza-luce main { width: min(780px, calc(100vw - 280px)); height: auto; min-height: 700px; }
+  .senza-luce .righe { margin: 18px 0 0; }
+  .senza-luce .aperta .adesso, .senza-luce .aperta .testa h1 { visibility: visible; }
+  .senza-luce .indietro { display: none; }
+  .idee { padding: 72px 6vw 110px; }
+  .idee ol { columns: 3 300px; column-gap: 40px; }
+  .idee li { break-inside: avoid; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::after { transition: none !important; animation: none !important; } }
