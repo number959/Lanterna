@@ -2090,7 +2090,7 @@ body:has(.invt-bar) .toasts { bottom: calc(var(--invt-bar-h, 0px) + 16px); }
 .invt-stato.crit { color: var(--crit); }
 .invt-err { display: block; margin-top: 4px; font-size: 12.5px; font-weight: 600; line-height: 1.4; color: var(--crit); white-space: normal; }
 /* Fuoco ben visibile; il segnaposto (l'utente rilevato) pieno, leggibile anche nel tema chiaro. */
-.invt-bar .field:focus, .invt-tab .field:focus, .invt-crea .field:focus, .invt-dialogo .field:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.invt-bar .field:focus, .invt-tab .field:focus, .invt-crea .field:focus, .invt-dialogo .field:focus, .trasf-nuova .field:focus, .trasf-avanzate .field:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .invt-bar .field::placeholder, .invt-tab .field::placeholder, .invt-crea .field::placeholder, .invt-dialogo .field::placeholder { opacity: 1; }
 /* Dialoghi dell'inventario (inventario-dialoghi.tsx): scelte come righe da cliccare, nomi in griglia. */
 .invt-dialogo { display: grid; gap: 12px; }

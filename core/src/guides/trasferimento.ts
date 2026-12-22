@@ -16,13 +16,13 @@ export const trasferimento: Guide[] = [
       { t: 'p', text: 'Il disco del PC viene soltanto letto: Polaris non modifica e non cancella nulla sul computer. Scrive solo sull\'unità che scegli, e solo quando premi **Avvia la copia**.' },
       { t: 'h', text: 'Come si usa' },
       { t: 'list', ordered: true, items: [
-        '**Cosa copiare**. L\'elenco mostra gli utenti del PC e, sotto, tutti i dischi cartella per cartella. La spunta piena prende la cartella intera, il trattino solo una parte. All\'apertura è già scelto il profilo dell\'utente che sta usando il PC (Desktop, Documenti, Download, Immagini...), senza AppData. Accanto a ogni cartella: quanti file e quanto spazio.',
+        '**Cosa copiare**. L\'elenco mostra gli utenti del PC e, sotto, tutti i dischi cartella per cartella. La spunta piena prende la cartella intera, il trattino solo una parte. All\'apertura è già scelto il profilo dell\'utente che sta usando il PC (Desktop, Documenti, Download, Immagini...), senza AppData. Accanto alle cartelle scelte: quanti file e quanto spazio.',
         '**Dove copiare**. La penna da cui è partito Polaris è già scelta. Le altre unità collegate compaiono da sole. Il disco di Windows non si può usare.',
         '**Avvia la copia**. Prima conta i file, poi copia, poi controlla. Se dopo il conto c\'è qualcosa da sapere, per esempio che lo spazio non basta, lo dice prima di cominciare.',
       ] },
       { t: 'h', text: 'Il nome della copia' },
       { t: 'p', text: 'Sulla penna nasce una cartella con dentro la stessa struttura del PC. In **Nome della copia** c\'è già il nome del PC: puoi scrivere quello che vuoi, per esempio il nome del cliente. Data e ora le aggiunge Polaris.' },
-      { t: 'code', caption: 'Che cosa c\'è nella cartella di una copia', text: 'SalvaDati_PC-RECEPTION_2026-11-22_2310\\\n   C\\Users\\mario\\Desktop\\...\n   C\\Users\\mario\\Documents\\...\n   D\\Dati\\...\n   Rapporto_SalvaDati.html      il rapporto, da aprire o stampare\n   Rapporto_SalvaDati.txt       lo stesso rapporto in testo\n   Verifica_SalvaDati.sha256    le impronte dei file (verifica completa)\n   Elenco_problemi.csv          solo se qualcosa è rimasto fuori (Excel)' },
+      { t: 'code', caption: 'Che cosa c\'è nella cartella di una copia', text: 'SalvaDati_PC-RECEPTION_2026-11-22_2310\\\n   C\\Users\\mario\\Desktop\\...\n   C\\Users\\mario\\Documents\\...\n   D\\Dati\\...\n   Rapporto_SalvaDati.html      il rapporto, da aprire o stampare\n   Rapporto_SalvaDati.txt       lo stesso rapporto in testo\n   Verifica_SalvaDati.sha256    le impronte dei file\n   Elenco_problemi.csv          solo se qualcosa è rimasto fuori (Excel)' },
       { t: 'p', text: 'Si conservano le date di modifica e gli attributi (sola lettura, nascosto). Non vengono copiati, e sono elencati come «esclusi di proposito», il registro dell\'utente (`NTUSER.DAT`), i file di memoria di Windows, il Cestino e i file di blocco temporanei di Office (`~$...`).' },
       { t: 'h', text: 'La verifica' },
       { t: 'list', items: [
@@ -36,6 +36,7 @@ export const trasferimento: Guide[] = [
         'Sistemata la causa, **Riprova i file non copiati** copia solo quelli mancanti.',
         'Se la copia è stata interrotta, **Riprendi la copia** la completa.',
         'Se hai chiuso il programma, alla riapertura scegli la stessa unità e **Aggiorna la copia**: copia solo i file nuovi, cambiati o mancanti.',
+        'Un file cambiato si riconosce dalla dimensione e dalla data di modifica. Un archivio di VeraCrypt può tenerle uguali anche quando il contenuto cambia: per quello fai una copia nuova.',
       ] },
       { t: 'p', text: 'La copia si ferma da sola solo se non può più andare avanti: la destinazione è stata scollegata, oppure rifiuta 40 scritture di fila.' },
       { t: 'h', text: 'Cartelle degli altri utenti e file di OneDrive' },
@@ -50,7 +51,7 @@ export const trasferimento: Guide[] = [
         'Su Windows: Gestione dispositivi → Unità disco → la tua unità → Proprietà → Criteri → **Prestazioni migliori**. Poi però stacca sempre con «Rimozione sicura dell\'hardware».',
         'Chiudi i programmi sul PC: i file aperti non si copiano e l\'antivirus rallenta meno.',
       ] },
-      { t: 'note', kind: 'warn', title: 'Prima di staccare la penna', text: 'Chiudi Polaris e usa «Rimozione sicura dell\'hardware» di Windows. Se chiudi la finestra durante una copia, la copia si ferma e si può riprendere.' },
+      { t: 'note', kind: 'warn', title: 'Prima di staccare la penna', text: 'Chiudi Polaris e usa «Rimozione sicura dell\'hardware» di Windows. Se chiudi la finestra durante una copia, Polaris chiede se andare avanti o interromperla: quello che è già stato copiato resta e la copia si può riprendere.' },
     ],
   },
 ];

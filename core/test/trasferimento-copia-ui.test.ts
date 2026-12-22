@@ -178,6 +178,23 @@ describe('cosa copiare', () => {
     expect(soloTesto(html())).toContain('Conto i file delle cartelle scelte…');
   });
 
+  it('un disco staccato con delle spunte lo dice sotto le cartelle', async () => {
+    const { s, html } = await apri();
+    const rileggi = async (senza: string) => {
+      unita = { ...unita, unita: (await agenteDemo.unita()).unita.filter((u) => u.radice !== senza) };
+      const basta = s.segui();
+      await attendi();
+      basta();
+      return soloTesto(html());
+    };
+    s.togliTutto();
+    s.spunta('F:\\', true);
+    const t = await rileggi('F:\\');
+    expect(t).toContain('Disco esterno (F:) non è più collegata: le sue cartelle non finiscono nella copia.');
+    expect(t).toContain('Non hai scelto nessuna cartella');
+    expect(await rileggi('')).not.toContain('non è più collegata');
+  });
+
   it('il totale avvisa se sull\'unità non c\'è posto', async () => {
     unita = { ...unita, unita: unita.unita.map((u) => (u.radice === 'E:\\' ? { ...u, libero: 12e9 } : u)) };
     const { s, html } = await apri();
@@ -303,6 +320,15 @@ describe('copia in corso', () => {
     expect(html).toMatch(/aria-current="step"(?:(?!<\/li>).)*>Copia</);
   });
 
+  it('confermato «Interrompi», il pulsante si spegne finché la copia si ferma', async () => {
+    lavoro({ fase: 'copia', trovati: 100 });
+    const { s, html } = await apri();
+    expect(spento(html(), 'Interrompi')).toBe(false);
+    void s.interrompi();
+    expect(spento(html(), 'Interrompi')).toBe(true);
+    expect(html()).toMatch(/role="status"[^>]*>Interrompo la copia…</);
+  });
+
   it('verifica: rilegge dalla destinazione; appena cominciata non inventa velocità e tempo', async () => {
     lavoro({ fase: 'verifica', avanzamento: { fase: 'verifica', file: 0, fileTotali: 100, byte: 0, byteTotali: 0, corrente: '', velocita: 0 } });
     const html = (await apri()).html();
@@ -374,15 +400,26 @@ describe('copia finita', () => {
     expect(h).not.toContain('Riprova i file non copiati');
   });
 
+  it('una ripresa che non parte lascia il rapporto e il pulsante, con il motivo', async () => {
+    const h = (await finita({ titolo: 'Copia interrotta', stato: 'interrotta' }, 'Non posso riprovare adesso. La destinazione E: non è raggiungibile: controlla che l\'unità sia collegata.')).html();
+    expect(h).toMatch(/role="alert"(?:(?!<\/p>).)*Non posso riprovare adesso\. La destinazione E: non è raggiungibile/);
+    expect(soloTesto(h)).toMatch(/Copia interrotta Tutti i 10 file/);
+    expect(spento(h, 'Riprendi la copia')).toBe(false);
+  });
+
   it('con le note e i loro passi', async () => {
     const h = (await finita({ stato: 'note', note: [{ titolo: '2 file solo online su OneDrive non copiati', testo: 'Stanno nel cloud.', voci: ['Primo passo', 'Secondo passo'] }, { titolo: 'Altro', testo: 'Senza voci.' }] })).html();
     expect(soloTesto(h)).toMatch(/2 file solo online su OneDrive non copiati Stanno nel cloud\. Primo passo Secondo passo Altro Senza voci\./);
   });
 
-  it('un avviso non è un file rimasto fuori', async () => {
-    const h = (await finita({ stato: 'note', gruppi: [{ causa: { ...inUso, id: 'modificato', titolo: 'File modificati mentre venivano copiati', gravita: 'avviso' }, file: 1, byte: 10, esempi: ['C:\\a.txt'] }] })).html();
+  it('un avviso non è un file rimasto fuori, ma si può riprovare', async () => {
+    const con = async (gravita: Causa['gravita']) =>
+      (await finita({ stato: 'note', gruppi: [{ causa: { ...inUso, id: 'modificato', titolo: 'File modificati mentre venivano copiati', gravita }, file: 1, byte: 10, esempi: ['C:\\a.txt'] }] })).html();
+    const h = await con('avviso');
     expect(soloTesto(h)).toMatch(/File interessati C:\\a\.txt/);
     expect(h).not.toContain('Che cosa è rimasto fuori');
+    expect(spento(h, 'Riprova i file non copiati')).toBe(false);
+    expect(await con('nota')).not.toContain('Riprova i file non copiati');
   });
 
   it('se il rapporto non si è scritto lo dice', async () => {

@@ -156,7 +156,6 @@ describe('stato del trasferimento', () => {
 
 describe('API del trasferimento', () => {
   const richiesta: RichiestaCopia = { segni: { 'c:\\users\\mario': true }, sciolti: {}, unita: 'E:\\', nome: 'PC-01', aggiorna: '', verifica: 'completa', oneDrive: false, parallelo: 0 };
-  const impostazioni = { verifica: 'rapida' as const, oneDrive: true, parallelo: 4 };
   const casi: [string, () => Promise<unknown>, string, string, unknown?][] = [
     ['unità e copie', trasferimentoUnita, 'GET', 'api/trasferimento/unita'],
     ['albero', alberoCopia, 'GET', 'api/trasferimento/copia/albero'],
@@ -164,7 +163,7 @@ describe('API del trasferimento', () => {
     ['misure', () => misureCopia(['C:\\Users\\mario']), 'POST', 'api/trasferimento/copia/misure', { percorsi: ['C:\\Users\\mario'] }],
     ['nome', () => nomeCopia('E:\\', 'Reception'), 'POST', 'api/trasferimento/copia/nome', { unita: 'E:\\', nome: 'Reception' }],
     ['impostazioni', leggiImpostazioni, 'GET', 'api/trasferimento/impostazioni'],
-    ['salva le impostazioni', () => salvaImpostazioni(impostazioni), 'PUT', 'api/trasferimento/impostazioni', impostazioni],
+    ['salva le impostazioni', () => salvaImpostazioni({ parallelo: 4 }), 'PUT', 'api/trasferimento/impostazioni', { parallelo: 4 }],
     ['avvia', () => avviaCopia(richiesta), 'POST', 'api/trasferimento/copia', richiesta],
     ['riprova', riprovaCopia, 'POST', 'api/trasferimento/copia/riprova', {}],
     ['conferma', () => confermaLavoro(true), 'POST', 'api/trasferimento/lavoro/conferma', { continua: true }],
@@ -188,5 +187,12 @@ describe('API del trasferimento', () => {
   it('un rifiuto porta il messaggio del server', async () => {
     risponde = () => json({ error: "C'è già una copia in corso." }, 409);
     await expect(avviaCopia(richiesta)).rejects.toThrow("C'è già una copia in corso.");
+  });
+
+  it('«No» alla richiesta di Windows è un rifiuto: Polaris resta aperto', async () => {
+    risponde = () => json({ riavvio: false });
+    await expect(riavviaAmministratore()).rejects.toThrow('Windows non ha concesso i permessi di amministratore (richiesta annullata).');
+    risponde = () => json({ riavvio: true });
+    await expect(riavviaAmministratore()).resolves.toBeUndefined();
   });
 });

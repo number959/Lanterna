@@ -57,7 +57,7 @@ func radiceDiUnita(dir string) bool {
 // Figli elenca le sottocartelle di dir, per nome senza maiuscole, e conta i file sciolti. Collegamenti e giunzioni si
 // elencano ma non si seguono; nella radice di un'unità le cartelle di sistema sono segnate come tali.
 func Figli(dir string) (Elenco, error) {
-	voci, err := os.ReadDir(dir)
+	voci, err := os.ReadDir(sistema.PercorsoLungo(dir))
 	if err != nil {
 		return Elenco{}, err
 	}

@@ -1,7 +1,7 @@
 import { agenteDemo } from '../../demo/trasferimento';
-import { alberoCopia, avviaCopia, figliCopia, leggiImpostazioni, misureCopia, nomeCopia, riprovaCopia, salvaImpostazioni, trasferimentoUnita } from '../api';
+import { alberoCopia, avviaCopia, fermaLavoro, figliCopia, leggiImpostazioni, misureCopia, nomeCopia, riprovaCopia, salvaImpostazioni, trasferimentoUnita } from '../api';
 import { readError } from '../errors';
-import { cartellaInclusa, chiave, daContare, segna, segnaSciolti, senza } from './selezione';
+import { cartellaInclusa, chiave, daContare, segna, segnaSciolti, senza, vuota } from './selezione';
 import type { Trasferimento } from './stato';
 import type { Albero, Conteggio, Copia, Elenco, Impostazioni, Selezione, Unita } from './tipi';
 
@@ -30,19 +30,26 @@ export interface IstantaneaScelte {
   nome: string;
   /** Copia da aggiornare, "" per una nuova. */
   aggiorna: string;
+  /** Dischi staccati che avevano delle spunte: tornano con loro. */
+  staccate: { unita: Unita; selezione: Selezione }[];
   /** Percorso completo che avrà la copia nuova. */
   destinazione: string;
   impostazioni: Impostazioni;
   errori: Partial<Record<'cartelle' | 'unita' | 'nome' | 'avvio', string>>;
   /** Avvio chiesto, senza ancora la risposta. */
   avvio: boolean;
+  /** «Interrompi» confermato: si aspetta che la copia si fermi. */
+  interrompe: boolean;
   /** L'ultimo lavoro finito non si mostra più: si sceglie una copia nuova. */
   nascosto: boolean;
 }
 
 export const usabile = (u: Unita) => !u.sistema && !u.errore;
 const minuto = () => Math.floor(Date.now() / 60_000);
-const vuote = (nome: string) => ({ albero: null, aperte: [], figli: {}, selezione: { segni: {}, sciolti: {} }, misure: {}, nome, aggiorna: '' });
+const vuote = (nome: string) => ({ albero: null, aperte: [], figli: {}, selezione: { segni: {}, sciolti: {} }, misure: {}, nome, aggiorna: '', staccate: [] });
+/** Un'altra penna sulla stessa lettera è un'altra unità; di una che non risponde non si può dire. */
+const stessa = (a: Unita, b: Unita) =>
+  a.radice === b.radice && (!!a.errore || !!b.errore || (a.etichetta === b.etichetta && a.totale === b.totale));
 
 /** Le cartelle scelte che si vedono nell'albero. */
 function visibili({ albero, aperte, figli, selezione }: IstantaneaScelte): string[] {
@@ -72,6 +79,7 @@ function scelte(t: Trasferimento, agente: boolean) {
     impostazioni: { verifica: 'completa', oneDrive: false, parallelo: 0 },
     errori: {},
     avvio: false,
+    interrompe: false,
     nascosto: false,
   };
   const ascolti = new Set<() => void>();
@@ -84,17 +92,24 @@ function scelte(t: Trasferimento, agente: boolean) {
   /** Una scelta nuova: l'errore dell'avvio e l'ultimo lavoro finito non valgono più. */
   const scegli = (p: Partial<IstantaneaScelte>) => metti({ ...p, ...bene('avvio'), nascosto: true });
 
-  const occupato = () => snap.avvio || !!t.leggi().info?.lavoro?.inCorso;
+  const inCorso = () => !!t.leggi().info?.lavoro?.inCorso;
+  const occupato = () => snap.avvio || inCorso();
+  t.ascolta(() => {
+    if (snap.interrompe && !inCorso()) metti({ interrompe: false });
+  });
 
   // ---- Albero
 
   let carica = false;
+  /** Impostazioni cambiate qui: valgono più di quelle salvate, che possono arrivare dopo. */
+  let cambiate: Partial<Impostazioni> = {};
+
   async function leggiAlbero() {
     if (carica) return;
     carica = true;
     try {
       const [albero, impostazioni] = await Promise.all([a.albero(), a.impostazioni()]);
-      metti({ albero, impostazioni, selezione: albero.selezione, ...bene('cartelle') });
+      metti({ albero, impostazioni: { ...impostazioni, ...cambiate }, selezione: albero.selezione, ...bene('cartelle') });
       const io = albero.utenti.find((u) => u.attuale);
       if (io) apri(io.percorso);
       conta();
@@ -117,18 +132,29 @@ function scelte(t: Trasferimento, agente: boolean) {
       });
   }
 
-  /** Le unità sono cambiate: i dischi nuovi entrano nell'albero, quelli staccati si portano via spunte e conti. */
-  async function aggiornaDischi() {
+  /** Le unità non sono più quelle di prima: i dischi nuovi entrano nell'albero, quelli staccati si portano via spunte e conti. */
+  async function aggiornaDischi(prima: Unita[]) {
     const albero = await a.albero();
-    const ci = albero.dischi.map((d) => chiave(d.percorso));
-    const via = (k: string) => /^[a-z]:/.test(k) && !ci.includes(k.slice(0, 3));
+    const ce = (u: Unita) => snap.unita.some((x) => stessa(x, u));
+    const andati = prima.filter((u) => !ce(u));
+    const di = (u: Unita, k: string) => k.startsWith(chiave(u.radice));
+    const via = (k: string) => andati.some((u) => di(u, k));
+    const spunte = (togli: (k: string) => boolean): Selezione => ({ segni: senza(snap.selezione.segni, togli), sciolti: senza(snap.selezione.sciolti, togli) });
+    const staccate = [...snap.staccate, ...andati.map((unita) => ({ unita, selezione: spunte((k) => !di(unita, k)) }))].filter((x) => !vuota(x.selezione));
+    const selezione = spunte(via);
+    for (const { selezione: s } of staccate.filter((x) => ce(x.unita))) {
+      Object.assign(selezione.segni, s.segni);
+      Object.assign(selezione.sciolti, s.sciolti);
+    }
     metti({
       albero,
       aperte: snap.aperte.filter((k) => !via(k)),
       figli: senza(snap.figli, via),
       misure: senza(snap.misure, via),
-      selezione: { segni: senza(snap.selezione.segni, via), sciolti: senza(snap.selezione.sciolti, via) },
+      selezione,
+      staccate: staccate.filter((x) => !ce(x.unita)),
     });
+    conta();
   }
 
   // ---- Conti: prima quelli che servono al totale, poi le altre cartelle scelte che si vedono
@@ -158,10 +184,12 @@ function scelte(t: Trasferimento, agente: boolean) {
 
   // ---- Destinazione
 
-  let aMano = false;
+  /** L'unità scelta dall'utente: staccata, non se ne prende un'altra e si aspetta che torni. */
+  let aMano: Unita | undefined;
   let legge = false;
   /** Le unità di quando si è letto l'albero. */
-  let firmaAlbero = '';
+  let note: Unita[] | undefined;
+  const firma = (unita: Unita[]) => JSON.stringify(unita.map((u) => [u.radice, u.etichetta, u.totale]));
 
   const aggiornabili = (copie = snap.copie, unita = snap.unitaScelta) =>
     copie
@@ -173,17 +201,16 @@ function scelte(t: Trasferimento, agente: boolean) {
     legge = true;
     try {
       const { unita, copie, proposta } = await a.unita();
-      const buone = unita.filter(usabile).map((u) => u.radice);
       const prima = snap.unitaScelta;
-      const scelta = aMano && buone.includes(prima) ? prima : (!aMano && proposta) || (buone.length === 1 ? buone[0] : '');
-      const aggiorna = aggiornabili(copie, scelta).some((c) => c.percorso === snap.aggiorna) ? snap.aggiorna : '';
+      const ce = unita.some((u) => usabile(u) && (aMano ? stessa(u, aMano) : u.radice === prima));
+      const scelta = aMano ? (ce ? aMano.radice : '') : ce ? prima : proposta;
+      const aggiorna = !scelta || aggiornabili(copie, scelta).some((c) => c.percorso === snap.aggiorna) ? snap.aggiorna : '';
       metti({ unita, copie, unitaScelta: scelta, aggiorna, ...bene('unita') });
       if (scelta !== prima || minuto() !== ultimoMinuto) void anteprima();
-      const firma = JSON.stringify(unita.map((u) => [u.radice, u.etichetta, u.totale]));
-      firmaAlbero ||= firma;
-      if (snap.albero && firma !== firmaAlbero) {
-        await aggiornaDischi();
-        firmaAlbero = firma;
+      note ??= unita;
+      if (snap.albero && firma(unita) !== firma(note)) {
+        await aggiornaDischi(note);
+        note = unita;
       }
     } catch (e) {
       metti(male('unita', e));
@@ -242,6 +269,7 @@ function scelte(t: Trasferimento, agente: boolean) {
         void leggiUnita();
       };
       giro();
+      conta(); // quelli fermati da una copia poi annullata
       const id = setInterval(giro, OGNI);
       return () => clearInterval(id);
     },
@@ -252,16 +280,17 @@ function scelte(t: Trasferimento, agente: boolean) {
       conta();
     },
     spuntaSciolti: (percorso: string, incluso: boolean) => scegli({ selezione: segnaSciolti(snap.selezione, percorso, incluso) }),
-    togliTutto: () => scegli({ selezione: { segni: {}, sciolti: {} } }),
+    togliTutto: () => scegli({ selezione: { segni: {}, sciolti: {} }, staccate: [] }),
     scegliUnita: (radice: string) => {
-      aMano = true;
-      scegli({ unitaScelta: radice, aggiorna: '' });
-      void anteprima();
+      const gia = radice === snap.unitaScelta;
+      aMano = snap.unita.find((u) => u.radice === radice);
+      scegli(gia ? {} : { unitaScelta: radice, aggiorna: '' });
+      if (!gia) void anteprima();
     },
     /** Le copie di questo PC sull'unità scelta, al massimo tre; quelle di SalvaDati.iso non si aggiornano. */
     aggiornabili: () => aggiornabili(),
     scegliAggiorna: (percorso: string) => {
-      aMano = true;
+      aMano = snap.unita.find((u) => u.radice === snap.unitaScelta);
       scegli({ aggiorna: percorso });
     },
     scriviNome: (nome: string) => {
@@ -270,13 +299,19 @@ function scelte(t: Trasferimento, agente: boolean) {
       battuta = setTimeout(anteprima, DOPO_BATTUTA);
     },
     imposta: (p: Partial<Impostazioni>) => {
-      const impostazioni = { ...snap.impostazioni, ...p };
-      scegli({ impostazioni });
-      a.salva(impostazioni).catch((e) => metti(male('avvio', e)));
+      cambiate = { ...cambiate, ...p };
+      scegli({ impostazioni: { ...snap.impostazioni, ...p } });
+      a.salva(p).catch((e) => metti(male('avvio', e)));
     },
     avvia: () =>
       parti(() => avviaCopia({ ...snap.selezione, ...snap.impostazioni, unita: snap.unitaScelta, nome: snap.nome, aggiorna: snap.aggiorna })),
     riprova: () => parti(riprovaCopia),
+    interrompi: async () => {
+      if (snap.interrompe) return;
+      metti({ interrompe: true });
+      await fermaLavoro().catch(() => metti({ interrompe: false })); // come sta il lavoro lo dice lo stato
+      await t.dopoAzione();
+    },
     /** Dopo una copia finita si torna alle scelte proposte, con le cartelle rilette. */
     nuova: () => {
       scegli(vuote(pc()));

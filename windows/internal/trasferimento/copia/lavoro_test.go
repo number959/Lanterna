@@ -508,7 +508,8 @@ func TestPresentePerso(t *testing.T) {
 	r.Aggiorna = s.Cartella
 	s = finito(t, Avvia(r, amb))
 	if e := s.Esito; e == nil || e.Copiati != 1 || e.GiaPresenti != 1 || e.NonCopiati != 1 || e.Byte != 2 ||
-		e.Testo != "COMPLETATA CON ERRORI: 1 file non copiato" {
+		e.Testo != "COMPLETATA CON ERRORI: 1 file non copiato" ||
+		!strings.HasPrefix(e.Sotto, "2 file sono nella copia, riletti dalla destinazione e identici all'originale.") {
 		t.Fatalf("esito %+v", s.Esito)
 	}
 	contiTornano(t, s, 3)

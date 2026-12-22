@@ -14,6 +14,7 @@
 .trasf-scelta .card-head h3 { margin: 0; }
 .trasf-scelta small, .trasf-copie small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; line-height: 1.45; color: var(--text-2); }
 .trasf-scelta .notice, .trasf-lavoro .notice { margin: 0; }
+.trasf-scelta .trasf-albero ~ .notice { margin-top: 10px; }
 .trasf-scelta fieldset p { margin: 6px 0 0; font-size: 14px; }
 
 /* Albero */
@@ -76,8 +77,8 @@ p.trasf-totale { display: flex; align-items: center; gap: 8px; color: var(--text
 /* Copia in corso e finita */
 .trasf-lavoro { display: grid; gap: 14px; margin-top: 14px; }
 .trasf-lavoro h3 { margin: 4px 0 0; font-family: var(--display); font-size: 21px; font-weight: 640; line-height: 1.25; letter-spacing: -0.005em; text-transform: none; color: var(--text); }
-.trasf-lavoro h3:focus { outline: none; }
-.trasf-lavoro h3:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+:is(.trasf-scelta, .trasf-lavoro) h3:focus { outline: none; }
+:is(.trasf-scelta, .trasf-lavoro) h3:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 .trasf-lavoro > p { margin: 0; overflow-wrap: anywhere; }
 .trasf-lavoro .infra-progress { padding-top: 0; }
 .trasf-lavoro .smart-box { margin: 0; }

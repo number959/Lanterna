@@ -34,19 +34,20 @@ func Conta(ctx context.Context, dir string) Conteggio {
 		c.Errore = Messaggio(ctx.Err())
 		return c
 	}
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+	radice := sistema.PercorsoLungo(dir)
+	err := filepath.WalkDir(radice, func(p string, d fs.DirEntry, err error) error {
 		if e := ctx.Err(); e != nil {
 			return e
 		}
 		if err != nil {
-			if p == dir {
+			if p == radice {
 				return err
 			}
 			c.NonLette++
 			return nil
 		}
 		if d.IsDir() {
-			if p != dir && CartellaDiSistema(d.Name(), radiceDiUnita(filepath.Dir(p))) {
+			if p != radice && CartellaDiSistema(d.Name(), radiceDiUnita(filepath.Dir(p))) {
 				return fs.SkipDir
 			}
 			return nil

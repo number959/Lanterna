@@ -172,13 +172,15 @@ Regole, come nel vecchio Vega salvo dove è scritto «nuovo»:
 
 1. **Cosa copiare.** È un albero con due gruppi: «Utenti di questo PC» e «Tutti i dischi, cartella per cartella».
    - All'apertura è già scelto il profilo dell'utente attuale, senza AppData.
-   - Accanto a ogni cartella ci sono il numero di file e lo spazio: si contano al massimo due cartelle per volta,
-     e i file «solo online» di OneDrive a parte.
+   - Accanto alle cartelle scelte ci sono il numero di file e lo spazio [revisione, 22/12]: si contano al massimo due
+     cartelle per volta, e i file «solo online» di OneDrive a parte.
    - Spunta piena, trattino e «File sciolti» funzionano come in §6.3 di interfaccia.md.
    - Collegamenti e giunzioni si elencano ma non si seguono. Le cartelle di sistema nella radice di un'unità si
      escludono: Cestino, punti di ripristino, `$WINDOWS.~BT` e le altre di §5.2 di motore.md.
 2. **Dove copiare.**
    - Le unità collegate compaiono da sole. È già scelta quella da cui è partito Polaris, se si può usare.
+   - Dopo una scelta Polaris non passa da solo a un'altra unità: se quella scelta si stacca, aspetta che torni
+     [revisione, 22/12].
    - Il disco di Windows non si può scegliere.
    - Le regole di quali unità si possono usare sono quelle del vecchio Vega (§15 di motore.md).
 3. **Nome della copia (nuovo).** Si chiama `SalvaDati_<nome>_<AAAA-MM-GG>_<HHMM>`, con l'ora locale.
@@ -192,7 +194,9 @@ Regole, come nel vecchio Vega salvo dove è scritto «nuovo»:
 4. **Nuova copia o aggiornamento.**
    - Il programma propone «Aggiorna la copia esistente» per le copie dello stesso PC. Le riconosce da
      `PC di origine:` nel rapporto, non dal nome della cartella.
-   - L'aggiornamento copia solo i file nuovi, cambiati o mancanti, e non cancella nulla dalla copia.
+   - L'aggiornamento copia solo i file nuovi, cambiati o mancanti, e non cancella nulla dalla copia. Un file conta come
+     già presente solo se la copia ne ha l'impronta; con la verifica completa si rilegge anche lui, se nessuna copia di
+     prima lo ha già fatto [revisione, 22/12].
    - Una copia fatta da SalvaDati.iso non si aggiorna: si propone una copia nuova, così non nascono copie miste
      (scelta di Claude).
 5. **Verifica.**
@@ -208,7 +212,7 @@ Regole, come nel vecchio Vega salvo dove è scritto «nuovo»:
    - Quattro file piccoli alla volta, due se il disco del PC è meccanico o non si sa. Nelle opzioni avanzate si
      sceglie da 1 a 16. I file grandi vanno uno alla volta, con lettura anticipata.
    - Il PC resta sveglio: niente sospensione.
-   - «Interrompi» chiede conferma.
+   - «Interrompi» chiede conferma, e così la chiusura di Polaris, come nel vecchio Vega [revisione, 22/12].
 8. **Errori.**
    - Un file non ferma mai la copia: si segna e si va avanti. Un file in uso si ritenta tre volte.
    - La copia si ferma da sola solo se la destinazione viene staccata o rifiuta 40 scritture di fila.
@@ -479,13 +483,19 @@ E:\SalvaDati_PC-RECEPTION_2026-12-21_1530\
 
 - **Chiave della pagina** (nuovo).
   - All'avvio il server crea una chiave casuale da 32 byte.
-  - La finestra apre `http://127.0.0.1:<porta>/?k=<chiave>`. Il server mette la chiave in un cookie `HttpOnly`,
-    `SameSite=Strict`, e ripulisce l'indirizzo.
-  - Le API `/api/trasferimento/…` rifiutano le richieste senza la chiave giusta.
+  - La finestra apre `http://127.0.0.1:<porta>/?k=<chiave>`. Il server dà un cookie `HttpOnly`, `SameSite=Strict`, e
+    ripulisce l'indirizzo.
+  - La chiave vale una volta sola e il cookie è un altro segreto casuale: il browser scrive gli indirizzi su disco, e da
+    lì li leggerebbe anche un programma senza privilegi [revisione, 22/12].
+  - Le API `/api/trasferimento/…` rifiutano le richieste senza il cookie giusto.
   - `polaris-cli serve` stampa l'indirizzo con la chiave.
   - Le altre API di Polaris non cambiano.
   - Perché: l'indirizzo 127.0.0.1 lo raggiungono tutti i programmi e tutti gli utenti del PC. Senza la chiave, uno
     di loro potrebbe chiedere a un Polaris amministratore di copiare file di altri utenti.
+  - Limite, solo nel browser (`serve`, o PC senza WebView2) [revisione, 22/12]: i cookie di 127.0.0.1 valgono per tutte le
+    porte, quindi un programma già in esecuzione può far aprire al browser una sua pagina e ricevere quello di Polaris. La
+    pagina resta accesa lo stesso, anche da amministratore: spegnerla toglierebbe le cartelle degli altri utenti proprio
+    sui PC vecchi senza WebView2.
 - La protezione che c'è già (`guard`: host, Origin, Sec-Fetch-Site; `server.go:1482`) resta.
 - La password di MEGA vive solo in memoria, il tempo dell'accesso. Non va nei registri, negli errori o nei rapporti.
 - I dati del trasferimento non entrano mai nei dati di diagnosi (§5).
