@@ -314,6 +314,9 @@ func decryptAttr(key []byte, data string) (attr FileAttr, err error) {
 	if err != nil {
 		return attr, err
 	}
+	if len(ddata) == 0 || len(ddata)%aes.BlockSize != 0 { // STARNET
+		return attr, EBADATTR
+	}
 	mode.CryptBlocks(buf, ddata)
 
 	if string(buf[:4]) == "MEGA" {

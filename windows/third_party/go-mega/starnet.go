@@ -1,0 +1,57 @@
+package mega
+
+// Aggiunte di STARNET a go-mega v0.0.0-20261202162641-a908fc347dec (licenza MIT, vedi LICENSE).
+//
+// Negli altri file sono cambiati solo questi punti, segnati «STARNET»:
+//   - PBKDF2 dalla libreria standard al posto di golang.org/x/crypto;
+//   - chiavi di file e cartelle da crypto/rand (casuale32) al posto di math/rand;
+//   - iv e mac del nodo letti sotto il mutex, perché un evento del server può riscriverli durante uno scaricamento;
+//   - una risposta «-N» del server dei file è un errore, non la chiave che chiude il caricamento;
+//   - Ferma fa finire il ciclo degli eventi;
+//   - attributi vuoti o tagliati danno EBADATTR: prima facevano cadere il programma.
+
+import (
+	"bytes"
+	"crypto/rand"
+	"encoding/binary"
+	"slices"
+	"strconv"
+)
+
+// codiceNelCorpo riconosce la risposta «-N» con cui il server dei file segnala un errore.
+func codiceNelCorpo(b []byte) (int, bool) {
+	b = bytes.TrimSpace(b)
+	if len(b) < 2 || b[0] != '-' {
+		return 0, false
+	}
+	n, err := strconv.Atoi(string(b))
+	return n, err == nil
+}
+
+// Ferma fa finire il ciclo che ascolta gli eventi del server, al prossimo giro.
+func (m *Mega) Ferma() { m.fermato.Store(true) }
+
+func casuale32() uint32 {
+	var b [4]byte
+	_, _ = rand.Read(b[:]) // da Go 1.24 non dà mai errore: se il sistema non ha numeri casuali il programma si ferma
+	return binary.BigEndian.Uint32(b[:])
+}
+
+// Children restituisce una copia dei figli di n.
+func (fs *MegaFS) Children(n *Node) ([]*Node, error) {
+	fs.mutex.Lock()
+	defer fs.mutex.Unlock()
+	if n == nil {
+		return nil, EARGS
+	}
+	if n = fs.hashLookup(n.hash); n == nil {
+		return nil, ENOENT
+	}
+	return slices.Clone(n.children), nil
+}
+
+// Logout chiude la sessione sul server.
+func (m *Mega) Logout() error {
+	_, err := m.api_request([]byte(`[{"a":"sml"}]`))
+	return err
+}

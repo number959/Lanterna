@@ -13,12 +13,12 @@ import (
 	"io"
 	"log"
 	"math/big"
-	mrand "math/rand"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -131,6 +131,8 @@ type Mega struct {
 	waitEventsMu sync.Mutex
 	// Outstanding channels to close to indicate events all received
 	waitEvents []chan struct{}
+	// STARNET: vero dopo Ferma
+	fermato atomic.Bool
 }
 
 // Filesystem node types
@@ -621,7 +623,7 @@ func (m *Mega) login(email string, passwd string, multiFactor string) error {
 		msg[0].Handle = uhandle
 	} else {
 		const derivedKeyLength = 2 * aes.BlockSize
-		derivedKey, err := pbkdf2.Key(sha512.New, passwd, m.accountSalt, 100000, derivedKeyLength)
+		derivedKey, err := pbkdf2.Key(sha512.New, passwd, m.accountSalt, 100000, derivedKeyLength) // STARNET
 		if err != nil {
 			return err
 		}
@@ -1217,7 +1219,9 @@ func (d *Download) DownloadChunk(id int) (chunk []byte, err error) {
 	}
 
 	// Decrypt the block
+	d.m.FS.mutex.Lock() // STARNET
 	ctr_iv, err := bytes_to_a32(d.src.meta.iv)
+	d.m.FS.mutex.Unlock()
 	if err != nil {
 		return nil, err
 	}
@@ -1275,7 +1279,10 @@ func (d *Download) Finish() (err error) {
 	if err != nil {
 		return err
 	}
-	if !bytes.Equal(btmac, d.src.meta.mac) {
+	d.m.FS.mutex.Lock() // STARNET
+	uguale := bytes.Equal(btmac, d.src.meta.mac)
+	d.m.FS.mutex.Unlock()
+	if !uguale {
 		return EMACMISMATCH
 	}
 
@@ -1425,7 +1432,7 @@ func (m *Mega) NewUpload(parent *Node, name string, fileSize int64) (*Upload, er
 
 	ukey := []uint32{0, 0, 0, 0, 0, 0}
 	for i := range ukey {
-		ukey[i] = uint32(mrand.Int31())
+		ukey[i] = casuale32() // STARNET
 
 	}
 
@@ -1562,6 +1569,10 @@ func (u *Upload) UploadChunk(id int, chunk []byte) (err error) {
 	err = rsp.Body.Close()
 	if err != nil {
 		return err
+	}
+
+	if code, ok := codiceNelCorpo(chunk_resp); ok { // STARNET
+		return parseError(ErrorMsg(code))
 	}
 
 	if !bytes.Equal(chunk_resp, nil) {
@@ -1844,7 +1855,7 @@ func (m *Mega) CreateDir(name string, parent *Node) (*Node, error) {
 
 	compkey := []uint32{0, 0, 0, 0, 0, 0}
 	for i := range compkey {
-		compkey[i] = uint32(mrand.Int31())
+		compkey[i] = casuale32() // STARNET
 	}
 
 	master_aes, err := aes.NewCipher(m.k)
@@ -2009,6 +2020,9 @@ func (m *Mega) pollEvents() {
 	var resp *http.Response
 	sleepTime := minSleepTime // initial backoff time
 	for {
+		if m.fermato.Load() { // STARNET
+			return
+		}
 		if err != nil {
 			m.debugf("pollEvents: error from server", err)
 			backOffSleep(&sleepTime)
