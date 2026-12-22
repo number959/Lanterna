@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"lanterna/internal/trasferimento/sistema"
 )
 
 func TestSelezione(t *testing.T) {
@@ -82,11 +84,16 @@ func TestSelezione(t *testing.T) {
 
 func TestSelezioneIniziale(t *testing.T) {
 	mario := filepath.Join("Users", "mario")
+	note := func(u Utente) map[string]string { // le cartelle di mario, e di anna, che stanno anche su altri dischi
+		return map[string]string{"Desktop": filepath.Join(u.Percorso, "Desktop"), "Documents": filepath.Join("D", u.Nome, "Documenti"),
+			"Pictures": filepath.Join("E", "Foto di "+u.Nome), "Music": filepath.Join("Z", u.Nome), "Videos": `\\server\` + u.Nome}
+	}
 	s := SelezioneIniziale([]Utente{
 		{Nome: "anna", Percorso: filepath.Join("Users", "anna")},
 		{Nome: "mario", Percorso: mario, Attuale: true, Leggibile: true},
-	})
-	if want := map[string]bool{mario: true, filepath.Join(mario, "AppData"): false}; !reflect.DeepEqual(s.Segni, want) {
+	}, note, []sistema.Unita{{Radice: "Users", Tipo: "fisso"}, {Radice: "D", Tipo: "fisso"}, {Radice: "E", Tipo: "rimovibile"}, {Radice: "Z", Tipo: "rete"}})
+	if want := map[string]bool{mario: true, filepath.Join(mario, "AppData"): false, filepath.Join("D", "mario", "Documenti"): true,
+		filepath.Join("E", "Foto di mario"): true}; !reflect.DeepEqual(s.Segni, want) {
 		t.Errorf("Segni = %v, voluto %v", s.Segni, want)
 	}
 	if s.Sciolti == nil {

@@ -385,6 +385,56 @@ func TestIndice(t *testing.T) {
 	}
 }
 
+// Chi sceglie un profilo intero crede di copiare anche le cartelle che Windows tiene altrove: se non sono scelte lo si dice.
+func TestCartelleFuoriDalProfilo(t *testing.T) {
+	base := t.TempDir()
+	mario, anna, dati := filepath.Join(base, "Users", "mario"), filepath.Join(base, "Users", "anna"), filepath.Join(base, "Dati")
+	documenti, foto, server := filepath.Join(dati, "Documenti"), filepath.Join(base, "Foto"), `\\server\mario\Musica`
+	for _, dir := range []string{filepath.Join(mario, "Desktop"), anna, documenti, foto} {
+		scrivi(t, filepath.Join(dir, "x.txt"), "x")
+	}
+	amb := ambienteProva()
+	amb.Utenti = func() []Utente { return []Utente{{Nome: "mario", Percorso: mario}, {Nome: "anna", Percorso: anna}} }
+	amb.CartelleNote = func(u Utente) map[string]string {
+		if u.Nome == "anna" {
+			return map[string]string{"Desktop": filepath.Join(anna, "Desktop")}
+		}
+		return map[string]string{"Desktop": filepath.Join(mario, "Desktop"), "Documents": documenti, "Music": server, "Pictures": foto}
+	}
+	for i, x := range []struct {
+		segni  map[string]bool
+		volute []string
+	}{
+		{map[string]bool{mario: true}, []string{documenti, foto, server}},
+		{map[string]bool{filepath.Join(base, "Users"): true, dati: true}, []string{foto, server}},
+		{map[string]bool{mario: true, dati: true, documenti: false, foto: true}, []string{server}}, // Documenti tolti apposta
+		{map[string]bool{filepath.Join(mario, "Desktop"): true}, nil},                              // non il profilo intero
+		{map[string]bool{anna: true}, nil},
+	} {
+		dest := filepath.Join(base, fmt.Sprintf("penna%d", i))
+		if err := os.Mkdir(dest, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		p := analizza(t, Richiesta{Segni: x.segni, Unita: dest}, amb)
+		if !slices.Equal(p.Fuori, x.volute) {
+			t.Errorf("%d: fuori %q, volute %q", i, p.Fuori, x.volute)
+		}
+		if len(x.volute) == 0 {
+			if len(p.Avvisi) != 0 {
+				t.Errorf("%d: avvisi %+v", i, p.Avvisi)
+			}
+			continue
+		}
+		if len(p.Avvisi) != 1 || p.Avvisi[0].ID != "fuori" || !strings.HasSuffix(p.Avvisi[0].Testo, ": "+strings.Join(x.volute, ", ")+".") ||
+			!strings.Contains(strings.Join(p.Avvisi[0].Passi, ""), "restano sul server") {
+			t.Errorf("%d: avvisi %+v", i, p.Avvisi)
+		}
+	}
+	if a := avvisi(&Piano{Fuori: []string{documenti}}, "E:", false); len(a) != 1 || strings.Contains(strings.Join(a[0].Passi, ""), "server") {
+		t.Errorf("senza cartelle su un server: %+v", a)
+	}
+}
+
 // Una cartella scelta che contiene dei profili li porta tutti nell'indice.
 func TestIndiceProfiliSotto(t *testing.T) {
 	base := t.TempDir()

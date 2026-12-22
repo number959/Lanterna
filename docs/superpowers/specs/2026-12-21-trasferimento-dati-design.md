@@ -171,7 +171,9 @@ Rifà le schermate del vecchio Vega (§6.3-6.7 di interfaccia.md) con i componen
 Regole, come nel vecchio Vega salvo dove è scritto «nuovo»:
 
 1. **Cosa copiare.** È un albero con due gruppi: «Utenti di questo PC» e «Tutti i dischi, cartella per cartella».
-   - All'apertura è già scelto il profilo dell'utente attuale, senza AppData.
+   - All'apertura è già scelto il profilo dell'utente attuale, senza AppData. Se Desktop, Documenti o le altre sue cartelle
+     sono state spostate su un altro disco del PC, sono scelte anche quelle; se restano fuori da un profilo scelto per intero,
+     Polaris lo dice prima di copiare e nel rapporto [revisione, 22/12].
    - Accanto alle cartelle scelte ci sono il numero di file e lo spazio [revisione, 22/12]: si contano al massimo due
      cartelle per volta, e i file «solo online» di OneDrive a parte.
    - Spunta piena, trattino e «File sciolti» funzionano come in §6.3 di interfaccia.md.

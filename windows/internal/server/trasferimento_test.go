@@ -585,13 +585,15 @@ func TestTrasferimentoAlbero(t *testing.T) {
 	p.d.Utenti = func() []copia.Utente {
 		return []copia.Utente{{Nome: "mario", Percorso: p.pc, Attuale: true, Leggibile: true}}
 	}
+	foto := filepath.Join(p.penna, "Foto") // spostate da Mario su un altro disco
+	p.amb.CartelleNote = func(copia.Utente) map[string]string { return map[string]string{"Pictures": foto} }
 	var a struct {
 		Utenti    []copia.Utente  `json:"utenti"`
 		Dischi    []copia.Nodo    `json:"dischi"`
 		Selezione copia.Selezione `json:"selezione"`
 	}
 	p.chiede(t, "GET", "/api/trasferimento/copia/albero", "", 200, &a)
-	if len(a.Utenti) != 1 || len(a.Dischi) != 1 || a.Dischi[0].Percorso != p.penna || !a.Selezione.Segni[p.pc] ||
+	if len(a.Utenti) != 1 || len(a.Dischi) != 1 || a.Dischi[0].Percorso != p.penna || !a.Selezione.Segni[p.pc] || !a.Selezione.Segni[foto] ||
 		a.Selezione.Cartella(filepath.Join(p.pc, "AppData")) {
 		t.Errorf("albero: %+v", a)
 	}

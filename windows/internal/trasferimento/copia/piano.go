@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -50,7 +51,7 @@ type Escluso struct {
 
 // Avviso chiede conferma prima della copia.
 type Avviso struct {
-	ID     string   `json:"id"` // "spazio" | "fat32"
+	ID     string   `json:"id"` // "fuori" | "spazio" | "fat32"
 	Titolo string   `json:"titolo"`
 	Testo  string   `json:"testo"`
 	Passi  []string `json:"passi"`
@@ -80,6 +81,7 @@ type Piano struct {
 	Collegamenti []string
 	Esclusi      []Escluso
 	SoloOnline   []Voce
+	Fuori        []string   // cartelle dei profili scelti che Windows tiene altrove e che non sono nella selezione
 	NonLette     []Problema // problemi dell'analisi: cartelle illeggibili e nomi uguali a meno delle maiuscole
 	Trovati      int64
 	ByteTrovati  int64
@@ -236,8 +238,9 @@ func Analizza(ctx context.Context, r Richiesta, cartella string, u sistema.Unita
 	}
 	p := a.p
 	p.Parallelo = ScegliParallelo(r.Parallelo, meccanico)
-	p.Avvisi = avvisi(p, nomeUnita(filepath.Dir(cartella)), a.fat)
 	p.Indice = indice(radici, p, amb)
+	p.Fuori = fuori(radici, p.Indice.Profili)
+	p.Avvisi = avvisi(p, nomeUnita(filepath.Dir(cartella)), a.fat)
 	return p, nil
 }
 
@@ -467,6 +470,16 @@ func avvisi(p *Piano, unita string, fat bool) []Avviso {
 	}
 	serve += int64(len(p.Cartelle)) * cl
 	var av []Avviso
+	if len(p.Fuori) > 0 {
+		a := Avviso{ID: "fuori", Titolo: "Alcune cartelle dell'utente stanno fuori dal suo profilo",
+			Testo: "Windows le tiene altrove e non sono fra quelle scelte: " + strings.Join(p.Fuori, ", ") + ".",
+			Passi: []string{"Per copiarle annulla e spuntale in «Tutti i dischi, cartella per cartella».",
+				"Oppure continua: nella copia non ci saranno."}}
+		if slices.ContainsFunc(p.Fuori, func(d string) bool { return strings.HasPrefix(d, `\\`) }) {
+			a.Passi = append(a.Passi, `Quelle che cominciano con \\ non sono su questo PC: restano sul server.`)
+		}
+		av = append(av, a)
+	}
 	if libero, margine := p.Unita.Libero, max(margine, p.riserva()); n > 0 && libero < serve+margine {
 		a := Avviso{ID: "spazio", Titolo: "Sulla destinazione non c'è abbastanza spazio",
 			Testo: fmt.Sprintf("Le cartelle scelte occupano circa %s, su %s ce ne sono %s liberi: mancano circa %s.",
@@ -498,6 +511,19 @@ func avvisi(p *Piano, unita string, fat bool) []Avviso {
 			}})
 	}
 	return av
+}
+
+// fuori dà le cartelle note che stanno fuori da un profilo scelto per intero e che nessuna cartella scelta contiene.
+func fuori(radici []string, profili []formato.Profilo) (via []string) {
+	scelta := func(p string) bool { return slices.ContainsFunc(radici, func(d string) bool { return dentro(p, d) }) }
+	for _, x := range profili {
+		for _, k := range chiaviNote {
+			if n := x.Note[k]; n != "" && scelta(x.Percorso) && !scelta(n) {
+				via = append(via, n)
+			}
+		}
+	}
+	return via
 }
 
 // indice è l'indice per il ritorno (progetto §8): da dove viene ogni cartella copiata, i profili che c'entrano con le

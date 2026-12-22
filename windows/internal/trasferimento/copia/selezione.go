@@ -4,8 +4,11 @@ package copia
 
 import (
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
+
+	"lanterna/internal/trasferimento/sistema"
 )
 
 // Selezione dice cosa copiare. Le chiavi sono percorsi: maiuscole e separatore in fondo non contano.
@@ -109,13 +112,21 @@ func sottoUnAltro(k string, veri map[string]string) bool {
 // Vuota dice se non c'è nessun segno vero.
 func (s Selezione) Vuota() bool { return s.Radici() == nil }
 
-// SelezioneIniziale sceglie il profilo dell'utente attuale, senza AppData.
-func SelezioneIniziale(u []Utente) Selezione {
+// SelezioneIniziale sceglie il profilo dell'utente attuale, senza AppData, e le sue cartelle che stanno su un altro disco del
+// PC. note dice dove sono (Ambiente.CartelleNote).
+func SelezioneIniziale(u []Utente, note func(Utente) map[string]string, unita []sistema.Unita) Selezione {
 	s := Selezione{Segni: map[string]bool{}, Sciolti: map[string]bool{}}
 	for _, x := range u {
 		if x.Attuale {
 			s.Segni[x.Percorso] = true
 			s.Segni[filepath.Join(x.Percorso, "AppData")] = false
+			for _, n := range note(x) {
+				if !dentro(n, x.Percorso) && slices.ContainsFunc(unita, func(d sistema.Unita) bool {
+					return (d.Tipo == "fisso" || d.Tipo == "rimovibile") && dentro(n, d.Radice)
+				}) {
+					s.Segni[n] = true
+				}
+			}
 		}
 	}
 	return s

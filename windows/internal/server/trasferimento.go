@@ -363,9 +363,9 @@ func (s *Server) trasferimentoRoutes(mux *http.ServeMux) {
 			writeJSON(w, http.StatusOK, e)
 			return
 		}
-		utenti := d.Utenti()
-		writeJSON(w, http.StatusOK, map[string]any{"utenti": lista(utenti), "dischi": lista(copia.Dischi(d.Unita())),
-			"selezione": copia.SelezioneIniziale(utenti)})
+		utenti, unita := d.Utenti(), d.Unita()
+		writeJSON(w, http.StatusOK, map[string]any{"utenti": lista(utenti), "dischi": lista(copia.Dischi(unita)),
+			"selezione": copia.SelezioneIniziale(utenti, d.Ambiente().CartelleNote, unita)})
 	})
 
 	rotta("POST /api/trasferimento/copia/misure", func(w http.ResponseWriter, r *http.Request, d *TrasferimentoDip) {

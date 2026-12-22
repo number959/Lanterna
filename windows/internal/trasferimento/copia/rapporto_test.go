@@ -223,6 +223,9 @@ func TestRapportoEsiti(t *testing.T) {
 			"COMPLETATA (con note: 1 file solo online non copiato, 1 collegamento non seguito, 1 data non conservata e " +
 				"1 file aperto o modificato durante la copia)", "Copia completata",
 			"2 file copiati, riletti dalla destinazione e identici all'originale. Ci sono alcune note da leggere qui sotto.", 4},
+		{"cartelle dell'utente rimaste fuori", rapida, &Piano{File: []Voce{a, b}, Trovati: 2, Fuori: []string{`D:\Documenti`}},
+			Risultato{Copiati: 2, ByteCopiati: 30}, "COMPLETATA (con note: 1 cartella dell'utente non copiata)", "Copia completata",
+			"2 file copiati (presenza e dimensione controllate). Ci sono alcune note da leggere qui sotto.", 1},
 		{"nessun file", completa, &Piano{Trovati: 1, Esclusi: []Escluso{{Percorso: "/pc/~$a.doc", Regola: regolaOffice}}},
 			Risultato{}, "COMPLETATA: nelle cartelle scelte non c'erano file da copiare", "Copia completata",
 			"Nelle cartelle scelte non c'erano file da copiare.", 0},

@@ -116,7 +116,7 @@ export interface RichiestaCopia extends Selezione, Impostazioni {
 }
 
 export interface Avviso {
-  id: 'spazio' | 'fat32';
+  id: 'fuori' | 'spazio' | 'fat32';
   titolo: string;
   testo: string;
   passi: string[];

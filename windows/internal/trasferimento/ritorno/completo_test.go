@@ -65,7 +65,7 @@ func andataERitorno(t *testing.T, base string) {
 	amb.CartelleNote = func(copia.Utente) map[string]string {
 		return map[string]string{"Documents": filepath.Join(casa, "Documents"), "Downloads": filepath.Join(casa, "Downloads"), "Pictures": foto}
 	}
-	segni := copia.SelezioneIniziale(amb.Utenti()).Segni
+	segni := copia.SelezioneIniziale(amb.Utenti(), amb.CartelleNote, nil).Segni
 	segni[foto], segni[dati] = true, true
 	l := copia.Avvia(copia.Richiesta{Segni: segni, Unita: penna, Nome: "PC vecchio", Verifica: "completa"}, amb)
 	select {

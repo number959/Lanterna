@@ -17,7 +17,7 @@ export const trasferimento: Guide[] = [
       { t: 'p', text: 'Il disco del PC viene soltanto letto: Polaris non modifica e non cancella nulla sul computer. Scrive solo sull\'unità che scegli, e solo quando premi **Avvia la copia**.' },
       { t: 'h', text: 'Come si usa' },
       { t: 'list', ordered: true, items: [
-        '**Cosa copiare**. L\'elenco mostra gli utenti del PC e, sotto, tutti i dischi cartella per cartella. La spunta piena prende la cartella intera, il trattino solo una parte. All\'apertura è già scelto il profilo dell\'utente che sta usando il PC (Desktop, Documenti, Download, Immagini...), senza AppData. Accanto alle cartelle scelte: quanti file e quanto spazio.',
+        '**Cosa copiare**. L\'elenco mostra gli utenti del PC e, sotto, tutti i dischi cartella per cartella. La spunta piena prende la cartella intera, il trattino solo una parte. All\'apertura è già scelto il profilo dell\'utente che sta usando il PC (Desktop, Documenti, Download, Immagini...), senza AppData; se alcune di queste cartelle sono state spostate su un altro disco del PC, sono scelte anche quelle. Accanto alle cartelle scelte: quanti file e quanto spazio.',
         '**Dove copiare**. La penna da cui è partito Polaris è già scelta. Le altre unità collegate compaiono da sole. Il disco di Windows non si può usare.',
         '**Avvia la copia**. Prima conta i file, poi copia, poi controlla. Se dopo il conto c\'è qualcosa da sapere, per esempio che lo spazio non basta, lo dice prima di cominciare.',
       ] },

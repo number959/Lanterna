@@ -1929,8 +1929,9 @@ guida: copiare i dati dal PC vecchio su una penna, riportarli sul PC nuovo e man
 - Un file cambiato si riconosce da dimensione e data: chi le rimette a posto dopo averlo modificato (VeraCrypt con i suoi archivi)
   non si vede. Lo dice anche la guida.
 - Permessi e flussi alternativi non si copiano; la zona Internet sta nell'indice della copia.
-- Le cartelle dell'utente spostate su un altro disco (Proprietà → Percorso, oppure una giunzione) non entrano da sole con il
-  profilo: vanno scelte dal loro disco. Il rapporto elenca soltanto le giunzioni non seguite, con la loro destinazione.
+- Le cartelle dell'utente spostate su un altro disco con Proprietà → Percorso entrano da sole solo per l'utente che sta usando il PC:
+  degli altri utenti Windows non dice dove sono. Quelle spostate con una giunzione vanno scelte dal loro disco: il rapporto elenca
+  le giunzioni non seguite, con la loro destinazione.
 - Nel browser, con Polaris amministratore, un programma già in esecuzione sul PC può ottenere il cookie della pagina
   (`README.md`, «Privacy e sicurezza»).
 

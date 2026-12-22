@@ -206,6 +206,7 @@ func (s *riepilogo) parti() (errori, note []string) {
 	metti(&errori, file, "file non copiato", "file non copiati")
 	metti(&errori, nonLette, "cartella non letta", "cartelle non lette")
 	metti(&errori, nonCreate, "cartella non creata", "cartelle non create")
+	metti(&note, int64(len(s.p.Fuori)), "cartella dell'utente non copiata", "cartelle dell'utente non copiate")
 	metti(&note, int64(len(s.p.SoloOnline)), "file solo online non copiato", "file solo online non copiati")
 	metti(&note, int64(len(s.p.Collegamenti)), "collegamento non seguito", "collegamenti non seguiti")
 	metti(&note, s.res.DateNonConservate, "data non conservata", "date non conservate")
@@ -230,6 +231,11 @@ func (s *riepilogo) controllati() string {
 
 func (s *riepilogo) note() []Nota {
 	nn := []Nota{}
+	if n := int64(len(s.p.Fuori)); n > 0 {
+		nn = append(nn, Nota{plurale(n, "cartella dell'utente non copiata", "cartelle dell'utente non copiate"),
+			"Windows le tiene fuori dal profilo, su un altro disco o su un server, e non erano fra le cartelle scelte. Per averle " +
+				"nella copia spuntale e rifai la copia con «Aggiorna la copia esistente».", s.p.Fuori})
+	}
 	if n := s.esito.SoloOnline; n > 0 {
 		nn = append(nn, Nota{plurale(n, "file solo online su OneDrive non copiato", "file solo online su OneDrive non copiati") +
 			" (" + formato.Dimensione(s.byteOnline) + ")",

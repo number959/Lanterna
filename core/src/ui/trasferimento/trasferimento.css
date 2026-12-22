@@ -93,11 +93,11 @@ p.trasf-totale { display: flex; align-items: center; gap: 8px; color: var(--text
 .trasf-problema { padding: 0 14px 14px; font-size: 14px; }
 .trasf-problema h4 { margin: 14px 0 4px; font-size: 13px; color: var(--text-2); }
 .trasf-problema p { margin: 0; }
-.trasf-problema ol, .trasf-problema ul, .trasf-lavoro .notice ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.trasf-problema ol, .trasf-problema ul, .trasf-lavoro .notice ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; overflow-wrap: anywhere; }
 .trasf-problema .mono { font-size: 12.5px; overflow-wrap: anywhere; }
 .trasf-problema .faint { margin-top: 6px; }
 .trasf-lavoro .notice p { margin: 3px 0 0; }
-.trasf-lavoro .notice ul { margin-top: 6px; overflow-wrap: anywhere; }
+.trasf-lavoro .notice ul { margin-top: 6px; }
 .trasf-avviso h3 { margin: 14px 0 6px; font-size: 16px; }
 .trasf-avviso p { margin: 0; }
 .trasf-avviso ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
