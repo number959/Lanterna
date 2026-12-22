@@ -1463,8 +1463,8 @@ a.btn { text-decoration: none; }
 /* ---------- Transizione del tema ---------- */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 
-/* ---------- Finestre basse (es. 1024×768 con la barra delle applicazioni) ---------- */
-@media (max-height: 800px) and (min-width: 861px) {
+/* ---------- Finestre basse: a grandezza piena il menu laterale, con dodici voci, chiede 904 pixel ---------- */
+@media (max-height: 905px) and (min-width: 861px) {
   .sidebar { padding-top: 14px; gap: 14px; }
   .brand { gap: 6px; }
   .brand .brand-mark { width: 84px; height: auto; }
