@@ -35,7 +35,7 @@ type servizio struct {
 	codice      string // "" = senza verifica in due passaggi
 	totale      int64
 	maestra     []byte
-	sid         string
+	sessioni    map[string][]any // sid → gli eventi che non le ha ancora detto
 	nodi        []*nodoRemoto
 	caricamenti map[string]*pezziRemoti
 	comandi     []string          // quelli ricevuti, nell'ordine
@@ -43,7 +43,8 @@ type servizio struct {
 	risposte    map[string][]byte // per numero di richiesta: MEGA ridà la stessa risposta a una richiesta ripetuta
 	numero      int
 
-	// guasto, se c'è, vede ogni richiesta prima del server: se restituisce true ha già risposto lui.
+	// guasto, se c'è, vede ogni richiesta prima del server: se restituisce true ha già risposto lui. Quello che farebbe
+	// il server lo ottiene con servi.
 	guasto func(cosa string, w http.ResponseWriter, r *http.Request) bool
 }
 
@@ -74,7 +75,19 @@ var chiaveRSA = sync.OnceValue(func() *rsa.PrivateKey {
 	return k
 })
 
-const saleFinto = "sale di prova 01"
+const (
+	saleFinto     = "sale di prova 01"
+	passwordFinta = "segretissima"
+)
+
+// chiaveFinta sono 100.000 giri di calcolo: si fanno una volta sola.
+var chiaveFinta = sync.OnceValue(func() []byte {
+	k, err := pbkdf2.Key(sha512.New, passwordFinta, []byte(saleFinto), 100000, 32)
+	if err != nil {
+		panic(err)
+	}
+	return k
+})
 
 func b64(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
 
@@ -97,8 +110,8 @@ func mpi(n *big.Int) []byte {
 
 func nuovoServizio(t *testing.T) *servizio {
 	t.Helper()
-	s := &servizio{basta: make(chan struct{}), email: "prova@example.com", password: "segretissima", totale: 1 << 30,
-		maestra: make([]byte, 16), caricamenti: map[string]*pezziRemoti{}, agenti: map[string]bool{}, risposte: map[string][]byte{}}
+	s := &servizio{basta: make(chan struct{}), email: "prova@example.com", password: passwordFinta, totale: 1 << 30,
+		maestra: make([]byte, 16), sessioni: map[string][]any{}, caricamenti: map[string]*pezziRemoti{}, agenti: map[string]bool{}, risposte: map[string][]byte{}}
 	rand.Read(s.maestra)
 	for tipo, h := range map[int]string{2: "radice00", 3: "posta000", 4: "cestino0"} {
 		s.nodi = append(s.nodi, &nodoRemoto{Hash: h, Utente: "utente00", Tipo: tipo, Data: 1700000000})
@@ -144,11 +157,17 @@ func (s *servizio) seGuasto(cosa string, f func(w http.ResponseWriter, r *http.R
 	s.guasto = func(c string, w http.ResponseWriter, r *http.Request) bool { return c == cosa && f(w, r) }
 }
 
+// corpoDi legge il corpo di una richiesta e lo lascia da rileggere.
+func corpoDi(r *http.Request) []byte {
+	b, _ := io.ReadAll(r.Body)
+	r.Body = io.NopCloser(bytes.NewReader(b))
+	return b
+}
+
 func (s *servizio) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	corpo, _ := io.ReadAll(r.Body)
-	r.Body = io.NopCloser(bytes.NewReader(corpo))
-	pezzi := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
-	cosa := "/" + pezzi[0]
+	corpo := corpoDi(r)
+	cosa, _, _ := strings.Cut(r.URL.Path[min(1, len(r.URL.Path)):], "/")
+	cosa = "/" + cosa
 	var comando []struct {
 		A string `json:"a"`
 	}
@@ -164,17 +183,49 @@ func (s *servizio) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.agenti[r.UserAgent()] = true
 	guasto := s.guasto
 	s.mu.Unlock()
-	if guasto != nil && guasto(cosa, w, r) {
-		return
+	if guasto == nil || !guasto(cosa, w, r) {
+		s.servi(cosa, w, r)
 	}
+}
+
+// eventiPer dice quanti eventi aspettano una sessione, e se la sessione c'è.
+func (s *servizio) eventiPer(sid string) (int, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v, c := s.sessioni[sid]
+	return len(v), c
+}
+
+// servi fa quello che la richiesta chiede.
+func (s *servizio) servi(cosa string, w http.ResponseWriter, r *http.Request) {
+	corpo, pezzi := corpoDi(r), strings.Split(strings.Trim(r.URL.Path, "/"), "/")
 	switch cosa {
 	case "/sc":
-		fmt.Fprintf(w, `{"w":"%s/wait"}`, s.URL)
-	case "/wait":
-		select {
-		case <-s.basta:
-		case <-r.Context().Done():
-		case <-time.After(5 * time.Second):
+		sid := r.URL.Query().Get("sid")
+		n, c := s.eventiPer(sid)
+		switch {
+		case !c:
+			io.WriteString(w, "-15")
+		case n == 0:
+			fmt.Fprintf(w, `{"w":"%s/wait/%s"}`, s.URL, sid)
+		default:
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			json.NewEncoder(w).Encode(map[string]any{"a": s.sessioni[sid], "sn": "abc"})
+			s.sessioni[sid] = nil
+		}
+	case "/wait": // resta in attesa finché succede qualcosa
+		for range 250 {
+			if n, c := s.eventiPer(pezzi[1]); n > 0 || !c {
+				return
+			}
+			select {
+			case <-s.basta:
+				return
+			case <-r.Context().Done():
+				return
+			case <-time.After(20 * time.Millisecond):
+			}
 		}
 	case "/ul":
 		inizio, _ := strconv.ParseInt(pezzi[2], 10, 64)
@@ -200,13 +251,13 @@ func (s *servizio) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		q := r.URL.Query()
-		if cosa != "us0" && cosa != "us" && (s.sid == "" || q.Get("sid") != s.sid) {
+		if _, c := s.sessioni[q.Get("sid")]; !c && cosa != "us0" && cosa != "us" {
 			io.WriteString(w, "-15")
 			return
 		}
 		chiave := q.Get("sid") + "/" + q.Get("id")
 		if s.risposte[chiave] == nil {
-			b, err := json.Marshal(s.rispondi(cosa, corpo))
+			b, err := json.Marshal(s.rispondi(cosa, q.Get("sid"), corpo))
 			if err != nil {
 				panic(err)
 			}
@@ -225,8 +276,15 @@ func (s *servizio) nodo(h string) *nodoRemoto {
 	return nil
 }
 
+// annuncia dice una novità a tutte le sessioni, anche a quella che l'ha fatta, come MEGA.
+func (s *servizio) annuncia(evento any) {
+	for sid := range s.sessioni {
+		s.sessioni[sid] = append(s.sessioni[sid], evento)
+	}
+}
+
 // rispondi esegue un comando dell'API: un numero è un codice d'errore.
-func (s *servizio) rispondi(comando string, corpo []byte) any {
+func (s *servizio) rispondi(comando, sid string, corpo []byte) any {
 	var c struct {
 		User, Uh, Mfa string
 		T, Attr, Key  string
@@ -242,7 +300,7 @@ func (s *servizio) rispondi(comando string, corpo []byte) any {
 	case "us0":
 		return uno(map[string]any{"v": 2, "s": b64([]byte(saleFinto))})
 	case "us":
-		k, _ := pbkdf2.Key(sha512.New, s.password, []byte(saleFinto), 100000, 32)
+		k := chiaveFinta()
 		switch {
 		case c.User != s.email || c.Uh != b64(k[16:]):
 			return -9
@@ -255,7 +313,7 @@ func (s *servizio) rispondi(comando string, corpo []byte) any {
 		sessione := make([]byte, 100)
 		rand.Read(sessione)
 		sessione[0] |= 1 // il numero cifrato non può cominciare con uno zero: si perderebbe
-		s.sid = b64(sessione[:43])
+		s.sessioni[b64(sessione[:43])] = nil
 		csid := new(big.Int).Exp(new(big.Int).SetBytes(sessione), big.NewInt(int64(r.E)), r.N)
 		privata := slices.Concat(mpi(r.Primes[0]), mpi(r.Primes[1]), mpi(r.D), mpi(r.Precomputed.Qinv))
 		return uno(map[string]any{"k": b64(ecb(k[:16], s.maestra)), "privk": b64(ecb(s.maestra, privata)), "csid": b64(mpi(csid)), "u": "utente00"})
@@ -290,6 +348,7 @@ func (s *servizio) rispondi(comando string, corpo []byte) any {
 			n.dati, n.Byte = u.dati, u.dim
 		}
 		s.nodi = append(s.nodi, n)
+		s.annuncia(map[string]any{"a": "t", "t": map[string]any{"f": []any{*n}}})
 		return uno(map[string]any{"f": []any{n}})
 	case "g", "a", "d":
 		var h string
@@ -303,12 +362,14 @@ func (s *servizio) rispondi(comando string, corpo []byte) any {
 			return uno(map[string]any{"g": s.URL + "/dl/" + h, "s": n.Byte, "at": n.Nome})
 		case "a":
 			n.Nome = c.Attr
+			s.annuncia(map[string]any{"a": "u", "n": h, "at": n.Nome})
 		case "d":
 			s.nodi = slices.DeleteFunc(s.nodi, func(x *nodoRemoto) bool { return x == n })
+			s.annuncia(map[string]any{"a": "d", "n": h})
 		}
 		return uno(0)
 	case "sml":
-		s.sid = ""
+		delete(s.sessioni, sid)
 		return uno(0)
 	}
 	return -2

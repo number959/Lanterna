@@ -152,6 +152,31 @@ func TestAccessoRifiutato(t *testing.T) {
 	s.entra(t)
 }
 
+// Con un proxy aziendale passa tutto da lì; se il proxy dice di no, l'errore lo spiega.
+func TestProxy(t *testing.T) {
+	s := nuovoServizio(t)
+	via, _ := url.Parse(s.URL) // il finto fa anche da proxy: il nome che si cerca non esiste
+	o := s.opzioni()
+	o.Proxy, o.URLBase = http.ProxyURL(via), "http://mega.invalid"
+	a := Accesso{Email: s.email, Password: s.password}
+	c, err := Accedi(ctx, a, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Esci()
+	if s.quante("sml") != 1 {
+		t.Error("l'uscita non è passata dal proxy")
+	}
+	o.URLBase = "https://mega.invalid"
+	s.seGuasto("/", func(w http.ResponseWriter, r *http.Request) bool {
+		w.WriteHeader(http.StatusProxyAuthRequired)
+		return r.Method == http.MethodConnect
+	})
+	if _, err := Accedi(ctx, a, o); err == nil || !strings.Contains(err.Error(), errProxy.Error()) {
+		t.Errorf("proxy che rifiuta: %v", err)
+	}
+}
+
 // MEGA può chiedere una prova di calcolo (HTTP 402): si avvisa e poi si entra.
 func TestProvaDiCalcolo(t *testing.T) {
 	s := nuovoServizio(t)
@@ -209,10 +234,7 @@ func TestErroriDeiComandi(t *testing.T) {
 		if perse++; perse > 1 {
 			return false
 		}
-		s.mu.Lock()
-		s.guasto = nil
-		s.mu.Unlock()
-		s.ServeHTTP(&perduta{}, r)
+		s.servi("p", &perduta{}, r)
 		panic(http.ErrAbortHandler)
 	})
 	if _, err := manda(c, radice, "uno.txt", []byte("ciao")); err != nil {
