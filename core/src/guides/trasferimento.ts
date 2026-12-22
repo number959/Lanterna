@@ -133,7 +133,7 @@ export const trasferimento: Guide[] = [
       { t: 'p', text: 'La scheda **MEGA** della pagina Trasferimento dati carica su un account MEGA una copia già fatta sulla penna: quella appena finita (vedi [[trasferimento-copia]]), una di giorni prima, o una fatta con SalvaDati.iso avviando il PC dalla penna. Serve Internet.' },
       { t: 'h', text: 'Quale account usare' },
       { t: 'list', items: [
-        'Può essere del cliente o di STARNET. Se è di STARNET conviene un **account dedicato alle copie**, con la verifica in due passaggi: la password viene scritta su PC che non sono tuoi.',
+        'Può essere del cliente o di STARNET. Se è di STARNET conviene un **account dedicato alle copie**, con la verifica in due passaggi: la password si digita su PC che non sono tuoi.',
         'Copie con dati di pazienti o di altre persone vanno caricate solo su un account che l\'organizzazione è autorizzata a usare per quei dati.',
       ] },
       { t: 'h', text: 'Come si usa' },

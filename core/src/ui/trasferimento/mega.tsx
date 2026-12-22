@@ -198,7 +198,7 @@ function Accesso({ s, snap, info, dopo }: Omit<Vista, 'agente'>) {
             Finiscono in <b>Cloud Drive › STARNET Vega › nome della copia</b>. Il resto dell'account non viene toccato e Polaris su MEGA non cancella nulla.
           </li>
           <li>
-            Conviene un <b>account MEGA dedicato alle copie</b>, con la verifica in due passaggi: la password viene scritta su PC che non sono tuoi.
+            Conviene un <b>account MEGA dedicato alle copie</b>, con la verifica in due passaggi: la password si digita su PC che non sono tuoi.
           </li>
           <li>Copie con dati di pazienti o di altre persone vanno solo su un account che l'organizzazione è autorizzata a usare per quei dati.</li>
         </ul>

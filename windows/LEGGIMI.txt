@@ -151,7 +151,7 @@ TRASFERIMENTO DATI: MANDARE UNA COPIA SU MEGA
   piccoli sono lenti: una copia con decine di migliaia di file richiede ore.
   La password serve solo a entrare e non viene scritta da nessuna parte;
   quando chiudi Polaris esce da MEGA. Usa un account dedicato alle copie: la
-  password viene scritta su PC che non sono tuoi.
+  password si digita su PC che non sono tuoi.
 
 REQUISITI
   - Windows 10 o 11, 64 bit.
