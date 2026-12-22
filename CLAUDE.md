@@ -212,7 +212,10 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   (compito 15) e un account MEGA vero, dove accede solo Giovanni. Provato e non provato: `docs/VERIFICHE.md` §19. I punti cambiati nel progetto approvato sono segnati «[revisione, 22/12]»
   e Giovanni non li ha ancora letti.
 - **Apertura cinematografica** (chiesta da Giovanni il 21/12/2026): `core/src/ui/apertura/`, `docs/VERIFICHE.md` §20. Provata
-  il 22/12/2026 sul PC di Giovanni, nella finestra vera.
+  il 22/12/2026 sul PC di Giovanni, nella finestra vera, con la musica («Costellazione», una di tre: deve ancora sceglierla e ascoltarla).
+- **Proposte per l'interfaccia:** 32 disegni futuristici in una pagina privata di Giovanni; nessuna si costruisce finché non sceglie.
+- **Difetto trovato il 22/12/2026, non corretto:** nella finestra `localStorage` riparte vuoto a ogni avvio (la porta cambia): si perdono
+  tema, spunte del piano, mappa del Wi-Fi. Da decidere con Giovanni (`docs/VERIFICHE.md` §20).
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la
   funzione non c'è. In che versione: da decidere con lui (`docs/PIANO.md:18` dà alla 0.14.0 altro).
 - **Mai provato** (`docs/VERIFICHE.md` §5, «Da sapere» delle note): hardware e reti vere, un Windows in

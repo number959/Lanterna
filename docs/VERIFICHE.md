@@ -2079,10 +2079,18 @@ alla volta gli elementi della rete e li unisce nella stella (22/12/2026).
 - Musica: `core/test/colonna.test.ts` (ordine delle battute, niente perso a scatti, nessun suono nel passato, niente acceso alla fine,
   spegnimento e riaccensione a metà film) e, nello stesso Chromium, il livello misurato all'uscita ogni 25 millesimi. Con 12 secondi di
   analisi: montaggio attorno a −25 dBFS (picco −12), attesa −30, unione e chiusura −20 (picco −10), coda che sparisce in 6 secondi.
-  Provati «Salta», analisi non riuscita, suoni spenti e riaccesi a metà, Invio sull'altoparlante, browser che aspetta un clic.
-
+  Provati «Salta», analisi non riuscita, suoni spenti e riaccesi a metà, Invio sull'altoparlante, browser che aspetta un clic. Diciassette
+  errori messi apposta nel codice: le prove li prendono tutti.
 - Sul PC di Giovanni (22/12/2026), nella finestra vera con la scheda grafica Intel, a 1304×841 e con l'analisi vera: circa 60 fotogrammi al
   secondo, attesa più lunga 50 millesimi, 13 secondi in tutto. Riviste 23 immagini in fila: apertura del logo, i nove elementi, unione nella
   stella, logo che va al suo posto.
+- Musica nella stessa finestra (22/12/2026, tre avvii senza premere niente): l'audio è attivo da subito; spento a metà film resta spento
+  all'avvio dopo, che non apre nemmeno l'audio. Due finestre sulla stessa cartella con argomenti diversi: la seconda si chiude da
+  sola (codice 2), come previsto; con la cartella nuova Polaris si apre anche accanto a una versione vecchia già aperta.
 
-**Da provare.** Un PC lento o vecchio, e uno schermo ad alta frequenza. La musica è misurata, non ascoltata: come suona lo dice Giovanni.
+**Trovato, da decidere con Giovanni.** Nella finestra `localStorage` riparte vuoto a ogni avvio, perché cambia la porta: non restano il
+tema, la grafica leggera, le guide lette, le spunte del piano e la mappa del Wi-Fi, che la guida dà per salvati sul PC. Corretto solo per i
+suoni, che servivano alla musica.
+
+**Da provare.** Un PC lento o vecchio, e uno schermo ad alta frequenza. La musica è misurata, non ascoltata: il PC di Giovanni non ha casse né
+cuffie collegate, e come suona lo dice lui.

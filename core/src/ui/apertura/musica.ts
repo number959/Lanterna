@@ -15,10 +15,14 @@ export function musica() {
   const accendi = () => {
     const ctx = soundOn() && !chiusa && !viva ? audio() : null;
     if (!ctx) return;
-    const uscita = ctx.createGain();
-    uscita.gain.value = VOLUME * forte;
-    uscita.connect(ctx.destination);
-    viva = { ctx, uscita, suona: costellazione(sala(ctx, uscita)) };
+    try {
+      const uscita = ctx.createGain();
+      uscita.gain.value = VOLUME * forte;
+      uscita.connect(ctx.destination);
+      viva = { ctx, uscita, suona: costellazione(sala(ctx, uscita)) };
+    } catch (e) {
+      console.error(e); // un difetto dell'audio non deve lasciare fuori dall'app
+    }
   };
   const sfuma = () => {
     if (!viva) return;

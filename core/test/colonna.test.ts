@@ -152,6 +152,19 @@ describe('musica dentro l’app', () => {
     m.fine();
   });
 
+  it('se l’audio non funziona il film va avanti senza musica', async () => {
+    const { musica } = await carica();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    f.ctx.createConvolver = () => {
+      throw new Error('rotto');
+    };
+    const m = musica();
+    m.batti([{ che: 'apre' }]);
+    m.livello(0);
+    m.fine();
+    expect(accese()).toHaveLength(0);
+  });
+
   it('finché il browser aspetta un clic salta le battute, poi riprende da quella dopo', async () => {
     const { musica } = await carica(), m = musica();
     f.ctx.state = 'suspended';
