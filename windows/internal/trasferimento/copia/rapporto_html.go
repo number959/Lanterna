@@ -8,7 +8,8 @@ import (
 	"lanterna/internal/trasferimento/formato"
 )
 
-const stile = `body{margin:0;background:#f3f7fc;color:#071a33;font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+// Stile è l'aspetto delle pagine dei rapporti, della copia e del ritorno.
+const Stile = `body{margin:0;background:#f3f7fc;color:#071a33;font:15px/1.5 "Segoe UI",system-ui,sans-serif}
 main{max-width:980px;margin:0 auto;padding:24px 16px}
 h1{font-size:26px;margin:0}h2{font-size:19px;margin:28px 0 8px}h3{font-size:16px;margin:0 0 6px}
 p{margin:6px 0}table{border-collapse:collapse;width:100%}td,th{padding:4px 8px 4px 0;vertical-align:top}
@@ -45,7 +46,7 @@ func htmlRapporto(s *riepilogo, conCSV bool) []byte {
 	}
 	w("<!DOCTYPE html>\n<html lang=\"it\">\n<head>\n<meta charset=\"utf-8\">\n<title>Rapporto Polaris - %s</title>\n<style>\n",
 		s.amb.PC)
-	b.WriteString(stile)
+	b.WriteString(Stile)
 	w("\n</style>\n</head>\n<body>\n<main>\n<h1>Polaris · Rapporto della copia</h1>\n")
 	w("<div class=\"sub\">PC <b>%s</b> · utente %s · %s · durata %s</div>\n", s.amb.PC, s.amb.Utente,
 		res.Inizio.Format(formatoOra), durata)
@@ -100,7 +101,7 @@ func htmlRapporto(s *riepilogo, conCSV bool) []byte {
 		} else if g.Causa.Gravita == "nota" {
 			classe = "g nota"
 		}
-		w("<div class=\"%s\"><h3>%s — %s (%s)</h3>\n<p>%s</p>\n<ol>", classe, g.Causa.Titolo, g.quantita(),
+		w("<div class=\"%s\"><h3>%s — %s (%s)</h3>\n<p>%s</p>\n<ol>", classe, g.Causa.Titolo, g.Quantita(),
 			formato.Dimensione(g.Byte), g.Causa.Perche)
 		for _, passo := range g.Causa.Passi {
 			w("<li>%s</li>", passo)

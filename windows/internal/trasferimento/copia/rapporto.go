@@ -122,7 +122,7 @@ func testoRapporto(s *riepilogo, conCSV bool) []byte {
 		if g.Causa.Gravita == "avviso" {
 			avviso = " [avviso: i file sono nella copia]"
 		}
-		f.riga("%d. %s - %s (%s)%s", i+1, g.Causa.Titolo, g.quantita(), formato.Dimensione(g.Byte), avviso)
+		f.riga("%d. %s - %s (%s)%s", i+1, g.Causa.Titolo, g.Quantita(), formato.Dimensione(g.Byte), avviso)
 		f.riga("   Perché: %s", g.Causa.Perche)
 		f.riga("   Cosa fare:")
 		for k, passo := range g.Causa.Passi {
