@@ -176,8 +176,9 @@ INTERFACCIA
   fondo alla barra laterale). Se in Windows le animazioni sono disattivate,
   restano solo brevi dissolvenze.
   Suoni: brevi segnali a volume basso (fine di analisi e test, avvisi,
-  errori, interruzioni durante il monitor). Si spengono con il pulsante
-  dell'altoparlante in alto; la scelta resta salvata.
+  errori, interruzioni durante il monitor) e una musica durante l'apertura.
+  Si spengono con il pulsante dell'altoparlante, in alto o, durante
+  l'apertura, in basso a sinistra; la scelta resta salvata.
 
 RIGA DI COMANDO (Prompt dei comandi o PowerShell, nella cartella del programma)
   polaris-cli report                  rapporto a schermo

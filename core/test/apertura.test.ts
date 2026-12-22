@@ -203,4 +203,9 @@ describe('didascalie', () => {
     expect(html).toContain('role="status"');
     expect(html).toMatch(/<canvas[^>]*aria-hidden="true"/);
   });
+
+  it('la musica si può spegnere dal film', () => {
+    const html = renderToStaticMarkup(createElement(Apertura, { stato: 'attesa', passi, onFase: () => {} }));
+    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*aria-label="Suoni"/);
+  });
 });

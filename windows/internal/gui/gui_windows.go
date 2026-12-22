@@ -5,6 +5,7 @@ package gui
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"unsafe"
 
 	webview2 "github.com/jchv/go-webview2"
@@ -40,7 +41,15 @@ func Run(url string, domanda func() string) error {
 	if p := sistema.AltroProfilo(); p != "" {
 		local = filepath.Join(p, "AppData", "Local")
 	}
-	data := filepath.Join(local, "STARNET Polaris", "WebView2")
+	// Due finestre sulla stessa cartella devono avere gli stessi argomenti, altrimenti la seconda non si apre: chi li
+	// cambia cambia anche il nome. "WebView2" era quella delle versioni senza argomenti, fino alla 0.13.1.
+	data := filepath.Join(local, "STARNET Polaris", "Finestra")
+	// La musica dell'apertura parte con la finestra, senza aspettare un clic. go-webview2 non passa argomenti al motore:
+	// si usa la variabile documentata da Microsoft, solo mentre la finestra si crea, così non la ereditano i programmi
+	// avviati da Polaris.
+	const argomenti = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"
+	prima, cera := os.LookupEnv(argomenti)
+	os.Setenv(argomenti, strings.TrimSpace(prima+" --autoplay-policy=no-user-gesture-required"))
 	width, height := windowSize()
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		AutoFocus: true,
@@ -53,6 +62,11 @@ func Run(url string, domanda func() string) error {
 			Center: true,
 		},
 	})
+	if cera {
+		os.Setenv(argomenti, prima)
+	} else {
+		os.Unsetenv(argomenti)
+	}
 	if w == nil {
 		hideOrphanWindow()
 		return ErrNoWebView2

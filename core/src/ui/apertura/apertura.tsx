@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import { Volume2, VolumeX } from 'lucide-react';
 import type { ProgressStep } from '../api';
 import { readFxPref, sospendiMisura } from '../fx';
+import { useSound } from '../sound';
 import './apertura.css';
+import { battute } from './colonna';
 import { disegnaDavanti, type Posto } from './facciata';
 import { ELEMENTI } from './modelli';
+import { musica, type Musica } from './musica';
 import { bande, CHIUSO, copioneVero, ESCE, facciata, FINE, fotogramma, inScena, INIZI, LARGO, prosegui, uscita, type Copione } from './regia';
 import { creaRete, type Rete } from './rete';
 
@@ -62,18 +66,23 @@ const LENTO = 22;
 /** Anche al minimo va a scatti: meglio l'interfaccia. */
 const TROPPO = 50;
 const MINIMA = 0.35;
+/** La musica sotto la scelta della struttura, che ferma la ripresa. */
+const SOTTOVOCE = 0.25;
 
 export function Apertura({ stato, passi, onFase }: { stato: StatoApertura; passi: ProgressStep[]; onFase: (f: FaseApertura) => void }) {
   const film = useRef<HTMLCanvasElement>(null);
   const davanti = useRef<HTMLCanvasElement>(null);
   const [testo, setTesto] = useState('');
   const [via, setVia] = useState(false);
+  const [suoni, setSuoni] = useSound();
+  const colonna = useRef<Musica>();
   const vivo = useRef({ stato, passi, onFase });
   vivo.current = { stato, passi, onFase };
 
   // Saltata, non riuscita o senza WebGL: l'interfaccia compare sotto mentre l'apertura svanisce.
   useEffect(() => {
     if (!via) return;
+    colonna.current?.fine();
     vivo.current.onFase('chiusa');
     const t = setTimeout(() => vivo.current.onFase('finita'), 280);
     return () => clearTimeout(t);
@@ -93,6 +102,7 @@ export function Apertura({ stato, passi, onFase }: { stato: StatoApertura; passi
     let rete: Rete | null = null, posto: Posto | undefined;
     let copione = copioneVero(), t = 0, prima = 0, quadro = 0, fase: FaseApertura = 'film', scritto = '', ferma = '';
     let qualita = 1, prossima = 1, tempi: number[] = [], ripresa = -2;
+    const suona = (colonna.current = musica());
 
     const cambia = (f: FaseApertura) => {
       fase = f;
@@ -121,11 +131,14 @@ export function Apertura({ stato, passi, onFase }: { stato: StatoApertura; passi
         return;
       }
       // Con la scelta della struttura aperta la ripresa resta ferma: riparte, unione compresa, quando si è scelto.
-      if (document.querySelector('.modal-portal')) return void (prima = ora);
-      const dt = prima ? Math.max(0, ora - prima) : 0;
+      const dialogo = !!document.querySelector('.modal-portal');
+      suona.livello(dialogo ? SOTTOVOCE : 1);
+      if (dialogo) return void (prima = ora);
+      const da = t, dt = prima ? Math.max(0, ora - prima) : 0;
       prima = ora;
       t += Math.min(dt, 100) / 1000; // dopo una pausa (finestra ridotta a icona) il film riprende da dov'era
       copione = prosegui(copione, t, vivo.current.passi.filter(finito).map((p) => p.id), vivo.current.stato === 'pronta');
+      suona.batti(battute(copione, da, t));
 
       const W = window.innerWidth, H = window.innerHeight, d = Math.min(2, window.devicePixelRatio || 1), u = t - copione.unione;
       tempi.push(dt);
@@ -173,13 +186,19 @@ export function Apertura({ stato, passi, onFase }: { stato: StatoApertura; passi
 
     const tasto = (e: KeyboardEvent) => {
       if ((e.key !== 'Escape' && e.key !== 'Enter' && e.key !== ' ') || document.querySelector('.modal-portal')) return;
+      if (e.key !== 'Escape' && (e.target as Element).closest?.('.apertura-suoni')) return; // lì Invio e spazio premono il pulsante
       e.preventDefault();
       smetti();
     };
     window.addEventListener('keydown', tasto);
+    // A finestra ridotta a icona i fotogrammi si fermano: senza film la musica tace, e torna col primo fotogramma.
+    const nascosta = () => document.hidden && suona.livello(0);
+    document.addEventListener('visibilitychange', nascosta);
     return () => {
       cancelAnimationFrame(quadro);
       window.removeEventListener('keydown', tasto);
+      document.removeEventListener('visibilitychange', nascosta);
+      suona.fine();
       rete?.libera();
       sospendiMisura(false);
     };
@@ -202,6 +221,16 @@ export function Apertura({ stato, passi, onFase }: { stato: StatoApertura; passi
           </span>
         )}
       </p>
+      <button
+        type="button"
+        className="apertura-suoni"
+        onClick={() => setSuoni(!suoni)}
+        aria-pressed={suoni}
+        aria-label="Suoni"
+        title={suoni ? 'Suoni attivi: clic per spegnerli' : 'Suoni spenti: clic per accenderli'}
+      >
+        {suoni ? <Volume2 size={20} aria-hidden /> : <VolumeX size={20} aria-hidden />}
+      </button>
       <button type="button" className="apertura-salta" onClick={() => setVia(true)}>
         Salta
       </button>

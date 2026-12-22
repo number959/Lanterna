@@ -3,8 +3,9 @@ import { useSyncExternalStore } from 'react';
 // Suoni dell'interfaccia, sintetizzati al momento con Web Audio: nessun file
 // audio da scaricare o da licenziare. Sono brevi, a volume basso, e si
 // spengono con l'interruttore nella barra in alto (la scelta resta su questo
-// PC). Il browser li lascia partire solo dopo il primo clic o tasto premuto
-// nella pagina: prima di allora restano muti, senza recuperi in ritardo.
+// PC). Nella finestra di Polaris partono da subito (gui_windows.go); un
+// browser li lascia partire solo dopo il primo clic o tasto premuto nella
+// pagina: prima di allora restano muti, senza recuperi in ritardo.
 
 export type Cue = 'tap' | 'open' | 'success' | 'complete' | 'warn' | 'error' | 'alert';
 
@@ -88,9 +89,12 @@ export function schedule(ctx: BaseAudioContext, out: AudioNode, cue: Cue, t0: nu
 const KEY = 'polaris.sound';
 const listeners = new Set<() => void>();
 
+// La finestra usa una porta diversa a ogni avvio e localStorage è diviso per porta; i cookie invece valgono per tutto
+// 127.0.0.1. Senza, chi spegne i suoni sentirebbe di nuovo la musica dell'apertura la volta dopo.
 function readPref(): boolean {
   try {
-    return globalThis.localStorage?.getItem(KEY) !== 'off';
+    const c = globalThis.document?.cookie.split('; ').find((x) => x.startsWith(`${KEY}=`));
+    return (c ? c.slice(KEY.length + 1) : globalThis.localStorage?.getItem(KEY)) !== 'off';
   } catch {
     return true;
   }
@@ -106,6 +110,7 @@ export function setSound(on: boolean): void {
   enabled = on;
   try {
     globalThis.localStorage?.setItem(KEY, on ? 'on' : 'off');
+    if (globalThis.document) document.cookie = `${KEY}=${on ? 'on' : 'off'}; path=/; max-age=34560000; SameSite=Strict`;
   } catch {
     // Senza memoria del browser la scelta vale fino alla chiusura.
   }
@@ -114,7 +119,8 @@ export function setSound(on: boolean): void {
   if (on) void unlockAudio().then(() => play('tap'));
 }
 
-function subscribe(l: () => void) {
+/** Avvisa quando i suoni si accendono o si spengono; ridà la funzione per smettere. */
+export function ascoltaSuoni(l: () => void) {
   listeners.add(l);
   return () => {
     listeners.delete(l);
@@ -123,7 +129,7 @@ function subscribe(l: () => void) {
 
 /** Stato dei suoni per i componenti, con la funzione per cambiarlo. */
 export function useSound(): [boolean, (on: boolean) => void] {
-  return [useSyncExternalStore(subscribe, soundOn, soundOn), setSound];
+  return [useSyncExternalStore(ascoltaSuoni, soundOn, soundOn), setSound];
 }
 
 // ---- Riproduzione
@@ -134,7 +140,8 @@ let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 const last: Partial<Record<Cue, number>> = {};
 
-function audio(): AudioContext | null {
+/** Il contesto audio, uno per tutta la pagina: lo usa anche la musica dell'apertura. */
+export function audio(): AudioContext | null {
   if (ctx) return ctx;
   const g = globalThis as { AudioContext?: AudioCtor; webkitAudioContext?: AudioCtor };
   const Ctor = g.AudioContext ?? g.webkitAudioContext;

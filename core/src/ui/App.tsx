@@ -226,6 +226,8 @@ function Shell() {
   const [apertura, setApertura] = useState<FaseApertura>(() => faseIniziale(diretta));
   const [conApertura] = useState(apertura !== 'finita');
   const coperta = apertura !== 'finita';
+  const copertaRef = useRef(coperta);
+  copertaRef.current = coperta;
   const sipario = apertura === 'film' || apertura === 'largo';
   const [view, setView] = useState<View>(diretta ? 'trasferimento' : 'overview');
   const [focus, setFocus] = useState<string | undefined>();
@@ -253,7 +255,7 @@ function Shell() {
     const t = setTimeout(() => setSlow(true), 350);
     return () => clearTimeout(t);
   }, []);
-  // I suoni partono solo dopo il primo gesto nella pagina (regola dei browser).
+  // In un browser i suoni partono solo dopo il primo gesto nella pagina; nella finestra di Polaris da subito.
   useEffect(() => installAudioUnlock(), []);
 
   // Un rapporto nuovo (analisi, file importato, demo) prende il posto di quello
@@ -282,7 +284,8 @@ function Shell() {
         setView('overview');
         setFocus(undefined);
       }
-      toast('Analisi completata', 'ok', 'complete');
+      // Sotto l'apertura l'avviso non si vedrebbe e il suo segnale stonerebbe con la musica: la fine la dice il film.
+      if (!copertaRef.current) toast('Analisi completata', 'ok', 'complete');
       // Con una struttura scelta a fine analisi l'agente legge i dati del PC: lo stato lo segue.
       void inv.ricarica();
     } catch (e) {

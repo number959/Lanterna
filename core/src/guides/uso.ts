@@ -22,7 +22,7 @@ export const uso: Guide[] = [
       ] },
       { t: 'h', text: 'La prima analisi' },
       { t: 'p', text: 'All\'avvio l\'analisi parte da sola e dura circa 20-30 secondi. La schermata mostra le fasi reali man mano che si completano: schede di rete, Wi-Fi, router, Internet, percorso, DNS, siti web, UPnP, firewall, dispositivi in rete e, per ultimo, il computer con il carico del processore. Una fase non riuscita non ferma le altre: compare tra le "Misure non riuscite".' },
-      { t: 'p', text: 'Quando apri il programma le stesse fasi scorrono sotto una ripresa della tua rete, che alla fine si chiude nella stella del marchio. Il pulsante **Salta** in basso a destra, o il tasto Esc, porta subito all\'interfaccia: l\'analisi continua. Con la **Grafica leggera** attiva, o con le animazioni di Windows spente, l\'apertura non c\'è.' },
+      { t: 'p', text: 'Quando apri il programma le stesse fasi scorrono sotto una ripresa della tua rete, che alla fine si chiude nella stella del marchio. La musica segue quello che si vede: ogni elemento della rete ha la sua nota, e all\'unione suonano tutte insieme. L\'altoparlante in basso a sinistra spegne e riaccende i suoni di Polaris, musica compresa. Il pulsante **Salta** in basso a destra, o il tasto Esc, porta subito all\'interfaccia: l\'analisi continua. Con la **Grafica leggera** attiva, o con le animazioni di Windows spente, l\'apertura non c\'è.' },
       { t: 'p', text: 'Per ripetere l\'analisi c\'è il pulsante **Nuova analisi** in alto. Conviene ripeterla nel punto e nel momento in cui il problema si presenta: per il Wi-Fi, per esempio, nella stanza in cui la connessione è lenta.' },
       { t: 'h', text: 'Leggere la panoramica' },
       { t: 'table', head: ['Elemento', 'Che cosa dice'], rows: [
@@ -77,7 +77,7 @@ export const uso: Guide[] = [
         'il pulsante dei **suoni** (l\'altoparlante) li accende o li spegne: la scelta resta salvata sul PC;',
         'il pulsante del **tema** passa tra automatico, scuro e chiaro.',
       ] },
-      { t: 'p', text: 'I suoni accompagnano le operazioni: un tocco lieve cambiando sezione, un segnale quando un\'analisi, un test o un download finisce, uno diverso per avvisi ed errori, e un richiamo ripetuto se durante il monitor la connessione si interrompe (un altro segnala il ritorno). Li genera il programma, senza file audio: sono brevi, a volume basso, e partono dopo il primo clic nella finestra.' },
+      { t: 'p', text: 'I suoni accompagnano le operazioni: un tocco lieve cambiando sezione, un segnale quando un\'analisi, un test o un download finisce, uno diverso per avvisi ed errori, e un richiamo ripetuto se durante il monitor la connessione si interrompe (un altro segnala il ritorno). Li genera il programma, senza file audio: sono brevi e a volume basso. Se usi Polaris in un browser partono dopo il primo clic nella pagina.' },
       { t: 'p', text: 'In fondo alla barra laterale l\'interruttore **Grafica leggera** toglie sfocature e animazioni pesanti: utile su macchine virtuali, in desktop remoto o su PC senza accelerazione grafica. Si attiva da solo quando l\'accelerazione manca. Le animazioni di icone e caricamenti si spengono anche con l\'impostazione di Windows che disattiva gli effetti di animazione (Impostazioni > Accessibilità > Effetti visivi).' },
       { t: 'h', text: 'Le schede dei giudizi' },
       { t: 'list', items: [
@@ -340,7 +340,7 @@ export const uso: Guide[] = [
       { t: 'h', text: 'Perché CPU-Z e gli altri non sono già nel pacchetto?' },
       { t: 'p', text: 'Perché i produttori non ne consentono la ridistribuzione: anche la versione portable resta soggetta alla loro licenza. Polaris li scarica dal sito ufficiale solo quando lo chiedi, sul tuo PC, come faresti con il browser, e li avvia solo con la firma del produttore. Per averli sui PC senza Internet c\'è il kit.' },
       { t: 'h', text: 'Si possono spegnere i suoni?' },
-      { t: 'p', text: 'Sì, con il pulsante dell\'altoparlante nella barra in alto; la scelta resta salvata sul PC. I suoni sono brevi, a volume basso, e seguono il volume di Windows.' },
+      { t: 'p', text: 'Sì, con il pulsante dell\'altoparlante nella barra in alto o, durante l\'apertura, in basso a sinistra; la scelta resta salvata sul PC e vale anche per la musica dell\'apertura. I suoni sono brevi, a volume basso, e seguono il volume di Windows.' },
       { t: 'h', text: 'Il mio antivirus segnala Polaris o PowerShell' },
       { t: 'p', text: 'Per leggere dischi, eventi, antivirus e aggiornamenti Polaris avvia PowerShell in modo nascosto, con comandi di sola lettura. Se un prodotto di sicurezza lo blocca, quei dati mancano e una nota nella sezione Computer lo spiega; il resto dell\'analisi funziona.' },
       { t: 'h', text: 'Si può usare su più PC?' },

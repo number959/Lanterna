@@ -129,6 +129,30 @@ describe('interruttore e riproduzione', () => {
     expect(again.soundOn()).toBe(false);
   });
 
+  // Nella finestra di Polaris la porta è diversa a ogni avvio, e localStorage è diviso per porta.
+  it('la scelta vale anche al prossimo avvio, su un’altra porta', async () => {
+    let biscotti = '';
+    vi.stubGlobal('document', {
+      get cookie() {
+        return biscotti;
+      },
+      set cookie(v: string) {
+        expect(v).toMatch(/max-age=\d{7,}/); // senza scadenza sparirebbe alla chiusura
+        biscotti = `altro=1; ${v.split(';')[0]}`;
+      },
+    });
+    const s = await import('../src/ui/sound');
+    s.setSound(false);
+    store = {};
+    vi.resetModules();
+    const dopo = await import('../src/ui/sound');
+    expect(dopo.soundOn()).toBe(false);
+    dopo.setSound(true);
+    store = {};
+    vi.resetModules();
+    expect((await import('../src/ui/sound')).soundOn()).toBe(true);
+  });
+
   it('muti fino al primo gesto, poi suonano; lo stesso segnale non si accavalla', async () => {
     const s = await import('../src/ui/sound');
     s.play('success');

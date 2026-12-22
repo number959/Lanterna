@@ -68,7 +68,8 @@ Se in Windows le animazioni sono disattivate restano solo brevi dissolvenze: nie
 
 **Suoni**: segnali brevi e a volume basso, generati dal programma senza file audio, per il cambio di sezione, le aperture, le
 operazioni riuscite, la fine di analisi e test, avvisi, errori, minacce trovate e, nel monitor, l'interruzione e il ritorno della
-connessione. Si spengono con l'altoparlante nella barra in alto e la scelta resta salvata.
+connessione. Durante l'apertura una musica, generata nello stesso modo, segue la ripresa: una nota per ogni elemento della rete, tutte
+insieme all'unione. Si spengono con l'altoparlante, nella barra in alto o in basso a sinistra durante l'apertura, e la scelta resta salvata.
 
 - **Tastiera**: `1`…`9` e `0` per le sezioni, `/` per cercare nella guida, frecce nei selettori e nelle risposte dell'autovalutazione;
   ogni comando è raggiungibile con Tab.
