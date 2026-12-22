@@ -14,12 +14,12 @@ import (
 	"lanterna/internal/trasferimento/sistema"
 )
 
-func TestAndataERitorno(t *testing.T) { andataERitorno(t) }
+func TestAndataERitorno(t *testing.T) { andataERitorno(t, t.TempDir()) }
 
-// andataERitorno copia con Polaris le cartelle di un PC vecchio e le rimette su quello nuovo: il ritorno deve capire da
-// solo quello che ha scritto la copia. Non stampa percorsi, che nella CI contengono il nome dell'utente.
-func andataERitorno(t *testing.T) {
-	base := t.TempDir()
+// andataERitorno copia con Polaris le cartelle di un PC vecchio, che sta in base, e le rimette su quello nuovo: il
+// ritorno deve capire da solo quello che ha scritto la copia. Non stampa percorsi, che nella CI contengono il nome
+// dell'utente.
+func andataERitorno(t *testing.T, base string) {
 	casa, foto, dati := filepath.Join(base, "vecchio", "mario"), filepath.Join(base, "vecchio", "Foto di famiglia"), filepath.Join(base, "vecchio", "Gestionale")
 	penna := filepath.Join(base, "penna")
 	lontano := strings.Repeat("cartella lunga/", 20) + "file.txt"
@@ -59,7 +59,9 @@ func andataERitorno(t *testing.T) {
 		return sistema.Unita{Radice: `E:\`, Tipo: "rimovibile", FS: "NTFS", Cluster: 4096, Libero: 1 << 40, Totale: 1 << 41}, nil
 	}
 	amb.Meccanico = func(string) (bool, error) { return false, nil }
-	amb.Utenti = func() []copia.Utente { return []copia.Utente{{Nome: "mario", Percorso: casa, Attuale: true, Leggibile: true}} }
+	amb.Utenti = func() []copia.Utente {
+		return []copia.Utente{{Nome: "mario", Percorso: casa, Attuale: true, Leggibile: true}}
+	}
 	amb.CartelleNote = func(copia.Utente) map[string]string {
 		return map[string]string{"Documents": filepath.Join(casa, "Documents"), "Downloads": filepath.Join(casa, "Downloads"), "Pictures": foto}
 	}
