@@ -502,8 +502,9 @@ strada economica per l'SNR e per un monitor vero senza toccare i driver di Windo
   NetMon. Ci sono solo indizi (§2.3).
 - Quali schede di oggi supportano NetMon: nessun elenco ufficiale. Intel no; WDI no per documentazione; WiFiCx assente
   dalla documentazione; Realtek, Qualcomm e MediaTek senza fonti. Se i driver del vecchio modello funzionano su Windows 11.
-- La scheda del PC di Giovanni e cosa dice il suo `netsh wlan show wirelesscapabilities` (e con quali etichette in
-  italiano).
+- [verificato il 22/12/2026] La scheda del PC di Giovanni è una Intel BE200 (driver 23.150.0.4) e il suo
+  `netsh wlan show wirelesscapabilities` dice «Modalità Network Monitor: non supportata» e «Modalità promiscua: Non
+  supportato»: lì la strada B non si può fare senza una chiavetta USB compatibile.
 - La lista dei permessi predefinita di `wlan_secure_current_operation_mode`.
 - Cosa succede alla scheda se Polaris si chiude o si blocca in NetMon; se Windows si ricollega da solo al ritorno in
   ExtSTA; su quale canale resta la scheda in NetMon.
