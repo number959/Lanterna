@@ -196,12 +196,13 @@ function agente(stato) {
             for (const e of $('.parole b, .parole small, .parole p, .parole h1, .parole .nome, .parole button, .parola, .limite, .voci span')) { if (e.closest('.sr-only')) continue; const q = R(e), col = R(document.querySelector('.parole')); if (q.width && !e.closest('.voci, .tendina > div') && (q.right > col.right + (e.closest('.chi') ? 9 : 3) || q.left < col.left - 9)) out.push(`${dove}: «${e.textContent.slice(0, 40)}» esce di ${Math.round(Math.max(q.right - col.right, col.left - q.left))}`); if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible') out.push(`${dove}: «${e.textContent.slice(0, 40)}» tagliata`); }
             // I nomi sulla scena: dentro la tela, mai uno sull'altro, mai sul testo, mai sulla propria stella.
             const C = document.querySelector('.scena').cielo, F = C.F, n = C.nomiQui.filter(Boolean), P = C.punti.map((q) => F.dove(...q));
-            P.forEach((q, i) => (q[0] < 6 || q[0] > tutto.clientWidth - 6) && i !== C.aperta && out.push(`${dove}: stella ${i + 1} fuori (${Math.round(q[0])})`));
+            P.forEach((q, i) => (q[0] < (grande ? C.testo + 8 : 6) || q[0] > tutto.clientWidth - 6) && i !== C.aperta && out.push(`${dove}: stella ${i + 1} fuori (${Math.round(q[0])})`));
             n.forEach((a, i) => {
               if (a.x < (grande ? C.testo + 8 : 4) || a.x1 > tutto.clientWidth + 2 || a.y < 12 || a.y + a.alto - 16 > F.h) out.push(`${dove}: nome ${i + 1} fuori (${[a.x, a.x1, a.y].map(Math.round)})`);
               n.forEach((b, j) => j > i && a.x < b.x1 - 8 && a.x1 - 8 > b.x && a.y - 12 < b.y + b.alto - 16 && a.y + a.alto - 16 > b.y - 12 && out.push(`${dove}: nomi ${i + 1} e ${j + 1} sovrapposti`));
               P.forEach((q, j) => j !== C.aperta && q[0] > a.x + 1 && q[0] < a.x1 - 7 && q[1] > a.y - 13 && q[1] < a.y + a.alto - 16 && out.push(`${dove}: nome ${i + 1} sulla stella ${j + 1}`));
             });
+            C.detti.forEach((a, i) => (a.x < 4 || a.x1 > tutto.clientWidth + 2 || a.y < 12 || a.y + a.alto - 16 > F.h) && out.push(`${dove}: scritta ${i + 1} fuori (${[a.x, a.x1, a.y].map(Math.round)})`));
             if (!grande) return;
             const c = R(document.querySelector('.comandi')), b = document.querySelector('.righe'), u = R(b), fine = R(document.querySelector('.prima')).bottom;
             if (u.bottom > c.top + 1) out.push(`${dove}: righe sui comandi di ${Math.round(u.bottom - c.top)}`);
@@ -332,7 +333,26 @@ function agente(stato) {
       // Dalle parole al piano, alle schede e agli altri giudizi.
       await p.keyboard.press('2');
       await premi(p, 'Apri il piano d’azione');
-      await quando(p, `${w} il piano si apre sull'azione`, () => document.querySelector('.prima').dataset.pag === 'plan' && /plan-item/.test(document.activeElement?.className) && scrollY > 100);
+      await quando(p, `${w} il piano si apre sull'azione`, () => document.querySelector('.prima').dataset.pag === 'plan' && /azione/.test(document.activeElement?.className) && document.activeElement.querySelector('[aria-expanded="true"]') && document.activeElement.querySelector('.passi') && scrollY > 100);
+      // Il piano: le prime quattro azioni sono le quattro stelle.
+      await p.keyboard.press('3');
+      await premi(p, 'Apri il piano d’azione');
+      await quando(p, `${w} un'azione delle prime quattro si apre nella sua stella`, () => document.querySelector('.prima').dataset.pag === 'plan' && document.querySelector('.riga:nth-child(1)').classList.contains('su') && document.querySelector('.riga:nth-child(1) .passi li'));
+      await p.locator('.dentro .check').first().click();
+      await p.locator('.azione .finding-head').first().click();
+      await quando(p, `${w} la spunta di un passo è la stessa nella stella e nell'elenco`, () => [...document.querySelectorAll('.dentro .check, .azione .check')].filter((e) => e.getAttribute('aria-checked') === 'true').length === 2);
+      await p.locator('.dentro .altri button').first().click();
+      await quando(p, `${w} un giudizio del piano porta alla sua stella`, () => document.querySelector('.prima').dataset.pag !== 'plan' && document.querySelector('.riga.su'));
+      await p.keyboard.press('8');
+      const cose = () => p.evaluate(() => parseInt(document.querySelector('.frase').textContent)), tante = await cose();
+      await p.locator('.riga > .fatto').first().click();
+      await quando(p, `${w} segnata, la stella guarisce e lo dice`, () => document.querySelector('.riga:nth-child(1)').dataset.tono === 'ok' && /Segnato da te/.test(document.querySelector('.riga:nth-child(1)').textContent) && document.querySelector('.azione.done'));
+      vero(`${w} e le cose da fare calano di una`, (await cose()) === tante - 1);
+      for (const i of [2, 3, 4]) await p.click(`${riga}${i}) > .fatto`);
+      await quando(p, `${w} finite le quattro arrivano le altre`, () => /^5\. /.test(document.querySelector('.riga:nth-child(1) .nome').textContent) && document.querySelector('.riga:nth-child(4) .nome').textContent.startsWith('8. '));
+      await p.locator('.azione > .fatto').nth(1).click();
+      await p.evaluate(() => scrollTo(0, 0)); // il raggio riscrive le stelle quando si vedono
+      await quando(p, `${w} tolta una spunta si torna alle prime`, () => /^1\. /.test(document.querySelector('.riga:nth-child(1) .nome').textContent) && document.querySelector('.riga:nth-child(2)').dataset.tono === 'problema');
       await p.keyboard.press('2');
       await p.click(`${riga}3) .capo`);
       await quando(p, `${w} la riga apre la stella`, () => document.querySelector('.riga:nth-child(3)').classList.contains('su'));

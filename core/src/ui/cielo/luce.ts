@@ -317,7 +317,7 @@ export class Nuvola {
 
 export interface Ripresa {
   guarda: P3;
-  largo: number;
+  /** Quanto della scena entra in altezza. */
   alto: number;
   giro: number;
   alza: number;
@@ -366,10 +366,10 @@ export class Scena {
     // Più è grande il disegno, più lo sono i puntini: la luce resta quella.
     this.scala = cl(Math.min((this.lato ? this.w * 0.56 : this.w) / 390, this.h / 410), 0.8, 2.2);
   }
-  /** Inquadratura: `largo` e `alto` devono entrare nella parte di schermo della scena. giro e alza in gradi. */
+  /** Inquadratura. giro e alza in gradi. */
   cam(o: Ripresa) {
     const { w, h } = this, g = (o.giro * Math.PI) / 180, a = (o.alza * Math.PI) / 180, c = o.guarda;
-    const alto = Math.max(o.alto, (o.largo * h) / (this.lato ? w * 0.56 : w)), d = alto * o.fuoco;
+    const d = o.alto * o.fuoco;
     const occhio: P3 = [c[0] + d * Math.cos(a) * Math.sin(g), c[1] + d * Math.sin(a), c[2] + d * Math.cos(a) * Math.cos(g)];
     const m = vista({ occhio, guarda: c, su: [0, 1, 0], fuoco: o.fuoco, quadro: 1 }, w / h), sx = (this.lato ? 0.36 : 0) + o.dx;
     for (let j = 0; j < 4; j++) m[j * 4] += sx * m[j * 4 + 3];
@@ -429,7 +429,7 @@ export interface Nome {
   alto: number;
 }
 export type Verso = 'left' | 'center' | 'right';
-/** I nomi attaccati alle cose, senza che uno copra l'altro. Da rifare a ogni disegno; `da` = dove finiscono le parole a sinistra. */
+/** I nomi attaccati alle cose, senza che uno copra l'altro: chi non ha posto non si scrive. Da rifare a ogni disegno; `da` = dove finiscono le parole a sinistra. */
 export function nomi(F: Scena, da: number) {
   const scritti: Nome[] = [], c = F.c, corpo = F.w > 640 ? 15 * (F.lato ? 1.1 : 1) : 13, riga = corpo + 4;
   const carattere = (i: number) => void (c.font = `${i ? 400 : 600} ${corpo}px ${CARATTERE}`);
@@ -439,8 +439,14 @@ export function nomi(F: Scena, da: number) {
     const w = larga(righe), alto = righe.length * riga + 3;
     let x = p[0] - (al === 'center' ? w / 2 : al === 'right' ? w : 0), y = p[1];
     x = Math.min(F.bordo - 12 - w, Math.max(da, x));
-    y = Math.min(F.h - 8 - (righe.length - 1) * riga, Math.max(corpo + 6, y));
-    for (const r of scritti) if (x < r.x1 && x + w > r.x && y < r.y + r.alto && y + alto > r.y) y = y < r.y ? r.y - alto : r.y + r.alto;
+    const min = corpo + 6, max = F.h - 8 - (righe.length - 1) * riga, sopra = (v: number) => scritti.find((q) => x < q.x1 && x + w > q.x && v < q.y + q.alto && v + alto > q.y);
+    y = Math.min(max, Math.max(min, y));
+    // Il primo posto libero verso l'alto e il primo verso il basso: vince il più vicino.
+    let su = y, giu = y;
+    for (let r; (r = sopra(su)); ) su = r.y - alto;
+    for (let r; (r = sopra(giu)); ) giu = r.y + r.alto;
+    if (su < min && giu > max) return undefined;
+    y = giu > max || (su >= min && y - su <= giu - y) ? su : giu;
     const qui = { x, x1: x + w + 6, y, alto };
     scritti.push(qui);
     if (F.muto) return qui;

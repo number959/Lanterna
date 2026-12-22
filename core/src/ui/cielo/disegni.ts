@@ -603,7 +603,9 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
     const v = seguito.slice(0, 7), t = S.m > 0.5 ? 0.72 : -0.4;
     corona(q, [0, 0.03, 0], 0.62, 520, 0.7, mix(-0.3, 0.85, S.m), 3, 0.3);
     v.forEach((nome, i) => {
-      const a = -0.6 + (i * TAU) / Math.max(3, v.length) + 0.12 * Math.sin(S.t * 0.4 + i), r = 0.66 + 0.25 * (1 - S.m), c: P3 = [r * Math.cos(a), 0.08 + 0.55 * (1 - S.m) + 0.02 * Math.sin(S.t * 1.4 + i), r * Math.sin(a)];
+      const a = -0.6 + (i * TAU) / Math.max(3, v.length) + 0.12 * Math.sin(S.t * 0.4 + i), r = 0.66 + 0.25 * (1 - S.m), su = 0.02 * Math.sin(S.t * 1.4 + i);
+      // In tanti, attorno al guasto i nomi si toccherebbero: si mettono su due colonne, uno più in basso dell'altro.
+      const c: P3 = v.length > 4 ? [(i % 2 ? 0.7 : -0.7) + 0.03 * Math.sin(S.t * 0.4 + i), 0.86 - (1.1 * i) / (v.length - 1) + su, 0.1 * Math.cos(i)] : [r * Math.cos(a), 0.08 + 0.55 * (1 - S.m) + su, r * Math.sin(a)];
       // Finché sta male la sua polvere cade; guarito il guasto torna su e si raccoglie.
       for (let j = 0; j < 170; j++) {
         const s = i * 389 + j * 4, g = TAU * caso(s), k = caso(s + 1) ** 1.4, cade = S.m * giro(S.t * 0.25 + caso(s + 2));

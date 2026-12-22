@@ -1,14 +1,14 @@
-import { ExternalLink } from 'lucide-react';
-import { AnimatePresence, m, useReducedMotion } from 'motion/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ExternalLink } from 'lucide-react';
+import { m, useReducedMotion } from 'motion/react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { apCount, ownRadios, phyLabel, primaryAdapter, secFamily, stepOpens, windowsMajor } from '../engine';
-import type { Analysis, AnswerValue, Band, Bss, CertData, CpuBench, DiskBench, InfraData, RamTest, PcData, Scan, Severity, SpaceReport, SpeedTest, SurveySample, WifiSurvey } from '../engine';
+import type { Action, Analysis, AnswerValue, Band, Bss, CertData, CpuBench, DiskBench, InfraData, PlanItem, RamTest, PcData, Scan, Severity, SpaceReport, SpeedTest, SurveySample, WifiSurvey } from '../engine';
 import { download, openTool } from './api';
 import { ACTION_TOOLS, LOCATION_MARK } from '../tools';
 import { ChannelLoad, HBars, LatencyChart, LiveChart, SpectrumChart } from './charts';
 import { guidesForAction } from '../guides';
-import { AnimatedNumber, FindingList, Segmented, SevBadge, SevIcon, Stat, TableWrap, fmtNum, useOpenGuide, useToast } from './components';
+import { AnimatedNumber, FindingList, Segmented, SevIcon, Stat, TableWrap, fmtNum, useOpenGuide, useToast } from './components';
 import { NetMap } from './netmap';
 import { TrafficExplorer } from './traffic';
 import { useLocalState } from './hooks';
@@ -21,9 +21,10 @@ import type { CrashData, ProcessesData, Win11CPUCheck } from '../engine';
 import type { Win11TargetRef } from './win11';
 import type { SurveyTargetRef } from './wifimap';
 import type { SpeedTargetRef } from './speedtest';
-import { cascade, ease, rise, spring, stagger } from './motion';
+import { cascade, rise, spring } from './motion';
 import { PlanApps, PlanSteps, planWinNote, toolFor } from './plansteps';
-import { bello } from './cielo/stelle';
+import { DI, Forma, Segno } from './cielo/segno';
+import { bello, corto } from './cielo/stelle';
 
 export type View = 'overview' | 'pc' | 'wifi' | 'lan' | 'internet' | 'router' | 'infra' | 'plan' | 'monitor' | 'guide' | 'inventario' | 'trasferimento';
 
@@ -722,67 +723,112 @@ export function DispositiviUpnp({ scan }: ViewProps) {
 
 // ---------------------------------------------------------------- Piano
 
-/** Casella di spunta disegnata: il segno si traccia con una molla. */
-function Check({ checked, onChange, label }: { checked: boolean; onChange: () => void; label: string }) {
-  return (
-    <button className="check" role="checkbox" aria-checked={checked} onClick={onChange}>
-      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden>
-        <rect className="box" x="1.5" y="1.5" width="21" height="21" rx="7" />
-        <m.path className="tick" d="M7 12.5l3.4 3.4L17.5 8.6" initial={false} animate={{ pathLength: checked ? 1 : 0, opacity: checked ? 1 : 0 }} transition={spring.snappy} />
-        <AnimatePresence>
-          {checked && (
-            <m.circle
-              key="burst"
-              cx="12"
-              cy="12"
-              r="11"
-              fill="none"
-              stroke="var(--ok)"
-              strokeWidth="2"
-              initial={{ scale: 0.8, opacity: 0.7 }}
-              animate={{ scale: 1.7, opacity: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.6, ease: ease.out }}
-              style={{ originX: '50%', originY: '50%', transformBox: 'fill-box' }}
-            />
-          )}
-        </AnimatePresence>
-      </svg>
-      {label}
-    </button>
-  );
+/** Le azioni che il tecnico ha segnato come fatte su questo PC. Che lo siano davvero lo dice la prossima analisi. */
+export function useFatti(scan: Scan | null): [string[], (id: string) => void] {
+  const [fatti, setFatti] = useLocalState<string[]>(`polaris.done.${scan?.agent.host ?? 'demo'}`, []);
+  return [fatti, (id) => setFatti(fatti.includes(id) ? fatti.filter((x) => x !== id) : [...fatti, id])];
 }
 
-export function PlanView({ analysis: a, focus, scan, live, go, rescan }: ViewProps) {
-  const openGuide = useOpenGuide();
-  const toast = useToast();
+export const Fatto = ({ titolo, su, onSu }: { titolo: string; su: boolean; onSu: () => void }) => (
+  <button type="button" className="fatto" aria-pressed={su} aria-label={`Fatto: ${titolo}`} onClick={onSu}>
+    <Forma tono={su ? 'ok' : 'niente'} />
+    Fatto
+  </button>
+);
+
+/** Un'azione aperta: i passi per questo Windows, come verificare, gli strumenti, i programmi e le guide. */
+export function PassiAzione({ azione, scan, live, go }: { azione: Action } & Pick<ViewProps, 'scan' | 'live' | 'go'>) {
+  const openGuide = useOpenGuide(), toast = useToast();
   const launch = (id: string, name: string) =>
     openTool(id, 'app')
       .then(() => toast(`${name} aperto`, 'ok', 'open'))
       .catch((e) => toast(e instanceof Error ? e.message : String(e), 'error'));
-  const key = `polaris.done.${scan.agent.host ?? 'demo'}`;
-  const [done, setDone] = useLocalState<string[]>(key, []);
-  const titles = useMemo(() => new Map(a.findings.map((f) => [f.id, f])), [a]);
-  const refs = useRef(new Map<string, HTMLElement>());
-  const reduce = useReducedMotion();
+  // Strumenti dell'azione non già aperti da un passo.
+  const inSteps = stepOpens(azione), guide = guidesForAction(azione.id).slice(0, 3);
+  const extra = (ACTION_TOOLS[azione.id] ?? []).filter((id) => !inSteps.includes(id)).map((id) => toolFor(id, windowsMajor(scan))).filter((w) => !!w);
+  return (
+    <div className="passi">
+      <PlanSteps action={azione} scan={scan} live={live} />
+      {azione.check && (
+        <p className="plan-check">
+          <span>
+            <b>Come verificare.</b> {azione.check}
+          </span>
+        </p>
+      )}
+      {live && extra.length > 0 && (
+        <p className="plan-tools">
+          <span>{inSteps.length ? 'Apri anche:' : 'Apri:'}</span>
+          {extra.map((w) => (
+            <button key={w!.id} className="btn small" onClick={() => launch(w!.id, w!.name)}>
+              {w!.name}
+            </button>
+          ))}
+        </p>
+      )}
+      <PlanApps action={azione} live={live} go={go} />
+      {openGuide && guide.length > 0 && (
+        <p className="plan-guides">
+          <span>Approfondisci:</span>
+          {guide.map((g) => (
+            <button key={g.id} className="link-btn" onClick={() => openGuide(g.id)}>{g.title}</button>
+          ))}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Una riga del piano: si apre sui passi. `mostra`: ci si è arrivati da un giudizio o da una stella. */
+function Azione({ p, n, sistema, fatto, onFatto, mostra, ...v }: { p: PlanItem; n: number; sistema: string; fatto: boolean; onFatto: () => void; mostra: boolean } & Pick<ViewProps, 'scan' | 'live' | 'go'>) {
+  const [aperta, setAperta] = useState(mostra), ref = useRef<HTMLElement>(null), reduce = useReducedMotion(), corpo = useId();
   useEffect(() => {
-    if (!focus) return;
+    if (!mostra) return;
+    setAperta(true);
     const t = setTimeout(() => {
-      const el = refs.current.get(focus);
-      el?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
-      el?.focus({ preventScroll: true });
+      ref.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      ref.current?.focus({ preventScroll: true });
     }, 450); // dopo l'entrata della pagina
     return () => clearTimeout(t);
-  }, [focus, reduce]);
-  if (!a.plan.length) return <m.div variants={rise} className="empty">Nessuna azione necessaria: la rete è in ordine.</m.div>;
-  const completed = a.plan.filter((p) => done.includes(p.action.id)).length;
+  }, [mostra, reduce]);
+  return (
+    <section ref={ref} tabIndex={-1} className={`finding azione${fatto ? ' done' : ''}${mostra ? ' focused' : ''}`} data-sev={p.severity}>
+      <button type="button" className="finding-head" aria-expanded={aperta} aria-controls={corpo} onClick={() => setAperta(!aperta)}>
+        <span className="sev-dot">
+          <Segno tono={fatto ? 'ok' : DI[p.severity]} info={!fatto && p.severity === 'info'} />
+        </span>
+        <span>
+          <span className="finding-title">{`${n}. ${bello(p.action.title)}`}</span>
+          <span className="finding-verdict">{fatto ? 'Segnata da te: rifai l’analisi per la conferma.' : `Sistema: ${sistema}.`}</span>
+        </span>
+        <span className="finding-value">{`impatto ${p.action.impact}, difficoltà ${p.action.effort}`}</span>
+        <span className="chev">
+          <ChevronDown size={18} aria-hidden />
+        </span>
+      </button>
+      <Fatto titolo={bello(p.action.title)} su={fatto} onSu={onFatto} />
+      {aperta && (
+        <div className="finding-inner" id={corpo}>
+          <p className="muted">{bello(p.action.why)}</p>
+          <PassiAzione azione={p.action} {...v} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function PlanView({ analysis: a, focus, scan, live, go, rescan }: ViewProps) {
+  const [fatti, segna] = useFatti(scan);
+  const nomi = useMemo(() => new Map(a.findings.map((f) => [f.id, corto(f.title)])), [a]);
+  if (!a.plan.length) return <div className="empty">Nessuna azione necessaria: la rete è in ordine.</div>;
+  const n = a.plan.filter((p) => fatti.includes(p.action.id)).length;
   return (
     <>
-      <m.section variants={rise} className="card plan-progress">
+      <div className="plan-progress">
         <div style={{ flex: '1 1 420px' }}>
-          <div style={{ fontWeight: 650 }}>
-            <AnimatedNumber value={completed} /> di {a.plan.length} azioni completate
-          </div>
+          <b>
+            <AnimatedNumber value={n} /> di {a.plan.length} azioni completate
+          </b>
           <div className="faint" style={{ fontSize: 14 }}>
             Ordinate per gravità, impatto e facilità. {planWinNote(windowsMajor(scan), live)} Dopo le modifiche esegui una nuova analisi.
           </div>
@@ -793,90 +839,14 @@ export function PlanView({ analysis: a, focus, scan, live, go, rescan }: ViewPro
           </button>
         )}
         <span className="meter" aria-hidden>
-          <m.i initial={false} animate={{ scaleX: completed / a.plan.length }} transition={spring.gentle} />
+          <m.i initial={false} animate={{ scaleX: n / a.plan.length }} transition={spring.gentle} />
         </span>
-      </m.section>
-      <m.div className="stack" style={{ marginTop: 16 }} variants={cascade(stagger(a.plan.length, 0.05))}>
-        {a.plan.map((p, i) => {
-          const isDone = done.includes(p.action.id);
-          const focused = focus === p.action.id;
-          return (
-            <m.section
-              key={p.action.id}
-              ref={(el: HTMLElement | null) => {
-                if (el) refs.current.set(p.action.id, el);
-              }}
-              tabIndex={-1}
-              className={`card plan-item ${isDone ? 'done' : ''} ${focused ? 'focused' : ''}`}
-              data-sev={p.severity}
-              variants={rise}
-              layout="position"
-              transition={spring.smooth}
-            >
-              <div className="plan-num">{i + 1}</div>
-              <div style={{ minWidth: 0 }}>
-                <div className="card-head" style={{ marginBottom: 8 }}>
-                  <h2>{p.action.title}</h2>
-                  <span className="spacer" />
-                  <SevBadge sev={p.severity} />
-                </div>
-                <span className="tag">
-                  impatto {p.action.impact}, difficoltà {p.action.effort}
-                </span>
-                <AnimatePresence initial={false}>
-                  {!isDone && (
-                    <m.div
-                      key="steps"
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1, transition: { height: spring.smooth, opacity: { duration: 0.25 } } }}
-                      exit={{ height: 0, opacity: 0, transition: { height: { duration: 0.3, ease: ease.inOut }, opacity: { duration: 0.15 } } }}
-                      style={{ overflow: 'hidden' }}
-                    >
-                      <p className="muted" style={{ margin: '12px 0 0' }}>{p.action.why}</p>
-                      <PlanSteps action={p.action} scan={scan} live={live} />
-                      {p.action.check && (
-                        <p className="plan-check">
-                          <span>
-                            <b>Come verificare.</b> {p.action.check}
-                          </span>
-                        </p>
-                      )}
-                      {(() => {
-                        // Strumenti dell'azione non già aperti da un passo.
-                        const inSteps = stepOpens(p.action);
-                        const extra = (ACTION_TOOLS[p.action.id] ?? []).filter((id) => !inSteps.includes(id)).map((id) => toolFor(id, windowsMajor(scan))).filter((w) => !!w);
-                        return live && extra.length > 0 ? (
-                          <p className="plan-tools">
-                            <span>{inSteps.length ? 'Apri anche:' : 'Apri:'}</span>
-                            {extra.map((w) => (
-                              <button key={w!.id} className="btn small" onClick={() => launch(w!.id, w!.name)}>
-                                {w!.name}
-                              </button>
-                            ))}
-                          </p>
-                        ) : null;
-                      })()}
-                      <PlanApps action={p.action} live={live} go={go} />
-                      {openGuide && guidesForAction(p.action.id).length > 0 && (
-                        <p className="plan-guides">
-                          <span>Approfondisci:</span>
-                          {guidesForAction(p.action.id).slice(0, 3).map((g) => (
-                            <button key={g.id} className="link-btn" onClick={() => openGuide(g.id)}>{g.title}</button>
-                          ))}
-                        </p>
-                      )}
-                    </m.div>
-                  )}
-                </AnimatePresence>
-                <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', marginTop: 12 }}>
-                  <Check checked={isDone} label={isDone ? 'Fatto' : 'Segna come fatto'} onChange={() => setDone(isDone ? done.filter((d) => d !== p.action.id) : [...done, p.action.id])} />
-                  <span className="faint" style={{ fontSize: 14 }}>Risolve: {p.findings.map((id) => titles.get(id)?.title ?? id).join(', ')}</span>
-                </div>
-              </div>
-            </m.section>
-          );
-        })}
-      </m.div>
+      </div>
+      <div className="findings">
+        {a.plan.map((p, i) => (
+          <Azione key={p.action.id} p={p} n={i + 1} sistema={p.findings.map((id) => nomi.get(id) ?? id).join(', ')} fatto={fatti.includes(p.action.id)} onFatto={() => segna(p.action.id)} mostra={focus === p.action.id} scan={scan} live={live} go={go} />
+        ))}
+      </div>
     </>
   );
 }

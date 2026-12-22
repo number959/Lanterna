@@ -4,8 +4,8 @@ import { BATTITO } from '../src/ui/apertura/regia';
 import { accendi } from '../src/ui/cielo/corpi';
 import { disegna, type Disegno, type Stato } from '../src/ui/cielo/disegni';
 import { FIGURE, icona, type PaginaId } from '../src/ui/cielo/figure';
-import { dadi } from '../src/ui/cielo/lib';
-import { haLuce, Nuvola, Scena } from '../src/ui/cielo/luce';
+import { dadi, type P3 } from '../src/ui/cielo/lib';
+import { haLuce, nomi, Nuvola, Scena } from '../src/ui/cielo/luce';
 
 // Il cielo si prova senza schermo: figure, disegni e gesti sono conti. Come si vede si guarda nel browser (core/prove/cielo.cjs).
 
@@ -195,6 +195,50 @@ describe('cielo', () => {
   const gira = (c: Cielo, secondi: number) => {
     for (let i = 0; i < secondi * 30; i++) c.passo(1 / 30, chiedi, VIVO);
   };
+
+  it('i nomi non si coprono mai, anche quando sono in tanti nello stesso posto', () => {
+    const { F } = nuovo(), M = nomi(F, 100), qui = [0, 6, 12, -5, 3, 9, 20, -14].map((dy, i) => M.scrivi([600 + 20 * (i % 3), 400 + dy], ['Latenza verso Internet'], 0.5, 1, 'center')!);
+    for (const [i, a] of qui.entries()) for (const b of qui.slice(i + 1)) expect(a.x < b.x1 && a.x1 > b.x && a.y < b.y + b.alto && a.y + a.alto > b.y, JSON.stringify([a, b])).toBe(false);
+    expect(Math.max(...qui.map((a) => Math.abs(a.y - 400)))).toBeLessThan(130);
+  });
+
+  it('un nome che non ci sta non si scrive: mai fuori dalla tela', () => {
+    const { F } = nuovo(), M = nomi(F, 100), qui = Array.from({ length: 60 }, () => M.scrivi([600, 90], ['NAS archivio', 'risponde'], 0.5, 1, 'center'));
+    expect(qui.filter((a) => a).length).toBeGreaterThan(10);
+    expect(qui.filter((a) => !a).length).toBeGreaterThan(10);
+    for (const a of qui) if (a) expect(a.y >= 12 && a.y + a.alto <= F.h + 16, JSON.stringify(a)).toBe(true);
+  });
+
+  it('attorno a un guasto anche sette nomi restano separati', () => {
+    for (const n of [5, 6, 7]) {
+      const posti: P3[] = [], q = new Nuvola(true), S: Stato = { ...stato(1, []), scrivi: (p) => void posti.push([...p] as P3) };
+      disegna(q, S, { tipo: 'catena', seguito: Array.from({ length: n }, (_, i) => `giudizio ${i}`) });
+      expect(posti).toHaveLength(n);
+      // Due colonne: chi sta nella stessa ha spazio per una riga, chi sta di fronte è dall'altra parte del guasto.
+      for (const [i, a] of posti.entries()) for (const b of posti.slice(i + 1)) if (a[0] * b[0] > 0) expect(Math.abs(a[1] - b[1]), `${n}`).toBeGreaterThan(0.25);
+    }
+  });
+
+  it('di fianco alle parole le stelle stanno tutte tra le parole e il bordo, anche nella finestra più piccola', () => {
+    for (const [w, h, testo] of [[1000, 640, 560], [1284, 690, 601], [1320, 880, 617], [1240, 720, 582], [1920, 1000, 881], [1100, 1000, 560]]) {
+      const { F, c } = nuovo();
+      Object.assign(F.cv, { getBoundingClientRect: () => ({ width: w, height: h }) });
+      F.misura();
+      c.testo = testo;
+      for (const id of PAGINE) {
+        c.vai(id);
+        for (const aperta of id === 'overview' ? [-1] : [-1, 0, 3]) {
+          c.aperta = aperta;
+          c.assesta(chiedi);
+          c.passo(0, chiedi, VIVO);
+          c.punti!.forEach((q, i) => {
+            const [x] = F.dove(...q)!;
+            expect(x > testo + 12 && x < w - 28, `${w}x${h} ${id} ${aperta}: stella ${i + 1} a ${Math.round(x)}`).toBe(true);
+          });
+        }
+      }
+    }
+  });
 
   it('si tocca una stella o il suo nome; la stella polare riporta a casa; fuori non c’è niente', () => {
     const { F, c } = nuovo();

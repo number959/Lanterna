@@ -183,6 +183,8 @@ export class Cielo {
   polo: P3 = [0, -1.13, 0];
   centro: P3 = [0, 0, 0];
   readonly nomiQui: (Nome | undefined)[] = [];
+  /** Le scritte dentro la stella aperta, dove sono finite. */
+  readonly detti: Nome[] = [];
   readonly scintille: { p: P3; v: P3; e: number }[] = [];
 
   private casa = new Viva('overview');
@@ -270,15 +272,17 @@ export class Cielo {
     return o < 0 ? i - 1.5 : (i < o ? i : i - 1) - 1;
   }
   private inquadra(o: number) {
-    // 16: il posto della barra di scorrimento, che ci sia o no, così il cielo non si sposta quando compare.
-    const F = this.F, lato = F.lato, centro = lato ? Math.min(F.w - 16 - 0.4 * F.h, Math.max(0.7 * F.w, this.testo + 24 + 0.36 * F.h)) : F.w / 2;
+    // Di fianco alle parole la figura (larga al più 2,4, e respira) sta tutta tra loro e il bordo; 16 è il posto della barra di scorrimento,
+    // che ci sia o no, così il cielo non si sposta quando compare.
+    const F = this.F, lato = F.lato, posto = lato ? F.w - 16 - this.testo : F.w, largo = lato ? 2.62 : 2.9, alto = Math.max(lato ? 3.3 : 2.72, (largo * F.h) / posto), mezza = (largo * F.h) / alto / 2;
+    const centro = lato ? Math.max(this.testo + mezza, Math.min(F.w - 16 - Math.max(mezza, 0.4 * F.h), Math.max(0.7 * F.w, this.testo + 24 + 0.36 * F.h))) : F.w / 2;
     this.quale = lato ? [0, 0.14, 0] : [0, 0.17, 0];
     this.centro = lato ? [0, 0, 0] : [0, -0.02, 0];
     this.polo = lato ? [0, -1.14, 0] : [0, -1.13, 0];
     // Aperta una stella: il numero in alto, il disegno in mezzo, le altre tre in fila sotto.
     this.alto = lato ? 1.08 : 0.9;
     this.basso = lato ? -1.02 : -1;
-    F.cam({ guarda: [0, 0, 0], largo: 2.9, alto: lato ? 3.3 : 2.72, giro: o * 6 * Math.sin(F.t * 0.17), alza: o * 3 * Math.sin(F.t * 0.13), fuoco: 1.8, apertura: 2.4, dx: lato ? 2 * (centro / F.w - 0.68) : 0 });
+    F.cam({ guarda: [0, 0, 0], alto, giro: o * 6 * Math.sin(F.t * 0.17), alza: o * 3 * Math.sin(F.t * 0.13), fuoco: 1.8, apertura: 2.4, dx: lato ? 2 * (centro / F.w - 0.68) : 0 });
   }
   /** Le stelle lontane: girano piano attorno alla polare; quando cambia pagina girano in fretta e lasciano la scia. */
   private sfondo() {
@@ -503,13 +507,9 @@ export class Cielo {
   /** I nomi delle stelle, attaccati alle stelle. */
   private nomina(info: readonly StellaScena[], vivo: Vivo, e: number, K: number) {
     const { F, mondi, punti } = this, da = F.lato ? this.testo + 22 : 12, M = nomi(F, da), f = this.figura, pronti = cl((e - 0.75) * 4), grande = F.lato || F.w > 640;
-    this.nomiQui.length = 0;
-    for (const [p, testo, t, a, al] of this.scritte) {
-      const s = F.dove(...p);
-      M.scrivi(s && [s[0], s[1] - 4 - M.riga * (testo.length - 1)], testo, t, a, al); // sta tutta sopra il suo punto, senza coprire la stella
-    }
-    if (!punti || !f) return;
-    mondi.forEach((q, i) => {
+    this.nomiQui.length = this.detti.length = 0;
+    // Prima le stelle, che si toccano; poi le scritte dentro la stella aperta, da quella che sta peggio.
+    if (punti && f) mondi.forEach((q, i) => {
       const p = F.dove(...punti[i]), { nome, breve } = info[i];
       if (!p || !nome) return;
       const r = (grande ? 24 : 16) + (grande ? 22 : 9) * f.m[i] * (q.fila > 0.5 ? 0.5 : 1);
@@ -525,7 +525,12 @@ export class Cielo {
     });
     // La stella polare riporta sempre a casa.
     const h = (1 - this.h) * (1 - K), p = F.dove(...this.polo);
-    if (h > 0.5 && p) this.nomiQui[CASA] = M.scrivi([p[0] + (grande ? 56 : 40), p[1] + 5], ['Panoramica'], 0.3, h * 0.8);
+    if (punti && f && h > 0.5 && p) this.nomiQui[CASA] = M.scrivi([p[0] + (grande ? 56 : 40), p[1] + 5], ['Panoramica'], 0.3, h * 0.8);
+    for (const [p, testo, t, a, al] of this.scritte.sort((a, b) => b[2] - a[2])) {
+      const s = F.dove(...p);
+      const qui = M.scrivi(s && [s[0], s[1] - 4 - M.riga * (testo.length - 1)], testo, t, a, al); // sta tutta sopra il suo punto, senza coprire la stella
+      if (qui) this.detti.push(qui);
+    }
   }
   /** Quale stella c'è sotto il dito: da 0 a 3, CASA per la stella polare, -1 se non ce n'è. */
   tocca(x: number, y: number): number {

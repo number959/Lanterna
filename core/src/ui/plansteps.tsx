@@ -1,4 +1,3 @@
-import { m } from 'motion/react';
 import { useCallback, useId, useMemo } from 'react';
 import { asStep, stepCmd, stepText, stepVars, windowsMajor } from '../engine';
 import type { Action, ActionStep, Scan, StepVars, WinMajor } from '../engine';
@@ -6,7 +5,7 @@ import { ACTION_APPS, ROUTER_PANEL, TOOLS, WINDOWS_TOOLS } from '../tools';
 import { openTool } from './api';
 import { useToast } from './components';
 import { useLocalState } from './hooks';
-import { spring } from './motion';
+import { Forma } from './cielo/segno';
 import { ToolCard, useOpenTool, useTools } from './toolbox';
 import type { View } from './views';
 
@@ -68,10 +67,7 @@ export const stepsKey = (host: string | undefined, actionId: string) => `polaris
 function StepCheck({ checked, onChange, label, describedBy }: { checked: boolean; onChange: () => void; label: string; describedBy: string }) {
   return (
     <button className="check small" role="checkbox" aria-checked={checked} aria-label={label} aria-describedby={describedBy} onClick={onChange}>
-      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
-        <rect className="box" x="1.5" y="1.5" width="21" height="21" rx="7" />
-        <m.path className="tick" d="M7 12.5l3.4 3.4L17.5 8.6" initial={false} animate={{ pathLength: checked ? 1 : 0, opacity: checked ? 1 : 0 }} transition={spring.snappy} />
-      </svg>
+      <Forma tono={checked ? 'ok' : 'niente'} />
     </button>
   );
 }

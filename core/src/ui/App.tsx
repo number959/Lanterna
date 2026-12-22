@@ -17,7 +17,8 @@ import { STELLE, type PaginaAnalisi } from './cielo/frasi';
 import { haLuce, luceLenta } from './cielo/luce';
 import { Leva, Menu, Tendina } from './cielo/menu';
 import { Prima, stonata, type Comando } from './cielo/pagina';
-import { puntaDi, quadro, quadroAttesa, quadroVuoto, type Quadro } from './cielo/stelle';
+import { puntaDi, quadro, quadroAttesa, quadroVuoto, stellaDi, type Quadro } from './cielo/stelle';
+import { gruppoDelPiano, quadroPiano } from './cielo/stelle-altre';
 import { DocumentPreview } from './document';
 import { GuideLinkContext, ToastProvider, useToast } from './components';
 import { readError } from './errors';
@@ -44,6 +45,7 @@ import { apply, effective as temaVero, useTheme } from './theme';
 import type { ThemePref } from './theme';
 import { LOCATION_MARK } from '../tools';
 import { TrasferimentoView } from './trasferimento/pagina';
+import { Fatto, PassiAzione, useFatti } from './views';
 import type { AssessmentState, GatewayMacChange, View, ViewProps } from './views';
 
 type Source = 'agent' | 'demo' | 'file';
@@ -461,6 +463,18 @@ function Shell() {
 
   const analysis = useMemo(() => (effective ? analyze(effective) : null), [effective]);
   const live = source === 'agent' && !!agent;
+  // Il piano si fa a quattro azioni per volta. Finite le quattro, si vede guarire l'ultima stella e poi arrivano le altre.
+  const [fatti, segna] = useFatti(scan), daFare = analysis ? gruppoDelPiano(analysis.plan, fatti) : 0;
+  const [gruppo, setGruppo] = useState(daFare);
+  useEffect(() => {
+    if (gruppo === daFare) return;
+    const qui = view === 'plan';
+    const t = setTimeout(() => {
+      if (qui) setAperta(-1);
+      setGruppo(daFare);
+    }, qui && !fermo ? 1900 : 0);
+    return () => clearTimeout(t);
+  }, [gruppo, daFare, view, fermo]);
   // Il monitor misura la rete attuale: reale se l'agente è collegato, anche mentre si guarda un rapporto importato.
   const monitor = useMonitor(!!agent);
   const gwMacChange = useMemo(() => (scan && source === 'agent' ? gatewayMacMemory(scan) : undefined), [scan, source]);
@@ -481,6 +495,10 @@ function Shell() {
       i = v in STELLE ? STELLE[v as PaginaAnalisi].findIndex((x) => x.id === s) : -1;
       foglio = g;
       f = undefined;
+    } else if (v === 'plan' && f) {
+      // Un'azione che è una delle quattro stelle si apre lì; le altre sono nell'elenco.
+      i = quadriRef.current.plan.stelle.findIndex((x) => x.id === f);
+      if (i >= 0) f = undefined;
     }
     const prima = viewRef.current;
     if (v !== prima) {
@@ -519,7 +537,11 @@ function Shell() {
     setAperta(i === aperta ? -1 : i);
   };
   const apriGiudizio = (id: string) => {
-    const el = document.getElementById(`giudizio-${id}`), b = el?.querySelector('button');
+    const el = document.getElementById(`giudizio-${id}`), b = el?.querySelector('button'), f = analysis?.findings.find((x) => x.id === id);
+    if (!el && f) {
+      const [pagina, stella] = stellaDi(f);
+      return go(pagina, `s:${stella}`);
+    }
     if (b?.getAttribute('aria-expanded') === 'false') b.click();
     b?.focus({ preventScroll: true });
     // Aprendosi, il giudizio rimette la pagina dov'era (motion misura l'altezza «auto»): si scorre un fotogramma dopo.
@@ -615,10 +637,29 @@ function Shell() {
   // Le quattro risposte di ogni pagina: durante l'analisi aspettano le loro sonde.
   const quadri = useMemo(() => {
     const q = Object.fromEntries(PAGINE.map((p) => [p, quadroVuoto()])) as Record<PaginaId, Quadro>;
+    q.plan = quadroPiano(scanning ? null : analysis, fatti, gruppo, scanning);
     for (const p of ANALISI) q[p] = scanning ? quadroAttesa(p, busy ? progress?.steps ?? [] : null) : effective && analysis ? quadro(p, effective, analysis) : quadroVuoto(p, error);
     return q;
-  }, [scanning, busy, progress, effective, analysis, error]);
+  }, [scanning, busy, progress, effective, analysis, error, fatti, gruppo]);
   quadriRef.current = quadri;
+
+  // Nel piano ogni stella ha «Fatto» di fianco e i passi dentro.
+  const azioneDi = (i: number) => analysis?.plan.find((p) => p.action.id === quadri.plan.stelle[i]?.id)?.action;
+  const azioni = {
+    lato: (i: number) => {
+      const s = quadri.plan.stelle[i], su = fatti.includes(s.id);
+      const fatto = () => {
+        if (!su) play('guarita', { i });
+        if (!su && analysis?.plan.every((p) => p.action.id === s.id || fatti.includes(p.action.id))) setTimeout(() => play('complete'), 1100);
+        segna(s.id);
+      };
+      return <Fatto titolo={s.titolo} su={su} onSu={fatto} />;
+    },
+    dentro: (i: number) => {
+      const azione = azioneDi(i);
+      return azione && scan && <PassiAzione key={azione.id} azione={azione} scan={scan} live={live} go={go} />;
+    },
+  };
 
   const documento: Comando = { id: 'documento', nome: 'Documento da stampare', fai: () => (play('open'), setDocOpen(true)) };
   const comandi = ((): Comando[] => {
@@ -647,7 +688,7 @@ function Shell() {
       case 'infra':
         return scheda('Interroga gli apparati', 'apparati', 'vlan');
       case 'plan':
-        return [{ ...documento, nome: 'Stampa il piano' }];
+        return [...rifai, { ...documento, nome: 'Stampa il piano' }];
       default:
         return view === 'router' ? rifai : [];
     }
@@ -732,7 +773,7 @@ function Shell() {
         <main id="main" className="main" tabIndex={-1}>
           <Prima
             pagina={view} punta={punta} quadri={quadri} aperta={aperta} apri={apri} vai={go} comandi={comandi} dati={dati} errore={error} tecnico={tecnico} onTecnico={setTecnico}
-            giro={scan ? `${source}${scan.agent.startedAt}` : ''} attesa={scanning} fermo={fermo} chiaro={temaVero(theme) === 'light'} spento={sipario} cielo={cielo} apriGiudizio={apriGiudizio}
+            giro={scan ? `${source}${scan.agent.startedAt}${view === 'plan' ? gruppo : ''}` : ''} attesa={scanning} fermo={fermo} chiaro={temaVero(theme) === 'light'} spento={sipario} cielo={cielo} apriGiudizio={apriGiudizio} {...(view === 'plan' && azioni)}
           />
           {schede && (
             <div className="fogli" id="fogli" tabIndex={-1}>
@@ -751,7 +792,7 @@ function Shell() {
                 props && (
                   <>
                     {aperta < 0 && <Indice p={props} pagina={view} />}
-                    <Fogli key={`${view}|${aperta}|${source}|${props.scan.agent.startedAt}`} p={props} pagina={view} stella={view in STELLE ? STELLE[view as PaginaAnalisi][aperta]?.id ?? null : undefined} />
+                    <Fogli key={`${view}|${view in STELLE ? aperta : ''}|${source}|${props.scan.agent.startedAt}`} p={props} pagina={view} stella={view in STELLE ? STELLE[view as PaginaAnalisi][aperta]?.id ?? null : undefined} />
                   </>
                 )
               )}

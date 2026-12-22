@@ -56,14 +56,16 @@ export interface Quadro {
   azione?: string;
 }
 
-const DI_TONO: Partial<Record<Finding['severity'], Tono>> = { crit: 'problema', warn: 'attenzione' };
+export const DI_TONO: Partial<Record<Finding['severity'], Tono>> = { crit: 'problema', warn: 'attenzione' };
 export const male = (t: Tono | undefined) => t === 'problema' || t === 'attenzione';
 const grande = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const elenco = (v: string[]) => (v.length > 1 ? `${v.slice(0, -1).join(', ')} e ${v[v.length - 1]}` : v[0] ?? '');
-const conta = (n: number, uno: string, tanti: string) => `${n} ${n === 1 ? uno : tanti}`;
+export const conta = (n: number, uno: string, tanti: string) => `${n} ${n === 1 ? uno : tanti}`;
 const cl = (v: number) => Math.min(1, Math.max(0, v));
 /** Le parole del motore come le scrive la pagina: apostrofo tipografico e segno meno vero. */
 export const bello = (t: string) => t.replace(/ · /g, ', ').replace(/(\S)'/g, '$1’').replace(/(^|[ «(])-(?=\d)/g, '$1−');
+/** Il titolo di un giudizio in mezzo ad altri: «Stanza · Bagno» è «Stanza Bagno», e la sigla tra parentesi va via. */
+export const corto = (t: string) => bello(t.replace(/ · /g, ' ').replace(/ \([^)]*\)$/, ''));
 const frasetta = (t: string) => bello(grande(t)) + (/[.!?]$/.test(t) ? '' : '.');
 /** La prima frase di un giudizio, e il resto. */
 const taglia = (t: string): [string, string] => {
@@ -329,16 +331,17 @@ export function sotto(f: Finding, s?: Scan): string {
   const t = bello(f.id.indexOf('lan.snmp.') === 0 ? `${f.title.replace('SNMP di ', '')}: ${f.value}` : dopo && cifre ? `${dopo}: ${f.value}` : cifre || f.value.length > 24 ? f.value : `${f.title}: ${f.value}`);
   return /^[a-zàèéìòù]+ /.test(t) ? grande(t) : t;
 }
-const misura = (f: Finding) => bello(`${f.title}: ${f.value}`) + '.';
+export const misura = (f: Finding) => bello(`${f.title}: ${f.value}`) + '.';
 /** Il giudizio più urgente, come nel rapporto: un disco che cede viene prima di tutto. */
 export const primo = (g: Finding[]) => g.find((f) => f.severity === 'crit' && f.metric === 'pc.disk.health') ?? g.find((f) => f.severity === 'crit') ?? g.find((f) => f.severity === 'warn');
 
 /** Il primo passo del piano che sistema quel giudizio. */
 const passo = (f: Finding, a: Analysis) => a.plan.find((p) => f.actions.indexOf(p.action.id) >= 0);
 
-const TUTTE = Object.entries(STELLE).flatMap(([p, v]) => v.map((x) => [x.id, p] as [string, PaginaAnalisi]));
-/** La pagina a cui appartiene un giudizio. */
-export const paginaDi = (f: Finding): PaginaAnalisi => TUTTE.find(([id]) => id === frase(f.id)?.[0])?.[1] ?? 'pc';
+const TUTTE = Object.entries(STELLE).flatMap(([p, v]) => v.map((x) => [p as PaginaAnalisi, x.id, x.nome] as const));
+/** La stella a cui appartiene un giudizio: la pagina, qual è e come si chiama. */
+export const stellaDi = (f: Finding) => TUTTE.find(([, id]) => id === frase(f.id)?.[0]) ?? TUTTE[0];
+export const paginaDi = (f: Finding): PaginaAnalisi => stellaDi(f)[0];
 
 function stella(id: StellaId, nome: string, s: Scan, a: Analysis): Stella {
   const suoi = a.findings.filter((f) => frase(f.id)?.[0] === id), grave = primo(suoi), comune = { id, nome, che: CHE[id] };

@@ -51,9 +51,12 @@ interface Props {
   spento: boolean;
   cielo: MutableRefObject<Cielo | null>;
   apriGiudizio: (id: string) => void;
+  /** Quello che una pagina aggiunge alle sue stelle: un comando di fianco alla riga, e altro dentro quando è aperta. */
+  lato?: (i: number) => ReactNode;
+  dentro?: (i: number) => ReactNode;
 }
 
-export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati, errore, tecnico, onTecnico, giro, attesa, fermo, chiaro, spento, cielo, apriGiudizio }: Props) {
+export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati, errore, tecnico, onTecnico, giro, attesa, fermo, chiaro, spento, cielo, apriGiudizio, lato, dentro }: Props) {
   const quadro = quadri[pagina], parole = useRef<HTMLDivElement>(null), casa = pagina === 'overview';
   const [buio, setBuio] = useState(false), [toccata, setToccata] = useState(false);
   // Arrivata un'analisi, le stelle che il raggio non ha ancora raggiunto restano com'erano; `colpi` fa riscrivere la riga.
@@ -140,7 +143,7 @@ export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati,
         </section>
         <section className="righe" aria-label="Le quattro stelle">
           {stelle.map((s, i) => (
-            <Riga key={i} s={s} su={i === aperta} colpo={`${pagina}${colpi[i]}`} casa={casa} tecnico={tecnico} apri={() => tocca(i)} sopra={(si) => cielo.current && (cielo.current.sopra = si ? i : -1)} vai={vai} apriGiudizio={apriGiudizio} />
+            <Riga key={i} s={s} su={i === aperta} colpo={`${pagina}${colpi[i]}`} casa={casa} tecnico={tecnico} apri={() => tocca(i)} sopra={(si) => cielo.current && (cielo.current.sopra = si ? i : -1)} vai={vai} apriGiudizio={apriGiudizio} lato={!s.vuota && lato?.(i)} dentro={i === aperta && dentro?.(i)} />
           ))}
         </section>
         <div className="comandi">
@@ -155,7 +158,7 @@ export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati,
 }
 
 /** Una risposta: la sua stella, il nome, che cosa succede. Si apre e dice perché; nella Panoramica porta alla sua pagina. */
-function Riga({ s, su, colpo, casa, tecnico, apri, sopra, vai, apriGiudizio }: { s: Stella; su: boolean; colpo: string; casa: boolean; tecnico: boolean; apri: () => void; sopra: (si: boolean) => void; vai: Props['vai']; apriGiudizio: Props['apriGiudizio'] }) {
+function Riga({ s, su, colpo, casa, tecnico, apri, sopra, vai, apriGiudizio, lato, dentro }: { s: Stella; su: boolean; colpo: string; casa: boolean; tecnico: boolean; apri: () => void; sopra: (si: boolean) => void; vai: Props['vai']; apriGiudizio: Props['apriGiudizio']; lato: ReactNode; dentro: ReactNode }) {
   const altri = s.giudizi.slice(s.tono === 'niente' ? 0 : 1);
   return (
     <section className={`riga${su ? ' su' : ''}${s.vuota ? ' vuota' : ''}`} data-tono={s.tono} onPointerEnter={() => sopra(true)} onPointerLeave={() => sopra(false)}>
@@ -168,6 +171,7 @@ function Riga({ s, su, colpo, casa, tecnico, apri, sopra, vai, apriGiudizio }: {
         </span>
         {casa && s.va && <span className="sr-only">, apri {NOMI[s.va]}</span>}
       </button>
+      {lato}
       {su && (
         <div className="dentro">
           {s.scala && <ScalaVista s={s.scala} v={s.v!} />}
@@ -179,6 +183,7 @@ function Riga({ s, su, colpo, casa, tecnico, apri, sopra, vai, apriGiudizio }: {
               {bottone({ id: 'passo', nome: 'Apri il passo del piano', fai: () => vai('plan', s.azione!.id) })}
             </>
           )}
+          {dentro}
           <p className="che">{s.che}</p>
           {altri.length > 0 && (
             <ul className="altri" aria-label="Gli altri giudizi di questa stella">

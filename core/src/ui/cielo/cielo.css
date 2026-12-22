@@ -92,6 +92,11 @@ html.di-notte { filter: url(#rossa); }
 .dentro { padding: 0 var(--bordo) 18px calc(var(--bordo) + 42px); }
 .dentro .perche { margin-top: 4px; max-width: 60ch; }
 .dentro .fare { margin-top: 8px; font-weight: 600; max-width: 60ch; }
+.riga > .fatto { position: absolute; right: calc(var(--bordo) - 8px); top: 14px; }
+.riga:not(.su):has(> .fatto) > .capo { padding-right: calc(var(--bordo) + 92px); }
+.riga.su > .fatto { position: static; margin: -6px 0 6px calc(var(--bordo) + 34px); }
+.passi { margin: 10px 0 16px; max-width: 70ch; }
+.passi :is(.plan-check, .plan-tools, .plan-guides) { font-size: 15px; }
 .che { font-size: 15px; max-width: 60ch; margin-top: 8px !important; color: var(--text-2); }
 .altri { list-style: none; margin-top: 10px !important; }
 .prima .altri button { display: grid; grid-template-columns: 16px 1fr; gap: 0 10px; width: 100%; min-height: 44px; padding: 7px 0; font-size: 15px; line-height: 20px; }
@@ -192,6 +197,9 @@ button.barra { position: fixed; z-index: 31; left: 0; right: 0; bottom: 0; displ
   .righe { flex: 0 1 auto; min-height: 0; margin: 26px 0 0; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
   .riga, .riga:last-child { border: 0; flex: none; }
   .prima .capo { padding: 5px 0 9px; min-height: 40px; }
+  .riga > .fatto { right: 0; top: 10px; }
+  .riga:not(.su):has(> .fatto) > .capo { padding-right: 92px; }
+  .riga.su > .fatto { margin: -4px 0 6px; padding-left: 4px; } /* la lista taglia quello che esce a sinistra */
   .prima:not(.buio).aperta :is(.adesso, .dati, .testa h1) { display: none; }
   .prima:not(.buio).aperta .testa { justify-content: flex-end; pointer-events: none; }
   .aperta .testa .chi { pointer-events: auto; }
@@ -213,7 +221,11 @@ button.barra { position: fixed; z-index: 31; left: 0; right: 0; bottom: 0; displ
 }
 /* Finestra bassa: vanno via prima la misura e le righe piccole, poi il perché. Restano dentro le stelle: mai una parola sopra l'altra. */
 @container prima (max-height: 840px) { .adesso .misura { display: none; } .righe { margin-top: 16px; } }
-@container prima (max-height: 780px) { .riga:not(.su) small, .adesso .fare { display: none; } }
+@container prima (max-height: 780px) {
+  .riga:not(.su) small, .adesso .fare { display: none; }
+  /* Le azioni del piano hanno titoli lunghi: due righe qui, per intero dentro la stella. */
+  [data-pag='plan'] .riga:not(.su) .detto b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 16px; line-height: 21px; }
+}
 @container prima (max-height: 660px) { .adesso .perche { display: none; } }
 @media (min-width: 1000px) and (max-height: 760px) { .menu .voci button { min-height: 38px; } .menu .leva { min-height: 38px; } }
 @media (prefers-reduced-motion: reduce) { :is(.menu, .barra, .prima) *, :is(.menu, .barra, .prima) *::after, .menu { transition: none !important; animation: none !important; } }

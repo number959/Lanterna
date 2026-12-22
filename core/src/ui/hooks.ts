@@ -64,9 +64,18 @@ export function useLocalState<T>(key: string, initial: T): [T, (v: T) => void] {
     v = read(key);
     setState({ key, v });
   }
+  // La stessa voce può stare in due posti della pagina, per esempio i passi di un'azione dentro la stella e nel piano.
+  useEffect(() => {
+    const senti = (e: Event) => {
+      const q = (e as CustomEvent<{ key: string; v: T }>).detail;
+      if (q.key === key) setState(q);
+    };
+    window.addEventListener('polaris:voce', senti);
+    return () => window.removeEventListener('polaris:voce', senti);
+  }, [key]);
   const set = useCallback(
     (nv: T) => {
-      setState({ key, v: nv });
+      window.dispatchEvent(new CustomEvent('polaris:voce', { detail: { key, v: nv } }));
       try {
         localStorage.setItem(key, JSON.stringify(nv));
       } catch {
