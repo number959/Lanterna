@@ -45,6 +45,8 @@ const (
 	byteProva       = 200 << 10
 	fileCampione    = 3
 	maxByteCampione = 8 << 20
+	// rovinato sta nel diario al posto dell'impronta di un file che su MEGA è arrivato diverso: non è quella di nessuno.
+	rovinato = "rovinato"
 )
 
 var nomeDiProva = regexp.MustCompile(`^(Polaris|Vega|SalvaDati)_prova_[0-9A-Fa-f]{8}\.tmp$`)
@@ -61,6 +63,9 @@ type voce struct {
 	impronta   string // SHA-256 di quello che si è spedito, da quando si è chiesto a MEGA di farne un file
 	err        error  // perché non è ancora su MEGA
 }
+
+// suMEGA è rel come MEGA ne scrive i nomi: mezzo emoji, che Windows accetta, diventa un segnaposto.
+func suMEGA(rel string) string { return string([]rune(rel)) }
 
 // remoto è la cartella della copia su MEGA, per percorso relativo. Un percorso può avere più nodi: MEGA permette due
 // file o due cartelle con lo stesso nome.
@@ -80,6 +85,7 @@ var (
 		"verifica della copia: non l'ho caricato"}
 	errSenzaCartella = &erroreNostro{testo: "su MEGA manca la cartella che deve contenerlo"}
 	errSparito       = &erroreNostro{testo: "non risulta su MEGA"}
+	errRovinato      = &erroreNostro{testo: "riletto da MEGA è diverso dall'originale"}
 	errTraffico      = &erroreNostro{testo: "l'account ha finito il traffico per scaricare da MEGA"}
 )
 
@@ -229,7 +235,7 @@ func (l *LavoroMEGA) leggiCopia(rel string) error {
 			l.problemi = append(l.problemi, ProblemaMEGA{r, "non riesco a leggere il file sulla penna: " + copia.Messaggio(err)})
 		case sistema.Collegamento(fi): // non si segue, come nel ritorno
 		case fi.IsDir():
-			l.cartelle = append(l.cartelle, r)
+			l.cartelle = append(l.cartelle, suMEGA(r))
 			if err := l.leggiCopia(r); err != nil {
 				return err
 			}
@@ -445,11 +451,15 @@ func (l *LavoroMEGA) confronta() {
 	for _, v := range l.voci {
 		r, c := diario[v.rel]
 		m := l.impronte.Righe[formato.ChiaveRel(v.rel)].Impronta
-		diverso := l.impronte.Algoritmo == "sha256" && m != "" && len(r.Impronta) == len(m) && r.Impronta != m
+		if m == "" && r.Byte == v.byte && len(r.Impronta) == 2*sha256.Size {
+			// Il manifesto non lo conosce: era aperto durante la copia, e Windows può averne lasciato la data di prima.
+			m = l.improntaDi(v)
+		}
+		diverso := r.Impronta == rovinato || m != "" && len(r.Impronta) == len(m) && r.Impronta != m // con l'md5 non si sa
 		stesso := func(n Nodo) bool {
 			return !diverso && n.Byte == v.byte && !n.Modifica.Before(time.Unix(0, v.ns).Add(-2*time.Second))
 		}
-		nodi, i := l.remoto.file[v.rel], -1
+		nodi, i := l.remoto.file[suMEGA(v.rel)], -1
 		if c && !diverso && r.Byte == v.byte && r.ModificaNs == v.ns {
 			i = slices.IndexFunc(nodi, func(n Nodo) bool { return n.ID == r.Handle && n.Byte == v.byte })
 			v.registrato = i >= 0
@@ -466,7 +476,22 @@ func (l *LavoroMEGA) confronta() {
 			}
 		}
 	}
-	l.confronto = true
+	l.confronto = l.ctx.Err() == nil // un'impronta a metà non dice niente
+}
+
+// improntaDi rilegge v dalla penna e ne dà lo SHA-256. Se non si legge fino in fondo l'impronta viene diversa e il file si
+// rimanda: il motivo lo dirà il caricamento.
+func (l *LavoroMEGA) improntaDi(v *voce) string {
+	l.messaggio("Rileggo dalla penna " + v.rel + ": non so se è cambiato dall'ultimo caricamento.")
+	defer l.messaggio("")
+	h := sha256.New()
+	if f, err := os.Open(l.percorso(v.rel)); err == nil {
+		defer f.Close()
+		for err == nil && l.ctx.Err() == nil { // a pezzi: «Interrompi» non aspetta un file da molti GB
+			_, err = io.CopyN(h, f, 1<<20)
+		}
+	}
+	return esadecimale(h)
 }
 
 // prepara controlla lo spazio e fa la prova di andata e ritorno: se non va, su MEGA non arriva nessun file.
@@ -717,7 +742,8 @@ func (l *LavoroMEGA) unFile(v *voce) {
 
 // carica manda un file (§9 di mega.md). Quello che la verifica della copia non riconosce più non parte.
 func (l *LavoroMEGA) carica(v *voce) (Nodo, error) {
-	cartelle, nome := l.remoto.cartelle[madreDi(v.rel)], path.Base(v.rel)
+	su := suMEGA(v.rel)
+	cartelle, nome := l.remoto.cartelle[madreDi(su)], path.Base(su)
 	if len(cartelle) == 0 {
 		return Nodo{}, errSenzaCartella
 	}
@@ -770,8 +796,9 @@ func (l *LavoroMEGA) rinominaVecchi(v *voce) {
 	if len(v.altri) == 0 {
 		return
 	}
-	nome := path.Base(v.rel)
-	for _, cartella := range l.remoto.cartelle[madreDi(v.rel)] {
+	su := suMEGA(v.rel)
+	nome := path.Base(su)
+	for _, cartella := range l.remoto.cartelle[madreDi(su)] {
 		figli, err := l.figli(cartella)
 		for i, n := range figli {
 			if n.Nome != nome || !conID(v.altri, n.ID) {
@@ -820,7 +847,7 @@ func (l *LavoroMEGA) controlla() error {
 			continue
 		}
 		c := false
-		for _, n := range l.remoto.file[v.rel] {
+		for _, n := range l.remoto.file[suMEGA(v.rel)] {
 			if n.ID == v.nodo.ID {
 				c = n.Byte == v.byte
 			} else if !conID(v.altri, n.ID) {
@@ -846,7 +873,7 @@ func (l *LavoroMEGA) controlla() error {
 			quanti = "ci sono " + formato.Numero(doppi) + " file doppi"
 		}
 		l.nota("Su MEGA " + quanti + " con lo stesso nome nella stessa cartella: succede quando una conferma si perde. Dal sito " +
-			"di MEGA si può cancellare il doppione.")
+			"di MEGA si può cancellare il doppione, dopo aver controllato qual è quello giusto.")
 	}
 	if err := l.campione(); err != nil {
 		l.esito.Campione = "interrotta"
@@ -882,24 +909,37 @@ func (l *LavoroMEGA) campione() error {
 		l.esito.Campione = "non fatta: tra i file caricati non ce n'erano di abbastanza piccoli da riscaricare"
 		return nil
 	}
+	var rovinati []string
+	var nonLetto error
 	for _, v := range adatti {
 		dati, err := l.scarica(v.nodo)
-		if eFermata(err) {
+		switch {
+		case eFermata(err):
 			return err
-		}
-		if Classe(err) == "mac" || err == nil && fmt.Sprintf("%x", sha256.Sum256(dati)) != v.impronta {
+		case Classe(err) == "mac" || err == nil && fmt.Sprintf("%x", sha256.Sum256(dati)) != v.impronta:
 			l.rovinato = true
-			l.esito.Campione = "NON riuscita: " + v.rel + " riletto da MEGA è diverso dall'originale"
-			return nil
-		}
-		if err != nil {
-			l.esito.Campione = "non completata: " + motivo(err)
-			l.nota("La verifica a campione non è stata completata (" + motivo(err) + "): i file sono su MEGA, ma non ho potuto " +
-				"rileggerne alcuni per confrontarli.")
-			return nil
+			rovinati = append(rovinati, v.rel)
+			// «Riprova» lo deve rimandare: glielo dice il diario o, dove la penna non si scrive, il nome cambiato su MEGA.
+			l.diario.scrivi(RigaDiario{v.byte, v.ns, v.nodo.ID, rovinato, v.rel})
+			v.altri = append(v.altri, v.nodo)
+			l.rinominaVecchi(v)
+			v.nodo, v.caricato, v.err = Nodo{}, false, errRovinato
+		case err != nil:
+			nonLetto = err
 		}
 	}
-	l.esito.Campione = "riuscita: " + formato.Plurale(int64(len(adatti)), "file riscaricato da MEGA e identico all'originale",
-		"file riscaricati da MEGA e identici all'originale")
+	switch n := int64(len(rovinati)); {
+	case n == 1:
+		l.esito.Campione = "NON riuscita: " + rovinati[0] + " " + errRovinato.testo
+	case n > 1:
+		l.esito.Campione = "NON riuscita: " + formato.Numero(n) + " file riletti da MEGA sono diversi dagli originali"
+	case nonLetto != nil:
+		l.esito.Campione = "non completata: " + motivo(nonLetto)
+		l.nota("La verifica a campione non è stata completata (" + motivo(nonLetto) + "): i file sono su MEGA, ma non ho potuto " +
+			"rileggerne alcuni per confrontarli.")
+	default:
+		l.esito.Campione = "riuscita: " + formato.Plurale(int64(len(adatti)), "file riscaricato da MEGA e identico all'originale",
+			"file riscaricati da MEGA e identici all'originale")
+	}
 	return nil
 }

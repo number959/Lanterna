@@ -13,7 +13,7 @@ import (
 
 const numReplications = 262144
 const tokenSlotSize = 48
-const doneCtxCheckWhenNthIteration = 1000
+const doneCtxCheckWhenNthIteration = 1 // STARNET: era 1000, e ogni giro sono 12 MB
 
 // Base64ToBytes decodes a base64url-encoded string to a byte slice
 func Base64ToBytes(s string) ([]byte, error) {
@@ -111,8 +111,8 @@ func gencash(ctx context.Context, token string, easiness int) string {
 	}
 }
 
-func solveHashCashChallenge(token string, easiness int, timeout time.Duration, workers int) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+func solveHashCashChallenge(ctx context.Context, token string, easiness int, timeout time.Duration, workers int) (string, error) { // STARNET: ctx
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	resultChan := make(chan string, workers)

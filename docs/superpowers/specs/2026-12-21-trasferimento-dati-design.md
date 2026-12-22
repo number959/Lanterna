@@ -394,11 +394,15 @@ MEGA»).
    fine.
    - Lo spazio deve bastare prima di partire.
    - Un file che non corrisponde più a `Verifica_SalvaDati.sha256` non si carica.
+   - [revisione, 22/12] Un file del campione arrivato diverso si rinomina `(precedente <data>)` e «Riprova» lo rimanda:
+     il vecchio Vega lo prendeva per già caricato.
 4. **Non cancella mai.** Toglie solo il proprio file di prova. Se su MEGA c'è già un file con contenuto diverso, il
    vecchio resta, rinominato `(precedente <data>)`.
 5. **Ripresa.** `Caricamento_MEGA.stato` nella cartella della copia, nello stesso formato del vecchio Vega
    (intestazione `SalvaDati-MEGA 1`), così si riprendono anche i caricamenti del vecchio Vega. Se il file manca,
    si riconoscono i file da nome e dimensione.
+   - [revisione, 22/12] Un file già caricato che non ha la riga in `Verifica_SalvaDati.sha256` si rilegge dalla penna:
+     un programma lo teneva aperto durante la copia, e dimensione e data possono essere ancora quelle di prima.
    - Se la rete cade, si riprova per dieci minuti, poi ci si ferma.
    - L'esito si scrive in `Caricamento_MEGA.txt`.
 6. **L'email dell'account** si scrive in `Caricamento_MEGA.txt` e nel file `.stato`, come faceva il vecchio Vega:

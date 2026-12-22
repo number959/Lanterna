@@ -210,8 +210,8 @@ func (l *LavoroMEGA) rapporto(fine string, problemi []ProblemaMEGA, inAttesa int
 	riga("\r\nDA SAPERE")
 	riga("  - I file viaggiano e restano su MEGA cifrati con la chiave dell'account, come quelli caricati dai programmi di MEGA.")
 	riga("  - Su MEGA i file portano la data del caricamento, non quella originale: la data originale resta nella copia sulla penna.")
-	riga("  - Insieme alla copia vengono caricati il suo rapporto e, se la copia è stata fatta con la verifica completa, il file")
-	riga("    Verifica_SalvaDati.sha256 con le impronte SHA-256: serve a controllare i file dopo averli riscaricati.")
+	riga("  - Insieme alla copia vengono caricati il suo rapporto e, se c'è, il file con le impronte (Verifica_SalvaDati): serve a")
+	riga("    controllare i file dopo averli riscaricati.")
 	riga("  - Polaris non cancella nulla su MEGA: se un file c'era già con un altro contenuto, la versione di prima resta, rinominata.")
 	return []byte("\uFEFF" + b.String())
 }

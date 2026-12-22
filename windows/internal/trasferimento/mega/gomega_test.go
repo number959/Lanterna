@@ -331,4 +331,25 @@ func TestAnnulla(t *testing.T) {
 			t.Fatal("la sessione è rimasta aperta su MEGA")
 		}
 	}
+
+	// Annullato durante una prova di calcolo che non finisce mai: il PC smette di farla, e l'accesso va a chiudersi.
+	s = nuovoServizio(t)
+	var chieste atomic.Int32
+	s.seGuasto("us0", func(w http.ResponseWriter, _ *http.Request) bool {
+		chieste.Add(1)
+		w.Header().Set("X-Hashcash", "1:0:1700000000:"+b64(make([]byte, 48)))
+		w.WriteHeader(402)
+		return true
+	})
+	entra, annulla = context.WithCancel(ctx)
+	o := s.opzioni()
+	o.ProvaDiCalcolo = func() { time.AfterFunc(100*time.Millisecond, annulla) }
+	if _, err := Accedi(entra, Accesso{Email: s.email, Password: s.password}, o); err == nil || err.Error() != "Accesso annullato." {
+		t.Errorf("accesso annullato: %v", err)
+	}
+	for fine := time.Now().Add(10 * time.Second); chieste.Load() < 4; time.Sleep(20 * time.Millisecond) { // i 4 tentativi di go-mega
+		if time.Now().After(fine) {
+			t.Fatalf("il PC fa ancora la prova di calcolo: richieste %d", chieste.Load())
+		}
+	}
 }

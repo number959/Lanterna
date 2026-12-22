@@ -340,6 +340,28 @@ func TestAggiornamentoInterrotto(t *testing.T) {
 	}
 }
 
+// La riga di un file esce dal manifesto prima che lo si tocchi: se la corrente manca a metà non resta l'impronta vecchia.
+func TestRigaToltaPrima(t *testing.T) {
+	src, r, amb := lavoroProva(t, map[string]string{"a.txt": "versione uno", "b.txt": "b"})
+	s := finito(t, Avvia(r, amb))
+	scrivi(t, filepath.Join(src, "a.txt"), "versione due, più lunga")
+	r.Aggiorna = s.Cartella
+	viste, crea := 0, amb.Crea
+	amb.Crea = func(p string) (*os.File, error) {
+		if strings.Contains(p, "a.txt") { // non il file che prova se si può scrivere
+			viste++
+			if m := controllaManifesto(t, s.Cartella); len(m) != 1 || m["b.txt"].Impronta == "" {
+				t.Errorf("manifesto mentre si scrive a.txt: %+v", m)
+			}
+		}
+		return crea(p)
+	}
+	finito(t, Avvia(r, amb))
+	if m := controllaManifesto(t, s.Cartella); viste != 1 || len(m) != 2 {
+		t.Errorf("a.txt aperto %d volte, manifesto %+v", viste, m)
+	}
+}
+
 // Il manifesto si scrive man mano: se Polaris si chiude di colpo dice lo stesso che cosa c'è.
 func TestManifestoManMano(t *testing.T) {
 	_, r, amb := lavoroProva(t, map[string]string{"a.txt": "a", "b.txt": "b"})

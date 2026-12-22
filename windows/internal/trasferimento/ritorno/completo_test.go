@@ -1,6 +1,8 @@
 package ritorno
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -15,6 +17,30 @@ import (
 )
 
 func TestAndataERitorno(t *testing.T) { andataERitorno(t, t.TempDir()) }
+
+// Le altre prove girano su un PC finto: qui si guarda che quello vero non sostituisca mai un file e forzi davvero i dati.
+func ambienteVero(t *testing.T) {
+	amb, dir := AmbienteRitornoVero("prova"), t.TempDir()
+	nuovo, cliente := filepath.Join(dir, "nuovo"), filepath.Join(dir, "del cliente")
+	for _, p := range []string{nuovo, cliente} {
+		if err := os.WriteFile(p, []byte(filepath.Base(p)), 0o666); err != nil {
+			t.Fatal("non scrivo i file di prova")
+		}
+	}
+	if err := amb.Rinomina(nuovo, cliente); !errors.Is(err, fs.ErrExist) {
+		t.Errorf("rinominare su un nome occupato: codice %d", copia.CodiceWindows(err))
+	}
+	if b, _ := os.ReadFile(cliente); string(b) != "del cliente" {
+		t.Errorf("il file del cliente adesso è %q", b)
+	}
+	f, _ := os.Create(filepath.Join(dir, "chiuso"))
+	f.Close()
+	if amb.Sincronizza(f) == nil {
+		t.Error("i dati non si forzano sul disco")
+	}
+}
+
+func TestAmbienteVero(t *testing.T) { ambienteVero(t) }
 
 // andataERitorno copia con Polaris le cartelle di un PC vecchio, che sta in base, e le rimette su quello nuovo: il
 // ritorno deve capire da solo quello che ha scritto la copia. Non stampa percorsi, che nella CI contengono il nome

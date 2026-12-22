@@ -126,12 +126,13 @@ function Accesso({ s, snap, info, dopo }: Omit<Vista, 'agente'>) {
   const [vede, setVede] = useState(false);
   const { entra, attesa } = snap;
 
-  // Dopo un accesso non riuscito si riparte dal campo da riempire.
+  // Dopo un accesso non riuscito si riparte dal campo da riempire: il primo vuoto o sbagliato, altrimenti quello svuotato.
+  const modulo = useRef<HTMLFormElement>(null);
   const campoPassword = useRef<HTMLInputElement>(null);
   const campoCodice = useRef<HTMLInputElement>(null);
   const entrava = useRef(false);
   useEffect(() => {
-    if (entrava.current && !entra) (campoCodice.current ?? campoPassword.current)?.focus();
+    if (entrava.current && !entra) (modulo.current?.querySelector<HTMLInputElement>('input:invalid') ?? campoCodice.current ?? campoPassword.current)?.focus();
     entrava.current = entra;
   }, [entra]);
 
@@ -143,10 +144,10 @@ function Accesso({ s, snap, info, dopo }: Omit<Vista, 'agente'>) {
     if (!tieni) setPassword('');
   };
   // Nessun campo si ricorda da solo; e il correttore, con la password mostrata, potrebbe mandarla fuori dal PC.
-  const campo = { className: 'field', autoComplete: 'off', autoCapitalize: 'none', spellCheck: false, disabled: entra };
+  const campo = { className: 'field', autoComplete: 'off', autoCapitalize: 'none', spellCheck: false, required: true, disabled: entra };
   return (
     <div className="trasf-scelta">
-      <form className="card trasf-accesso" autoComplete="off" noValidate onSubmit={invia}>
+      <form className="card trasf-accesso" autoComplete="off" noValidate ref={modulo} onSubmit={invia}>
         <h3>Accedi a MEGA</h3>
         <p className="muted">L'account su cui mandare una copia già fatta sulla penna.</p>
         <label htmlFor={`${id}e`}>Email dell'account</label>

@@ -115,6 +115,7 @@ describe('accesso', () => {
     expect(password).toMatch(/value=""/);
     expect(pulsante(h, 'Mostra')).toMatch(/^<button type="button" class="btn" aria-label="Mostra la password">$/); // la scritta cambia: niente aria-pressed
     expect(campo(h, 'Email dell\'account')).toMatch(/type="email"/);
+    for (const c of ['Email dell\'account', 'Password']) expect(campo(h, c)).toMatch(/required=""/); // dopo un rifiuto si torna al primo che non va
     expect(h).not.toContain('Codice a 6 cifre');
     expect(pulsante(h, 'Accedi')).toMatch(/type="submit"/);
     expect(spento(h, 'Accedi')).toBe(false);

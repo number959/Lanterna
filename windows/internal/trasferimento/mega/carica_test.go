@@ -554,6 +554,98 @@ func TestManifestoCambiato(t *testing.T) {
 	}
 }
 
+// Un file aperto durante la copia non ha l'impronta nel manifesto, e Windows non ne cambia la data finché il programma non lo
+// chiude: aggiornata la copia, dimensione e data sono le stesse e si vede solo rileggendolo.
+func TestSenzaImpronta(t *testing.T) {
+	const aperto = "C/Users/Mario/gestionale.mdb"
+	su := "STARNET Vega/" + nomeCopia + "/"
+	dir := nuovaCopia(t, diUtente)
+	scriviFile(t, dir, aperto, "fatture fino al 30")
+	p := nuovaProva(t, dir)
+	p.carica("COMPLETATO")
+
+	chiusi := p.chiusi()
+	if e := p.carica("COMPLETATO"); len(chiusi()) != 0 || e.GiaPresenti.File != 6 { // non è cambiato: resta quello
+		t.Errorf("uguale a prima: caricati %v, %+v", chiusi(), e)
+	}
+
+	// Chi l'impronta ce l'ha non si rilegge, o riprendere una copia intera durerebbe ore: a.txt si è rovinato sulla penna, ma
+	// quello giusto su MEGA c'è già.
+	scriviFile(t, dir, "C/Users/Mario/a.txt", "cia0")
+	p.carica("COMPLETATO")
+	scriviFile(t, dir, "C/Users/Mario/a.txt", diUtente["C/Users/Mario/a.txt"])
+
+	scriviFile(t, dir, aperto, "fatture fino al 31")
+	scriviFile(t, dir, formato.NomeRapporto, strings.Replace(rapportoCopia("PC-PROVA"), "3 file", "4 file", 1)) // anche i rapporti
+	e := p.carica("COMPLETATO (con note)")
+	mega := p.suMEGA()
+	if e.Caricati.File != 2 || e.Rinominati != 2 || mega[su+aperto] != "fatture fino al 31" || !strings.Contains(mega[su+formato.NomeRapporto], "4 file") {
+		t.Errorf("cambiato: su MEGA %q, %+v", mega[su+aperto], e)
+	}
+	if !slices.ContainsFunc(slices.Collect(maps.Keys(mega)), func(n string) bool {
+		return strings.HasPrefix(n, su+"C/Users/Mario/gestionale (precedente ") && mega[n] == "fatture fino al 30"
+	}) {
+		t.Errorf("la versione di prima non c'è: %q", mega)
+	}
+
+	// Se dalla penna non si rilegge più non passa per buono quello di prima: si tenta, e il problema viene fuori.
+	p.f.Prima = func(op, nome string) error { // dopo che la copia è stata letta
+		os.Remove(filepath.Join(dir, filepath.FromSlash(aperto)))
+		return nil
+	}
+	e = p.carica("COMPLETATO CON ERRORI")
+	if len(e.Problemi) != 1 || e.Problemi[0].Percorso != aperto || !strings.HasPrefix(e.Problemi[0].Motivo, "non riesco a leggerlo dalla penna: ") {
+		t.Errorf("illeggibile: %+v", e)
+	}
+}
+
+// spia guarda il lavoro ogni volta che lui guarda se deve fermarsi.
+type spia struct {
+	context.Context
+	guarda func()
+}
+
+func (s spia) Err() error {
+	s.guarda()
+	return s.Context.Err()
+}
+
+// Rileggere un file da molti GB dura: la pagina lo dice, e «Interrompi» non aspetta la fine.
+func TestImprontaFermata(t *testing.T) {
+	const grande = "C/grande.bin"
+	testo := strings.Repeat("x", 3<<20)
+	p := nuovaProva(t, nuovaCopia(t, map[string]string{grande: testo}))
+	os.Remove(filepath.Join(p.dir, formato.NomeManifesto))
+	p.carica("COMPLETATO")
+
+	c, ferma := context.WithCancelCause(ctx)
+	l := &LavoroMEGA{dir: p.dir, cloud: p.f, ferma: ferma}
+	giri, fermaAl := 0, 0
+	l.ctx = spia{c, func() {
+		if giri++; giri == fermaAl {
+			l.fermaPer("utente")
+		}
+		if v := l.stato.Messaggio; v != "Rileggo dalla penna "+grande+": non so se è cambiato dall'ultimo caricamento." {
+			t.Errorf("messaggio %q", v)
+		}
+	}}
+	v := &voce{rel: grande}
+	if x := l.improntaDi(v); x != fmt.Sprintf("%x", sha256.Sum256([]byte(testo))) || l.stato.Messaggio != "" {
+		t.Errorf("impronta %s, messaggio %q", x, l.stato.Messaggio)
+	}
+	giri, fermaAl = 0, 2
+	if x := l.improntaDi(v); x != fmt.Sprintf("%x", sha256.Sum256([]byte(testo[:1<<20]))) {
+		t.Errorf("fermo al secondo pezzo l'impronta è %s", x)
+	}
+
+	// Un'impronta a metà non conta: il file c'era, e non si dice che mancava.
+	l.ctx = c
+	l.voci = []*voce{{rel: grande, byte: 3 << 20, ns: giornoCopia.UnixNano()}}
+	if l.confronta(); l.confronto {
+		t.Error("il confronto risulta fatto")
+	}
+}
+
 func TestSpazioMEGA(t *testing.T) {
 	p := nuovaProva(t, nuovaCopia(t, diUtente))
 	var serve int64
@@ -1067,7 +1159,7 @@ func TestRinomineRimaste(t *testing.T) {
 	p.uguali(voluti)
 	if !slices.Equal(e.Note, []string{
 		"Su MEGA c'è un file doppio con lo stesso nome nella stessa cartella: succede quando una conferma si perde. Dal sito di " +
-			"MEGA si può cancellare il doppione.",
+			"MEGA si può cancellare il doppione, dopo aver controllato qual è quello giusto.",
 		"1 file su MEGA c'era già con un contenuto diverso: la versione di prima è rimasta, rinominata con «(precedente …)».",
 	}) || e.Caricati.File != 0 {
 		t.Errorf("%+v", e)
@@ -1230,6 +1322,96 @@ func TestTraffico(t *testing.T) {
 	}
 }
 
+// Un file arrivato rovinato non resta al suo posto: «Riprova» lo rimanda, non lo prende per buono perché «c'è già».
+func TestRovinati(t *testing.T) {
+	const base = "STARNET Vega/" + nomeCopia + "/"
+	solo := []ProblemaMEGA{{"0.txt", "riletto da MEGA è diverso dall'originale"}}
+	for nome, c := range map[string]struct {
+		rovinati []string
+		guasto   func(op, nome string) error // dopo il primo rovinato
+		diario   bool
+		esito    string
+		campione string
+		problemi []ProblemaMEGA
+	}{
+		"uno": {[]string{"0.txt"}, nil, true, "COMPLETATO CON ERRORI",
+			"NON riuscita: 0.txt riletto da MEGA è diverso dall'originale", solo},
+		"tutti quelli riletti": {[]string{"0.txt", "2.txt", formato.NomeManifesto}, nil, true, "COMPLETATO CON ERRORI",
+			"NON riuscita: 3 file riletti da MEGA sono diversi dagli originali",
+			append(slices.Clone(solo), ProblemaMEGA{"2.txt", solo[0].Motivo}, ProblemaMEGA{formato.NomeManifesto, solo[0].Motivo})},
+		"uno e gli altri non si rileggono": {[]string{"0.txt"}, func(op, nome string) error {
+			if op == "Scarica" && nome != "0.txt" {
+				return gomega.EACCESS
+			}
+			return nil
+		}, true, "COMPLETATO CON ERRORI", "NON riuscita: 0.txt riletto da MEGA è diverso dall'originale", solo},
+		"uno e la rete se ne va": {[]string{"0.txt"}, func(op, nome string) error {
+			if op == "Rinomina" {
+				return errRete
+			}
+			return nil
+		}, true, "INTERROTTO", "interrotta", solo},
+		"uno senza diario": {[]string{"0.txt"}, nil, false, "COMPLETATO CON ERRORI",
+			"NON riuscita: 0.txt riletto da MEGA è diverso dall'originale", solo},
+	} {
+		t.Run(nome, func(t *testing.T) {
+			p := nuovaProva(t, nuovaCopia(t, map[string]string{"0.txt": "zero", "1.txt": "uno", "2.txt": "due"}))
+			if !c.diario {
+				os.Mkdir(filepath.Join(p.dir, formato.NomeStatoMEGA), 0o777)
+			}
+			primo := false
+			p.f.Prima = func(op, nome string) error {
+				if op == "Scarica" && slices.Contains(c.rovinati, nome) {
+					primo = true
+					p.f.mu.Lock()
+					defer p.f.mu.Unlock()
+					for _, n := range p.f.nodi {
+						if n.Nome == nome {
+							n.dati[0] ^= 1
+						}
+					}
+				}
+				if primo && c.guasto != nil {
+					return c.guasto(op, nome)
+				}
+				return nil
+			}
+			e := p.carica(c.esito)
+			if e.Campione != c.campione || !slices.Equal(e.Problemi, c.problemi) || int(e.NonCaricati.File) != len(c.rovinati) {
+				t.Errorf("campione %q, %+v", e.Campione, e)
+			}
+			if slices.ContainsFunc(e.Note, func(n string) bool { return strings.Contains(n, "a campione") }) {
+				t.Errorf("note %q", e.Note)
+			}
+
+			p.f.Prima = nil
+			seconda := "COMPLETATO"
+			if !c.diario || c.esito == "INTERROTTO" { // la nota del diario, o quella del file rinominato adesso
+				seconda += " (con note)"
+			}
+			e = p.carica(seconda)
+			if int(e.Caricati.File) != len(c.rovinati) {
+				t.Errorf("«Riprova» ha caricato %+v", e)
+			}
+			mega, rovinati := p.suMEGA(), 0
+			for rel, testo := range attesi("STARNET Vega", p.dir) {
+				if mega[rel] != testo {
+					t.Errorf("%s su MEGA è %q", rel, mega[rel])
+				}
+				delete(mega, rel)
+			}
+			for rel := range mega {
+				if strings.HasPrefix(rel, base) && strings.Contains(rel, " (precedente ") {
+					rovinati++
+				}
+			}
+			if rovinati != len(c.rovinati) || rovinati != len(mega) {
+				t.Errorf("oltre alla copia su MEGA c'è %q", mega)
+			}
+		})
+	}
+}
+
 func TestFineRovinata(t *testing.T) {
 	// MEGA dice che il file riletto non è integro: è rovinato, non «non completato».
 	p := nuovaProva(t, nuovaCopia(t, diUtente))
@@ -1385,8 +1567,8 @@ func TestRapporto(t *testing.T) {
 		"DA SAPERE",
 		"  - I file viaggiano e restano su MEGA cifrati con la chiave dell'account, come quelli caricati dai programmi di MEGA.",
 		"  - Su MEGA i file portano la data del caricamento, non quella originale: la data originale resta nella copia sulla penna.",
-		"  - Insieme alla copia vengono caricati il suo rapporto e, se la copia è stata fatta con la verifica completa, il file",
-		"    Verifica_SalvaDati.sha256 con le impronte SHA-256: serve a controllare i file dopo averli riscaricati.",
+		"  - Insieme alla copia vengono caricati il suo rapporto e, se c'è, il file con le impronte (Verifica_SalvaDati): serve a",
+		"    controllare i file dopo averli riscaricati.",
 		"  - Polaris non cancella nulla su MEGA: se un file c'era già con un altro contenuto, la versione di prima resta, rinominata.",
 		"",
 	}

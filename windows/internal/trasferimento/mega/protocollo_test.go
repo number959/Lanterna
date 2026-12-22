@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -299,8 +300,69 @@ func TestGuastiVeri(t *testing.T) {
 		if e := p.carica("COMPLETATO CON ERRORI"); e.Campione != "NON riuscita: C/grande.bin riletto da MEGA è diverso dall'originale" {
 			t.Errorf("%+v", e)
 		}
+		p.s.seGuasto("/dl", func(http.ResponseWriter, *http.Request) bool { return false })
+		if e := p.carica("COMPLETATO"); e.Caricati.File != 1 { // «Riprova»
+			t.Errorf("%+v", e)
+		}
+		c, quella := p.s.entra(t), Nodo{}
+		for _, nome := range []string{"", radiceMEGA, nomeCopia, "C"} { // quello rovinato è ancora lì, con un altro nome
+			if nome == "" {
+				quella, _ = c.Radice(ctx)
+				continue
+			}
+			figli, _ := c.Figli(ctx, quella)
+			quella = figli[slices.IndexFunc(figli, func(n Nodo) bool { return n.Nome == nome })]
+		}
+		figli, _ := c.Figli(ctx, quella)
+		i := slices.IndexFunc(figli, func(n Nodo) bool { return strings.HasPrefix(n.Nome, "grande (precedente ") && n.Byte == 320_000 })
+		if i < 0 {
+			t.Fatalf("il file rovinato non c'è: %+v", figli)
+		}
+		if err := c.Cancella(ctx, figli[i]); err != nil {
+			t.Error(err)
+		}
+		p.uguali(attesi(radiceMEGA, p.dir))
 	})
 }
+
+// Un nome di Windows può avere mezzo emoji: su MEGA ci va un segnaposto, ma il file e la cartella restano quelli.
+func nomiMezzoEmoji(t *testing.T) {
+	const mezzo = "\xed\xa0\xbd"
+	const foto = "C/festa " + mezzo + ".jpg"
+	p := nuovaProvaVera(t, map[string]string{foto: "una foto", "C/viaggio " + mezzo + "/1.jpg": "altra foto"})
+	su := func() map[string]string {
+		m := map[string]string{}
+		for rel, testo := range attesi(radiceMEGA, p.dir) {
+			m[strings.ReplaceAll(rel, mezzo, "\ufffd\ufffd\ufffd")] = testo
+		}
+		return m
+	}
+	p.carica("COMPLETATO")
+	p.uguali(su())
+	p.comandi()
+	if e := p.carica("COMPLETATO"); e.GiaPresenti.File != 4 || p.comandi()["p"] != 0 {
+		t.Errorf("rifatto subito: %+v", e)
+	}
+	p.uguali(su())
+
+	voluti := su()
+	delete(voluti, radiceMEGA+"/"+nomeCopia+"/C/festa \ufffd\ufffd\ufffd.jpg")
+	scriviFile(t, p.dir, foto, "ritoccata")
+	os.Remove(filepath.Join(p.dir, formato.NomeManifesto)) // altrimenti non corrisponderebbe più
+	if e := p.carica("COMPLETATO (con note)"); e.Caricati.File != 1 || e.Rinominati != 1 {
+		t.Errorf("con un file cambiato: %+v", e)
+	}
+	for _, n := range p.s.nodi {
+		if n.Byte == int64(len("una foto")) {
+			voluti[radiceMEGA+"/"+nomeCopia+"/C/festa \ufffd\ufffd\ufffd (precedente "+
+				time.Unix(n.Data, 0).Format("2006-01-02 15.04")+").jpg"] = "una foto"
+		}
+	}
+	maps.Copy(voluti, su())
+	p.uguali(voluti)
+}
+
+func TestNomiMezzoEmoji(t *testing.T) { nomiMezzoEmoji(t) }
 
 // MEGA crea il file, o la cartella, ma la risposta si perde tutte le volte che go-mega la chiede: arriva con gli eventi,
 // si riconosce e non nasce un doppione.

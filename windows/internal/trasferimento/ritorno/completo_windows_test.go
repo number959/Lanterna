@@ -36,3 +36,5 @@ func TestRitornoCompletoWindows(t *testing.T) {
 	})
 	andataERitorno(t, disco+`\`)
 }
+
+func TestAmbienteVeroWindows(t *testing.T) { ambienteVero(t) }

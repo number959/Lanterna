@@ -70,6 +70,7 @@ func Accedi(ctx context.Context, a Accesso, o OpzioniRete) (Cloud, error) {
 		}
 		return c, nil
 	case <-ctx.Done():
+		c.m.Ferma() // la prova di calcolo: un accesso già passato va invece fino in fondo, per poterlo chiudere
 		return nil, erroreAccesso(context.Canceled, false)
 	}
 }

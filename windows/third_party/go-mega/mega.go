@@ -2,6 +2,7 @@ package mega
 
 import (
 	"bytes"
+	"context"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/pbkdf2"
@@ -18,7 +19,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 )
 
@@ -131,8 +131,9 @@ type Mega struct {
 	waitEventsMu sync.Mutex
 	// Outstanding channels to close to indicate events all received
 	waitEvents []chan struct{}
-	// STARNET: vero dopo Ferma
-	fermato atomic.Bool
+	// STARNET: finisce con Ferma
+	vita  context.Context
+	ferma context.CancelFunc
 }
 
 // Filesystem node types
@@ -352,7 +353,10 @@ func New() *Mega {
 	}
 	cfg := newConfig()
 	mgfs := newMegaFS()
+	vita, ferma := context.WithCancel(context.Background()) // STARNET
 	m := &Mega{
+		vita:   vita,
+		ferma:  ferma,
 		config: cfg,
 		sn:     bigx.Int64(),
 		FS:     mgfs,
@@ -480,7 +484,7 @@ func (m *Mega) api_request(r []byte) (buf []byte, err error) {
 			_ = resp.Body.Close()
 
 			// Generate hashcash response
-			cashValue, err := solveHashCashChallenge(token, easiness, HASHCASH_CHALLENGE_TIMEOUT, halfCPUCores())
+			cashValue, err := solveHashCashChallenge(m.vita, token, easiness, HASHCASH_CHALLENGE_TIMEOUT, halfCPUCores()) // STARNET
 			if err != nil {
 				m.debugf("Failed to solve hashcash challenge: %v", err)
 				continue
@@ -2024,7 +2028,7 @@ func (m *Mega) pollEvents() {
 	sleepTime := pausaEventi
 	for {
 		// STARNET: finisce con Ferma o con la sessione, e aspetta sempre un po' prima della richiesta seguente
-		if m.fermato.Load() || err == ESID || err == EBLOCKED {
+		if m.vita.Err() != nil || err == ESID || err == EBLOCKED {
 			return
 		}
 		if err != nil {

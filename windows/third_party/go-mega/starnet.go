@@ -7,7 +7,7 @@ package mega
 //   - chiavi di file e cartelle da crypto/rand (casuale32) al posto di math/rand;
 //   - iv e mac del nodo letti sotto il mutex, perché un evento del server può riscriverli durante uno scaricamento;
 //   - una risposta «-N» del server dei file è un errore (PezzoRifiutato), non la chiave che chiude il caricamento;
-//   - Ferma fa finire il ciclo degli eventi;
+//   - Ferma fa finire il ciclo degli eventi, che finisce anche con ESID ed EBLOCKED, e la prova di calcolo;
 //   - attributi vuoti o tagliati danno EBADATTR: prima facevano cadere il programma;
 //   - una richiesta non riuscita dà il suo errore (anche StatoHTTP): prima si perdeva;
 //   - il ciclo degli eventi aspetta tra una richiesta e l'altra: a errori di fila ne faceva migliaia al secondo.
@@ -34,8 +34,8 @@ func codiceNelCorpo(b []byte) (int, bool) {
 	return n, err == nil && n != 0
 }
 
-// Ferma fa finire il ciclo che ascolta gli eventi del server, al prossimo giro.
-func (m *Mega) Ferma() { m.fermato.Store(true) }
+// Ferma fa finire il ciclo che ascolta gli eventi del server, al prossimo giro, e la prova di calcolo, subito.
+func (m *Mega) Ferma() { m.ferma() }
 
 func casuale32() uint32 {
 	var b [4]byte

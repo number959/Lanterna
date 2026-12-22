@@ -3,11 +3,13 @@ package mega
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -84,6 +86,25 @@ func TestFerma(t *testing.T) {
 	}
 	if n := richieste.Load(); n != 0 {
 		t.Errorf("%d richieste dopo Ferma", n)
+	}
+}
+
+// Anche chi sta ancora provando smette: ogni tentativo è l'impronta di 12 MB, e con l'annullamento non serve più.
+func TestFermaLaProvaDiCalcolo(t *testing.T) {
+	m := New()
+	time.AfterFunc(50*time.Millisecond, m.Ferma)
+	token := base64.RawURLEncoding.EncodeToString(make([]byte, 48))
+	if v, err := solveHashCashChallenge(m.vita, token, 0, time.Minute, 2); err == nil { // 0: ne va bene uno su mezzo miliardo
+		t.Errorf("risolta con %q", v)
+	}
+	for fine := time.Now().Add(3 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		b := make([]byte, 1<<20)
+		if !strings.Contains(string(b[:runtime.Stack(b, true)]), "gencash") {
+			return
+		}
+		if time.Now().After(fine) {
+			t.Fatal("il PC fa ancora la prova di calcolo")
+		}
 	}
 }
 

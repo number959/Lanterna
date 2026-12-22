@@ -1046,15 +1046,21 @@ func runWindow(pagina string) error {
 	if err != nil {
 		return err
 	}
-	defer srv.ChiudiTrasferimento(attesaChiusura)
 	if pagina == "" {
 		srv.Start() // l'analisi parte subito, mentre la finestra si apre
 	}
+	return finestra(srv, url, pagina, gui.Run, gui.Fallback)
+}
+
+// finestra tiene aperta la pagina con apri o, se manca WebView2, con ripiego. Alla fine ferma bene il lavoro in corso.
+func finestra(srv *server.Server, url, pagina string, apri func(url string, domanda func() string) error,
+	ripiego func(indirizzo, domanda func() string)) error {
+	defer srv.ChiudiTrasferimento(attesaChiusura)
 	indirizzo := func() string { return indirizzoFinestra(url, srv.NuovaChiave(), pagina) }
 	domanda := func() string { return domandaChiusura(srv.LavoroInCorso()) }
-	if err := gui.Run(indirizzo(), domanda); !errors.Is(err, gui.ErrNoWebView2) {
+	if err := apri(indirizzo(), domanda); !errors.Is(err, gui.ErrNoWebView2) {
 		return err
 	}
-	gui.Fallback(indirizzo, domanda)
+	ripiego(indirizzo, domanda)
 	return nil
 }

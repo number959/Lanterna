@@ -434,6 +434,24 @@ func TestInterrotto(t *testing.T) {
 	x.controllaPC(map[string]string{})
 }
 
+// Un parziale che non si riesce a cancellare resta nel giornale: ci penserà Pulisci.
+func TestParzialeCheResta(t *testing.T) {
+	x := nuovaProva(t, map[string]string{formato.NomeRapporto: rapportoVega, "C/Users/mario/Documents/a.txt": "a"})
+	parziale := ""
+	x.amb.Rinomina = func(da, _ string) error { // una cartella piena al suo posto: non si cancella
+		parziale = da
+		os.Remove(da)
+		return errors.Join(os.MkdirAll(filepath.Join(da, "dentro"), 0o777), errors.New("non si rinomina"))
+	}
+	p, err := Pianifica(x.c, x.s, x.d, x.amb)
+	if err != nil || len(p.Azioni) != 1 {
+		t.Fatalf("piano %+v: %v", p, err)
+	}
+	if f := x.scrittore().uno(t.Context(), p.Azioni[0], make([]byte, 7)); f.Azione != "errore" || !x.g.aperti[parziale] {
+		t.Errorf("%+v, nel giornale %v", f, x.g.aperti)
+	}
+}
+
 func TestNomeParzialeLungo(t *testing.T) {
 	nome := strings.Repeat("n", 250)
 	x := nuovaProva(t, map[string]string{formato.NomeRapporto: rapportoVega, "C/Users/mario/Documents/" + nome + "a": "a",

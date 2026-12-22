@@ -1,15 +1,24 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"lanterna/internal/assets"
+	"lanterna/internal/gui"
+	"lanterna/internal/trasferimento/formato"
+	"lanterna/internal/trasferimento/mega"
+	"lanterna/internal/trasferimento/sistema"
 )
 
 func TestPaginaIniziale(t *testing.T) {
@@ -72,6 +81,75 @@ func TestDomandaChiusura(t *testing.T) {
 	if d := domandaChiusura("mega"); !strings.HasPrefix(d, "Il caricamento su MEGA è ancora in corso.") || !strings.Contains(d, "Sì: ") ||
 		!strings.HasSuffix(d, "No: interrompo il caricamento ed esco. Quello che è già su MEGA resta e il caricamento si può riprendere.") {
 		t.Errorf("con un caricamento in corso: %q", d)
+	}
+}
+
+// Con un lavoro in corso Polaris chiede prima di chiudersi, con la finestra e senza WebView2; e se si chiude lo ferma bene:
+// il rapporto c'è.
+func TestChiusuraConUnLavoro(t *testing.T) {
+	if !assets.Ready() {
+		t.Skip("manca l'interfaccia: prima npm run build")
+	}
+	for _, webview := range []bool{true, false} {
+		srv, base, err := startServer(0, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		penna := t.TempDir()
+		dir := filepath.Join(penna, "SalvaDati_PC-PROVA_2026-12-20_0910")
+		if err := errors.Join(os.Mkdir(dir, 0o777), os.WriteFile(filepath.Join(dir, formato.NomeRapporto),
+			[]byte("Esito: COMPLETATA\r\nPC di origine: PC-PROVA\r\n"), 0o666)); err != nil {
+			t.Fatal(err)
+		}
+		conto := mega.NuovoFinto("copie@esempio.it", 1<<30)
+		conto.Inietta("Radice", 1, io.EOF) // appena comincia il caricamento la rete se ne va…
+		d := srv.Trasferimento
+		d.Unita = func() []sistema.Unita { return []sistema.Unita{{Radice: penna, Tipo: "rimovibile", FS: "exFAT"}} }
+		d.MEGA = func(context.Context, mega.Accesso, func()) (mega.Cloud, error) { return conto, nil }
+		d.TempiMEGA = mega.Tempi{Rete: time.Hour, Pausa: func(ctx context.Context, _ time.Duration) error { // …e non torna
+			<-ctx.Done()
+			return context.Cause(ctx)
+		}}
+		usa := func(indirizzo string, domanda func() string) {
+			biscotti, _ := cookiejar.New(nil)
+			c := &http.Client{Jar: biscotti}
+			if r, err := c.Get(indirizzo); err != nil {
+				t.Fatal(err)
+			} else {
+				r.Body.Close()
+			}
+			if v := domanda(); v != "" {
+				t.Errorf("senza lavori chiede %q", v)
+			}
+			copia, _ := json.Marshal(map[string]string{"copia": dir})
+			for _, x := range [][2]string{{"mega/accesso", `{"email":"copie@esempio.it","password":"x"}`}, {"mega", string(copia)}} {
+				r, err := c.Post(base+"api/trasferimento/"+x[0], "application/json", strings.NewReader(x[1]))
+				if err != nil {
+					t.Fatal(err)
+				}
+				b, _ := io.ReadAll(r.Body)
+				r.Body.Close()
+				if r.StatusCode/100 != 2 {
+					t.Fatalf("%s: %d %s", x[0], r.StatusCode, b)
+				}
+			}
+			if v := domanda(); !strings.HasPrefix(v, "Il caricamento su MEGA è ancora in corso.") {
+				t.Errorf("con un caricamento in corso chiede %q", v)
+			}
+		}
+		err = finestra(srv, base, paginaTrasferimento, func(indirizzo string, domanda func() string) error {
+			if !webview {
+				return gui.ErrNoWebView2
+			}
+			usa(indirizzo, domanda)
+			return nil
+		}, func(indirizzo, domanda func() string) { usa(indirizzo(), domanda) })
+		if err != nil {
+			t.Error(err)
+		}
+		if b, err := os.ReadFile(filepath.Join(dir, formato.NomeRapportoMEGA)); !strings.Contains(string(b), "INTERROTTO") {
+			t.Errorf("WebView2 %v: il caricamento non si è fermato bene: %v %s", webview, err, b)
+		}
 	}
 }
 
