@@ -1917,11 +1917,9 @@ guida: copiare i dati dal PC vecchio su una penna, riportarli sul PC nuovo e man
   copia.
 
 **Avvertenze: cosa resta da provare.**
-- Nessuna prova su un PC vero: penna o disco USB veri, velocità, un disco pieno, un file oltre 4 GB su FAT32, una penna staccata a
+- Nessuna copia vera su un PC vero (la prova del 22/12, più sotto, è senza penna): penna o disco USB veri, velocità, un disco pieno, un file oltre 4 GB su FAT32, una penna staccata a
   metà copia, OneDrive con file solo online, file cifrati con EFS, l'antivirus che blocca un file.
-- La finestra di Polaris con WebView2: la chiave della pagina, la domanda alla chiusura, «Riavvia come amministratore» con lo stesso
-  account e con un altro.
-- La pagina con l'agente vero su Windows: finora solo con un agente finto; le API vere le prova la CI.
+- «Riavvia come amministratore» nella finestra vera, con lo stesso account e con un altro.
 - Il conto delle date non conservate: su Linux e su NTFS le date restano sempre.
 - Quanto costano, con molte migliaia di file, il controllo dei file aperti in scrittura e la rilettura dei file già presenti.
 
@@ -1962,8 +1960,8 @@ guida: copiare i dati dal PC vecchio su una penna, riportarli sul PC nuovo e man
   Nessuna barra orizzontale, il fuoco segue ogni passaggio.
 
 **Avvertenze: cosa resta da provare.**
-- Nessuna prova su un PC vero: cartelle in OneDrive o su un server, «Accesso alle cartelle controllato» acceso, un disco davvero pieno, i
-  collegamenti di un Windows in italiano, una mancanza di corrente vera, la velocità con molte migliaia di file piccoli (ognuno ora si
+- Su un PC vero: cartelle in OneDrive o su un server, «Accesso alle cartelle controllato» acceso, un disco davvero pieno, una
+  mancanza di corrente vera, la velocità con molte migliaia di file piccoli (ognuno ora si
   forza sul disco prima di avere il suo nome).
 - «Riapri Polaris con l'utente di Windows» passa da `explorer.exe`: mai provato con due account veri.
 - I nomi di menu e pulsanti di Windows, di Outlook e dei browser citati nel rapporto e nella guida, su un PC in italiano.
@@ -2016,6 +2014,33 @@ guida: copiare i dati dal PC vecchio su una penna, riportarli sul PC nuovo e man
 - Se Polaris si chiude proprio mentre un accesso sta finendo, la sessione può restare aperta: si chiude dal sito di MEGA.
 - Se un caricamento parte da un'altra finestra di Polaris, questa può non mostrarne l'esito; si vede nell'elenco delle copie.
 
+### Prova sul PC di Giovanni, senza penna (22/12/2026)
+
+Windows 11 Pro in italiano, versione di anteprima 26300, utente non amministratore, solo il disco C:. Polaris 0.13.1+293ee60 costruito
+lì, nella finestra vera (WebView2 159), guidata dal protocollo degli strumenti di sviluppo.
+
+**Provato.**
+- Copia dal PC vecchio, fino alla scelta della destinazione: cartelle e collegamenti di un Windows in italiano con il nome giusto
+  («Menu Avvio», «Risorse di rete», «Recenti» segnati come collegamenti che non si seguono), conto esatto di una cartella di 20 file, disco
+  di Windows rifiutato come destinazione.
+- Ritorno, da una copia di prova fatta a mano su C: 20 file (880,9 MB, uno da 800 MB, uno con un percorso di 317 caratteri) rimessi e
+  confrontati con un altro programma: contenuto, date, sola lettura, nascosti e contrassegno di Internet uguali. Rifatto: niente di
+  scritto, 20 «già presenti». Rapporto giusto, nessun file lasciato in giro.
+- Chiusura della finestra durante un ritorno di 12 GB: la domanda compare; «Sì» e il ritorno finisce con tutti i file; «No» e Polaris si
+  chiude subito, restano solo i file interi e il parziale è tolto. Senza lavori in corso si chiude senza domande.
+- Schede «Ritorno» e «MEGA» con l'agente vero.
+- Test nativi su quel Windows (nome con «Windows»): tutti riusciti. Degli altri, scritti per Linux, alcuni lì falliscono; dei tre che
+  potevano nascondere un difetto (`TestVerificaCompleta`, `TestInterrotta`, `TestDestinazioneStaccata`) la causa è nel modo in cui la
+  prova simula il guasto.
+
+**Difetto trovato e corretto** (commit 090c0f9 e 293ee60). Su quella versione di anteprima, creare un file o una cartella nuovi passando
+da un collegamento risponde sempre «esiste già»: il ritorno provava un nome dopo l'altro senza fermarsi. Ora in quel caso Polaris passa
+dalla cartella vera, e i tentativi sono al massimo cento. Resta un caso raro, sulla stessa versione: se il profilo stesso si raggiunge da un
+collegamento e la penna è di sola lettura, il rapporto non si scrive, e la pagina lo dice.
+
+**Non provato lì.** La copia vera su penna o disco esterno e il confronto di velocità con robocopy; «Riavvia come amministratore»; l'accesso a
+MEGA.
+
 ## 20. Apertura cinematografica
 
 **Perché.** Giovanni ha chiesto, all'apertura dell'app, una transizione cinematografica col logo al centro che si apre, scansiona uno
@@ -2044,4 +2069,8 @@ alla volta gli elementi della rete e li unisce nella stella (22/12/2026).
 - In Chromium con un agente finto (WebGL calcolato dal processore), a 1360 e a 390 pixel, nei due temi: percorso intero, «Salta»,
   analisi non riuscita, niente WebGL, movimento ridotto, pagina ricaricata, scelta della struttura.
 
-**Da provare.** La finestra vera con WebView2 e una scheda grafica: fluidità, durata con un'analisi vera, passaggio del logo al suo posto.
+- Sul PC di Giovanni (22/12/2026), nella finestra vera con la scheda grafica Intel, a 1304×841 e con l'analisi vera: circa 60 fotogrammi al
+  secondo, attesa più lunga 50 millesimi, 13 secondi in tutto. Riviste 23 immagini in fila: apertura del logo, i nove elementi, unione nella
+  stella, logo che va al suo posto.
+
+**Da provare.** Un PC lento o vecchio, e uno schermo ad alta frequenza.

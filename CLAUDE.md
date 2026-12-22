@@ -208,11 +208,11 @@ le cartelle degli utenti di Windows, anche con BitLocker.
 - **Trasferimento dati** (il vecchio STARNET Vega dentro Polaris): progetto approvato da Giovanni il 21/12/2026 e piano in
   `docs/superpowers/` (`2026-12-21-trasferimento-dati`, compiti 1-28; recupero di Vega in `specs/2026-12-21-vega-recupero/`). Al
   22/12/2026 sono fatti e rivisti la copia dal PC vecchio (compiti 1-14), il ritorno sul PC nuovo (16-22) e MEGA (23-28).
-  Mancano le prove su un PC vero con una penna (compiti 15 e 22) e con un account MEGA vero, dove accede solo Giovanni.
-  Provato e non provato: `docs/VERIFICHE.md` §19. I punti cambiati nel progetto approvato sono segnati «[revisione, 22/12]»
+  Il ritorno, la chiusura e le schede sono provati anche sul PC di Giovanni, senza penna. Mancano la copia vera su una penna
+  (compito 15) e un account MEGA vero, dove accede solo Giovanni. Provato e non provato: `docs/VERIFICHE.md` §19. I punti cambiati nel progetto approvato sono segnati «[revisione, 22/12]»
   e Giovanni non li ha ancora letti.
-- **Apertura cinematografica** (chiesta da Giovanni il 21/12/2026): `core/src/ui/apertura/`, `docs/VERIFICHE.md` §20. Mai vista
-  in WebView2 con una scheda grafica vera.
+- **Apertura cinematografica** (chiesta da Giovanni il 21/12/2026): `core/src/ui/apertura/`, `docs/VERIFICHE.md` §20. Provata
+  il 22/12/2026 sul PC di Giovanni, nella finestra vera.
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la
   funzione non c'è. In che versione: da decidere con lui (`docs/PIANO.md:18` dà alla 0.14.0 altro).
 - **Mai provato** (`docs/VERIFICHE.md` §5, «Da sapere» delle note): hardware e reti vere, un Windows in
