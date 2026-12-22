@@ -340,8 +340,8 @@ La pagina **Trasferimento dati** copia le cartelle di un PC su una penna USB o u
 STARNET Vega portato dentro Polaris: le copie hanno lo stesso nome di cartella e lo stesso rapporto di quelle di SalvaDati,
 quindi il launcher della penna le elenca insieme.
 
-- **Cosa copiare**: utenti e dischi ad albero, con la spunta a tre stati e, accanto a ogni cartella, file e spazio. All'apertura è
-  già scelto il profilo dell'utente che sta usando il PC, senza `AppData`.
+- **Cosa copiare**: utenti e dischi ad albero, con la spunta a tre stati e, accanto alle cartelle scelte, file e spazio.
+  All'apertura è già scelto il profilo dell'utente che sta usando il PC, senza `AppData`.
 - **Dove copiare**: qualunque unità collegata tranne il disco di Windows. Nasce la cartella `SalvaDati_<nome>_<data>_<ora>`,
   oppure si aggiorna una copia che c'è già.
 - **Verifica**: completa (impronta SHA-256 di ogni file, riletto dalla destinazione senza passare dalla memoria di Windows) o
@@ -469,9 +469,13 @@ PC con scheda Wi-Fi: [docs/VERIFICHE.md](docs/VERIFICHE.md).
   https://www.measurementlab.net/privacy/.
 - **Trasferimento dati** è l'eccezione alla sola lettura: la copia parte solo con «Avvia la copia», legge il disco del PC senza
   modificarlo e scrive solo sull'unità scelta, in una cartella sua. Nomi utente e percorsi stanno solo in quella cartella e nelle
-  API della pagina, che rispondono solo alla finestra di Polaris (una chiave nuova a ogni avvio): non entrano nell'analisi, nei
-  rapporti, nel documento stampabile né nella memoria del browser. Le impostazioni della pagina stanno in
-  `%LOCALAPPDATA%\STARNET Polaris`. Non usa Internet: se scegli di copiare anche i file solo online, li scarica OneDrive.
+  API della pagina: non entrano nell'analisi, nei rapporti, nel documento stampabile né nella memoria del browser. Quelle API
+  rispondono solo a chi ha aperto l'indirizzo con la chiave, nuova a ogni avvio e valida una volta sola: la finestra lo apre da sé,
+  con `polaris-cli serve` è l'indirizzo completo scritto nel terminale. La pagina funziona anche nel browser (con `serve`, o sui PC
+  senza WebView2), e lì c'è un limite: se Polaris è aperto come amministratore, un programma già in esecuzione sul PC, anche senza
+  privilegi, può farsi dare dal browser il cookie della pagina e far copiare a Polaris le cartelle di altri utenti. Le impostazioni
+  della pagina stanno in `%LOCALAPPDATA%\STARNET Polaris`. Non usa Internet: se scegli di copiare anche i file solo online, li scarica
+  OneDrive.
 - La **mappa del Wi-Fi** contatta solo il router (se ha un indirizzo privato); gli access point della rete compaiono negli
   export con un alias e le reti vicine solo come conteggi.
 - I **file delle schermate blu** si leggono senza modificarli; dei driver si mostrano solo i nomi dei file e dai percorsi delle

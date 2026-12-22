@@ -1889,25 +1889,47 @@ guida: copiare i dati dal PC vecchio su una penna, riportarli sul PC nuovo e man
   passi, «Riprova i file non copiati» e «Riprendi la copia».
 - **Agente** (`windows/internal/trasferimento/`): `formato` (nomi, rapporto, impronte e indice, compatibili con il launcher e con
   SalvaDati.iso), `sistema` (chiamate a Windows), `copia` (analisi, motore, rapporti).
-- **API** `/api/trasferimento*`: rispondono solo con il cookie della finestra, che nasce da una chiave nuova a ogni avvio.
+- **API** `/api/trasferimento*`: rispondono solo con il cookie della pagina, un segreto casuale. Lo riceve chi apre l'indirizzo
+  con la chiave, che è nuova a ogni avvio e vale una volta sola.
 - **«Riavvia come amministratore»** per le cartelle degli altri utenti, con Polaris che si riapre sulla stessa pagina.
+- **Chiusura con una copia in corso**: Polaris chiede se andare avanti o interromperla.
 
 **Verifiche fatte.**
-- **Test su Linux** con il file system vero: selezione, analisi, copia, verifica, ripresa, quaranta scritture rifiutate di fila,
-  destinazione staccata, file in uso, aggiornamento, conti, rapporti, API e chiave. Ogni regola è stata provata anche al
-  contrario, cambiando il codice di proposito e controllando che un test fallisse.
-- **CI su Windows reale** (Windows Server 2025, da amministratore): test nativi su unità, letture senza cache, file tenuti aperti da
-  un altro programma, utenti e profili, date e attributi, collegamenti, zona Internet, cartelle note, e una copia intera con
-  file bloccati. In più un passo con l'eseguibile: senza cookie 403, con il cookie 200, copia con verifica completa da C: a D:,
-  file identici con date e sola lettura, rapporto e impronte, e rapporto diagnostico senza dati del trasferimento.
+- **Test su Linux** con il file system vero: selezione, analisi, copia, verifica, ripresa dopo un'interruzione o uno stacco (anche
+  con un file rovinato nel frattempo sulla destinazione), quaranta scritture rifiutate di fila, file in uso, aggiornamento, conti,
+  rapporti, API e chiave. Ogni regola è stata provata anche al contrario, cambiando il codice di proposito e controllando che un
+  test fallisse: le sei modifiche al motore che nessun test vede cambiano solo i tempi, sono equivalenti o riguardano un istante
+  che un test non può fermare.
+- **Due revisioni indipendenti** della versione 1f0e969, una sul motore e una su server, finestra e pagina: un difetto critico (un
+  file già nella copia risultava «identico» senza essere riletto), dodici importanti e undici minori, tutti corretti il 22/12/2026.
+- **CI su Windows reale** (Windows Server 2025, da amministratore), verde anche dopo le correzioni a motore, server e finestra
+  (commit cb90928): test nativi su unità, letture senza cache, file tenuti aperti da un altro programma, anche per scriverci,
+  utenti e profili, date e attributi, collegamenti, zona Internet, cartelle note, una copia intera con file bloccati e la domanda
+  alla chiusura, su una finestra di prova senza WebView2. In più un passo con l'eseguibile: senza cookie 403, con il cookie 200, la
+  stessa chiave una seconda volta 403; copia con verifica completa da C: a D: di tre file, uno da 40 MB, identici e con date e sola
+  lettura; rapporto e impronte; rapporto diagnostico senza dati del trasferimento.
 - **Interfaccia** in Chromium con un agente finto, a 1280 pixel nei due temi e a 390: scelte, analisi, conferma, copia,
   interruzione, verifica, esito con errori, rifiuto, errore di apertura, riuscita, nuova copia. Nessuna barra orizzontale,
   tutti i comandi raggiungibili con Tab e mai coperti dal pulsante in fondo. Con 800 sottocartelle spuntate la pagina restava
-  bloccata 28 secondi: ora ne servono 7 in tutto, senza blocchi.
+  bloccata 28 secondi: ora ne servono 7 in tutto, senza blocchi. Dopo le correzioni, con la pagina servita da
+  Polaris e le API del trasferimento finte, in tre configurazioni (1280 pixel nei due temi, 390): unità scelta, staccata e
+  ricollegata; disco di partenza staccato e ricollegato; «No» alla richiesta di Windows; «Interrompi»; fuoco dopo la fine di una
+  copia.
 
 **Avvertenze: cosa resta da provare.**
 - Nessuna prova su un PC vero: penna o disco USB veri, velocità, un disco pieno, un file oltre 4 GB su FAT32, una penna staccata a
   metà copia, OneDrive con file solo online, file cifrati con EFS, l'antivirus che blocca un file.
-- La finestra di Polaris con WebView2: la chiave della pagina, «Riavvia come amministratore» con lo stesso account e con un altro.
+- La finestra di Polaris con WebView2: la chiave della pagina, la domanda alla chiusura, «Riavvia come amministratore» con lo stesso
+  account e con un altro.
 - La pagina con l'agente vero su Windows: finora solo con un agente finto; le API vere le prova la CI.
 - Il conto delle date non conservate: su Linux e su NTFS le date restano sempre.
+- Quanto costano, con molte migliaia di file, il controllo dei file aperti in scrittura e la rilettura dei file già presenti.
+
+**Limiti noti.**
+- Un file cambiato si riconosce da dimensione e data: chi le rimette a posto dopo averlo modificato (VeraCrypt con i suoi archivi)
+  non si vede. Lo dice anche la guida.
+- Permessi e flussi alternativi non si copiano; la zona Internet sta nell'indice della copia.
+- Le cartelle dell'utente spostate su un altro disco (Proprietà → Percorso, oppure una giunzione) non entrano da sole con il
+  profilo: vanno scelte dal loro disco. Il rapporto elenca soltanto le giunzioni non seguite, con la loro destinazione.
+- Nel browser, con Polaris amministratore, un programma già in esecuzione sul PC può ottenere il cookie della pagina
+  (`README.md`, «Privacy e sicurezza»).

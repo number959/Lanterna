@@ -47,7 +47,7 @@ goja lo stesso `engine.js`, quindi il rapporto da riga di comando è uguale a qu
 |---|---|
 | `windows/cmd/lanterna/` | main dell'agente: finestra e comandi |
 | `windows/internal/` | `collect` (Scan), `engine` (goja), `server`, `gui`, `tools` (cassetta), sonde di rete (`probe`, `wlan`, `netdisc`, `snmp`...) e del PC (`pcinfo`, `procs`, `autoruns`, `bench`, `win11`...) |
-| `windows/internal/trasferimento/` | «Trasferimento dati»: `formato` (nomi, rapporto e impronte delle copie SalvaDati), `sistema` (chiamate a Windows), `copia` (albero, analisi, motore, rapporti) |
+| `windows/internal/trasferimento/` | «Trasferimento dati»: `formato` (nomi, rapporto e impronte delle copie SalvaDati), `sistema` (chiamate a Windows), `copia` (albero, analisi, motore, rapporti), `ritorno` (lettura di una copia, piano, scrittura sul PC nuovo) |
 | `windows/winres/` | icona e `winres.json` (manifest e versione) |
 | `core/src/engine/` | motore senza DOM; `global.ts` è l'ingresso per goja |
 | `core/src/ui/` | interfaccia React |
@@ -199,6 +199,12 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   cambiati nella spec approvata sono segnati «[revisione, 20/12]» e Giovanni non li ha ancora letti. Il flusso
   sta nell'interfaccia di Polaris; la sua eccezione di privacy (nomi utente nei percorsi, seriali in una
   sezione `asset` separata) vale solo lì.
+- **Trasferimento dati** (il vecchio STARNET Vega dentro Polaris): progetto approvato da Giovanni il 21/12/2026 e piano in
+  `docs/superpowers/` (`2026-12-21-trasferimento-dati`, compiti 1-28; recupero di Vega in `specs/2026-12-21-vega-recupero/`). Al
+  22/12/2026 la copia dal PC vecchio (compiti 1-14) è fatta e corretta dopo due revisioni; manca la prova su un PC vero con una
+  penna (compito 15). Del ritorno sul PC nuovo ci sono lettura della copia, piano e scrittura (16-19), non ancora il
+  lavoro, le API e la scheda (20-22). MEGA (23-28) è da fare. Provato e non provato: `docs/VERIFICHE.md` §19. I punti cambiati nel
+  progetto approvato sono segnati «[revisione, 22/12]» e Giovanni non li ha ancora letti.
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la
   funzione non c'è. In che versione: da decidere con lui (`docs/PIANO.md:18` dà alla 0.14.0 altro).
 - **Mai provato** (`docs/VERIFICHE.md` §5, «Da sapere» delle note): hardware e reti vere, un Windows in
