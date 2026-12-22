@@ -155,6 +155,7 @@ export function creaCollegamento(cv) {
       }
       F.mostra({ alone: 0.55 });
       // I nomi, attaccati alle cose.
+      const scritti = [];
       const nome = (p, righe, t, a, dx, dy, forte = 1) => {
         const s = F.dove(...p);
         if (!s || a < 0.05) return;
@@ -163,7 +164,11 @@ export function creaCollegamento(cv) {
         c.shadowColor = '#020a18';
         c.shadowBlur = 8;
         // Sul telefono in alto a sinistra ci sono le due viste: un nome che ci finisce sopra va sotto l'oggetto.
-        const y = !F.lato && s[1] + dy < 58 && s[0] + dx < 205 ? s[1] + 66 : s[1] + dy;
+        let y = !F.lato && s[1] + dy < 58 && s[0] + dx < 205 ? s[1] + 66 : Math.min(s[1] + dy, F.h - 8 - (righe.length - 1) * (corpo + 4));
+        // Due nomi non si coprono: chi arriva dopo si sposta sopra o sotto.
+        const x0 = s[0] + dx + larga > F.w - 12 ? s[0] - Math.abs(dx) - larga : Math.max(12, s[0] + dx), alto = righe.length * (corpo + 4) + 3;
+        for (const r of scritti) if (x0 < r.x1 && x0 + larga > r.x0 && y < r.y + r.alto && y + alto > r.y) y = y < r.y ? r.y - alto : r.y + r.alto;
+        scritti.push({ x0, x1: x0 + larga, y, alto });
         righe.forEach((q, i) => {
           const w = F.largo(q, corpo, { f: SCRITTE, w: i ? 400 : 600 }), x = s[0] + dx + larga > F.w - 12 ? s[0] - Math.abs(dx) - w : Math.max(12, s[0] + dx);
           F.t_(q, x, y + i * (corpo + 4), corpo, { f: SCRITTE, w: i ? 400 : 600, c: tinta(t, a * (i ? 0.85 : 1) * forte) });
