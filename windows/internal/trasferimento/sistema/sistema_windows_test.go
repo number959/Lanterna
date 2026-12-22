@@ -307,3 +307,37 @@ func TestProcessoWindows(t *testing.T) {
 		t.Error("un processo finito risulta vivo")
 	}
 }
+
+// cartellaLunga crea in dir una cartella con un percorso oltre i 260 caratteri.
+func cartellaLunga(t *testing.T, dir string) string {
+	t.Helper()
+	lunga := filepath.Join(dir, strings.Repeat("a", 120), strings.Repeat("b", 120), strings.Repeat("c", 60))
+	if err := os.MkdirAll(PercorsoLungo(lunga), 0o777); err != nil {
+		t.Fatalf("cartella lunga non creata: errore %d", codice(err))
+	}
+	return lunga
+}
+
+func TestRinominaWindows(t *testing.T) {
+	provaRinomina(t, t.TempDir())
+	provaRinomina(t, cartellaLunga(t, t.TempDir()))
+}
+
+func TestCreaNuovoWindows(t *testing.T) {
+	provaCreaNuovo(t, t.TempDir())
+	provaCreaNuovo(t, cartellaLunga(t, t.TempDir()))
+}
+
+func TestServerRispondeWindows(t *testing.T) {
+	if !ServerRisponde(t.TempDir(), 10*time.Second) {
+		t.Error("una cartella che c'è non risponde")
+	}
+	// 192.0.2.0/24 è riservato agli esempi: non risponde nessuno, e Windows aspetterebbe molti secondi.
+	inizio := time.Now()
+	if ServerRisponde(`\\192.0.2.1\prova`, time.Second) {
+		t.Error("un server che non c'è risponde")
+	}
+	if d := time.Since(inizio); d > 3*time.Second {
+		t.Errorf("risposta dopo %v, voluta entro 3 s", d)
+	}
+}

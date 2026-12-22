@@ -6,7 +6,9 @@ package sistema
 
 import (
 	"errors"
+	"os"
 	"strings"
+	"time"
 )
 
 // Attributi dei file di Windows usati dalla copia.
@@ -56,4 +58,32 @@ func PercorsoLungo(p string) string {
 		return `\\?\` + q
 	}
 	return p
+}
+
+// CreaNuovo crea un file da scrivere solo se il nome è libero: se c'è già dà un errore con fs.ErrExist e non lo tocca.
+// Con scritturaDiretta i dati vanno subito sul disco (O_SYNC, che su Windows è FILE_FLAG_WRITE_THROUGH).
+// shortcut: WRITE_THROUGH e non NO_BUFFERING, che vorrebbe blocchi allineati; da rivedere se la prova di velocità lo
+// chiede.
+func CreaNuovo(percorso string, scritturaDiretta bool) (*os.File, error) {
+	flag := os.O_CREATE | os.O_EXCL | os.O_WRONLY
+	if scritturaDiretta {
+		flag |= os.O_SYNC
+	}
+	return os.OpenFile(PercorsoLungo(percorso), flag, 0o666)
+}
+
+// ServerRisponde dice se una cartella si raggiunge entro il tempo dato. Un server spento può far aspettare Windows
+// molto più a lungo: la domanda resta allora in sospeso da sola e non blocca nessuno.
+func ServerRisponde(percorso string, attesa time.Duration) bool {
+	risposta := make(chan bool, 1)
+	go func() {
+		_, err := os.Stat(PercorsoLungo(percorso))
+		risposta <- err == nil
+	}()
+	select {
+	case ok := <-risposta:
+		return ok
+	case <-time.After(attesa):
+		return false
+	}
 }

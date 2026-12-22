@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -36,6 +38,16 @@ func runHidden(ctx context.Context, timeout time.Duration, name string, args ...
 
 // Elevated indica se il programma gira come amministratore.
 func Elevated() bool { return windows.GetCurrentProcessToken().IsElevated() }
+
+// ExplorerPath è Esplora file di Windows con il percorso completo, così non
+// si avvia un explorer.exe trovato altrove (per esempio nella cartella di
+// lavoro).
+func ExplorerPath() string {
+	if root := os.Getenv("SystemRoot"); root != "" {
+		return filepath.Join(root, "explorer.exe")
+	}
+	return `C:\Windows\explorer.exe`
+}
 
 // Domain restituisce il dominio DNS del computer (Active Directory); vuoto per
 // i PC in un gruppo di lavoro.

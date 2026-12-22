@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -436,6 +437,33 @@ func ScriviZona(percorso string, zona int) error {
 // Amministratore dice se Polaris gira come amministratore.
 func Amministratore() bool { return winapi.Elevated() }
 
+// RinominaSenzaSostituire sposta un file solo se il nome nuovo è libero: altrimenti dà un errore con fs.ErrExist e i due
+// file restano com'erano. os.Rename su Windows invece sostituisce.
+func RinominaSenzaSostituire(da, a string) error {
+	d, err := windows.UTF16PtrFromString(PercorsoLungo(da))
+	if err != nil {
+		return err
+	}
+	n, err := windows.UTF16PtrFromString(PercorsoLungo(a))
+	if err != nil {
+		return err
+	}
+	return windows.MoveFileEx(d, n, windows.MOVEFILE_WRITE_THROUGH)
+}
+
+// AccessoControllatoAttivo dice se è acceso «Accesso alle cartelle controllato» di Sicurezza di Windows, che non lascia
+// scrivere i programmi che non conosce in Documenti, Immagini e nelle altre cartelle protette.
+func AccessoControllatoAttivo() bool {
+	k, err := registry.OpenKey(registry.LOCAL_MACHINE,
+		`SOFTWARE\Microsoft\Windows Defender\Windows Defender Exploit Guard\Controlled Folder Access`, registry.QUERY_VALUE)
+	if err != nil {
+		return false
+	}
+	defer k.Close()
+	v, _, err := k.GetIntegerValue("EnableControlledFolderAccess")
+	return err == nil && v == 1
+}
+
 // Riavvia rilancia Polaris come amministratore, con la finestra del Controllo
 // account utente, e gli argomenti dati. Se l'utente dice no: ErrRifiutato.
 func Riavvia(argomenti []string) error {
@@ -461,6 +489,16 @@ func Riavvia(argomenti []string) error {
 		return ErrRifiutato
 	}
 	return err
+}
+
+// RiapriDaExplorer apre un altro Polaris con l'utente collegato a Windows, anche quando questo gira con un altro account.
+// Esplora file apre i programmi con l'utente della sessione, ma non passa argomenti.
+func RiapriDaExplorer() error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	return exec.Command(winapi.ExplorerPath(), exe).Start()
 }
 
 // UtenteSessione è l'utente collegato a Windows nella sessione di Polaris, "DOMINIO\utente".

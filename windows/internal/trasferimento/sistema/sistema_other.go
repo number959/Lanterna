@@ -33,6 +33,8 @@ func Riavvia([]string) error                         { return ErrNonDisponibile 
 func UtenteSessione() (string, error)                { return "", ErrNonDisponibile }
 func UtenteProcesso() (string, error)                { return "", ErrNonDisponibile }
 func AltroProfilo() string                           { return "" }
+func AccessoControllatoAttivo() bool                 { return false }
+func RiapriDaExplorer() error                        { return ErrNonDisponibile }
 func AvvioProcesso() time.Time                       { return avvio }
 
 func RileggiSenzaCache(p string, h hash.Hash) (diretto bool, err error) {
@@ -61,4 +63,12 @@ func ProcessoVivo(pid int, _ time.Time) bool {
 	}
 	err := syscall.Kill(pid, 0)
 	return err == nil || err == syscall.EPERM
+}
+
+// RinominaSenzaSostituire dà un secondo nome al file, che fallisce se il nome c'è già, e poi toglie il primo.
+func RinominaSenzaSostituire(da, a string) error {
+	if err := os.Link(da, a); err != nil {
+		return err
+	}
+	return os.Remove(da)
 }
