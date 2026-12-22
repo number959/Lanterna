@@ -1,5 +1,119 @@
-import type { InfoTrasferimento } from '../ui/trasferimento/tipi';
+import type { Albero, Conteggio, Elenco, Impostazioni, InfoTrasferimento, Nodo, Unita, UnitaECopie } from '../ui/trasferimento/tipi';
 
 // Dati dimostrativi della pagina «Trasferimento dati»: lo stesso PC delle altre (sample.ts).
 
-export const infoDemo: InfoTrasferimento = { amministratore: false, pc: 'PORTATILE-DEMO', riavvio: true, lavoro: null };
+const PC = 'PORTATILE-DEMO';
+export const infoDemo: InfoTrasferimento = { amministratore: false, pc: PC, riavvio: true, lavoro: null };
+
+const MB = 1e6;
+const conto = (percorso: string, file = 0, mb = 0, soloOnline = 0, mbOnline = 0): Conteggio => ({
+  percorso,
+  file,
+  byte: Math.round(mb * MB),
+  soloOnline,
+  byteSoloOnline: Math.round(mbOnline * MB),
+  nonLette: 0,
+});
+const nodo = (percorso: string, tipo: Nodo['tipo'] = 'cartella'): Nodo => ({ percorso, nome: percorso.slice(percorso.lastIndexOf('\\') + 1), tipo });
+
+const mario = 'C:\\Users\\mario';
+const anna = 'C:\\Users\\anna';
+const cartelleMario = [
+  conto(`${mario}\\AppData`, 48_312, 11_420),
+  conto(`${mario}\\Contacts`, 1, 0.07),
+  conto(`${mario}\\Desktop`, 214, 1320),
+  conto(`${mario}\\Documents`, 6480, 3140),
+  conto(`${mario}\\Downloads`, 318, 2410),
+  conto(`${mario}\\Favorites`, 12, 0.004),
+  conto(`${mario}\\Links`, 3, 0.002),
+  conto(`${mario}\\Music`, 86, 702),
+  conto(`${mario}\\OneDrive`, 1120, 905, 346, 2630),
+  conto(`${mario}\\Pictures`, 4950, 12_600),
+  conto(`${mario}\\Videos`, 41, 8900),
+];
+const scioltiMario = conto(mario, 9, 2.1);
+const profilo = [...cartelleMario, scioltiMario].reduce(
+  (t, c) => ({ ...t, file: t.file + c.file, byte: t.byte + c.byte, soloOnline: t.soloOnline + c.soloOnline, byteSoloOnline: t.byteSoloOnline + c.byteSoloOnline }),
+  conto(mario),
+);
+const misure = [
+  ...cartelleMario,
+  profilo,
+  conto('C:\\', 312_480, 214_000),
+  conto('C:\\Dati', 1840, 5200),
+  conto('C:\\Program Files', 41_200, 28_400),
+  conto('C:\\Windows', 168_300, 31_800),
+  conto('E:\\', 2210, 15_600),
+  conto('F:\\', 9120, 98_000),
+];
+const misura = (p: string): Conteggio => misure.find((c) => c.percorso === p) ?? conto(p);
+
+const elenchi: Record<string, Elenco> = {
+  [mario]: {
+    nodi: [...cartelleMario.map((c) => nodo(c.percorso)), nodo(`${mario}\\Menu Avvio`, 'collegamento')].sort((a, b) => a.nome.toLowerCase().localeCompare(b.nome.toLowerCase())),
+    sciolti: scioltiMario,
+  },
+  'C:\\': {
+    nodi: [nodo('C:\\$Recycle.Bin', 'sistema'), ...['Dati', 'Program Files', 'Users', 'Windows'].map((n) => nodo(`C:\\${n}`))],
+    sciolti: conto('C:\\', 2, 0.1),
+  },
+  'C:\\Users': { nodi: [nodo(anna), nodo(mario)], sciolti: conto('C:\\Users', 1, 0.001) },
+};
+
+const unita = (p: Pick<Unita, 'radice' | 'etichetta' | 'tipo' | 'fs' | 'libero' | 'totale'> & Partial<Unita>): Unita => ({ cluster: 4096, sistema: false, diPartenza: false, ...p });
+
+const albero: Albero = {
+  utenti: [
+    { nome: 'anna', percorso: anna, attuale: false, leggibile: false },
+    { nome: 'mario', percorso: mario, attuale: true, leggibile: true },
+  ],
+  dischi: [
+    { percorso: 'C:\\', nome: 'Disco di Windows (C:)', tipo: 'cartella' },
+    { percorso: 'E:\\', nome: 'KINGSTON (E:)', tipo: 'cartella' },
+    { percorso: 'F:\\', nome: 'Disco esterno (F:)', tipo: 'cartella' },
+  ],
+  selezione: { segni: { [mario]: true, [`${mario}\\AppData`]: false }, sciolti: {} },
+};
+
+const unitaECopie: UnitaECopie = {
+  unita: [
+    unita({ radice: 'C:\\', etichetta: 'Windows', tipo: 'fisso', fs: 'NTFS', libero: 297e9, totale: 511e9, sistema: true }),
+    unita({ radice: 'E:\\', etichetta: 'KINGSTON', tipo: 'rimovibile', fs: 'exFAT', libero: 41.2e9, totale: 57.8e9, diPartenza: true }),
+    unita({ radice: 'F:\\', etichetta: 'Disco esterno', tipo: 'fisso', fs: 'NTFS', libero: 902e9, totale: 1000e9 }),
+  ],
+  copie: [
+    {
+      percorso: `E:\\SalvaDati_${PC}_2026-12-14_0915`,
+      nome: `SalvaDati_${PC}_2026-12-14_0915`,
+      origine: 'polaris',
+      chiave: { esito: 'COMPLETATA: tutti i 12.904 file copiati e verificati', pc: PC, totale: 'copiati 12.904 file, 28,7 GB', stato: 'ok' },
+      manifesto: 'Verifica_SalvaDati.sha256',
+      data: '2026-12-14T09:15:00',
+    },
+    {
+      percorso: 'F:\\SalvaDati_RECEPTION_2026-11-30_1740',
+      nome: 'SalvaDati_RECEPTION_2026-11-30_1740',
+      origine: 'iso',
+      chiave: { esito: 'COMPLETATA CON ERRORI: 3 file non copiati', pc: 'RECEPTION', totale: 'copiati 8.211 file, 15,2 GB', stato: 'avvisi' },
+      manifesto: 'Verifica_SalvaDati.md5',
+      data: '2026-11-30T17:40:00',
+    },
+  ],
+  proposta: 'E:\\',
+};
+
+let impostazioni: Impostazioni = { verifica: 'completa', oneDrive: false, parallelo: 0 };
+
+/** Risponde come l'agente, senza leggere né scrivere niente. */
+export const agenteDemo = {
+  albero: async () => albero,
+  figli: async (percorso: string): Promise<Elenco> => {
+    if (percorso === anna) throw new Error('Windows non la lascia aprire: Accesso negato. Per copiarla riavvia Polaris come amministratore (pulsante in alto).');
+    return elenchi[percorso] ?? { nodi: [], sciolti: misura(percorso) };
+  },
+  misure: async (percorsi: string[], _signal?: AbortSignal) => ({ misure: percorsi.map(misura) }),
+  unita: async () => unitaECopie,
+  nome: async (radice: string, nome: string) => ({ nome, percorso: `${radice}SalvaDati_${nome.trim().replace(/\s+/g, '_') || PC}_2026-12-21_1530` }),
+  impostazioni: async () => impostazioni,
+  salva: async (i: Impostazioni) => (impostazioni = i),
+};

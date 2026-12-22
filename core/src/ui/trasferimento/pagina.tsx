@@ -7,6 +7,7 @@ import { readError } from '../errors';
 import { Modale } from '../modale';
 import { rise } from '../motion';
 import { Section } from '../views';
+import { Rifiuto, SchedaCopia } from './copia';
 import { useIstantaneaTrasferimento, useTrasferimento } from './stato';
 import type { Trasferimento } from './stato';
 import './trasferimento.css';
@@ -57,6 +58,7 @@ export function PaginaTrasferimento({ t, agente }: { t: Trasferimento; agente: b
       {info ? (
         <Section title="Copia dal PC vecchio">
           <p className="muted">Il disco del PC viene solo letto: Polaris non modifica e non cancella nulla sul computer.</p>
+          <SchedaCopia t={t} agente={agente} />
         </Section>
       ) : (
         !errore && (
@@ -72,7 +74,6 @@ export function PaginaTrasferimento({ t, agente }: { t: Trasferimento; agente: b
 function Riavvia({ agente }: { agente: boolean }) {
   const [stato, setStato] = useState<'fermo' | 'chiede' | 'riapre'>('fermo');
   const [errore, setErrore] = useState('');
-  const chiudi = () => setErrore('');
   const riavvia = async () => {
     setStato('chiede');
     try {
@@ -93,16 +94,7 @@ function Riavvia({ agente }: { agente: boolean }) {
           <p>Questa finestra si chiude da sola: ne sta arrivando una nuova.</p>
         </Modale>
       )}
-      {errore && (
-        <Modale titolo="Non è stato possibile" icona={<OctagonX size={20} aria-hidden />} onChiudi={chiudi}>
-          <p>{errore}</p>
-          <div className="speed-dialog-actions">
-            <button className="btn primary" onClick={chiudi}>
-              Chiudi
-            </button>
-          </div>
-        </Modale>
-      )}
+      {errore && <Rifiuto titolo="Non è stato possibile" testo={errore} onChiudi={() => setErrore('')} />}
     </>
   );
 }

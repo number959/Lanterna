@@ -316,7 +316,7 @@ export function DiscoveryCard({ scan, live, source, mergeInfra }: ViewProps) {
 
 // ---------------------------------------------------------------- strumenti
 
-function Progress({ label, value, max, text }: { label: string; value: number; max: number; text: string }) {
+export function Progress({ label, value, max, text }: { label: string; value: number; max: number; text: string }) {
   return (
     <div className="infra-progress">
       <div className="progress live" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={max || 1} aria-valuenow={value}>

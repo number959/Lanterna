@@ -3,6 +3,7 @@ package copia
 import (
 	"fmt"
 	"hash"
+	"html"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -159,6 +160,7 @@ func TestRigheSicure(t *testing.T) {
 func TestRapportoEsiti(t *testing.T) {
 	a := Voce{Sorgente: "/pc/a.txt", Rel: "R/pc/a.txt", Byte: 10}
 	b := Voce{Sorgente: "/pc/b.txt", Rel: "R/pc/b.txt", Byte: 20}
+	d := Voce{Sorgente: "/pc/d.txt", Rel: "R/pc/d.txt", Byte: 30}
 	due := func() *Piano { return &Piano{File: []Voce{a, b}, Trovati: 2, ByteTrovati: 30} }
 	completa, rapida := Richiesta{Verifica: "completa", Tentativo: 1}, Richiesta{Verifica: "rapida", Tentativo: 1}
 	casi := []struct {
@@ -168,62 +170,67 @@ func TestRapportoEsiti(t *testing.T) {
 		res           Risultato
 		testo, titolo string
 		sotto         string
+		note          int
 	}{
 		{"tutti, verifica completa", completa, due(), Risultato{Copiati: 2, ByteCopiati: 30, Riletti: 2},
 			"COMPLETATA: tutti i 2 file copiati e verificati", "Copia completata",
-			"Tutti i 2 file sono nella copia, riletti dalla destinazione e identici all'originale."},
+			"Tutti i 2 file sono nella copia, riletti dalla destinazione e identici all'originale.", 0},
 		{"tutti, verifica rapida", rapida, due(), Risultato{Copiati: 2, ByteCopiati: 30},
 			"COMPLETATA: tutti i 2 file copiati", "Copia completata",
-			"Tutti i 2 file sono nella copia (presenza e dimensione controllate)."},
+			"Tutti i 2 file sono nella copia (presenza e dimensione controllate).", 0},
 		{"uno solo", completa, &Piano{File: []Voce{a}, Presenti: []Voce{b}, Trovati: 2}, Risultato{Copiati: 1, ByteCopiati: 10, Riletti: 1},
 			"COMPLETATA: 1 file copiato e verificato", "Copia completata",
-			"Tutti i 2 file sono nella copia (1 riletti e identici all'originale)."},
+			"Tutti i 2 file sono nella copia (1 riletti e identici all'originale).", 1},
 		{"fatale", completa, due(), Risultato{Copiati: 1, Fatale: "La destinazione E: si è scollegata durante la copia.",
 			Problemi: []Problema{{Causa: "non-tentato", Percorso: b.Sorgente, Byte: 20}}},
-			"INTERROTTA: La destinazione E: si è scollegata durante la copia.", "Copia interrotta", ""},
+			"INTERROTTA: La destinazione E: si è scollegata durante la copia.", "Copia interrotta", "", 0},
 		{"fermata durante la verifica", completa, due(), Risultato{Copiati: 2, Riletti: 1, Interrotta: true, DuranteVerifica: true},
 			"INTERROTTA dall'utente durante la verifica: 2 copiati, 1 riletti e confrontati", "Verifica interrotta",
-			"I 2 file sono tutti nella copia, ma solo 1 sono stati riletti e confrontati con l'originale."},
-		{"fermata", completa, due(), Risultato{Copiati: 1, Interrotta: true,
-			Problemi: []Problema{{Causa: "non-tentato", Percorso: b.Sorgente, Byte: 20}}},
-			"INTERROTTA dall'utente: 1 copiati, 1 ancora da copiare", "Copia interrotta",
-			"L'hai fermata tu: 1 file sono nella copia, ne mancano 1."},
+			"I 2 file sono tutti nella copia, ma solo 1 sono stati riletti e confrontati con l'originale.", 0},
+		{"fermata", completa, &Piano{File: []Voce{a, b, d}, Trovati: 3}, Risultato{Copiati: 1, Interrotta: true, Problemi: []Problema{
+			{Causa: "non-tentato", Percorso: b.Sorgente, Byte: 20}, {Causa: "non-tentato", Percorso: d.Sorgente, Byte: 30}}},
+			"INTERROTTA dall'utente: 1 copiati, 2 ancora da copiare", "Copia interrotta",
+			"L'hai fermata tu: 1 file sono nella copia, ne mancano 2.", 0},
 		{"fermata durante la verifica con un errore", completa, due(), Risultato{Copiati: 1, Interrotta: true, DuranteVerifica: true,
 			Problemi: []Problema{{Causa: "in-uso", Percorso: b.Sorgente, Byte: 20, Codice: 32}}},
 			"INTERROTTA dall'utente: 1 copiati, 1 ancora da copiare", "Copia interrotta",
-			"L'hai fermata tu: 1 file sono nella copia, ne mancano 1."},
+			"L'hai fermata tu: 1 file sono nella copia, ne mancano 1.", 0},
 		{"cartella non creata", rapida, due(), Risultato{Copiati: 1, ByteCopiati: 10, Problemi: []Problema{
 			{Causa: "accesso", Percorso: "/pc/x", Cartella: true, Quando: "copia", Codice: 5},
 			{Causa: "accesso", Percorso: b.Sorgente, Byte: 20, Quando: "copia", Codice: 5}}},
 			"COMPLETATA CON ERRORI: 1 file non copiato e 1 cartella non creata", "Copia completata, ma 1 file non copiato e 1 cartella non creata",
-			"1 file sono nella copia (presenza e dimensione controllate). Qui sotto trovi che cosa è rimasto fuori e come recuperarlo."},
+			"1 file sono nella copia (presenza e dimensione controllate). Qui sotto trovi che cosa è rimasto fuori e come recuperarlo.", 0},
 		{"errori", rapida, &Piano{File: []Voce{a, b}, Trovati: 2, NonLette: []Problema{{Causa: "accesso", Percorso: "/pc/x",
 			Cartella: true, Quando: "analisi", Codice: 5}}}, Risultato{Copiati: 1, ByteCopiati: 10,
 			Problemi: []Problema{{Causa: "in-uso", Percorso: b.Sorgente, Byte: 20, Codice: 32}}},
 			"COMPLETATA CON ERRORI: 1 file non copiato e 1 cartella non letta", "Copia completata, ma 1 file non copiato e 1 cartella non letta",
-			"1 file sono nella copia (presenza e dimensione controllate). Qui sotto trovi che cosa è rimasto fuori e come recuperarlo."},
-		{"note", completa, &Piano{File: []Voce{a, b}, SoloOnline: []Voce{{Sorgente: "/pc/c", Byte: 5}},
-			Collegamenti: []string{"/pc/l"}, Trovati: 3}, Risultato{Copiati: 2, ByteCopiati: 30, Riletti: 2, DateNonConservate: 1,
+			"1 file sono nella copia (presenza e dimensione controllate). Qui sotto trovi che cosa è rimasto fuori e come recuperarlo.", 0},
+		{"note", completa, &Piano{File: []Voce{a, b}, Presenti: []Voce{d}, SoloOnline: []Voce{{Sorgente: "/pc/c", Byte: 5}},
+			Collegamenti: []string{"/pc/l"}, Trovati: 4}, Risultato{Copiati: 2, ByteCopiati: 30, Riletti: 2, DateNonConservate: 1,
 			Problemi: []Problema{{Causa: "modificato", Percorso: a.Sorgente, Byte: 10}}},
 			"COMPLETATA (con note: 1 file solo online non copiato, 1 collegamento non seguito, 1 data non conservata e " +
 				"1 file modificato durante la copia)", "Copia completata",
-			"2 file copiati, riletti dalla destinazione e identici all'originale. Ci sono alcune note da leggere qui sotto."},
+			"2 file copiati, riletti dalla destinazione e identici all'originale. Ci sono alcune note da leggere qui sotto.", 4},
 		{"nessun file", completa, &Piano{Trovati: 1, Esclusi: []Escluso{{Percorso: "/pc/~$a.doc", Regola: regolaOffice}}},
 			Risultato{}, "COMPLETATA: nelle cartelle scelte non c'erano file da copiare", "Copia completata",
-			"Nelle cartelle scelte non c'erano file da copiare."},
+			"Nelle cartelle scelte non c'erano file da copiare.", 0},
 		{"già aggiornata", completa, &Piano{Presenti: []Voce{a, b}, Trovati: 2}, Risultato{},
-			"COMPLETATA: la copia era già aggiornata", "Copia completata", "Tutti i 2 file erano già nella copia, identici."},
+			"COMPLETATA: la copia era già aggiornata", "Copia completata", "Tutti i 2 file erano già nella copia, identici.", 1},
 	}
 	for _, c := range casi {
 		t.Run(c.nome, func(t *testing.T) {
 			res := c.res
 			c.p.Cartella = "/penna/SalvaDati_prova"
 			rp := riassumi(c.r, ambienteProva(), c.p, &res)
-			if rp.esito.Testo != c.testo || rp.esito.Stato != formato.StatoDa(c.testo) || rp.titolo != c.titolo || rp.sotto != c.sotto {
+			if rp.esito.Testo != c.testo || rp.esito.Stato != formato.StatoDa(c.testo) || rp.esito.Titolo != c.titolo || rp.esito.Sotto != c.sotto {
 				t.Errorf("esito %q (%s)\ntitolo %q\nsotto %q\natteso %q\ntitolo %q\nsotto %q", rp.esito.Testo, rp.esito.Stato,
-					rp.titolo, rp.sotto, c.testo, c.titolo, c.sotto)
+					rp.esito.Titolo, rp.esito.Sotto, c.testo, c.titolo, c.sotto)
 			}
 			e := rp.esito
+			// La pagina scorre le note senza controllare se ci sono: nel JSON non diventano mai null.
+			if e.Note == nil || len(e.Note) != c.note {
+				t.Errorf("%d note, attese %d: %+v", len(e.Note), c.note, e.Note)
+			}
 			if e.Copiati+e.GiaPresenti+e.NonCopiati+e.Esclusi+e.SoloOnline != c.p.Trovati {
 				t.Errorf("i conti non tornano: %+v", e)
 			}
@@ -233,8 +240,9 @@ func TestRapportoEsiti(t *testing.T) {
 			colore := map[formato.Stato]string{formato.StatoOK: "#1c714c", formato.StatoNote: "#1c714c", formato.StatoAvvisi: "#935600",
 				formato.StatoInterrotta: "#bf282d"}[e.Stato]
 			if h := string(htmlRapporto(rp, true)); !strings.Contains(h, `<div class="esito" style="border-color:`+colore+`">`) ||
-				strings.Contains(h, `<p class="ko">`+res.Fatale+"</p>") != (res.Fatale != "") {
-				t.Errorf("riquadro dell'esito nel rapporto HTML: atteso il colore %q e il motivo %q", colore, res.Fatale)
+				strings.Contains(h, `<p class="ko">`+res.Fatale+"</p>") != (res.Fatale != "") ||
+				!strings.Contains(h, "<p>"+html.EscapeString(c.sotto)+"</p>") != (c.sotto == "") {
+				t.Errorf("riquadro dell'esito nel rapporto HTML: atteso il colore %q, la frase %q e il motivo %q", colore, c.sotto, res.Fatale)
 			}
 		})
 	}
@@ -262,6 +270,9 @@ func TestRapportoMoltiProblemi(t *testing.T) {
 	rp := riassumi(Richiesta{Verifica: "rapida", Tentativo: 1}, ambienteProva(), p, res)
 	if g := rp.esito.Gruppi; len(g) != 1 || g[0].File != 305 || g[0].Byte != 305 || len(g[0].Esempi) != 20 {
 		t.Fatalf("gruppi %+v", g)
+	}
+	if nn := rp.esito.Note; len(nn) != 1 || nn[0].Titolo != "23 collegamenti non seguiti" || len(nn[0].Voci) != 21 {
+		t.Errorf("note per la pagina: %+v", nn)
 	}
 	testo := string(testoRapporto(rp, true))
 	if n := strings.Count(testo, "     /pc/f"); n != 300 || !strings.Contains(testo, "     ... e altri 5: l'elenco completo è in Elenco_problemi.csv\r\n") {

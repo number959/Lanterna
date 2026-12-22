@@ -18,10 +18,19 @@ type Gruppo struct {
 	Esempi   []string `json:"esempi"` // al massimo 20 percorsi
 }
 
+// Nota è una nota dell'esito (§13.3 di motore.md), con i passi o i percorsi che la riguardano.
+type Nota struct {
+	Titolo string   `json:"titolo"`
+	Testo  string   `json:"testo"`
+	Voci   []string `json:"voci,omitempty"`
+}
+
 // Esito è il risultato della copia, per la pagina e per il rapporto. Ogni file trovato dall'analisi sta in uno solo
 // dei conti: Copiati + GiaPresenti + NonCopiati + Esclusi + SoloOnline.
 type Esito struct {
-	Testo       string        `json:"testo"` // valore della riga «Esito:»
+	Testo       string        `json:"testo"`  // valore della riga «Esito:»
+	Titolo      string        `json:"titolo"` // «Copia completata», «Copia interrotta»…
+	Sotto       string        `json:"sotto"`  // la frase sotto il titolo, o ""
 	Stato       formato.Stato `json:"stato"`
 	Copiati     int64         `json:"copiati"`
 	GiaPresenti int64         `json:"giaPresenti"`
@@ -30,19 +39,19 @@ type Esito struct {
 	SoloOnline  int64         `json:"soloOnline"`
 	Byte        int64         `json:"byte"` // di tutta la copia: copiati adesso e già presenti
 	Gruppi      []Gruppo      `json:"gruppi"`
+	Note        []Nota        `json:"note"`
 	Rapporto    string        `json:"rapporto"` // percorso del .txt
 }
 
 // riepilogo sono i conti di una copia, per l'esito e per i rapporti.
 type riepilogo struct {
-	r             Richiesta
-	amb           Ambiente
-	p             *Piano
-	res           *Risultato
-	esito         Esito
-	titolo, sotto string          // dell'esito, per il rapporto HTML
-	problemi      [][]Problema    // di ogni gruppo di esito.Gruppi
-	persi         map[string]bool // file già presenti che al controllo finale mancavano o erano diversi
+	r        Richiesta
+	amb      Ambiente
+	p        *Piano
+	res      *Risultato
+	esito    Esito
+	problemi [][]Problema    // di ogni gruppo di esito.Gruppi
+	persi    map[string]bool // file già presenti che al controllo finale mancavano o erano diversi
 
 	daCopiare, byteDaCopiare, byteEsclusi, byteOnline, bytePresenti, byteNonCopiati, cartelleNonLette int64
 }
@@ -110,7 +119,7 @@ func riassumi(r Richiesta, amb Ambiente, p *Piano, res *Risultato) *riepilogo {
 		s.problemi = append(s.problemi, pp)
 	}
 	s.scegli()
-	e.Stato = formato.StatoDa(e.Testo)
+	e.Stato, e.Note = formato.StatoDa(e.Testo), s.note()
 	return s
 }
 
@@ -125,32 +134,32 @@ func (s *riepilogo) scegli() {
 	errori, note := s.parti()
 	switch {
 	case res.Fatale != "":
-		e.Testo, s.titolo = "INTERROTTA: "+res.Fatale, "Copia interrotta"
+		e.Testo, e.Titolo = "INTERROTTA: "+res.Fatale, "Copia interrotta"
 	case res.Interrotta && res.DuranteVerifica && len(errori) == 0:
 		e.Testo = fmt.Sprintf("INTERROTTA dall'utente durante la verifica: %s copiati, %s riletti e confrontati",
 			n(e.Copiati), n(res.Riletti))
-		s.titolo = "Verifica interrotta"
-		s.sotto = fmt.Sprintf("I %s file sono tutti nella copia, ma solo %s sono stati riletti e confrontati con l'originale.",
+		e.Titolo = "Verifica interrotta"
+		e.Sotto = fmt.Sprintf("I %s file sono tutti nella copia, ma solo %s sono stati riletti e confrontati con l'originale.",
 			n(inCopia), n(res.Riletti))
 	case res.Interrotta:
 		e.Testo = fmt.Sprintf("INTERROTTA dall'utente: %s copiati, %s ancora da copiare", n(e.Copiati), n(e.NonCopiati))
-		s.titolo = "Copia interrotta"
-		s.sotto = fmt.Sprintf("L'hai fermata tu: %s sono nella copia, ne mancano %s.", plurale(inCopia, "file", "file"),
+		e.Titolo = "Copia interrotta"
+		e.Sotto = fmt.Sprintf("L'hai fermata tu: %s sono nella copia, ne mancano %s.", plurale(inCopia, "file", "file"),
 			n(e.NonCopiati))
 	case len(errori) > 0:
-		e.Testo, s.titolo = "COMPLETATA CON ERRORI: "+elenca(errori), "Copia completata, ma "+elenca(errori)
-		s.sotto = fmt.Sprintf("%s sono nella copia%s. Qui sotto trovi che cosa è rimasto fuori e come recuperarlo.",
+		e.Testo, e.Titolo = "COMPLETATA CON ERRORI: "+elenca(errori), "Copia completata, ma "+elenca(errori)
+		e.Sotto = fmt.Sprintf("%s sono nella copia%s. Qui sotto trovi che cosa è rimasto fuori e come recuperarlo.",
 			plurale(inCopia, "file", "file"), s.controllati(inCopia))
 	case len(note) > 0:
-		e.Testo, s.titolo = "COMPLETATA (con note: "+elenca(note)+")", "Copia completata"
-		s.sotto = fmt.Sprintf("%s copiati%s. Ci sono alcune note da leggere qui sotto.", plurale(e.Copiati, "file", "file"),
+		e.Testo, e.Titolo = "COMPLETATA (con note: "+elenca(note)+")", "Copia completata"
+		e.Sotto = fmt.Sprintf("%s copiati%s. Ci sono alcune note da leggere qui sotto.", plurale(e.Copiati, "file", "file"),
 			s.controllati(e.Copiati))
 	case inCopia == 0:
-		e.Testo, s.titolo = "COMPLETATA: nelle cartelle scelte non c'erano file da copiare", "Copia completata"
-		s.sotto = "Nelle cartelle scelte non c'erano file da copiare."
+		e.Testo, e.Titolo = "COMPLETATA: nelle cartelle scelte non c'erano file da copiare", "Copia completata"
+		e.Sotto = "Nelle cartelle scelte non c'erano file da copiare."
 	case e.Copiati == 0:
-		e.Testo, s.titolo = "COMPLETATA: la copia era già aggiornata", "Copia completata"
-		s.sotto = fmt.Sprintf("Tutti i %s file erano già nella copia, identici.", n(inCopia))
+		e.Testo, e.Titolo = "COMPLETATA: la copia era già aggiornata", "Copia completata"
+		e.Sotto = fmt.Sprintf("Tutti i %s file erano già nella copia, identici.", n(inCopia))
 	default:
 		copiati, verificati := "tutti i "+n(e.Copiati)+" file copiati", " e verificati"
 		if e.Copiati == 1 {
@@ -159,8 +168,8 @@ func (s *riepilogo) scegli() {
 		if s.r.Verifica != "completa" {
 			verificati = ""
 		}
-		e.Testo, s.titolo = "COMPLETATA: "+copiati+verificati, "Copia completata"
-		s.sotto = fmt.Sprintf("Tutti i %s file sono nella copia%s.", n(inCopia), s.controllati(inCopia))
+		e.Testo, e.Titolo = "COMPLETATA: "+copiati+verificati, "Copia completata"
+		e.Sotto = fmt.Sprintf("Tutti i %s file sono nella copia%s.", n(inCopia), s.controllati(inCopia))
 	}
 }
 
@@ -212,16 +221,10 @@ func (s *riepilogo) controllati(n int64) string {
 	return fmt.Sprintf(" (%s riletti e identici all'originale)", formato.Numero(s.res.Riletti))
 }
 
-// nota è una nota del rapporto (§13.3 di motore.md).
-type nota struct {
-	titolo, testo string
-	voci          []string
-}
-
-func (s *riepilogo) note() []nota {
-	var nn []nota
+func (s *riepilogo) note() []Nota {
+	nn := []Nota{}
 	if n := s.esito.SoloOnline; n > 0 {
-		nn = append(nn, nota{plurale(n, "file solo online su OneDrive non copiato", "file solo online su OneDrive non copiati") +
+		nn = append(nn, Nota{plurale(n, "file solo online su OneDrive non copiato", "file solo online su OneDrive non copiati") +
 			" (" + formato.Dimensione(s.byteOnline) + ")",
 			"Questi file non occupano spazio sul PC: stanno nel cloud e sul PC c'è solo il segnaposto. Non sono nella " +
 				"copia, ma sono al sicuro su OneDrive.",
@@ -244,18 +247,18 @@ func (s *riepilogo) note() []nota {
 			}
 			voci = append(voci, c)
 		}
-		nn = append(nn, nota{plurale(int64(n), "collegamento non seguito", "collegamenti non seguiti"),
+		nn = append(nn, Nota{plurale(int64(n), "collegamento non seguito", "collegamenti non seguiti"),
 			"Sono collegamenti (giunzioni o link simbolici) che puntano a un'altra posizione: Polaris non li segue, per non " +
 				"copiare due volte gli stessi dati e non girare in tondo. Se ti servono i dati a cui puntano, seleziona " +
 				"direttamente quella cartella.", voci})
 	}
 	if n := s.esito.GiaPresenti; n > 0 {
-		nn = append(nn, nota{plurale(n, "file già presente nella copia", "file già presenti nella copia"),
+		nn = append(nn, Nota{plurale(n, "file già presente nella copia", "file già presenti nella copia"),
 			"Avevano la stessa dimensione e la stessa data di modifica dell'originale, quindi non sono stati ricopiati. La " +
 				"verifica con impronta riguarda i file copiati in questa esecuzione.", nil})
 	}
 	if n := s.res.DateNonConservate; n > 0 {
-		nn = append(nn, nota{plurale(n, "file con la data di modifica non conservata", "file con la data di modifica non conservata"),
+		nn = append(nn, Nota{plurale(n, "file con la data di modifica non conservata", "file con la data di modifica non conservata"),
 			"Il contenuto è stato copiato, ma la destinazione non ha accettato la data di modifica originale (capita con date " +
 				"fuori dall'intervallo 1980–2107 su penne FAT/exFAT).", nil})
 	}

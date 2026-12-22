@@ -157,8 +157,10 @@ func TestLavoroCompleto(t *testing.T) {
 		t.Errorf("cartella %q, attesa %q", s.Cartella, want)
 	}
 	e := s.Esito
-	want := Esito{Testo: "COMPLETATA: tutti i 3 file copiati e verificati", Stato: formato.StatoOK, Copiati: 3, Esclusi: 1,
-		Byte: 9, Gruppi: []Gruppo{}, Rapporto: filepath.Join(s.Cartella, formato.NomeRapporto)}
+	want := Esito{Testo: "COMPLETATA: tutti i 3 file copiati e verificati", Titolo: "Copia completata",
+		Sotto: "Tutti i 3 file sono nella copia, riletti dalla destinazione e identici all'originale.",
+		Stato: formato.StatoOK, Copiati: 3, Esclusi: 1, Byte: 9, Gruppi: []Gruppo{}, Note: []Nota{},
+		Rapporto: filepath.Join(s.Cartella, formato.NomeRapporto)}
 	if !reflect.DeepEqual(*e, want) {
 		t.Errorf("esito\n%+v\natteso\n%+v", *e, want)
 	}

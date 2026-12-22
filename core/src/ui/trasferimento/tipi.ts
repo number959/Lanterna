@@ -140,8 +140,19 @@ export interface Gruppo {
   esempi: string[];
 }
 
-export interface EsitoCopia {
+export interface Nota {
+  titolo: string;
   testo: string;
+  /** Passi, o percorsi che la riguardano. */
+  voci?: string[];
+}
+
+export interface EsitoCopia {
+  /** Riga «Esito:» del rapporto. */
+  testo: string;
+  titolo: string;
+  /** Frase sotto il titolo, o "". */
+  sotto: string;
   stato: Chiave['stato'];
   copiati: number;
   giaPresenti: number;
@@ -150,6 +161,7 @@ export interface EsitoCopia {
   soloOnline: number;
   byte: number;
   gruppi: Gruppo[];
+  note: Nota[];
   rapporto: string;
 }
 

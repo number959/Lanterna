@@ -1135,7 +1135,7 @@ function MsValue({ v }: { v?: number | null }) {
 }
 
 const clock = (t: number) => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-function duration(sec: number) {
+export function duration(sec: number) {
   const s = Math.max(0, Math.round(sec));
   if (s < 60) return `${s} s`;
   if (s < 3600) return `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`;

@@ -49,9 +49,9 @@ func htmlRapporto(s *riepilogo, conCSV bool) []byte {
 	w("\n</style>\n</head>\n<body>\n<main>\n<h1>Polaris · Rapporto della copia</h1>\n")
 	w("<div class=\"sub\">PC <b>%s</b> · utente %s · %s · durata %s</div>\n", s.amb.PC, s.amb.Utente,
 		res.Inizio.Format(formatoOra), durata)
-	w("<div class=\"esito\" style=\"border-color:%s\"><b>%s</b>", colore, s.titolo)
-	if s.sotto != "" {
-		w("<p>%s</p>", s.sotto)
+	w("<div class=\"esito\" style=\"border-color:%s\"><b>%s</b>", colore, s.esito.Titolo)
+	if s.esito.Sotto != "" {
+		w("<p>%s</p>", s.esito.Sotto)
 	}
 	if res.Fatale != "" {
 		w("<p class=\"ko\">%s</p>", res.Fatale)
@@ -124,13 +124,13 @@ func htmlRapporto(s *riepilogo, conCSV bool) []byte {
 		w("</div>\n</div>\n")
 	}
 
-	if note := s.note(); len(note) > 0 {
+	if note := s.esito.Note; len(note) > 0 {
 		w("<h2>Note</h2>\n")
 		for _, n := range note {
-			w("<div class=\"g nota\"><h3>%s</h3>\n<p>%s</p>\n", n.titolo, n.testo)
-			if len(n.voci) > 0 {
+			w("<div class=\"g nota\"><h3>%s</h3>\n<p>%s</p>\n", n.Titolo, n.Testo)
+			if len(n.Voci) > 0 {
 				w("<ul>")
-				for _, v := range n.voci {
+				for _, v := range n.Voci {
 					w("<li>%s</li>", v)
 				}
 				w("</ul>\n")

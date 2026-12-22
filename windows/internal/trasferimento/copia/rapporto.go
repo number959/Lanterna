@@ -145,13 +145,13 @@ func testoRapporto(s *riepilogo, conCSV bool) []byte {
 		}
 	}
 
-	if note := s.note(); len(note) > 0 {
+	if note := s.esito.Note; len(note) > 0 {
 		f.sezione("NOTE")
 		f.riga("----")
 		for _, n := range note {
-			f.riga("- %s", n.titolo)
-			f.riga("  %s", n.testo)
-			for _, v := range n.voci {
+			f.riga("- %s", n.Titolo)
+			f.riga("  %s", n.Testo)
+			for _, v := range n.Voci {
 				f.riga("    * %s", v)
 			}
 		}
