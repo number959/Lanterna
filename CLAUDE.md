@@ -47,7 +47,8 @@ goja lo stesso `engine.js`, quindi il rapporto da riga di comando è uguale a qu
 |---|---|
 | `windows/cmd/lanterna/` | main dell'agente: finestra e comandi |
 | `windows/internal/` | `collect` (Scan), `engine` (goja), `server`, `gui`, `tools` (cassetta), sonde di rete (`probe`, `wlan`, `netdisc`, `snmp`...) e del PC (`pcinfo`, `procs`, `autoruns`, `bench`, `win11`...) |
-| `windows/internal/trasferimento/` | «Trasferimento dati»: `formato` (nomi, rapporto e impronte delle copie SalvaDati), `sistema` (chiamate a Windows), `copia` (albero, analisi, motore, rapporti), `ritorno` (lettura di una copia, piano, scrittura sul PC nuovo) |
+| `windows/internal/trasferimento/` | «Trasferimento dati»: `formato` (nomi, rapporto e impronte delle copie SalvaDati), `sistema` (chiamate a Windows), `copia` (albero, analisi, motore, rapporti), `ritorno` (lettura di una copia, piano, scrittura sul PC nuovo), `mega` (accesso, rete e caricamento; la pagina non c'è ancora) |
+| `windows/third_party/go-mega/` | copia di go-mega con le modifiche di STARNET, segnate `// STARNET` ed elencate in `starnet.go`; `replace` in `go.mod` |
 | `windows/winres/` | icona e `winres.json` (manifest e versione) |
 | `core/src/engine/` | motore senza DOM; `global.ts` è l'ingresso per goja |
 | `core/src/ui/` | interfaccia React |
@@ -106,14 +107,16 @@ Windows.
   serie nello script CIM `PSScript` (`pcinfo.go`): niente EDID, `WmiMonitorID`, `SerialNumber`. Il documento
   stampabile maschera MAC e IP pubblici. La CI su Windows cerca nell'output nome utente, SID completi e ID dei
   dispositivi. «Trasferimento dati» ha un'eccezione, come l'inventario tecnico: nomi utente e percorsi stanno solo nei
-  file dentro la cartella della copia e nelle API della pagina (`/api/trasferimento*`, con la chiave della finestra);
-  mai in `s.last`, `/api/scan`, nei rapporti, nel documento stampabile o in localStorage.
+  file dentro la cartella della copia, in `Dati dal PC vecchio` e nelle API della pagina (`/api/trasferimento*`, con la
+  chiave della finestra); mai in `s.last`, `/api/scan`, nei rapporti, nel documento stampabile o in localStorage.
 - **Sola lettura, tranne la pagina «Trasferimento dati».** Lì la copia parte solo quando il tecnico la avvia e scrive solo
-  sull'unità scelta, in una cartella `SalvaDati_*`; il PC da copiare si apre solo in lettura (`GENERIC_READ`). Ovunque:
-  API di Windows documentate, nessun driver in kernel. La cartella del programma resta portatile: i dati vanno in
+  sull'unità scelta, in una cartella `SalvaDati_*`; il PC da copiare si apre solo in lettura (`GENERIC_READ`). Il ritorno
+  parte solo con «Avvia il ritorno» e scrive nelle cartelle dell'utente senza mai sostituire, spostare o cancellare un file:
+  ogni file nasce con `sistema.RinominaSenzaSostituire`, mai con `os.Rename`, che sostituisce. Ovunque: API di Windows
+  documentate, nessun driver in kernel. La cartella del programma resta portatile: i dati vanno in
   `%LOCALAPPDATA%\STARNET Polaris`; accanto all'exe va solo il kit `strumenti-scaricati`, su richiesta.
 - **Rete e sistema.** Inventario e verifiche solo su richiesta e con conferma, verso indirizzi privati, senza
-  scansioni di porte; le misure contattano anche resolver pubblici e `generate_204` (`README.md:454-467`).
+  scansioni di porte; le misure contattano anche resolver pubblici e `generate_204` (`README.md`, «Privacy e sicurezza»).
   PowerShell sempre tramite `winps`.
 - **Dipendenze e licenze.** Solo versioni pubblicate da almeno 14 giorni, anche per i programmi inclusi.
   `THIRD_PARTY_NOTICES.md` non si scrive a mano: si aggiorna `scripts/notices.sh` e si rigenera (la CI fallisce
@@ -201,10 +204,13 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   sezione `asset` separata) vale solo lì.
 - **Trasferimento dati** (il vecchio STARNET Vega dentro Polaris): progetto approvato da Giovanni il 21/12/2026 e piano in
   `docs/superpowers/` (`2026-12-21-trasferimento-dati`, compiti 1-28; recupero di Vega in `specs/2026-12-21-vega-recupero/`). Al
-  22/12/2026 la copia dal PC vecchio (compiti 1-14) è fatta e corretta dopo due revisioni; manca la prova su un PC vero con una
-  penna (compito 15). Del ritorno sul PC nuovo ci sono lettura della copia, piano, scrittura, lavoro e rapporto (16-20), non
-  ancora le API e la scheda (21-22). MEGA (23-28) è da fare. Provato e non provato: `docs/VERIFICHE.md` §19. I punti cambiati nel
+  22/12/2026 la copia dal PC vecchio (compiti 1-14) è fatta e corretta dopo due revisioni; anche il ritorno sul PC nuovo
+  (16-22) è fatto. Per tutti e due manca la prova su un PC vero con una penna (compiti 15 e 22). Di MEGA ci sono go-mega
+  modificata, accesso, caricamento e prove col server finto (23-26), non ancora le API, la scheda e la guida (27-28). Provato
+  e non provato: `docs/VERIFICHE.md` §19. I punti cambiati nel
   progetto approvato sono segnati «[revisione, 22/12]» e Giovanni non li ha ancora letti.
+- **Apertura cinematografica** (chiesta da Giovanni il 21/12/2026): `core/src/ui/apertura/`, `docs/VERIFICHE.md` §20. Mai vista
+  in WebView2 con una scheda grafica vera.
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la
   funzione non c'è. In che versione: da decidere con lui (`docs/PIANO.md:18` dà alla 0.14.0 altro).
 - **Mai provato** (`docs/VERIFICHE.md` §5, «Da sapere» delle note): hardware e reti vere, un Windows in
@@ -213,6 +219,7 @@ le cartelle degli utenti di Windows, anche con BitLocker.
 - **Il 13/12/2026** sono riusciti anche `scripts/strumenti.sh`, `npm run dev` e la build arm64; non provati
   l'avvio degli `.exe` e Node 20.
 - **Documenti indietro:** `docs/VERIFICHE.md` dice «Versione attuale: 0.12.0»; `docs/ALTERNATIVE-OPEN-SOURCE.md`
-  usa la vecchia numerazione; `README.md:21`, `:369` e `:491` nominano 3 programmi inclusi su 4 (non UsbTreeView).
+  usa la vecchia numerazione; `README.md` nomina 3 programmi inclusi su 4 (non UsbTreeView) dove parla della cassetta
+  degli attrezzi, dell'avvio e delle licenze.
 - **IP pubblico:** quello dichiarato dal router via UPnP resta nel rapporto di testo e nel JSON
   (`analyze.ts:1264`); lo maschera solo il documento stampabile.

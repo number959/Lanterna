@@ -87,14 +87,14 @@ COSA FA
   Active Directory, lettura SNMP in sola lettura di router e switch con le
   tue credenziali e inventario di un'altra rete attraverso il router; poi
   le porta nel test di segmentazione.
-  83 guide, con schemi animati e nove videoguide narrate in italiano,
+  84 guide, con schemi animati e nove videoguide narrate in italiano,
   spiegano come si usa il programma, il computer e la rete, dalle basi alle
   reti cliniche. Dalla versione 0.13.1 la voce delle videoguide e' una
   registrazione inclusa nel programma (voce sintetica): non serve una voce
   installata e nulla esce dal computer. In alternativa si puo' scegliere
   una voce italiana di Windows.
 
-TRASFERIMENTO DATI
+TRASFERIMENTO DATI: LA COPIA DAL PC VECCHIO
   La pagina "Trasferimento dati" copia le cartelle di un PC su una penna USB
   o un disco esterno, controlla che la copia sia buona e, se qualche file non
   si lascia copiare, lo segna, va avanti e alla fine spiega cosa fare. Il
@@ -119,6 +119,23 @@ TRASFERIMENTO DATI
   alto nella pagina.
   Prima di staccare la penna chiudi Polaris e usa "Rimozione sicura
   dell'hardware" di Windows.
+
+TRASFERIMENTO DATI: IL RITORNO SUL PC NUOVO
+  La scheda "Ritorno sul PC nuovo" rimette i file di una copia (di Polaris, del
+  vecchio STARNET Vega o di SalvaDati.iso) nelle cartelle dell'utente. Non
+  sostituisce e non cancella mai un file che c'e' gia'.
+  1. Entra in Windows con l'account del cliente e apri Polaris con un doppio
+     clic, non come amministratore.
+  2. SCEGLI LA COPIA. Compare da sola quando colleghi la penna.
+  3. ABBINA. Scegli di chi erano i file. Le cartelle che stavano fuori dal
+     profilo vanno in "Dati dal PC vecchio", dentro il profilo.
+  4. CONTROLLA. Prima di scrivere mostra quanti file arrivano in ogni
+     cartella, quanti ci sono gia' e se lo spazio basta. Se le cartelle del PC
+     nuovo stanno in OneDrive chiede se rimettere li' i file, che verranno
+     caricati nel cloud, o in "Dati dal PC vecchio".
+  5. AVVIA IL RITORNO. Un file uguale si salta; uno diverso arriva accanto,
+     con "(dal PC vecchio)" nel nome. Se si interrompe si puo' rifare.
+  Alla fine il rapporto dice che cosa e' stato rimesso, che cosa no e perche'.
 
 REQUISITI
   - Windows 10 o 11, 64 bit.

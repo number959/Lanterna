@@ -1,7 +1,8 @@
 import type { Guide } from './types';
 
 // Capitolo — Trasferimento dati. I testi vengono dal LEGGIMI del vecchio STARNET Vega
-// (docs/superpowers/specs/2026-12-21-vega-recupero/LEGGIMI-vega.txt); i nomi dei pulsanti sono quelli della pagina.
+// (docs/superpowers/specs/2026-12-21-vega-recupero/LEGGIMI-vega.txt), quelli del ritorno, che Vega non aveva, dal progetto
+// (§7.2) e dal suo rapporto; i nomi dei pulsanti sono quelli della pagina.
 
 export const trasferimento: Guide[] = [
   {
@@ -52,6 +53,72 @@ export const trasferimento: Guide[] = [
         'Chiudi i programmi sul PC: i file aperti non si copiano e l\'antivirus rallenta meno.',
       ] },
       { t: 'note', kind: 'warn', title: 'Prima di staccare la penna', text: 'Chiudi Polaris e usa «Rimozione sicura dell\'hardware» di Windows. Se chiudi la finestra durante una copia, Polaris chiede se andare avanti o interromperla: quello che è già stato copiato resta e la copia si può riprendere.' },
+    ],
+  },
+  {
+    id: 'trasferimento-ritorno',
+    chapter: 'trasferimento',
+    title: 'Rimettere i dati sul PC nuovo',
+    summary: 'Riportare una copia sul PC nuovo: con quale utente aprire Polaris, dove va ogni cartella, che cosa succede ai file che ci sono già, OneDrive, le cartelle protette da Windows e che cosa fare di posta, preferiti, firme e note.',
+    level: 'base',
+    tags: ['trasferimento', 'ritorno', 'ripristino', 'pc nuovo', 'penna usb', 'salvadati', 'salvadati.iso', 'vega', 'onedrive', 'server', 'dati dal pc vecchio', 'accesso alle cartelle controllato', 'ransomware', 'preferiti', 'segnalibri', 'firefox', 'chrome', 'edge', 'outlook', 'pst', 'firme', 'note adesive', 'thunderbird', 'appdata', 'già presente', 'rovinato'],
+    blocks: [
+      { t: 'p', text: 'La scheda **Ritorno sul PC nuovo** della pagina Trasferimento dati rimette i file di una copia nelle cartelle dell\'utente. Legge le copie fatte da Polaris (vedi [[trasferimento-copia]]), dal vecchio STARNET Vega e da SalvaDati.iso. Non serve Internet.' },
+      { t: 'p', text: 'Non sostituisce e non cancella mai un file che c\'è già, e non cambia niente nella copia: ci aggiunge solo il suo rapporto.' },
+      { t: 'h', text: 'Prima di cominciare' },
+      { t: 'list', items: [
+        'Entra in Windows con l\'**account del cliente**, quello che deve ritrovarsi i file, e apri Polaris con un doppio clic, non come amministratore.',
+        'Se Polaris è aperto con un altro utente (per esempio con la password di un amministratore) il ritorno non parte, perché i file finirebbero nel profilo sbagliato: **Riapri Polaris con l\'utente di Windows** lo riapre con quello giusto.',
+        'Collega la penna o il disco con la copia: compare da sola nell\'elenco.',
+      ] },
+      { t: 'h', text: 'Come si usa' },
+      { t: 'list', ordered: true, items: [
+        '**Scegli la copia**. Se è finita con errori o è stata interrotta lo vedi accanto al nome: i file che mancano sono nel suo rapporto.',
+        '**Abbina**. Scegli di chi erano i file sul PC vecchio. Le cartelle che stavano fuori dal profilo, per esempio `D:\\Foto`, vanno in **Dati dal PC vecchio**; puoi mandarle in una cartella dell\'utente oppure, se anche questo PC ha quel disco, al loro posto.',
+        '**Controlla**. Per ogni cartella: quanti file arrivano, quanti ci sono già, quali cambiano nome e se lo spazio basta. Finora non è stato scritto niente.',
+        '**Ritorno**. Si può interrompere in ogni momento: i file già rimessi restano.',
+        '**Rapporto**. Che cosa è stato rimesso, che cosa no e perché. Il rapporto e l\'elenco di tutti i file per Excel (`.csv`) stanno nella cartella della copia, o in `Dati dal PC vecchio` se sulla penna non si può scrivere.',
+      ] },
+      { t: 'h', text: 'Dove va ogni cosa' },
+      { t: 'table', head: ['Sul PC vecchio', 'Sul PC nuovo'], rows: [
+        ['Desktop, Documenti, Download, Immagini, Musica, Video, Preferiti', 'nelle stesse cartelle dell\'utente, anche se qui stanno in un altro posto'],
+        ['le altre cartelle del profilo', 'nello stesso posto dentro il profilo'],
+        ['cartelle fuori dal profilo, cartella pubblica', 'in `Dati dal PC vecchio`, dentro il profilo'],
+        ['archivi di posta di Outlook (`.pst`)', 'in `Documenti\\File di Outlook`; nel profilo, se Documenti è in OneDrive o su un server'],
+        ['AppData e la vecchia cartella OneDrive', 'restano nella copia; con le opzioni di **Controlla** vanno in `Dati dal PC vecchio`'],
+        ['file che sulla penna si sono rovinati', 'in `Dati dal PC vecchio\\Rovinati sulla penna`: non finiscono in mezzo a quelli buoni'],
+      ] },
+      { t: 'h', text: 'Se un file c\'è già' },
+      { t: 'table', head: ['Sul PC nuovo', 'Che cosa succede'], rows: [
+        ['il file non c\'è', 'si crea, con le sue date'],
+        ['c\'è ed è uguale (stessa dimensione e stessa data)', 'si salta'],
+        ['c\'è ma è diverso', 'resta com\'è; quello della copia arriva accanto, con «(dal PC vecchio)» nel nome'],
+      ] },
+      { t: 'p', text: 'Per questo il ritorno si può rifare senza creare doppioni: dopo un\'interruzione o un errore **Rifai il ritorno** salta quello che è già al suo posto.' },
+      { t: 'h', text: 'OneDrive e cartelle su un server' },
+      { t: 'p', text: 'Su molti PC nuovi Desktop, Documenti e Immagini stanno in OneDrive: quello che ci rimetti viene caricato nel cloud dell\'account. Polaris dice quanti file e quanti GB sono e non parte finché non scegli: **Rimetti nelle cartelle di OneDrive (verranno caricate)**, se nell\'account c\'è posto, oppure **Rimetti in Dati dal PC vecchio**, che resta solo sul PC.' },
+      { t: 'p', text: 'Lo stesso vale per le cartelle che stanno su un server. Se il server non risponde, quei file vanno in `Dati dal PC vecchio`.' },
+      { t: 'h', text: 'Se Windows blocca la scrittura' },
+      { t: 'p', text: 'Se nel rapporto trovi **Cartelle protette da Windows**, su quel PC è acceso «Accesso alle cartelle controllato», che difende Documenti, Immagini e le altre cartelle dai programmi che non conosce. Polaris non lo spegne: va consentito a mano, e serve un amministratore.' },
+      { t: 'list', ordered: true, items: [
+        'Apri **Sicurezza di Windows** → **Protezione da virus e minacce** → **Gestisci protezione ransomware** → **Consenti app tramite accesso alle cartelle controllato**.',
+        'Scegli **Aggiungi un\'app consentita** → **App bloccate di recente**, e poi Polaris.',
+        'Chiudi e riapri Polaris, poi rifai il ritorno.',
+      ] },
+      { t: 'h', text: 'Posta, preferiti, firme e note' },
+      { t: 'p', text: 'Polaris non scrive mai nei programmi. SalvaDati.iso copia anche preferiti dei browser, firme di Outlook, Note adesive e Thunderbird, e il ritorno li mette in `Dati dal PC vecchio`. Nelle copie di Polaris stanno in AppData, che all\'inizio non è scelta: se servono, spuntala sul PC vecchio e qui accendi **Metti da parte anche AppData**.' },
+      { t: 'p', text: 'Per rimetterli chiudi il programma e copia i file a mano. Le password salvate non funzionano su un altro PC. Con un browser che era sincronizzato con un account è più semplice accedere con lo stesso account.' },
+      { t: 'table', head: ['Che cosa', 'Dove copiarlo'], rows: [
+        ['Archivi di Outlook (`.pst`)', 'in Outlook classico: File → Apri ed esporta → Apri file di dati di Outlook'],
+        ['Firme di Outlook', '`%APPDATA%\\Microsoft\\Signatures`, poi File → Opzioni → Posta → Firme'],
+        ['Preferiti di Chrome (file `Bookmarks`)', '`%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Default`'],
+        ['Preferiti di Edge (file `Bookmarks`)', '`%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Default`'],
+        ['Segnalibri di Firefox (file `places.sqlite`)', 'nella cartella del profilo, in `%APPDATA%\\Mozilla\\Firefox\\Profiles`'],
+        ['Note adesive (tutti i file `plum.sqlite…`)', '`%LOCALAPPDATA%\\Packages\\Microsoft.MicrosoftStickyNotes_8wekyb3d8bbwe\\LocalState`'],
+        ['Thunderbird (tutta la cartella)', '`%APPDATA%\\Thunderbird`, prima di configurarlo'],
+      ] },
+      { t: 'note', kind: 'warn', title: 'Sostituiscono quello che c\'è', text: 'Preferiti, note e Thunderbird prendono il posto di quelli del PC nuovo: se servono, mettine prima da parte una copia.' },
+      { t: 'note', kind: 'tip', title: 'Prima di staccare la penna', text: 'Chiudi Polaris e usa «Rimozione sicura dell\'hardware» di Windows. Tieni la copia finché il cliente non ha controllato che ci sia tutto.' },
     ],
   },
 ];

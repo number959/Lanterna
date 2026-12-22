@@ -33,7 +33,7 @@ servizi interni** e, con il tuo consenso ogni volta, misura la **velocità di In
 
 Funziona in casa come in uno studio, in un'azienda o in una **struttura sanitaria**: riconosce le reti con più access point e
 con dominio, censisce la sottorete, verifica la separazione tra le zone e i servizi critici e guida un'autovalutazione delle
-misure organizzative. Una biblioteca di **83 guide** in italiano, con schemi animati e **videoguide narrate in
+misure organizzative. Una biblioteca di **84 guide** in italiano, con schemi animati e **videoguide narrate in
 italiano**, spiega come usare il programma, il computer e la rete, dalle basi alle reti cliniche.
 
 Il nome nasce dal marchio STARNET: Polaris è la stella polare, quella che indica la direzione. Qui indica cosa sistemare per primo.
@@ -340,9 +340,11 @@ Senza agente, le due reti dimostrative (*Casa* e *Clinica*) mostrano tutte le fu
 
 ## Trasferimento dati
 
-La pagina **Trasferimento dati** copia le cartelle di un PC su una penna USB o un disco esterno, con Windows acceso. È il vecchio
-STARNET Vega portato dentro Polaris: le copie hanno lo stesso nome di cartella e lo stesso rapporto di quelle di SalvaDati,
-quindi il launcher della penna le elenca insieme.
+La pagina **Trasferimento dati** copia le cartelle di un PC su una penna USB o un disco esterno, con Windows acceso, e le rimette
+sul PC nuovo. È il vecchio STARNET Vega portato dentro Polaris: le copie hanno lo stesso nome di cartella e lo stesso rapporto di
+quelle di SalvaDati, quindi il launcher della penna le elenca insieme.
+
+**Copia dal PC vecchio**
 
 - **Cosa copiare**: utenti e dischi ad albero, con la spunta a tre stati e, accanto alle cartelle scelte, file e spazio.
   All'apertura è già scelto il profilo dell'utente che sta usando il PC, senza `AppData`.
@@ -354,14 +356,25 @@ quindi il launcher della penna le elenca insieme.
   passi per risolverli, e «Riprova i file non copiati» copia solo quelli.
 - **Rapporto** in HTML e in testo, impronte dei file ed elenco dei problemi per Excel, dentro la cartella della copia.
 
-Per le cartelle degli altri utenti serve «Riavvia come amministratore», nella pagina. Il ritorno dei dati sul PC nuovo e il
-caricamento su MEGA non ci sono ancora.
+Per le cartelle degli altri utenti serve «Riavvia come amministratore», nella pagina.
+
+**Ritorno sul PC nuovo**, con le copie di Polaris, del vecchio Vega e di SalvaDati.iso
+
+- **Prima mostra, poi scrive**: per ogni cartella i file che arrivano, quelli che ci sono già, i nomi che cambiano e lo spazio.
+- **Non sostituisce e non cancella mai un file**: uno uguale si salta, uno diverso arriva accanto con «(dal PC vecchio)» nel nome.
+  Rifare il ritorno non crea doppioni.
+- **Le cartelle dell'utente** vanno al loro posto, anche se sul PC nuovo stanno altrove. Se stanno in OneDrive o su un server il
+  ritorno chiede prima. Il resto va in `Dati dal PC vecchio`, nel profilo.
+- **Ogni file si confronta con la sua impronta**: quelli rovinati sulla penna si mettono da parte e il rapporto li elenca.
+- Parte solo se Polaris è aperto con l'utente entrato in Windows; altrimenti si riapre con quello giusto.
+
+Il caricamento su MEGA non c'è ancora.
 
 ## Guide
 
 ![Guide](docs/img/guide.webp)
 
-83 guide in dieci capitoli (usare STARNET Polaris, il computer, trasferimento dati, fondamenti, Wi-Fi, rete cablata, servizi, sicurezza, reti
+84 guide in dieci capitoli (usare STARNET Polaris, il computer, trasferimento dati, fondamenti, Wi-Fi, rete cablata, servizi, sicurezza, reti
 complesse e sanità, diagnosi), un glossario di 251 voci e la ricerca unificata su guide, glossario, misure e azioni. La guida
 d'uso parte dai primi passi e arriva alla riga di comando e alla cassetta degli attrezzi; il capitolo sul computer spiega
 componenti, scheda tecnica, sensori in tempo reale, dischi HDD e SSD, attributi SMART, cosa occupa spazio e come liberarlo, test di velocità, memoria, avvio, aggiornamenti, antivirus e
@@ -472,8 +485,10 @@ PC con scheda Wi-Fi: [docs/VERIFICHE.md](docs/VERIFICHE.md).
   risultato resta collegato a quell'indirizzo: va deciso secondo le regole interne. Informativa di M-Lab:
   https://www.measurementlab.net/privacy/.
 - **Trasferimento dati** è l'eccezione alla sola lettura: la copia parte solo con «Avvia la copia», legge il disco del PC senza
-  modificarlo e scrive solo sull'unità scelta, in una cartella sua. Nomi utente e percorsi stanno solo in quella cartella e nelle
-  API della pagina: non entrano nell'analisi, nei rapporti, nel documento stampabile né nella memoria del browser. Quelle API
+  modificarlo e scrive solo sull'unità scelta, in una cartella sua. Il ritorno parte solo con «Avvia il ritorno» e scrive nelle
+  cartelle dell'utente, senza mai sostituire, spostare o cancellare un file che c'è già. Nomi utente e percorsi stanno solo nella
+  cartella della copia, in `Dati dal PC vecchio` e nelle API della pagina: non entrano nell'analisi, nei rapporti, nel documento
+  stampabile né nella memoria del browser. Quelle API
   rispondono solo a chi ha aperto l'indirizzo con la chiave, nuova a ogni avvio e valida una volta sola: la finestra lo apre da sé,
   con `polaris-cli serve` è l'indirizzo completo scritto nel terminale. La pagina funziona anche nel browser (con `serve`, o sui PC
   senza WebView2), e lì c'è un limite: se Polaris è aperto come amministratore, un programma già in esecuzione sul PC, anche senza
