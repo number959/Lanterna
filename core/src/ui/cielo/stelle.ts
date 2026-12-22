@@ -338,7 +338,7 @@ export const misura = (f: Finding) => bello(`${f.title}: ${f.value}`) + '.';
 export const primo = (g: Finding[]) => g.find((f) => f.severity === 'crit' && f.metric === 'pc.disk.health') ?? g.find((f) => f.severity === 'crit') ?? g.find((f) => f.severity === 'warn');
 
 /** Il primo passo del piano che sistema quel giudizio. */
-const passo = (f: Finding, a: Analysis) => a.plan.find((p) => f.actions.indexOf(p.action.id) >= 0);
+export const passo = (f: Finding, a: Analysis) => a.plan.find((p) => f.actions.indexOf(p.action.id) >= 0);
 
 const TUTTE = Object.entries(STELLE).flatMap(([p, v]) => v.map((x) => [p as PaginaAnalisi, x.id, x.nome] as const));
 /** La stella a cui appartiene un giudizio: la pagina, qual è e come si chiama. */

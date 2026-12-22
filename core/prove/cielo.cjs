@@ -368,6 +368,18 @@ function agente(stato) {
       vero(`${w} il cielo si muove`, await passano());
       await p.evaluate(() => window.occhio([{ isIntersecting: false }, { isIntersecting: true }]));
       vero(`${w} scesi e risaliti in fretta, il cielo si muove ancora`, await passano());
+      // La guida: una misura detta in quattro modi, la sua spiegazione, la ricerca.
+      await menu('guide');
+      await p.click(`${riga}2) .capo`);
+      await quando(p, `${w} la guida mostra la scala del valore`, () => document.querySelector('.riga:nth-child(2) .dentro .scala') && document.querySelectorAll('.riga[data-tono="ok"]').length === 4);
+      await p.keyboard.press('Escape');
+      await premi(p, 'Spiega questo valore');
+      await quando(p, `${w} e porta alla sua spiegazione`, () => document.activeElement?.id === 'm-lan.gwloss' && scrollY > 200);
+      await p.keyboard.press('/');
+      await quando(p, `${w} «/» porta alla ricerca`, () => document.activeElement?.matches('[data-search]'));
+      await p.keyboard.type('canale');
+      await quando(p, `${w} e si cerca`, () => document.querySelectorAll('#guide-results .result').length > 3);
+      await p.locator('[data-search]').blur();
       // Dalle parole al piano, alle schede e agli altri giudizi.
       await p.keyboard.press('2');
       await premi(p, 'Apri il piano d’azione');
@@ -464,6 +476,10 @@ function agente(stato) {
     Object.assign(stato, { scan: null, errore: 'PowerShell non risponde.' });
     p = await apri(1320, 880);
     await quando(p, 'senza nessun rapporto lo dice', () => /L’analisi non è riuscita/.test(document.querySelector('.frase').textContent) && document.querySelectorAll('.riga').length === 4 && /Rifai/.test(document.querySelector('.comandi').textContent));
+    await p.keyboard.press('/');
+    await quando(p, 'la guida si legge anche senza un rapporto', () => document.activeElement?.matches('[data-search]') && document.querySelector('#foglio-guida .guide-bar') && /Ogni valore ha la sua spiegazione/.test(document.querySelector('.frase').textContent));
+    await vai(p, 'monitor');
+    await quando(p, 'e il monitor misura lo stesso', () => document.querySelectorAll('#foglio-monitor tbody tr').length === 4);
   }
   for (const b of Object.values(browser)) await b.close();
   srv.close();

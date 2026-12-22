@@ -152,7 +152,7 @@ export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati,
         <div className="comandi">
           {comandi.map((c) => (c.scelte ? <Tendina key={c.id} nome={c.nome}>{c.scelte.map(bottone)}</Tendina> : bottone(c)))}
           <button type="button" className="tasto giu" onClick={allaFine}>
-            Tabelle
+            {pagina === 'guide' ? 'Tutte le guide' : 'Tabelle'}
           </button>
         </div>
       </div>

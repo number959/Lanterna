@@ -18,7 +18,7 @@ import { haLuce, luceLenta } from './cielo/luce';
 import { Leva, Menu, Tendina } from './cielo/menu';
 import { Prima, stonata, type Comando } from './cielo/pagina';
 import { puntaDi, quadro, quadroAttesa, quadroVuoto, stellaDi, type Quadro } from './cielo/stelle';
-import { gruppoDelPiano, quadroMonitor, quadroPiano } from './cielo/stelle-altre';
+import { gruppoDelPiano, quadroGuida, quadroMonitor, quadroPiano } from './cielo/stelle-altre';
 import { DocumentPreview } from './document';
 import { GuideLinkContext, ToastProvider, useToast } from './components';
 import { readError } from './errors';
@@ -539,6 +539,7 @@ function Shell() {
   }, [salto]);
 
   const openGuide = useCallback((id: string) => go('guide', `g:${id}`), [go]);
+  const cerca = () => (go('guide', 'cerca'), focusSearch());
   /** Tocca una stella: nella Panoramica porta alla sua pagina, altrove la apre o la chiude. */
   const apri = (i: number) => {
     const q = quadri[view].stelle[i];
@@ -572,8 +573,7 @@ function Shell() {
       go(PAGINE[e.key === '0' ? 9 : Number(e.key) - 1]);
     } else if (e.key === '/') {
       e.preventDefault();
-      go('guide', 'cerca');
-      focusSearch();
+      cerca();
     } else if (e.key === 'Escape') {
       // Un passo indietro: il menu, la stella, la pagina.
       if (conMenu) setConMenu(false);
@@ -640,6 +640,8 @@ function Shell() {
     effective && analysis
       ? { scan: effective, analysis, go, focus, live, source, setInfra, mergeInfra, addBench, addSpace, addCerts, addCrashes, addProcs, addWin11List, addSurvey, setSurvey, addSpeed, patchPc, assessment, monitor, gwMacChange, rescan: busy ? undefined : scanNow }
       : null;
+  // Guida e monitor non hanno bisogno di un'analisi: si aprono anche mentre gira la prima, o se non è riuscita.
+  const senza = view === 'guide' || view === 'monitor' ? ({ scan: { errors: [] }, analysis: { findings: [], plan: [] }, go, focus, live, monitor } as unknown as ViewProps) : null;
   const pickDemo = (k: DemoKind) => {
     setDemoKind(k);
     show(DEMOS[k], 'demo');
@@ -650,6 +652,7 @@ function Shell() {
   const quadriAnalisi = useMemo(() => {
     const q = Object.fromEntries(PAGINE.map((p) => [p, quadroVuoto()])) as Record<PaginaId, Quadro>;
     q.plan = quadroPiano(scanning ? null : analysis, fatti, gruppo, scanning);
+    q.guide = quadroGuida(scanning ? null : effective, analysis);
     for (const p of ANALISI) q[p] = scanning ? quadroAttesa(p, busy ? progress?.steps ?? [] : null) : effective && analysis ? quadro(p, effective, analysis) : quadroVuoto(p, error);
     return q;
   }, [scanning, busy, progress, effective, analysis, error, fatti, gruppo]);
@@ -688,6 +691,10 @@ function Shell() {
         // Chi vuole ascoltare vuole i suoni accesi.
         { id: 'ascolta', nome: 'Ascolta le risposte', su: ascolta, fai: () => (!ascolta && !soundOn && setSoundOn(true), play('scatto', { verso: ascolta ? -1 : 1 }), setAscolta(!ascolta)) },
       ];
+    }
+    if (view === 'guide') {
+      const f = quadri.guide.stelle[0].giudizi[0];
+      return [{ id: 'cerca', nome: 'Cerca', fai: cerca }, ...(f ? [{ id: 'valore', nome: 'Spiega questo valore', fai: () => go('guide', `m:${f.metric}`) }] : [])];
     }
     if (scanning || !props || !analysis) return rifai;
     /** Un comando che porta alla scheda da cui si parte: lì ci sono le scelte e le conferme. */
@@ -814,10 +821,11 @@ function Shell() {
                 // L'inventario non usa l'analisi: si apre anche se non ce n'è una (per esempio non riuscita).
                 <InventarioView inv={inv} agente={!!agent} />
               ) : (
-                props && (
+                (props ?? senza) && (
                   <>
-                    {aperta < 0 && <Indice p={props} pagina={view} />}
-                    <Fogli key={`${view}|${view in STELLE ? aperta : ''}|${source}|${props.scan.agent.startedAt}`} p={props} pagina={view} stella={view in STELLE ? STELLE[view as PaginaAnalisi][aperta]?.id ?? null : undefined} />
+                    {props && aperta < 0 && <Indice p={props} pagina={view} />}
+                    {/* Una nuova analisi rimonta le schede; nella guida e nel monitor farebbe solo perdere il segno. */}
+                    <Fogli key={senza || !props ? view : `${view}|${view in STELLE ? aperta : ''}|${source}|${props.scan.agent.startedAt}`} p={(props ?? senza)!} pagina={view} stella={view in STELLE ? STELLE[view as PaginaAnalisi][aperta]?.id ?? null : undefined} />
                   </>
                 )
               )}

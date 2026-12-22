@@ -3,7 +3,7 @@ import { analyze, type Analysis, type Scan } from '../src/engine';
 import { clinicScan } from '../src/demo/clinic';
 import { demoScan } from '../src/demo/sample';
 import { bello, corto, gradino } from '../src/ui/cielo/stelle';
-import { gruppoDelPiano, quadroMonitor, quadroPiano } from '../src/ui/cielo/stelle-altre';
+import { gruppoDelPiano, quadroGuida, quadroMonitor, quadroPiano } from '../src/ui/cielo/stelle-altre';
 import { monitorCsv, SERIE, summarize, type MonitorSample, type Riepilogo } from '../src/ui/monitor';
 
 const CASI: [string, Scan, Analysis][] = [['Casa', demoScan, analyze(demoScan)], ['Clinica', clinicScan, analyze(clinicScan)]];
@@ -182,5 +182,49 @@ describe('Monitor', () => {
     const [testa, prima] = monitorCsv(sessione(1, () => ({ gw: null, op: undefined, inet: 30.5 }))).slice(1).split('\r\n');
     expect(testa).toBe('ora;router_ms;operatore_ms;dns_ms;sito_ms');
     expect(prima).toBe('2026-12-22 14:00:00;perso;;22;30,5');
+  });
+});
+
+describe('Guida', () => {
+  it.each(CASI)('%s: la misura che sta peggio, detta in quattro modi diversi', (_n, s, a) => {
+    const q = quadroGuida(s, a), [lab, tecnico, ufficio, cliente] = q.stelle, f = lab.giudizi[0];
+    expect(q.stelle.map((x) => x.nome)).toEqual(['Laboratorio', 'Tecnico', 'Ufficio', 'Cliente']);
+    expect(q.stelle.map((x) => x.disegno)).toEqual([0, 1, 2, 3].map((livello) => ({ tipo: 'righe', livello })));
+    // La guida spiega, non giudica: le sue stelle sono sane.
+    expect(q.stelle.map((x) => x.tono)).toEqual(['ok', 'ok', 'ok', 'ok']);
+    // Tutti e quattro parlano dello stesso giudizio, il più grave tra quelli che hanno una scala.
+    expect(new Set(q.stelle.map((x) => x.giudizi[0]))).toEqual(new Set([f]));
+    expect(f.severity).toBe('crit');
+    expect(new Set(q.stelle.map((x) => x.titolo)).size).toBe(4);
+    expect(lab.titolo).toContain(bello(f.value));
+    expect(tecnico.scala).toBeDefined();
+    expect(tecnico.titolo).toContain(gradino(tecnico.scala!, tecnico.v!)[1]);
+    // Il verdetto del motore, tutto: l'inizio fa da titolo e il resto sta dentro, senza ripeterlo.
+    expect(`${ufficio.titolo}: ${ufficio.perche}`.toLowerCase()).toBe(bello(f.verdict).toLowerCase());
+    expect(ufficio.azione?.titolo).toBe(bello(a.plan.find((p) => f.actions.includes(p.action.id))!.action.title));
+    expect(cliente.perche + cliente.misura).toBe('');
+    q.stelle.forEach((x) => expect(x.titolo.length).toBeLessThan(75));
+    expect(q.frase).toBe('La stessa cosa, detta in quattro modi.');
+    expect(JSON.stringify(q)).not.toMatch(/undefined|NaN/);
+  });
+
+  it('le parole di una misura vera', () => {
+    expect(quadroGuida(CASI[0][1], CASI[0][2]).stelle.map((x) => x.titolo)).toEqual(['Pacchetti persi verso il router: 5,0 % (1/20)', '5,0 %, troppe', 'Nel tratto locale si è perso 1 pacchetto su 20', 'Si perdono molte risposte']);
+  });
+
+  it('se va tutto bene spiega una misura sana, senza parlare di guasti', () => {
+    const [, s, a] = CASI[0], sani = a.findings.filter((f) => f.severity === 'ok'), q = quadroGuida(s, { ...a, findings: sani, plan: [] });
+    expect(q.stelle[0].giudizi[0].severity).toBe('ok');
+    expect(new Set(q.stelle.map((x) => x.titolo)).size).toBe(4);
+    expect(q.stelle[2].azione).toBeUndefined();
+    expect(q.stelle[3].titolo).toMatch(/ (va|sta) bene$/);
+  });
+
+  it('senza un’analisi non inventa un esempio, e la guida c’è lo stesso', () => {
+    for (const q of [quadroGuida(null, null), quadroGuida(CASI[0][1], { ...CASI[0][2], findings: [] })]) {
+      expect(q.stelle.every((x) => x.vuota)).toBe(true);
+      expect(q.frase).toBe('Ogni valore ha la sua spiegazione.');
+      expect(q.perche).not.toBe('');
+    }
   });
 });

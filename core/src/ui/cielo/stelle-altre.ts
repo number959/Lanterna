@@ -1,8 +1,8 @@
-import type { Analysis, PlanItem } from '../../engine';
+import { METRICS, type Analysis, type Finding, type PlanItem, type Scan } from '../../engine';
 import { PER_STRADA, percentile, SERIE, type MonitorEvent, type MonitorSession, type Serie } from '../monitor';
 import { cl } from './lib';
-import { fraseIntera } from './frasi';
-import { bello, conta, corto, DI_TONO, gradino, misura, primo, quadroVuoto, scalaDi, stellaDi, type Quadro, type Stella } from './stelle';
+import { fraseIntera, valoreBreve } from './frasi';
+import { bello, conta, corto, DI_TONO, gradino, misura, paginaDi, passo, primo, quadro, quadroVuoto, scala, scalaDi, stellaDi, type Quadro, type Stella } from './stelle';
 
 // Le quattro stelle delle pagine che non vengono dai giudizi: il piano, il monitor, la guida, l'inventario, il trasferimento.
 // Anche qui solo conti: niente che Polaris non sappia già.
@@ -140,4 +140,31 @@ export function quadroMonitor({ live, running, samples, riepilogo }: Pick<Monito
   const ultimo = tutti.sort((a, b) => a.start - b.start)[tutti.length - 1], buco = ultimo && `alle ${ora(ultimo.start)}, di ${tempo(dura(ultimo))}, verso ${ultimo.verso}`;
   const da = (samples[samples.length - 1].t - samples[0].t) / 1000 + 1;
   return di('Tutto risponde come al solito.', !ultimo ? (da < 10 ? 'Sto imparando come va di solito.' : `In ${tempo(da)} nessun buco.`) : tutti.length > 1 ? `Ci sono stati ${tutti.length} buchi: l’ultimo ${buco}.` : `C’è stato solo un buco ${buco}.`, conti);
+}
+
+// ---- Guida -----------------------------------------------------------------------------------------------------------------------
+/** I quattro modi, dai numeri alle parole: per chi sono, e che cosa si vede nel disegno. */
+const MODI: [nome: string, per: string, che: string][] = [
+  ['Laboratorio', 'per il laboratorio', 'Sette righe fitte: tutti i numeri, per chi li sa leggere.'],
+  ['Tecnico', 'per il tecnico', 'Meno righe: il numero, e dove sta tra buono e cattivo.'],
+  ['Ufficio', 'per l’ufficio', 'Ancora meno: che cosa vuol dire, e che cosa serve per sistemarlo.'],
+  ['Cliente', 'per il cliente', 'Due righe sole: quello che basta sapere.'],
+];
+/** Una misura sola detta in quattro modi: quella che sta peggio tra quelle con una scala. Le parole sono quelle del motore e delle altre pagine. */
+export function quadroGuida(s: Scan | null, a: Analysis | null): Quadro {
+  const conScala = s && a ? a.findings.filter((f) => ((g) => !!g && gradino(g, f.numeric!)[2] === (DI_TONO[f.severity] ?? 'ok'))(scala(f, s))) : [];
+  const sana = (f: Finding) => f.severity === 'ok' && !a!.findings.some((x) => DI_TONO[x.severity] && paginaDi(x) === paginaDi(f)), q = primo(conScala) ?? conScala.find(sana);
+  if (!s || !a || !q) return vuoto('Ogni valore ha la sua spiegazione.', 'Le guide sono qui sotto. Dopo un’analisi le quattro stelle prendono una misura e la dicono in quattro modi, dai numeri alle parole semplici.');
+  const g = scala(q, s)!, grado = gradino(g, q.numeric!)[1], M = METRICS[q.metric], suoi = M?.scale?.filter((x) => x.severity === q.severity) ?? [], piano = DI_TONO[q.severity] && passo(q, a), breve = bello(valoreBreve(q));
+  const verdetto = bello(q.verdict), detto = verdetto.split(/: |[.!?](?: |$)/)[0], resto = verdetto.slice(detto.length).replace(/^[:.!?]\s*/, '');
+  const modi: Partial<Stella>[] = [
+    { titolo: bello(`${q.title}: ${q.value}`), breve, perche: bello(M?.what ?? ''), misura: bello(M?.limits ?? '') },
+    { titolo: `${breve || bello(q.value)}, ${grado}`, breve: grado, perche: suoi.length === 1 ? bello(suoi[0].meaning) : '', scala: g, v: q.numeric },
+    { titolo: detto, perche: resto.charAt(0).toUpperCase() + resto.slice(1), ...(piano && { breve: `impatto ${piano.action.impact}`, azione: { id: piano.action.id, titolo: bello(piano.action.title) } }) },
+    { titolo: DI_TONO[q.severity] ? fraseIntera(q) : quadro(paginaDi(q), s, a).frase.replace(/\.$/, '') },
+  ];
+  return {
+    stelle: modi.map((x, i) => ({ id: MODI[i][0], nome: MODI[i][0], tono: 'ok', titolo: '', sotto: MODI[i][1], breve: '', perche: '', misura: '', che: MODI[i][2], giudizi: [q], disegno: { tipo: 'righe', livello: i as 0 | 1 | 2 | 3 }, ...x })),
+    frase: 'La stessa cosa, detta in quattro modi.', perche: 'Dalla misura alle parole semplici. Apri la stella giusta per chi hai davanti.', misura: 'Ogni valore di Polaris ha la sua spiegazione qui.', fare: '',
+  };
 }
