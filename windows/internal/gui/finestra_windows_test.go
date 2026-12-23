@@ -115,7 +115,7 @@ func TestRidottaWindows(t *testing.T) {
 	mostra := windows.NewLazySystemDLL("user32.dll").NewProc("ShowWindowAsync")
 	f := apriFinestra(t, datiFinestra(t), 0, `let f = 0;
 		(function giro() { f++; requestAnimationFrame(giro) })();
-		setInterval(() => { fetch("?vista=" + document.visibilityState + "&larga=" + innerWidth + "&fotogrammi=" + f); f = 0 }, 1000)`)
+		setInterval(() => { fetch("?vista=" + document.visibilityState + "&larga=" + innerWidth + "&fotogrammi=" + f + "&tastiera=" + document.hasFocus()); f = 0 }, 1000)`)
 	siVede := func(q url.Values) bool { return q.Get("vista") == "visible" && q.Get("fotogrammi") != "0" }
 	prima := f.racconta(t, siVede)
 	var h windows.HWND

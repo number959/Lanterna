@@ -5,10 +5,12 @@ package gui
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"unsafe"
 
 	webview2 "github.com/jchv/go-webview2"
+	"github.com/jchv/go-webview2/pkg/edge"
 	"github.com/jchv/go-webview2/webviewloader"
 	"golang.org/x/sys/windows"
 
@@ -79,7 +81,15 @@ func Run(url string, domanda func() string) error {
 		return ErrNoWebView2
 	}
 	defer w.Destroy()
-	chiediPrima(uintptr(w.Window()), domanda, chiedi)
+	// go-webview2 ha il comando per dire alla pagina se si vede, ma non lo espone.
+	pagina := (*edge.Chromium)(reflect.ValueOf(w).Elem().FieldByName("browser").Elem().UnsafePointer())
+	sorveglia(uintptr(w.Window()), domanda, chiedi, func(si bool) {
+		if si {
+			pagina.Show()
+		} else {
+			pagina.Hide()
+		}
+	})
 	w.Navigate(url)
 	w.Run()
 	return nil
@@ -96,12 +106,15 @@ func crea(o webview2.WebViewOptions) (w webview2.WebView) {
 	return webview2.NewWithOptions(o)
 }
 
-// chiediPrima fa passare da domanda la chiusura della finestra: se dà un testo lo mostra con chiedi, e se la risposta è
-// di restare la finestra non si chiude. go-webview2 non lo prevede: ci si mette davanti alla sua procedura.
-func chiediPrima(hwnd uintptr, domanda func() string, chiedi func(hwnd uintptr, testo string) (resta bool)) {
+// sorveglia si mette davanti alla procedura della finestra, per due cose che go-webview2 non prevede. La chiusura passa da
+// domanda: se dà un testo lo mostra con chiedi, e se la risposta è di restare la finestra non si chiude. E siVede sa quando
+// la finestra si riduce a icona e quando torna: WebView2 da solo non se ne accorge e la pagina continuerebbe a disegnare.
+func sorveglia(hwnd uintptr, domanda func() string, chiedi func(hwnd uintptr, testo string) (resta bool), siVede func(bool)) {
 	const (
-		wmClose     = 0x0010
-		gwlpWndProc = ^uintptr(3) // -4
+		wmSize        = 0x0005
+		wmClose       = 0x0010
+		sizeMinimized = 1
+		gwlpWndProc   = ^uintptr(3) // -4
 	)
 	user32 := windows.NewLazySystemDLL("user32.dll")
 	imposta, chiama := user32.NewProc("SetWindowLongPtrW"), user32.NewProc("CallWindowProcW")
@@ -110,7 +123,15 @@ func chiediPrima(hwnd uintptr, domanda func() string, chiedi func(hwnd uintptr, 
 	}
 	var prima uintptr
 	aperta := false // con la domanda a schermo un'altra richiesta di chiusura non ne apre una seconda
+	ridotta := false
 	prima, _, _ = imposta.Call(hwnd, gwlpWndProc, windows.NewCallback(func(h, msg, wp, lp uintptr) uintptr {
+		if msg == wmSize && ridotta != (wp == sizeMinimized) {
+			ridotta = !ridotta
+			siVede(!ridotta)
+		}
+		if msg == wmSize && ridotta {
+			return 0 // go-webview2 farebbe la pagina larga zero
+		}
 		if msg == wmClose {
 			if aperta {
 				return 0

@@ -36,14 +36,15 @@ func TestChiusuraWindows(t *testing.T) {
 
 	h, testo, resta := finestra(), "La copia è ancora in corso.", true
 	var chieste []string
-	chiediPrima(h, func() string { return testo }, func(hwnd uintptr, domanda string) bool {
+	siVede := func(bool) {} // TestRidottaWindows lo prova con la finestra vera
+	sorveglia(h, func() string { return testo }, func(hwnd uintptr, domanda string) bool {
 		chieste = append(chieste, domanda)
 		if hwnd != h {
 			t.Error("la domanda non è della finestra")
 		}
 		manda.Call(h, wmClose, 0, 0) // «Chiudi» dalla barra delle applicazioni con la domanda già aperta
 		return resta
-	})
+	}, siVede)
 	if n, _, _ := manda.Call(h, wmGetTextLength, 0, 0); n != 5 {
 		t.Errorf("gli altri messaggi non arrivano alla finestra: titolo di %d caratteri", n)
 	}
@@ -59,7 +60,7 @@ func TestChiusuraWindows(t *testing.T) {
 	}
 
 	h, testo, chieste = finestra(), "", nil
-	chiediPrima(h, func() string { return testo }, func(uintptr, string) bool { t.Error("domanda senza motivo"); return true })
+	sorveglia(h, func() string { return testo }, func(uintptr, string) bool { t.Error("domanda senza motivo"); return true }, siVede)
 	if !chiusa(h) {
 		t.Error("senza lavori in corso la finestra resta aperta")
 	}
