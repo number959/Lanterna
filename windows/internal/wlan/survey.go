@@ -1,9 +1,13 @@
 package wlan
 
-import "errors"
+import (
+	"encoding/binary"
+	"errors"
+)
 
-// Aiuti per la mappa del Wi-Fi per stanza: la banda di un canale quando
-// manca la frequenza e l'istante in cui la scheda ha ricevuto ogni beacon.
+// Aiuti per la mappa del Wi-Fi per stanza e per la lettura in diretta: la
+// banda di un canale quando manca la frequenza, l'istante in cui la scheda ha
+// ricevuto ogni beacon, i contatori della scheda.
 
 // BandFor restituisce la banda ("2.4", "5" o "6"). Con la frequenza centrale
 // del canale (MHz) la risposta è certa; senza, la si deduce dal numero di
@@ -70,4 +74,32 @@ func ParseBssTimes(b []byte) ([]BssTime, error) {
 		out = append(out, BssTime{BSSID: MAC(e[40:46]), FreqMhz: freq, HostTime: host})
 	}
 	return out, nil
+}
+
+// Contatori sono i frame trasmessi dalla scheda e quelli che ha dovuto
+// rispedire almeno una volta, sommati su tutte le sue radio.
+type Contatori struct{ Trasmessi, Ripetuti uint64 }
+
+// WLAN_STATISTICS: tre contatori, due WLAN_MAC_FRAME_STATISTICS (12 numeri a
+// 64 bit l'una), il numero di radio, poi una WLAN_PHY_FRAME_STATISTICS (18
+// numeri a 64 bit) per radio.
+const (
+	statPhys    = 216 // offsetof(WLAN_STATISTICS, dwNumberOfPhys)
+	statPrimo   = 224 // offsetof(WLAN_STATISTICS, PhyCounters)
+	statPhySize = 144 // sizeof(WLAN_PHY_FRAME_STATISTICS)
+	statRetry   = 24  // offsetof(WLAN_PHY_FRAME_STATISTICS, ullRetryCount)
+)
+
+// ParseStatistics legge WLAN_STATISTICS (wlan_intf_opcode_statistics).
+func ParseStatistics(b []byte) (Contatori, error) {
+	if len(b) < statPrimo || uint64(len(b)-statPrimo) < uint64(u32(b, statPhys))*statPhySize {
+		return Contatori{}, errors.New("WLAN_STATISTICS troppo corta")
+	}
+	var c Contatori
+	for i := 0; i < int(u32(b, statPhys)); i++ {
+		r := b[statPrimo+i*statPhySize:]
+		c.Trasmessi += binary.LittleEndian.Uint64(r)
+		c.Ripetuti += binary.LittleEndian.Uint64(r[statRetry:])
+	}
+	return c, nil
 }

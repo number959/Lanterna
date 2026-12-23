@@ -79,6 +79,17 @@ func (s *WlanSession) Link(guid [16]byte) (WlanLink, error) {
 	return l, nil
 }
 
+// Contatori legge quanti frame la scheda ha trasmesso e quanti ne ha dovuti
+// rispedire. Alcuni driver non li tengono: restano fermi, o a zero.
+func (s *WlanSession) Contatori(guid [16]byte) (wlan.Contatori, error) {
+	g := guidOf(guid)
+	b, err := query(s.h, &g, opStatistics)
+	if err != nil {
+		return wlan.Contatori{}, err
+	}
+	return wlan.ParseStatistics(b)
+}
+
 // Scan chiede alla scheda una scansione e torna subito: la scheda ha fino a
 // 4 secondi per completarla.
 func (s *WlanSession) Scan(guid [16]byte) error {

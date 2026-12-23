@@ -72,3 +72,39 @@ func TestParseConnectionState(t *testing.T) {
 		t.Fatalf("%v %+v", err, c)
 	}
 }
+
+func TestParseStatistics(t *testing.T) {
+	// WLAN_STATISTICS: 24 byte, due gruppi di contatori MAC (96 l'uno), quante radio (al 216), le radio dal 224.
+	fai := func(radio ...[2]uint64) []byte {
+		b := make([]byte, 224+len(radio)*144)
+		put32(b, 216, uint32(len(radio)))
+		for i, r := range radio {
+			binary.LittleEndian.PutUint64(b[224+i*144:], r[0])    // ullTransmittedFrameCount
+			binary.LittleEndian.PutUint64(b[224+i*144+24:], r[1]) // ullRetryCount
+		}
+		return b
+	}
+	for _, c := range []struct {
+		nome string
+		b    []byte
+		vuoi Contatori
+	}{
+		{"due radio", fai([2]uint64{1000, 40}, [2]uint64{500, 10}), Contatori{Trasmessi: 1500, Ripetuti: 50}},
+		{"nessuna radio", fai(), Contatori{}},
+	} {
+		if got, err := ParseStatistics(c.b); err != nil || got != c.vuoi {
+			t.Errorf("%s: %+v %v", c.nome, got, err)
+		}
+	}
+	intera := fai([2]uint64{1, 1}, [2]uint64{2, 2})
+	for _, n := range []int{0, 100, 220, 224 + 144, len(intera) - 1} {
+		if got, err := ParseStatistics(intera[:n]); err == nil {
+			t.Errorf("%d byte su %d accettati: %+v", n, len(intera), got)
+		}
+	}
+	// Un numero di radio assurdo non deve far leggere fuori dalla memoria.
+	put32(intera, 216, 0xFFFFFFFF)
+	if _, err := ParseStatistics(intera); err == nil {
+		t.Error("quattro miliardi di radio accettate")
+	}
+}

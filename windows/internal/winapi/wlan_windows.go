@@ -34,6 +34,7 @@ var (
 const (
 	opCurrentConnection = 7
 	opChannelNumber     = 8
+	opStatistics        = 0x10000101
 	opRssi              = 0x10000102
 	bssTypeAny          = 3
 )
