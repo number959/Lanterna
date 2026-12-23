@@ -88,7 +88,7 @@ func (p *icmpPinger) Echo(dst net.IP, ttl, size int, df bool, timeout time.Durat
 	if ip4 == nil {
 		return EchoResult{Status: EchoError, Err: fmt.Errorf("solo IPv4: %v", dst)}
 	}
-	payload := make([]byte, size)
+	payload := make([]byte, max(size, 1)) // mai vuoto: un indirizzo da dare a Windows ci vuole sempre
 	for i := range payload {
 		payload[i] = byte('a' + i%23)
 	}
@@ -99,10 +99,6 @@ func (p *icmpPinger) Echo(dst net.IP, ttl, size int, df bool, timeout time.Durat
 	// Buffer allineato a 8 byte: una risposta + dati + spazio per un messaggio di errore ICMP.
 	replyLen := int(unsafe.Sizeof(icmpEchoReply{})) + size + 8 + 64
 	reply := make([]uint64, (replyLen+7)/8)
-	var dataPtr uintptr
-	if size > 0 {
-		dataPtr = uintptr(unsafe.Pointer(&payload[0]))
-	}
 	passato := cronometro.Parte()
 	var n uintptr
 	var callErr error
@@ -110,7 +106,7 @@ func (p *icmpPinger) Echo(dst net.IP, ttl, size int, df bool, timeout time.Durat
 		n, _, callErr = procIcmpSendEcho.Call(
 			uintptr(p.h),
 			uintptr(binary.LittleEndian.Uint32(ip4)),
-			dataPtr,
+			uintptr(unsafe.Pointer(&payload[0])),
 			uintptr(size),
 			uintptr(unsafe.Pointer(&opts)),
 			uintptr(unsafe.Pointer(&reply[0])),
@@ -123,7 +119,7 @@ func (p *icmpPinger) Echo(dst net.IP, ttl, size int, df bool, timeout time.Durat
 			uintptr(p.h), 0, 0, 0,
 			uintptr(p.da),
 			uintptr(binary.LittleEndian.Uint32(ip4)),
-			dataPtr,
+			uintptr(unsafe.Pointer(&payload[0])),
 			uintptr(size),
 			uintptr(unsafe.Pointer(&opts)),
 			uintptr(unsafe.Pointer(&reply[0])),

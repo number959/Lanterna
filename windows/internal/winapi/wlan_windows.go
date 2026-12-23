@@ -55,6 +55,10 @@ func (e wlanErr) Error() string {
 	return fmt.Sprintf("errore Wi-Fi %d: %v", uint32(e), windows.Errno(e))
 }
 
+// call chiama una funzione di wlanapi.dll. La riga con go: tiene fermi e vivi, fino alla risposta, gli indirizzi negli
+// argomenti; senza, Windows può scrivere in memoria che Go sta già usando per altro.
+//
+//go:uintptrescapes
 func call(p *windows.LazyProc, args ...uintptr) error {
 	if err := p.Find(); err != nil {
 		return fmt.Errorf("wlanapi.dll non disponibile: %w", err)
