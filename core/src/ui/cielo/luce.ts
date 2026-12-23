@@ -1,4 +1,3 @@
-import { vista } from '../apertura/rete';
 import { cl, dadi, hash, mix, TAU, type P3 } from './lib';
 
 // Un solo WebGL per tutta la scena: puntini di luce che si sommano, alone, messa a fuoco. Il risultato va sulla tela della
@@ -315,6 +314,27 @@ export class Nuvola {
   }
 }
 
+/** Matrice della ripresa, dal punto `o` verso `guarda`: punto di vista più prospettiva, per colonne come la vuole WebGL. */
+export function vista(o: P3, guarda: P3, fuoco: number, aspetto: number): Float32Array {
+  const norma = (a: P3): P3 => {
+    const l = Math.hypot(...a);
+    return [a[0] / l, a[1] / l, a[2] / l];
+  };
+  const croce = (a: P3, b: P3): P3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const punto = (a: P3, b: P3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const z = norma([o[0] - guarda[0], o[1] - guarda[1], o[2] - guarda[2]]);
+  const x = norma(croce([0, 1, 0], z)), y = croce(z, x);
+  const fy = 2 * fuoco, fx = fy / aspetto, vicino = 0.1, lontano = 160;
+  const A = (lontano + vicino) / (vicino - lontano), B = (2 * lontano * vicino) / (vicino - lontano);
+  const ex = -punto(x, o), ey = -punto(y, o), ez = -punto(z, o);
+  return new Float32Array([
+    fx * x[0], fy * y[0], A * z[0], -z[0],
+    fx * x[1], fy * y[1], A * z[1], -z[1],
+    fx * x[2], fy * y[2], A * z[2], -z[2],
+    fx * ex, fy * ey, A * ez + B, -ez,
+  ]);
+}
+
 export interface Ripresa {
   guarda: P3;
   /** Quanto della scena entra in altezza. */
@@ -323,14 +343,14 @@ export interface Ripresa {
   alza: number;
   fuoco: number;
   apertura: number;
-  /** Di quanto il centro è spostato, in mezze larghezze di schermo. */
+  /** Di quanto il centro è spostato, in mezze larghezze e mezze altezze di schermo. */
   dx: number;
+  dy?: number;
 }
 
 /** La tela della pagina: la scena di luce sotto, le parole sopra. */
 export class Scena {
   readonly c: CanvasRenderingContext2D;
-  readonly n = new Nuvola(true);
   fisse: Nuvola[] = [];
   w = 1;
   h = 1;
@@ -351,7 +371,7 @@ export class Scena {
   private nitido = 1;
   private apertura = 0;
 
-  constructor(readonly cv: HTMLCanvasElement) {
+  constructor(readonly cv: HTMLCanvasElement, readonly n = new Nuvola(true)) {
     this.c = cv.getContext('2d')!;
   }
   misura() {
@@ -374,10 +394,10 @@ export class Scena {
     const { w, h } = this, sotto = this.lato ? 0 : this.sotto, g = (o.giro * Math.PI) / 180, a = (o.alza * Math.PI) / 180, c = o.guarda;
     const d = (o.alto * o.fuoco * h) / (h - sotto);
     const occhio: P3 = [c[0] + d * Math.cos(a) * Math.sin(g), c[1] + d * Math.sin(a), c[2] + d * Math.cos(a) * Math.cos(g)];
-    const m = vista({ occhio, guarda: c, su: [0, 1, 0], fuoco: o.fuoco, quadro: 1 }, w / h), sx = (this.lato ? 0.36 : 0) + o.dx;
+    const m = vista(occhio, c, o.fuoco, w / h), sx = (this.lato ? 0.36 : 0) + o.dx, sy = sotto / h + (o.dy ?? 0);
     for (let j = 0; j < 4; j++) {
       m[j * 4] += sx * m[j * 4 + 3];
-      m[j * 4 + 1] += (sotto / h) * m[j * 4 + 3];
+      m[j * 4 + 1] += sy * m[j * 4 + 3];
     }
     this.vp = m;
     this.distanza = this.nitido = d;

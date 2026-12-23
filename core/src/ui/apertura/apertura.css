@@ -1,20 +1,17 @@
-/* Sopra barra laterale (20-30) e avvisi (50), sotto i dialoghi (80-90): la scelta della struttura si apre sul campo largo. */
-.apertura { position: fixed; inset: 0; z-index: 60; overflow: hidden; transition: opacity 0.28s linear; }
+/* Sopra barra laterale (20-30) e avvisi (50), sotto i dialoghi (80-90): la scelta della struttura si apre mentre i componenti girano. */
+.apertura { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: var(--bg); transition: opacity 0.28s linear; }
 /* Finché c'è il film la barra di scorrimento non si vede: il film prende tutta la finestra. */
 html:has(.apertura:not(.via)) { overflow: hidden; }
 .apertura:is(.via, .arrivata) { opacity: 0; pointer-events: none; }
 .apertura.arrivata { transition-duration: 0.9s; }
 .apertura canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-/* La differenza tiene leggibili le scritte sia sulla facciata chiara sia sulla ripresa nera. */
-.apertura-testo, .apertura-salta, .apertura-suoni {
-  position: absolute; bottom: var(--sotto, 24px); margin: 0; height: 44px; line-height: 44px; font-family: var(--font); color: #fff; mix-blend-mode: difference;
-}
-.apertura-testo { left: 90px; right: 90px; text-align: center; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.apertura-testo span { margin-left: 14px; font-size: 14px; font-variant-numeric: tabular-nums; opacity: 0.75; }
-.apertura-salta, .apertura-suoni { padding: 0 12px; border: 0; background: none; cursor: pointer; }
-.apertura-salta { right: 16px; min-width: 60px; font-size: 15px; }
-.apertura-suoni { left: 16px; width: 44px; }
-.apertura-suoni svg { display: block; }
-.apertura-salta:hover { text-decoration: underline; text-underline-offset: 4px; }
-.apertura-salta:focus-visible, .apertura-suoni:focus-visible { outline: 2px solid #fff; outline-offset: -6px; }
-@media (max-width: 700px) { .apertura-testo { left: 66px; right: 84px; text-align: left; font-size: 16px; } }
+.light .apertura canvas { filter: invert(1) hue-rotate(180deg); }
+.apertura > :is(.apertura-testo, .leva, .tasto) { position: absolute; bottom: max(20px, env(safe-area-inset-bottom, 0px)); min-height: 44px; margin: 0; }
+/* Arrivata la stella, i comandi del film lasciano subito il posto a quelli della pagina. */
+.apertura.arrivata > :not(canvas) { opacity: 0; transition: opacity 0.15s linear; }
+.apertura > .leva { left: var(--bordo); }
+.apertura > .tasto { right: calc(var(--bordo) - 8px); }
+.apertura-testo { left: 150px; right: 150px; line-height: 44px; text-align: center; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.apertura-testo span { margin-left: 14px; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--text-2); }
+/* Nelle finestre strette la misura in corso sta sopra i comandi. */
+@media (max-width: 700px) { .apertura > .apertura-testo { left: 16px; right: 16px; bottom: calc(max(20px, env(safe-area-inset-bottom, 0px)) + 48px); font-size: 16px; } }

@@ -2,7 +2,7 @@ import { BATTITO, type Posto } from '../apertura/regia';
 import { accendi, polvere, semina } from './corpi';
 import { disegna, type Disegno, type Stato } from './disegni';
 import { FIGURE, type Figura, type PaginaId, type Tono } from './figure';
-import { cl, dadi, hash, mix, mix3, onda, sm, TAU, type P3 } from './lib';
+import { cl, dadi, hash, mix, mix3, morbido, onda, sm, TAU, type P3 } from './lib';
 import { nomi, Nuvola, scritta, tinta, type Nome, type Scena, type Scritta, type Verso } from './luce';
 
 // Il cielo: la stella STARNET resta ferma, come la Polare, e ogni pagina è una costellazione che le gira attorno. Le quattro
@@ -163,8 +163,6 @@ const STELLE = new Nuvola(), VIA = new Nuvola();
   }
 }
 
-const morbido = (x: number) => x * x * x * (x * (x * 6 - 15) + 10);
-
 export class Cielo {
   readonly mondi: Mondo[];
   /** La stella aperta, o -1. */
@@ -192,12 +190,12 @@ export class Cielo {
   cifra: readonly number[] | null = null;
   readonly scintille: { p: P3; v: P3; e: number }[] = [];
 
-  private casa = new Viva('overview');
+  protected casa = new Viva('overview');
   private ora: Viva | null = null;
   private via: Viva | null = null;
   private passaggio: { k: number; e: number; punta?: number; verso: number; da: number } | null = null;
   private h = 1;
-  private gira = 0;
+  protected gira = 0;
   private corre = 0;
   private scan: number | null = null;
   private velo: number | null = null;
@@ -234,8 +232,9 @@ export class Cielo {
     if (!prima) this.h = pag === 'overview' ? 1 : 0;
     this.mondi.forEach((q) => this.riscrivi(q.i));
   }
-  /** La stella appena arrivata dall'apertura è intera: le punte dicono come stanno una alla volta, sulle quattro note di STARNET. */
-  svela() {
+  /** La stella appena arrivata dall'apertura è intera: le punte dicono come stanno una alla volta, sulle quattro note di STARNET. Il cielo continua da dov'era nel film. */
+  svela(film?: Cielo) {
+    if (film) [this.F.t, this.gira] = [film.F.t, film.gira];
     this.velo = 0;
     Object.assign(this.casa, { m: [0, 0, 0, 0], t: [0.2, 0.2, 0.2, 0.2], l: [1, 1, 1, 1], lampo: [0, 0, 0, 0] });
   }
@@ -290,7 +289,7 @@ export class Cielo {
     F.cam({ guarda: [0, 0, 0], alto, giro: o * 6 * Math.sin(F.t * 0.17), alza: o * 3 * Math.sin(F.t * 0.13), fuoco: 1.8, apertura: 2.4, dx: lato ? 2 * (centro / F.w - 0.68) : 0 });
   }
   /** Le stelle lontane: girano piano attorno alla polare; quando cambia pagina girano in fretta e lasciano la scia. */
-  private sfondo() {
+  protected sfondo() {
     const F = this.F, asp = F.w / F.h, w = F.distanza, p = F.dove(...mix3(this.polo, this.centro, this.h)) ?? [F.w / 2, F.h], px = (p[0] / F.w) * 2 - 1, py = 1 - (p[1] / F.h) * 2;
     const posa = (a: number) => {
       const c = 2 * Math.cos(a) * w, s = 2 * Math.sin(a) * w;
@@ -365,7 +364,7 @@ export class Cielo {
   }
 
   /** Una costellazione: centro, grandezza, di quanto è girata attorno alla polare, quanto è accesa. `viva` = si può aprire. */
-  private disegna(f: Viva, O: P3, s: number, a: number, l: number, viva = false) {
+  protected disegna(f: Viva, O: P3, s: number, a: number, l: number, viva = false) {
     if (l < 0.01) return;
     const { F: { n, t }, mondi, polo } = this, fig = f.fig, K = viva ? Math.max(...mondi.map((q) => q.k)) : 0, u = Math.max(0, mondi.findIndex((q) => q.k === K)), resta = l * (1 - K) ** 1.6;
     const ca = Math.cos(a), sa = Math.sin(a), gira = (x: number, y: number, z: number): P3 => {
@@ -428,7 +427,7 @@ export class Cielo {
     for (let i = 0; i < 4; i++) this.stella(P[i], s * (viva ? mix(1, 0.62, mondi[i].fila) : 1), f.m[i], f.t[i], l * f.l[i] * (viva ? (1 - mondi[i].k) ** 2 : 1) * (1 + 1.6 * f.lampo[i]) * (viva && this.sopra === i ? 1.7 : 1), i + f.id.length);
   }
   /** Una stella: sana ha quattro punte sottili, come nel marchio; malata si gonfia, ribolle e le perde. */
-  private stella([x, y, z]: P3, s: number, m: number, tt: number, l: number, seme: number) {
+  protected stella([x, y, z]: P3, s: number, m: number, tt: number, l: number, seme: number) {
     if (l < 0.02) return;
     const { n, t } = this.F, v = 1 + 0.1 * Math.sin(t * 2.7 + seme * 9) + 0.06 * Math.sin(t * 7.1 + seme), sana = cl(1 - m * 1.4), gr = Math.max(0.55, Math.sqrt(s));
     n.p(x, y, z, 3.4 * l * v, tt, 7.5 * gr);

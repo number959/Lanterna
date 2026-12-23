@@ -246,9 +246,10 @@ Organizzazione di `core/src/ui/`:
   finestra usa una porta diversa a ogni avvio e `localStorage` è diviso per porta. In un browser il contesto audio si sblocca al
   primo clic o tasto e finché è sospeso i suoni si saltano invece di accumularsi; nella finestra parte da subito
   (`--autoplay-policy=no-user-gesture-required`, dato a WebView2 con `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` in `gui_windows.go`).
-- `apertura/`: il film dell'avvio. `regia.ts` dice che cosa si vede a ogni secondo, `colonna.ts` quale brano suona in quel momento, da che
-  punto, e quanto è piena l'attesa; `musica.ts` fa partire i brani tutti sullo stesso orologio, quello dell'audio, li rimette in riga se il film scivola di oltre un
-  decimo di secondo, apre il filtro dell'attesa a ogni elemento misurato e li lega all'interruttore dei suoni, alle pause e a «Salta».
+- `apertura/`: il film dell'avvio: i componenti del PC, piccole stelle che girano tra loro e formano la stella di Polaris. `regia.ts` dice dove sta
+  ognuno a ogni secondo. `danza.ts` lo disegna, ed è un `Cielo`: la polvere della stella della Panoramica sta nelle scie dei componenti finché non si
+  uniscono, così l'ultimo fotogramma è già la pagina. `colonna.ts` dice quale brano suona in quel momento, da che punto, e quanto è piena l'attesa; `musica.ts` fa partire i brani tutti sullo stesso orologio, quello dell'audio, li rimette in riga se il film scivola di oltre un
+  decimo di secondo, apre il filtro dell'attesa a ogni componente misurato e li lega all'interruttore dei suoni, alle pause e a «Salta».
   Alla fine la stella del film scende sulla stella della Panoramica (`cielo.posto()`), e il cielo si scopre.
 - `document.tsx`: anteprima del documento in un dialogo; "Stampa o salva PDF" aggiunge a `<html>` la classe `pdoc-printing`, che
   in stampa nasconde tutto tranne il documento.

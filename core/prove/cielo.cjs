@@ -164,11 +164,13 @@ function agente(stato) {
       Object.assign(stato, { agente: true, scan: null, dopo: demo.casa, errore: undefined, fermo: undefined, storia: w < 1000 ? STORIA.length : 0 });
       const p = await apri(w, h, { film: true, chiaro });
       await aspetta(p, `${qui} il film copre tutto`, () => document.querySelector('.apertura') && document.querySelector('.app').inert && !document.querySelector('#fogli'));
-      await aspetta(p, `${qui} dopo l'unione la stella scende`, () => document.querySelector('.apertura canvas').style.transform);
+      await aspetta(p, `${qui} i componenti girano e dicono il loro nome`, () => document.querySelector('.apertura canvas')?.film?.nomiQui.filter(Boolean).length > 2);
+      await foto(p, `${qui} gira`);
+      await aspetta(p, `${qui} dopo l'unione la stella scende`, () => { const q = document.querySelector('.apertura canvas').film.F.dove(0, 0, 0); return Math.hypot(q[0] - innerWidth / 2, q[1] - innerHeight / 2) > 10; });
       await foto(p, `${qui} scende`);
       await aspetta(p, `${qui} arriva`, () => document.querySelector('.apertura.arrivata'));
-      const q = await p.evaluate(() => { const r = document.querySelector('.apertura canvas').getBoundingClientRect(), s = document.querySelector('.scena').cielo.posto(); return { ...s, dx: r.x + r.width / 2 - s.x, dy: r.y + r.height / 2 - s.y, largo: r.width - innerWidth }; });
-      vero(`${qui} sta sulla stella della pagina`, Math.hypot(q.dx, q.dy, q.largo) < 0.6, JSON.stringify(q));
+      const q = await p.evaluate(() => { const { F } = document.querySelector('.apertura canvas').film, a = F.dove(0, 0, 0), b = F.dove(0, 0.96, 0), s = document.querySelector('.scena').cielo.posto(); return { ...s, dx: a[0] - s.x, dy: a[1] - s.y, dr: a[1] - b[1] - s.r }; });
+      vero(`${qui} sta sulla stella della pagina`, Math.hypot(q.dx, q.dy, q.dr) < 0.6, JSON.stringify(q));
       await aspetta(p, `${qui} resta l'interfaccia`, via);
       await foto(p, `${qui} arrivata`);
       await aspetta(p, `${qui} le schede ci sono`, () => document.querySelector('#fogli section'));

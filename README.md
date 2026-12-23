@@ -59,17 +59,17 @@ né deformazioni.
 - **La striscia del tempo** riporta la pagina alle analisi già fatte su quel PC, per vedere il prima e il dopo. Sul PC restano solo giudizi
   e numeri: al massimo 400 analisi e 60 giorni.
 - **Cliente** o **Tecnico** sceglie quanto si legge; **Luce rossa** mette tutto in rosso, per lavorare al buio.
-- **All'avvio** la schermata col logo si apre lungo la S della stella e fa entrare in una ripresa della rete, disegnata a puntini di luce: PC,
-  cavo e switch, firewall, router, Wi-Fi, dispositivi, operatore, DNS e Internet vengono scansionati uno alla volta. Finita l'analisi vera si
-  uniscono nella stella, che scende al suo posto nella Panoramica. **Salta**, o Esc, porta subito all'interfaccia.
+- **All'avvio** i componenti del PC (processore, memoria, disco, scheda video, scheda di rete e gli altri) sono piccole stelle che si accendono una
+  alla volta e girano leggere tra loro finché dura l'analisi. Poi ognuna va al suo posto, e insieme formano la stella di Polaris, che scende nella
+  Panoramica. **Salta**, o Esc, porta subito all'interfaccia.
 
 Se in Windows le animazioni sono disattivate il cielo resta fermo e restano solo brevi dissolvenze.
 
 **Suoni**: segnali brevi e a volume basso per il cambio di sezione, le aperture, le operazioni riuscite, la fine di analisi e test,
 avvisi, errori, minacce trovate e, nel monitor, l'interruzione e il ritorno della connessione. Durante l'apertura suona «Artemis» di Scott Buckley
-(CC BY 4.0, [www.scottbuckley.com.au](https://www.scottbuckley.com.au/library/artemis/)), adattata al film: si apre a ogni elemento misurato e fiorisce quando la
-stella si accende. Anche i suoni vengono da lì: le sue note, la sua eco, i suoi accordi. Si spengono con «Suoni» nel menu, o con l'altoparlante in
-basso a sinistra durante l'apertura, e la scelta resta salvata.
+(CC BY 4.0, [www.scottbuckley.com.au](https://www.scottbuckley.com.au/library/artemis/)), adattata al film: si apre a ogni componente misurato e fiorisce quando si forma
+la stella. Anche i suoni vengono da lì: le sue note, la sua eco, i suoi accordi. Si spengono con «Suoni», nel menu e durante l'apertura, e la scelta
+resta salvata.
 
 - **Tastiera**: `1`…`9` e `0` per le sezioni, `/` per cercare nella guida, Esc per tornare indietro, frecce nella striscia del tempo, nei selettori e nelle risposte dell'autovalutazione;
   ogni comando è raggiungibile con Tab.

@@ -1,21 +1,19 @@
-// L'apertura: il film e la musica veri di Polaris (core/src/ui/apertura). La rete diventa la stella STARNET, la stella
-// scende al suo posto nella Panoramica e da lì in poi è l'interfaccia.
-import { disegnaDavanti } from '../../../../core/src/ui/apertura/facciata';
-import { ELEMENTI } from '../../../../core/src/ui/apertura/modelli';
+// L'apertura: il film e la musica veri di Polaris (core/src/ui/apertura). I componenti del PC sono piccole stelle, girano tra loro e
+// formano la stella; la stella scende al suo posto nella Panoramica e da lì in poi è l'interfaccia.
+import { Danza } from '../../../../core/src/ui/apertura/danza';
 import { musica } from '../../../../core/src/ui/apertura/musica';
-import { BATTITO, CHIUSO, copioneVero, discesa, facciata, fotogramma, inScena, INIZI, LARGO, prosegui, SCENDE } from '../../../../core/src/ui/apertura/regia';
-import { creaRete } from '../../../../core/src/ui/apertura/rete';
+import { CHIUSO, copioneVero, prosegui, SCENDE } from '../../../../core/src/ui/apertura/regia';
 import { carica } from '../../../../core/src/ui/audio/file';
 import { audio, soundOn, unlockAudio } from '../../../../core/src/ui/sound';
 
-/** L'analisi finta: una misura finita a ogni battito, in quest'ordine, poi la fine. In Polaris i tempi sono quelli veri. */
-const ORDINE = [0, 5, 3, 1, 4, 2, 7, 6, 8], TINTE = { fondo: '#020a18', marchio: '#fff', ciano: '#fff' };
+/** L'analisi finta, coi passi dell'agente e quando finiscono, in secondi. In Polaris i tempi sono quelli veri. */
+const FINITI = Object.entries({ adapters: 0.3, web: 1.5, firewall: 1.7, router: 1.9, dns: 2.2, wifi: 2.7, autoruns: 2.9, upnp: 3.3, gateway: 4.3, internet: 4.6, trace: 5.3, pc: 6.6, lan: 7.7, load: 8.4, procs: 9 });
 const SVANISCE = 0.9;
 
 /** `dove()` = centro e punta della stella nella pagina, in pixel; `arrivata()` quando la stella è al suo posto. */
 export function apertura(el, { dove, arrivata }) {
-  const [cv, front] = el.querySelectorAll('canvas'), ctx = front.getContext('2d'), testo = el.querySelector('.detto'), via = el.querySelector('.via'), fuori = el.querySelector('.fuori');
-  let rete, c, t, va = false, prima = 0, suona = null, scesa = false, scritto = '', tempi = [], qualita = 1, bordi = null, attesa = 0;
+  const testo = el.querySelector('.detto'), via = el.querySelector('.via'), fuori = el.querySelector('.fuori');
+  let film, c, t, va = false, prima = 0, suona = null, scesa = false, attesa = 0;
   const chiudi = () => {
     va = false;
     suona?.fine();
@@ -25,67 +23,45 @@ export function apertura(el, { dove, arrivata }) {
     el.classList.add('via-tutto');
     attesa = setTimeout(() => (el.hidden = true), 320);
   };
-  const disegna = () => {
-    const W = innerWidth, H = innerHeight, d = Math.min(2, devicePixelRatio || 1), u = t - c.unione;
-    if (front.width !== Math.round(W * d) || front.height !== Math.round(H * d)) {
-      front.width = Math.round(W * d);
-      front.height = Math.round(H * d);
-    }
-    ctx.setTransform(d, 0, 0, d, 0, 0);
-    disegnaDavanti(ctx, c, t, W, H, TINTE);
-    if (!rete || facciata(t) <= 0) return;
-    // La stella scende: stessa grandezza e stesso posto di quella della pagina.
-    const p = u > SCENDE ? dove() : undefined, k = discesa(c, t), q = fotogramma(c, t, W, H, p);
-    if (p) {
-      cv.style.transform = `translate(${(p.x - W / 2) * k}px,${(p.y - H / 2) * k}px)`;
-      el.style.opacity = 1 - Math.max(0, Math.min(1, (u - CHIUSO) / SVANISCE));
-    }
-    rete.disegna(q, Math.round(W * d * qualita), Math.round(H * d * qualita), qualita);
-  };
   const passo = (dt) => {
     const da = t;
     t += dt;
-    const finiti = Math.max(0, Math.floor((t - LARGO) / BATTITO));
-    c = prosegui(c, t, ORDINE.slice(0, finiti).flatMap((i) => ELEMENTI[i].sonde), finiti > 10);
+    c = prosegui(c, t, FINITI.filter(([, q]) => q <= t).map(([id]) => id), FINITI.every(([, q]) => q <= t));
     suona?.avanza(c, da, t);
-    disegna();
-    const i = inScena(t), nuovo = t < INIZI[0] || t > c.unione ? '' : i >= 0 ? ELEMENTI[i].nome : 'Analisi in corso';
-    if (nuovo !== scritto) testo.textContent = scritto = nuovo;
-    if (!scesa && t >= c.unione + CHIUSO) {
+    const u = t - c.unione;
+    film.fotogramma(c, t, dt, u > SCENDE ? dove() : undefined);
+    el.style.opacity = 1 - Math.max(0, Math.min(1, (u - CHIUSO) / SVANISCE));
+    testo.textContent = c.unione < Infinity ? '' : 'Analisi in corso';
+    if (!scesa && u >= CHIUSO) {
       scesa = true;
       fuori.hidden = true;
       arrivata(true);
     }
-    if (t >= c.unione + CHIUSO + SVANISCE) chiudi();
+    if (u >= CHIUSO + SVANISCE) chiudi();
   };
   const giro = (ora) => {
     if (!va) return;
     const dt = prima ? ora - prima : 0;
     prima = ora;
-    tempi.push(dt);
-    if (tempi.length === 24) {
-      const m = tempi.sort((a, b) => a - b)[12];
-      tempi = [];
-      if (m > 22) qualita = Math.max(0.4, qualita * 0.75);
-    }
     passo(Math.min(250, Math.max(0, dt)) / 1000);
     requestAnimationFrame(giro);
   };
+  /** Prima del tocco: il cielo che si accende appena. */
+  const ferma = () => film.fotogramma(c, 0.5, 0);
   const pronta = () => {
     clearTimeout(attesa);
     // La musica si prepara adesso: al tocco deve già esserci.
     const suoni = soundOn() && audio();
     if (suoni) for (const n of ['inizio', 'attesa', 'finale']) carica(suoni, n).catch((e) => console.error(e));
-    Object.assign(cv.style, { transform: '', opacity: 0 });
-    el.style.opacity = '';
     el.classList.remove('via-tutto');
     el.hidden = via.hidden = fuori.hidden = false;
+    el.style.opacity = '';
+    film ??= new Danza(el.querySelector('canvas'));
     c = copioneVero();
     t = prima = 0;
     scesa = va = false;
-    scritto = testo.textContent = '';
-    tempi = [];
-    disegna();
+    testo.textContent = '';
+    ferma();
   };
   const parti = async () => {
     if (va) return;
@@ -94,17 +70,13 @@ export function apertura(el, { dove, arrivata }) {
     // Sull'iPhone la musica si deve sentire anche col telefono in silenzioso.
     if (navigator.audioSession) navigator.audioSession.type = 'playback';
     await Promise.race([unlockAudio(), new Promise((f) => setTimeout(f, 400))]);
-    // La rete si costruisce a marchio già sullo schermo: qui il blocco di qualche decimo non si vede.
-    rete ??= creaRete(cv);
-    cv.style.opacity = 1;
-    qualita = innerWidth < 600 ? 0.75 : 1;
     suona = musica();
     prima = 0;
     requestAnimationFrame(giro);
   };
   el.addEventListener('click', (e) => (e.target.closest('.fuori') ? chiudi() : va || parti()));
   addEventListener('keydown', (e) => { if (!el.hidden && e.key === 'Escape') { e.stopImmediatePropagation(); chiudi(); } }, true);
-  addEventListener('resize', () => !el.hidden && !va && disegna());
+  addEventListener('resize', () => !el.hidden && !va && ferma());
   document.addEventListener('visibilitychange', () => { suona?.livello(document.hidden ? 0 : 1); prima = 0; });
   pronta();
   return { rivedi: () => { pronta(); parti(); }, salta: chiudi, passo, stato: () => ({ t, unione: c.unione, scesa, va }), parti, muta: () => (suona = null) };

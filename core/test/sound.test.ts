@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { INDICE } from '../src/ui/audio/indice';
 import { CUE, note, NOTE, notaRisposta, SEGNO, type Cue } from '../src/ui/suoni';
-import { ELEMENTI } from '../src/ui/apertura/modelli';
+import { COMPONENTI } from '../src/ui/apertura/regia';
 import { arrivano, finto, scaricaFinta } from './audiofinto';
 
 describe('suoni dell’interfaccia', () => {
@@ -62,9 +62,9 @@ describe('suoni dell’interfaccia', () => {
     }
   });
 
-  it('gli elementi della rete hanno note diverse, e le quattro punte fanno il segno di STARNET', () => {
-    expect(new Set(NOTE).size).toBe(ELEMENTI.length);
-    expect([6, 5, 7, 8].map((n) => NOTE[n])).toEqual(SEGNO);
+  it('i componenti del PC hanno note diverse, e quelli che vanno alle quattro punte fanno il segno di STARNET', () => {
+    expect(new Set(NOTE).size).toBe(COMPONENTI.length);
+    expect([1, 2, 3, 4].map((n) => NOTE[n])).toEqual(SEGNO);
   });
 });
 

@@ -176,9 +176,15 @@ unità e poche parole fisse («spento», «non cifrato»; ogni altra si perde) e
 
 ## 9. L'apertura e i suoni
 
+- **Il film**, chiesto da Giovanni il 23/12/2026 dopo aver visto le trenta versioni di `2026-12-22-video-apertura/`: «All ingresso del programma voglio che i componenti del PC siano delle piccole stelle che dopo
+  alcuni giri leggeri e delicati tra loro vanno a formare la stella di polaris». I componenti si accendono uno alla volta in fondo al cielo, scendono e girano a coppie, con una scia di polvere, attorno al processore.
+  Finita l'analisi ognuno va al suo posto e la polvere delle scie riempie la stella, che scende su quella della Panoramica: l'ultimo fotogramma è la pagina, puntino per puntino. Il logo e la ripresa della rete non ci
+  sono più. Con un errore, con «Salta» o con Esc si va dritti all'interfaccia.
+- **[scelta di Claude]** I componenti sono nove, come le stelle di quella di Polaris: il processore è il cuore; memoria, disco, scheda video e scheda di rete vanno alle quattro punte; schermo, scheda madre, porte USB e
+  alimentazione agli angoli interni. Il nome si legge accanto alla stella per due secondi e mezzo, quando arriva. I giri durano quanto l'analisi vera, e comunque una decina di secondi; una stella è tutta accesa quando
+  sono finite le sue misure. I colori sono quelli del tema della pagina. Al posto dell'altoparlante c'è «Suoni», l'interruttore del menu.
 - Musica: «Artemis» di Scott Buckley (CC BY 4.0), scelta da Giovanni il 22/12 tra trenta («Va bene artemis, basati su quella anche per gli effetti audio nel resto della app»). È in Polaris dal 23/12, al
-  posto di «Stella polare», bocciata («Orribile questa traccia»). Il video è da cambiare: trenta versioni, tutte di stelle, sono in `2026-12-22-video-apertura/` e lui scrive il numero. Fino ad allora resta il film
-  di oggi. Alla fine la facciata non si richiude: la stella scende sulla stella della Panoramica (come nell'anteprima, `apertura.js`). Con un errore, con «Salta» o con Esc si va dritti all'interfaccia.
+  posto di «Stella polare», bocciata («Orribile questa traccia»).
 - Durante una nuova analisi il raggio della stella polare fa il giro e ogni stella si riscrive quando finiscono le sue sonde, non prima.
 - I suoni sono in `suoni.ts` e nel file `audio/suoni.ogg`: entrare in una stella, tornare, girare pagina, riscrivere, guarire, spostare il tempo. Vengono da «Artemis»: le sei note che ripete, la sua eco, i suoi
   accordi. Le quattro stelle sono La, Re, Fa diesis e La; quella che sta male è stonata; quello che non va ha sotto l'accordo scuro con cui il brano si spegne.
@@ -221,4 +227,4 @@ Nessuna dipendenza nuova.
 4. Storico e striscia del tempo.
 5. Revisione indipendente, prova sul PC, documenti.
 
-Dopo: Wi-Fi in diretta, con il suo progetto da allineare a questo.
+Dopo: Wi-Fi in diretta, col suo progetto, già riscritto su questo disegno e da approvare.

@@ -1,148 +1,67 @@
-import { ELEMENTI } from './modelli';
+import { FIGURE } from '../cielo/figure';
+import { cl, mix, mix3, morbido, TAU, type P3 } from '../cielo/lib';
 
-// Il copione dell'apertura: che cosa si vede a ogni secondo. Solo conti, niente disegno.
+// Il copione dell'apertura: che cosa succede a ogni secondo. Solo conti, niente disegno.
 //
-// Il marchio è sulla facciata; la facciata si apre lungo il canale a S. Dentro, un montaggio di riprese ravvicinate:
-// una lama di luce scansiona gli elementi della rete uno alla volta. Poi il campo si allarga: stanno sui vertici della
-// stella del marchio. Finita l'analisi la ripresa sale, i loro puntini riempiono la stella, e la stella scende al suo posto
-// nella Panoramica: da lì in poi è l'interfaccia.
+// I componenti del PC sono piccole stelle: si accendono una alla volta e girano leggere tra loro finché dura l'analisi. Poi ognuna va al
+// suo posto, e insieme formano la stella di Polaris. La stella scende sulla sua gemella della Panoramica: da lì in poi è l'interfaccia.
 
-export type P3 = [x: number, y: number, z: number];
+export interface Componente {
+  nome: string;
+  /** I passi dell'agente che lo riguardano (windows/internal/collect, stepDefs). */
+  sonde: string[];
+}
+/** Nove, come le stelle di quella di Polaris: il primo ne è il cuore. Li ha ogni PC, e di ognuno l'agente legge qualcosa. */
+export const COMPONENTI: Componente[] = [
+  { nome: 'Processore', sonde: ['pc', 'load', 'procs'] },
+  { nome: 'Memoria', sonde: ['pc', 'load'] },
+  { nome: 'Disco', sonde: ['pc', 'autoruns'] },
+  { nome: 'Scheda video', sonde: ['pc'] },
+  { nome: 'Scheda di rete', sonde: ['adapters', 'wifi', 'gateway', 'router', 'internet', 'trace', 'dns', 'web', 'upnp', 'firewall', 'lan'] },
+  { nome: 'Schermo', sonde: ['pc'] },
+  { nome: 'Scheda madre', sonde: ['pc'] },
+  { nome: 'Porte USB', sonde: ['pc'] },
+  { nome: 'Alimentazione', sonde: ['pc'] },
+];
 
-/** Distanza dal centro alle punte della stella, in metri della scena. */
-export const RAGGIO = 11;
-/** Centro della stella e distanza delle punte nel disegno del marchio (brand-paths.ts). */
-export const CENTRO: [number, number] = [627.2, 513.5];
-export const PUNTA = 215;
-
-/** Uno stacco del montaggio: cinque sedicesimi di «Artemis», che va a 120 battiti al minuto. Così cade sempre su una nota. */
+// I tempi, in secondi. «Artemis» va a 120 battiti al minuto: quello che succede cade sempre su un suo sedicesimo.
+/** Tra una punta e l'altra, quando la stella è arrivata e dice come stanno (cielo.ts). */
 export const BATTITO = 0.625;
 /** Le sei note che «Artemis» ripete per tutto il brano, un sedicesimo l'una. */
 export const FIGURA = 0.75;
 /** Quanto prima dell'unione comincia il finale: è l'onda che cresce. */
 export const RINCORSA = 1.5;
-/** La luce che gira attorno alla stella: in tre figure il giro è completo, un passo per elemento. */
-const PASSO = FIGURA / 3;
-/** Il giro: dal centro, poi in senso orario fino alla punta in alto (indici di ELEMENTI). */
-export const GIRO = [0, 3, 6, 1, 5, 2, 7, 4, 8];
-
-/** Quando la facciata comincia ad aprirsi e in quanto tempo. */
-export const APRE = 0.9;
-export const APERTURA = 1.15;
-
-interface Ripresa {
-  dura: number;
-  /** Angolo attorno all'elemento (0 = di fronte), altezza della ripresa in gradi, distanza: da… a. */
-  giro: [number, number];
-  alza: [number, number];
-  lontano: [number, number];
-  /** Altezza del punto guardato. */
-  guarda: [number, number];
-  /** Lunghezza dell'obiettivo: 1 = altezza del quadro alla distanza 1. */
-  fuoco: number;
-  apertura: number;
-  /** Spostamento laterale del punto guardato. */
-  x?: [number, number];
-}
-
-/** Una ripresa per elemento, nello stesso ordine di ELEMENTI. */
-export const MONTAGGIO: Ripresa[] = [
-  { dura: 2 * BATTITO, giro: [-34, -20], alza: [20, 13], lontano: [6.4, 3.9], guarda: [0.55, 0.62], fuoco: 1.35, apertura: 7 },
-  { dura: BATTITO, giro: [-30, -19], alza: [17, 13], lontano: [2.75, 2.35], guarda: [0.2, 0.2], fuoco: 1.5, apertura: 9, x: [-0.35, 0.1] },
-  { dura: BATTITO, giro: [-52, -44], alza: [5, 7], lontano: [4.4, 4.0], guarda: [1.05, 1.1], fuoco: 1.2, apertura: 9, x: [0.5, 0.1] },
-  { dura: BATTITO, giro: [152, 140], alza: [17, 13], lontano: [3.9, 3.5], guarda: [0.75, 0.8], fuoco: 1.35, apertura: 12 },
-  { dura: BATTITO, giro: [20, 34], alza: [-27, -22], lontano: [4.6, 4.1], guarda: [1.95, 2.0], fuoco: 1.25, apertura: 8 },
-  { dura: BATTITO, giro: [30, 18], alza: [19, 15], lontano: [4.3, 3.9], guarda: [0.5, 0.52], fuoco: 1.35, apertura: 10 },
-  { dura: BATTITO, giro: [24, 34], alza: [-14, -11], lontano: [6.6, 6.2], guarda: [3.6, 3.9], fuoco: 0.95, apertura: 5 },
-  { dura: BATTITO, giro: [-46, -37], alza: [3, 6], lontano: [4.6, 4.2], guarda: [1.35, 1.4], fuoco: 1.2, apertura: 8, x: [0.5, 0.2] },
-  { dura: 2 * BATTITO, giro: [-14, 4], alza: [-3, 2], lontano: [12.4, 10.6], guarda: [4.0, 4.0], fuoco: 1.35, apertura: 3 },
-];
-
-/** Inizio di ogni ripresa: la prima si intravede già mentre la facciata si apre. */
-export const INIZI = MONTAGGIO.map((_, i) => APRE + 0.25 + MONTAGGIO.slice(0, i).reduce((s, r) => s + r.dura, 0));
-/** Fine del montaggio: da qui il campo è largo e, con l'analisi vera, si aspetta. */
-export const LARGO = INIZI[INIZI.length - 1] + MONTAGGIO[MONTAGGIO.length - 1].dura;
-
-/** Dopo l'unione, in secondi. */
-export const SALITA = 1.34;
-const DECOLLO = 1.02;
-/** Da qui la stella lascia il centro dello schermo. */
-export const SCENDE = 1.55;
-/** Il film è chiuso: la stella è al suo posto nella pagina. */
-export const CHIUSO = 4 * BATTITO;
-
-/** Il primo momento in cui gli elementi si possono unire, se l'analisi è già finita. */
-export const PRIMA_UNIONE = LARGO + BATTITO;
+/** Quando si accende ogni componente. */
+export const INIZI = COMPONENTI.map((_, i) => 0.525 + 0.5 * i);
+/** Qui finisce il brano d'inizio: i componenti ci sono tutti e si aspetta l'analisi. */
+export const LARGO = 8.025;
+/** Il primo momento in cui si possono unire, se l'analisi è già finita: prima hanno fatto qualche giro. */
+export const PRIMA_UNIONE = LARGO + BATTITO + 2 * FIGURA;
+/** Dopo l'unione: i componenti sono al loro posto; la stella intera lascia il centro; è arrivata nella pagina. */
+export const ARRIVO = 2.1;
+export const SCENDE = 2.5;
+export const CHIUSO = 5 * FIGURA;
 
 /** Il primo momento per unirsi da `t` in poi: dove comincia una figura, così il finale riprende le note senza inciampare. */
 const aTempo = (t: number) => PRIMA_UNIONE + Math.max(0, Math.ceil((t - PRIMA_UNIONE) / FIGURA - 1e-6)) * FIGURA;
 
-const chiudi = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-const tra = (a: number, b: number, k: number) => a + (b - a) * k;
-export const dolce = (x: number) => {
-  const k = chiudi(x);
-  return k * k * k * (k * (k * 6 - 15) + 10);
-};
-const parte = (x: number) => chiudi(x) ** 3;
-const arriva = (x: number) => 1 - (1 - chiudi(x)) ** 3;
-const RAD = Math.PI / 180;
-
 export interface Copione {
-  /** Quando gli elementi si uniscono; Infinity finché l'analisi è in corso. */
+  /** Quando i componenti si uniscono; Infinity finché l'analisi è in corso. */
   unione: number;
-  /** Per ogni elemento, quando ne sono finite le misure; null = tutte già fatte (dimostrazione). */
+  /** Per ogni componente, quando ne sono finite le misure; null = tutte già fatte (dimostrazione). */
   misurati: number[] | null;
 }
 
 export const copioneFisso = (): Copione => ({ unione: PRIMA_UNIONE, misurati: null });
-export const copioneVero = (): Copione => ({ unione: Infinity, misurati: ELEMENTI.map(() => Infinity) });
+export const copioneVero = (): Copione => ({ unione: Infinity, misurati: COMPONENTI.map(() => Infinity) });
 
-/** Aggiorna il copione con le sonde finite: quello che è già successo non cambia. */
+/** Aggiorna il copione con le sonde finite: quello che è già successo non cambia. Finiti insieme, i componenti si accendono uno dopo l'altro come le note di «Artemis». */
 export function prosegui(c: Copione, t: number, sondeFinite: string[], finita: boolean): Copione {
   if (c.unione < Infinity || !c.misurati) return c;
-  const misurati = c.misurati.map((q, i) => (q < Infinity ? q : finita || ELEMENTI[i].sonde.every((s) => sondeFinite.indexOf(s) >= 0) ? t : q));
+  let n = 0;
+  const misurati = c.misurati.map((q, i) => (q < Infinity ? q : finita || COMPONENTI[i].sonde.every((s) => sondeFinite.indexOf(s) >= 0) ? t + (n++ * FIGURA) / 6 : q));
   return { misurati, unione: finita ? aTempo(t + RINCORSA) : Infinity };
 }
-
-/** Elemento inquadrato durante il montaggio, -1 fuori. */
-export function inScena(t: number): number {
-  if (t >= LARGO) return -1;
-  let i = -1;
-  while (i + 1 < INIZI.length && t >= INIZI[i + 1]) i++;
-  return i;
-}
-
-export interface Fotogramma {
-  t: number;
-  occhio: P3;
-  guarda: P3;
-  su: P3;
-  fuoco: number;
-  /** Quanta altezza della finestra occupa il quadro (il resto sono le bande nere). */
-  quadro: number;
-  nitido: number;
-  apertura: number;
-  /** Per ogni elemento e filo: livello scansionato, luce, spessore e luce della lama. */
-  elementi: Float32Array;
-  faro: [number, number, number, number];
-  terra: [number, number];
-  volo: number;
-  /** Distanza delle punte della stella in altezze del quadro, e luce dei puntini. */
-  stella: number;
-  luceStella: number;
-}
-
-/** Il quadro: formato cinema 2,39:1 nelle finestre larghe, tutta l'altezza in quelle strette. Con il copione, quanto resta delle bande al secondo t: dopo l'unione si ritirano. */
-export function bande(W: number, H: number, c?: Copione, t = 0): number {
-  return (W > H * 1.2 ? Math.max(0, (H - W / 2.39) / 2) : 0) * (c ? 1 - dolce((t - c.unione) / 1.2) : 1);
-}
-
-/** Lato del simbolo sulla facciata, in pixel. */
-export const latoMarchio = (W: number, H: number) => Math.min(H * 0.34, W * 0.42);
-
-/** Dall'alto gli elementi coincidono con i vertici della stella grande. */
-const DALL_ALTO = 53;
-const F_ALTO = 1.55;
 
 /** La stella nella finestra: centro e distanza delle punte, in pixel. */
 export interface Posto {
@@ -150,85 +69,44 @@ export interface Posto {
   y: number;
   r: number;
 }
-
 /** Quanta strada ha fatto la stella verso il suo posto nella pagina, da 0 a 1. */
-export const discesa = (c: Copione, t: number) => dolce((t - c.unione - SCENDE) / (CHIUSO - SCENDE));
+export const discesa = (c: Copione, t: number) => morbido((t - c.unione - SCENDE) / (CHIUSO - SCENDE));
 
-/** `posto`: dove sta la stella nella pagina; la sua grandezza è già nel fotogramma, lo spostamento lo fa chi lo mostra. */
-export function fotogramma(c: Copione, t: number, W: number, H: number, posto?: Posto): Fotogramma {
-  const quadro = 1 - (2 * bande(W, H)) / H;
-  // Nelle finestre strette il campo si allarga in altezza: gli oggetti restano larghi quanto il quadro.
-  const stretto = Math.min(1, W / (H * quadro) / 1.45);
-  const u = t - c.unione;
-  const i = inScena(t);
-  const elementi = new Float32Array(18 * 4);
-  const largo = dolce((t - LARGO) / 0.7);
-  // Nel campo largo la luce fa il giro della stella a tempo di musica: un passo, un elemento.
-  const passo = Math.floor((t - LARGO) / PASSO + 1e-6), acceso = t >= LARGO && u < 0 ? GIRO[passo % 9] : -1, lampo = 1.1 * Math.exp(-6 * (t - LARGO - passo * PASSO));
-  ELEMENTI.forEach((e, n) => {
-    const k = (t - INIZI[n] - (n ? 0.02 : 0.3)) / (MONTAGGIO[n].dura * (n ? 0.8 : 0.62));
-    const fatto = c.misurati ? 0.34 + 0.66 * dolce((t - c.misurati[n]) / 0.6) : 1;
-    elementi[n * 4] = k <= 0 ? -1 : tra(-0.02, e.alto * 1.06 + 0.1, tra(chiudi(k), dolce(k), 0.6));
-    elementi[n * 4 + 1] = k <= 0 ? 0 : tra(1, fatto, largo) * (n === acceso ? 1 + lampo : 1);
-    elementi[n * 4 + 2] = 0.03 + e.alto * 0.022;
-    elementi[n * 4 + 3] = 1 - chiudi((k - 0.92) / 0.15);
-    if (n > 0) {
-      const f = (8 + n) * 4;
-      elementi[f] = dolce((t - LARGO + 0.35 - n * 0.03) / 0.9) * 1.01 - 0.005;
-      elementi[f + 1] = 0.75 * tra(1, fatto, largo) * (1 - dolce(u / (SALITA * 0.8)));
-    }
-  });
-  const orlo = arriva((u - 0.35) / 0.75);
-  elementi[17 * 4] = orlo * 1.01 - 0.005;
-  elementi[17 * 4 + 1] = u > 0 ? 1 : 0;
+// ---- I giri. Le misure sono quelle della stella della Panoramica: 1 è la distanza della punta dal centro.
 
-  let occhio: P3, guarda: P3, su: P3 = [0, 1, 0], fuoco: number, nitido: number, apertura: number;
-  if (i >= 0 || t < INIZI[0]) {
-    const n = Math.max(0, i), r = MONTAGGIO[n], e = ELEMENTI[n];
-    // La prima ripresa entra mentre la facciata si apre; le altre scorrono a velocità quasi costante.
-    const q = chiudi((t - INIZI[n]) / r.dura), k = n ? q : arriva(q);
-    const g = tra(...r.giro, k) * RAD, a = tra(...r.alza, k) * RAD, d = tra(...r.lontano, k) / tra(1, stretto, 0.8);
-    const lx = r.x ? tra(...r.x, k) : 0;
-    guarda = [e.posto[0] * RAGGIO + lx * Math.cos(g), tra(...r.guarda, k), e.posto[1] * RAGGIO - lx * Math.sin(g)];
-    occhio = [guarda[0] + d * Math.cos(a) * Math.sin(g), guarda[1] + d * Math.sin(a), guarda[2] + d * Math.cos(a) * Math.cos(g)];
-    fuoco = r.fuoco;
-    nitido = d * 0.93;
-    apertura = r.apertura;
-  } else {
-    // Campo largo: gira piano finché l'analisi non finisce, poi sale fino a guardare dritto in giù, col nord in alto.
-    const sale = dolce(u / SALITA);
-    const q = t - LARGO;
-    const g = tra((-26 + 7 * q ** 0.8) * RAD, 0, sale), a = tra((9 + 7 * dolce(q / 9)) * RAD, Math.PI / 2 - 0.0005, sale);
-    const d = tra(tra(22, 29, arriva(q / 6)), DALL_ALTO, dolce(u / SALITA + 0.12)) / stretto;
-    guarda = [0, tra(1.9, 0, sale), tra(-1.2, 0, sale)];
-    occhio = [d * Math.cos(a) * Math.sin(g), guarda[1] + d * Math.sin(a), guarda[2] + d * Math.cos(a) * Math.cos(g)];
-    fuoco = tra(1.3, F_ALTO, sale);
-    nitido = d * 0.9;
-    apertura = 2.2 * (1 - sale);
-  }
-  const n = Math.max(0, i), attivo = ELEMENTI[n];
-  const lama = i < 0 ? 0 : elementi[n * 4 + 3] * chiudi((t - INIZI[n]) * 9) * (1 - chiudi(elementi[n * 4] / 3.2) * 0.8);
-  const grande = (RAGGIO * F_ALTO * stretto) / DALL_ALTO;
-  return {
-    t,
-    occhio,
-    guarda,
-    su,
-    fuoco,
-    quadro,
-    nitido,
-    apertura,
-    elementi,
-    faro: [attivo.posto[0] * RAGGIO, attivo.posto[1] * RAGGIO, lama, attivo.id === 'internet' ? 7 : 2.4],
-    terra: [Math.max(0, t - APRE - 0.35) * 11, 1 - dolce((u - 0.5) / 0.7)],
-    volo: u - DECOLLO,
-    stella: tra(grande, posto ? posto.r / (H * quadro) : grande, discesa(c, t)),
-    luceStella: 1,
-  };
+/** Un giro di tutti attorno al cuore, e uno di ogni coppia (vanno poco diverse, se no sembrano ingranaggi); da dove parte ognuna, cercato perché nessuno vada addosso a un altro. */
+const TUTTI = 13, COPPIA = [4.6, 4.8, 5, 4.4], PARTE = [5.38, 4.83, 3.77, 0.3];
+/** Le stelle di quella di Polaris in giro, dalla punta in alto in senso orario; e in che ordine le prendono i componenti: prima le quattro punte. */
+const VERTICI = [0, 4, 1, 5, 2, 6, 3, 7].map((i) => FIGURE.overview.n[i]), CUORE = FIGURE.overview.n[8], FILA = [6, 2, 0, 4, 7, 3, 1, 5];
+
+/** Di quanto hanno girato tutti insieme, e in quanti quarti di giro si fermeranno: verso l'unione rallentano finché ognuno ha davanti una stella. */
+function girati(c: Copione, t: number): [g: number, quarti: number] {
+  const da = c.unione - RINCORSA, dura = RINCORSA + ARRIVO, v = TAU / TUTTI;
+  if (t <= da) return [v * t, 0];
+  const quarti = Math.ceil((v * (da + 0.6 * dura)) / (TAU / 4)), k = Math.min(1, (t - da) / dura);
+  return [v * da + ((quarti * TAU) / 4 - v * da) * k * k * (3 - 2 * k) + v * dura * k * (1 - k) ** 2, quarti];
 }
 
-/** Quanto è aperta la facciata: 0 = chiusa, 1 = fuori dal quadro. */
-export function facciata(t: number): number {
-  const k = (t - APRE) / APERTURA;
-  return k <= 0 ? 0 : k >= 1 ? 1 : k < 0.32 ? 0.05 * dolce(k / 0.32) : 0.05 + 0.95 * parte((k - 0.32) / 0.68);
+/** Dove sta il componente n al secondo t. */
+export function posto(c: Copione, n: number, t: number): P3 {
+  const uniti = morbido((t - c.unione + RINCORSA) / (RINCORSA + 0.9)), arrivati = morbido((t - c.unione - 0.4) / (ARRIVO - 0.4));
+  if (!n) return mix3([0.05 * Math.cos(0.5 * t), 0.05 * Math.sin(0.4 * t), 0.06], CUORE, arrivati);
+  const s = FILA[n - 1], coppia = s >> 1, [g, quarti] = girati(c, t);
+  // In due girano uno attorno all'altro; le quattro coppie girano attorno al cuore.
+  const a = g + TAU * (0.1875 - coppia / 4), b = (TAU * t) / COPPIA[coppia] + PARTE[coppia] + (s & 1 ? Math.PI : 0);
+  const danza: P3 = [0.76 * Math.cos(a) + 0.28 * Math.cos(b), 0.76 * Math.sin(a) + 0.28 * Math.sin(b), 0.14 * Math.sin(0.6 * t + s)];
+  // Unendosi corrono sul contorno della stella, l'astroide: a ogni punta rallentano da soli.
+  const f = g + TAU * (0.25 - s / 8), fine = TAU * (0.25 - s / 8 + quarti / 4), v = VERTICI[(((s - 2 * quarti) % 8) + 8) % 8];
+  const contorno: P3 = [Math.cos(f) ** 3 + (v[0] - Math.cos(fine) ** 3) * arrivati, Math.sin(f) ** 3 + (v[1] - Math.sin(fine) ** 3) * arrivati, v[2] * arrivati];
+  const p = mix3(danza, contorno, uniti), via = (1 - cl((t - INIZI[n]) / 4.2)) ** 3;
+  // Arrivano dal fondo del cielo, piccoli e lontani.
+  return [p[0] * (1 + 1.1 * via), p[1] * (1 + 0.5 * via) + 2 * via, p[2] + 0.3 * via];
 }
+
+/** Quanto è acceso il componente n: nasce, resta velato finché non è misurato, poi è pieno. */
+export function luce(c: Copione, n: number, t: number): number {
+  const misurato = c.misurati ? mix(0.5, 1, morbido((t - c.misurati[n]) / 0.6)) : 1;
+  return morbido((t - INIZI[n]) / 0.9) * mix(1, misurato, morbido(t - LARGO + 1));
+}
+/** Il bagliore di quando nasce e di quando è misurato, che si spegne piano. */
+export const lampo = (c: Copione, n: number, t: number) => [INIZI[n], c.misurati?.[n] ?? Infinity].reduce((s, q) => s + (t < q ? 0 : Math.exp((q - t) / 0.7) * cl((t - q) / 0.12)), 0);

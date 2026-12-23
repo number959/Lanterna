@@ -1,5 +1,4 @@
 // Conti comuni della scena.
-export { dadi } from '../apertura/modelli';
 
 export type P3 = [x: number, y: number, z: number];
 
@@ -13,6 +12,20 @@ export const sm = (x: number) => {
   const k = cl(x);
   return k * k * (3 - 2 * k);
 };
+export const morbido = (x: number) => {
+  const k = cl(x);
+  return k * k * k * (k * (k * 6 - 15) + 10);
+};
+/** Sorgente di numeri a caso veloce e sempre uguale (mulberry32). */
+export function dadi(seme: number): () => number {
+  let a = seme | 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 /** Numero a caso tra 0 e 1, sempre lo stesso per lo stesso indice. */
 export const hash = (i: number) => giro(Math.sin(i * 127.1 + 311.7) * 43758.5453);
 /** Rumore morbido, da 0 a 1. */

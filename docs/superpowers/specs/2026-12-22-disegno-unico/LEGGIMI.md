@@ -38,8 +38,8 @@ Vengono da «Artemis» di Scott Buckley (CC BY 4.0), scelta da Giovanni tra tren
 suoi accordi. Sono i file veri di Polaris (`core/src/ui/audio/`, scritti da `scripts/musica/genera.py`) e il codice vero che li suona (`suoni.ts`,
 `apertura/colonna.ts`, `apertura/musica.ts`).
 
-- L'apertura è il film di Polaris, a tempo di musica. Qui non finisce con il marchio che va in un angolo: la rete diventa la stella
-  STARNET, la stella scende al suo posto nella Panoramica e da lì in poi è l'interfaccia. L'analisi finta dura quattro giri della stella.
+- L'apertura è il film di Polaris, a tempo di musica: i componenti del PC sono piccole stelle, girano tra loro e formano la stella
+  STARNET, che scende al suo posto nella Panoramica e da lì in poi è l'interfaccia. L'analisi finta dura nove secondi.
 - Le quattro stelle di ogni pagina sono La, Re, Fa diesis e La, l'accordo di «Artemis». Quella che sta male è stonata: il guasto si sente.
 - Volare in una stella, tornare indietro, girare pagina, rifare l'analisi, riparare, trascinare il tempo: ogni gesto ha il suo suono.
 - «Suoni» nel menu li spegne tutti; «Rivedi l'apertura» fa ripartire il film.

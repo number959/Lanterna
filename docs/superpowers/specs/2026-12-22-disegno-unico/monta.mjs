@@ -77,7 +77,7 @@ ${[0, 1, 2, 3].map(riga).join('\n')}
 <button type="button" class="barra" aria-expanded="false" aria-controls="menu"><span class="linee" aria-hidden="true"></span><span class="dove"><span class="voce">Apri il menu. Pagina: </span><b></b><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 11.5 9 6.5l5 5"/></svg></span></button>
 </div>
 <div class="apertura" hidden>
-<canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas>
+<canvas aria-hidden="true"></canvas>
 <p class="detto" role="status"></p>
 <button type="button" class="via">Apri</button>
 <button type="button" class="fuori">Salta</button>

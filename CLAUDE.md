@@ -78,7 +78,7 @@ Provati il 23/12/2026 su Linux, tutti riusciti:
 |---|---|
 | `cd core && npm ci` | 113 pacchetti |
 | `npm run typecheck` | ok |
-| `npm test` | 62 file, 1133 test |
+| `npm test` | 62 file, 1138 test |
 | `npm run build` | `dist/` e `dist-engine/engine.js` (Vite avvisa per il blocco da 2,5 MB) |
 | `cd windows && go mod verify` | all modules verified |
 | `go vet ./...`, poi con `GOOS=windows` e `GOARCH` amd64, arm64 e 386 | ok (le 4 varianti della CI) |
@@ -215,10 +215,10 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   Il ritorno, la chiusura e le schede sono provati anche sul PC di Giovanni, senza penna. Mancano la copia vera su una penna
   (compito 15) e un account MEGA vero, dove accede solo Giovanni. Provato e non provato: `docs/VERIFICHE.md` §19. I punti cambiati nel progetto approvato sono segnati «[revisione, 22/12]»
   e Giovanni non li ha ancora letti.
-- **Apertura cinematografica** (chiesta da Giovanni il 21/12/2026): `core/src/ui/apertura/`, `docs/VERIFICHE.md` §20. Provata
-  il 22/12/2026 sul PC di Giovanni, nella finestra vera, con la prima musica. Quella di oggi è «Artemis» di Scott Buckley, scelta da Giovanni: CC BY 4.0, il credito
-  va sempre mostrato (`THIRD_PARTY_NOTICES.md` e «Altro» nell'app) e il brano intero non sta nel repository. Anche i suoni vengono da lì. Non
-  ancora sentita nella finestra vera. Il video è da cambiare: Giovanni sceglie tra trenta (`specs/2026-12-22-video-apertura/`).
+- **Apertura:** `core/src/ui/apertura/`, `docs/VERIFICHE.md` §20. Dal 23/12/2026 i componenti del PC sono piccole stelle che girano tra loro e formano la
+  stella di Polaris, come ha chiesto Giovanni. La musica è «Artemis» di Scott Buckley, scelta da lui: CC BY 4.0, il credito va sempre mostrato
+  (`THIRD_PARTY_NOTICES.md` e «Altro» nell'app) e il brano intero non sta nel repository. Anche i suoni vengono da lì. Né il film né la musica
+  sono ancora provati nella finestra vera.
 - **Interfaccia nuova:** un solo disegno per tutta Polaris, la stella STARNET ferma e una costellazione per pagina, sempre con quattro stelle.
   Approvato da Giovanni il 22/12/2026; dal 23/12/2026 è dentro Polaris (`core/src/ui/cielo/`, `docs/VERIFICHE.md` §21, piano
   `2026-12-22-disegno-unico`). Le differenze dall'anteprima sono segnate «[scelta di Claude]» nel progetto e Giovanni non le ha ancora lette. Tutto

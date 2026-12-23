@@ -1,8 +1,9 @@
 # Trenta video di entrata per Polaris
 
 Chiesti da Giovanni il 22/12/2026: «Fammi vedere 30 video partiamo dalle opzioni 1,2,3», con la musica che ha scelto lui, «Artemis».
-La pagina da guardare è https://claude.ai/artifact/Y4hgBgeAM9UbSKJo4348BH. Il video scelto entrerà in `core/src/ui/apertura/`; fino ad
-allora qui non c'è niente che finisca nel programma.
+La pagina da guardare è https://claude.ai/artifact/Y4hgBgeAM9UbSKJo4348BH. Dopo averla vista Giovanni ha chiesto altro (23/12/2026): «All ingresso del
+programma voglio che i componenti del PC siano delle piccole stelle che dopo alcuni giri leggeri e delicati tra loro vanno a formare la stella di
+polaris». È in `core/src/ui/apertura/`; di questi trenta nel programma non c'è niente.
 
 Tutti i video sono fatti degli stessi granelli di luce: disegnano la scena, trovano i nove pezzi della rete e a 15,4 secondi diventano,
 punto per punto, la stella STARNET della Panoramica. Niente coni, spigoli o griglie.

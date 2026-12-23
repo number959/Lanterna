@@ -1,6 +1,6 @@
 import type { Band } from '../../engine';
 import { rssiSeverity } from '../../engine/survey';
-import { ELEMENTI, solido, type IdElemento } from '../apertura/modelli';
+import { antenna } from './antenna';
 import { cl, dadi, giro, hash, mix, onda, TAU, type P3 } from './lib';
 import type { Nuvola, Verso } from './luce';
 
@@ -75,32 +75,6 @@ const caldo = (dbm: number) => CALDO[rssiSeverity(dbm)];
 const caldoPc = (dbm: number) => (dbm >= -67 ? -0.45 : dbm >= -75 ? 0.68 : 1);
 const forza = (dbm: number) => cl((dbm + 92) / 42);
 
-type Cosa = { p: [number, number, number, number][]; alto: number };
-const cose = new Map<string, Cosa>();
-/** Un oggetto dell'apertura ridotto a n puntini, centrato e grande 1. */
-function cosa(id: IdElemento, n: number): Cosa {
-  let c = cose.get(id + n);
-  if (c) return c;
-  const v = solido(ELEMENTI.find((e) => e.id === id)!).punti, tot = v.length / 4, passo = Math.max(1, tot / n), a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9];
-  for (let i = 0; i < tot; i++)
-    for (let j = 0; j < 3; j++) {
-      a[j] = Math.min(a[j], v[i * 4 + j]);
-      b[j] = Math.max(b[j], v[i * 4 + j]);
-    }
-  const s = 2 / Math.max(b[0] - a[0], b[1] - a[1], b[2] - a[2]), p: Cosa['p'] = [];
-  for (let i = 0; i < tot; i += passo) {
-    const k = Math.floor(i) * 4;
-    p.push([(v[k] - (a[0] + b[0]) / 2) * s, (v[k + 1] - (a[1] + b[1]) / 2) * s, (v[k + 2] - (a[2] + b[2]) / 2) * s, v[k + 3]]);
-  }
-  c = { p, alto: -Math.min(...p.map((q) => q[1])) };
-  cose.set(id + n, c);
-  return c;
-}
-/** Un oggetto dell'apertura, in piedi. */
-const metti = (q: Nuvola, id: IdElemento, n: number, x: number, z: number, s: number, l = 1, t = 0.2) => {
-  const o = cosa(id, n);
-  for (const [a, b, c, w] of o.p) q.p(x + a * s, (b + o.alto) * s, z + c * s, l * (0.35 + 0.65 * w), t, 1);
-};
 /** Posto della voce i di n, distribuite tra -a e a. */
 const lungo = (i: number, n: number, a = 0.88) => mix(-a, a, (i + 0.5) / n);
 
@@ -263,7 +237,7 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
   // ---- Wi-Fi ----
   /** L'antenna al centro; il PC e le stanze sono stelle, lontane quanto è debole il segnale. */
   segnale(q, S, { dbm, stanze }) {
-    metti(q, 'wifi', 700, 0, 0, 0.24, 1, 0.1);
+    for (const [x, y, z, l] of antenna()) q.p(0.24 * x, 0.24 * y, 0.24 * z, 0.35 + 0.65 * l, 0.1, 1);
     const raggio = (v: number) => mix(0.24, 0.94, cl((-32 - v) / 58));
     for (let i = 0; i < 1500; i++) {
       const v = -36 - 58 * caso(i), r = raggio(v), g = TAU * caso(i + 3000) + S.t * 0.05;

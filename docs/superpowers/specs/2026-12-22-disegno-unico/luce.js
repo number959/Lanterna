@@ -1,5 +1,5 @@
 // Un solo WebGL per tutti i disegni: puntini di luce che si sommano (HDR), alone, messa a fuoco. Poi la scena va sulla sua tela.
-import { vista } from '../../../../core/src/ui/apertura/rete';
+import { vista } from '../../../../core/src/ui/cielo/luce';
 import { Foglio, TAU, cl, mix, hash, dadi } from './lib.js';
 
 const TEMP = `vec3 temp(float t){vec3 a=vec3(.30,.62,1.),b=vec3(.90,.95,1.),c=vec3(1.,.62,.24),d=vec3(1.,.15,.05);
@@ -307,7 +307,7 @@ export class Scena extends Foglio {
     const { Z, w, h } = this, f = o.fuoco ?? 1.7, g = ((o.giro ?? 0) * Math.PI) / 180, a = ((o.alza ?? 0) * Math.PI) / 180;
     const alto = Math.max(o.alto ?? 0.01, (o.largo ?? 0) / (Z.w / Z.h)), d = alto * f, c = o.guarda ?? [0, 0, 0];
     this.occhio = [c[0] + d * Math.cos(a) * Math.sin(g), c[1] + d * Math.sin(a), c[2] + d * Math.cos(a) * Math.cos(g)];
-    const m = vista({ occhio: this.occhio, guarda: c, su: [0, 1, 0], fuoco: f, quadro: 1 }, w / h);
+    const m = vista(this.occhio, c, f, w / h);
     const sx = ((Z.x + Z.w / 2) / w) * 2 - 1 + (o.dx ?? 0), sy = o.dy ?? 0;
     for (let j = 0; j < 4; j++) {
       m[j * 4] += sx * m[j * 4 + 3];

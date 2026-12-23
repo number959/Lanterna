@@ -21,8 +21,7 @@ IMPRONTA = 'e46316b663605c9c937181d7802682cea88634aa2e2a489d790617033fb4bbd0'
 rng = np.random.default_rng(20261223)
 
 # I tempi del film (core/src/ui/apertura/regia.ts; li confronta core/test/colonna.test.ts).
-BATTITO, APRE, FIGURA, RINCORSA = 0.625, 0.9, 0.75, 1.5
-LARGO = APRE + 0.25 + 11 * BATTITO
+FIGURA, RINCORSA, LARGO = 0.75, 1.5, 8.025
 
 # «Artemis» va a 120 battiti: un sedicesimo ogni 0,125 secondi, sei per figura. Secondi del brano:
 ZERO = 24.225  # dove comincia il film: così gli stacchi cadono sui sedicesimi
@@ -108,7 +107,7 @@ def inizio():
 
 
 def attesa():
-    """L'onda in Re che gira finché dura l'analisi. Il file comincia dal punto in cui il montaggio la lascia; dove l'onda finisce e
+    """L'onda in Re che gira finché dura l'analisi. Il file comincia dal punto in cui l'inizio la lascia; dove l'onda finisce e
     ricomincia, una figura intera sfuma nell'altra: le sei note non inciampano."""
     giro, n = pezzo(ONDA, ONDA + GIRO).copy(), campioni(FIGURA)
     k = np.linspace(0, np.pi / 2, n)

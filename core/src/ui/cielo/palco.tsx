@@ -61,7 +61,7 @@ export function Palco({ vista, parole, cielo, onRiscritta, onTocca, onBuio }: { 
       const r = cv.getBoundingClientRect(), [x, y, z] = C.centro, a = F.dove(x, y, z)!, b = F.dove(x, y + GRANDE, z)!;
       return { x: r.left + a[0], y: r.top + a[1], r: a[1] - b[1] };
     };
-    // Il primo fotogramma prepara la scheda grafica: si fa adesso, sotto il marchio, e non quando arriva la stella del film.
+    // Il primo fotogramma prepara la scheda grafica: si fa adesso, sotto il film, e non quando arriva la sua stella.
     disegna(0);
     const giro = (t: number) => {
       quadro = 0;

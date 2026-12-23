@@ -8,7 +8,7 @@ export const CUE = ['tap', 'open', 'success', 'complete', 'warn', 'error', 'aler
 export type Cue = (typeof CUE)[number];
 
 export interface Come {
-  /** Quale stella, da 0 a 3; per «misura», quale elemento della rete. */
+  /** Quale stella, da 0 a 3; per «misura», quale componente del PC. */
   i?: number;
   /** Quanto sta male: 0 = bene, 1 = problema. */
   male?: number;
@@ -26,8 +26,8 @@ export interface Nota {
 }
 
 export const SEGNO = [440, 587.33, 739.99, 880];
-/** Una nota per elemento della rete (apertura/modelli.ts): le quattro punte della stella sono il segno di STARNET. */
-export const NOTE = [293.66, 369.99, 1108.73, 554.37, 830.61, 587.33, 440, 739.99, 880];
+/** Una nota per componente del PC (apertura/regia.ts): quelli che vanno alle quattro punte della stella sono il segno di STARNET. */
+export const NOTE = [293.66, ...SEGNO, 369.99, 554.37, 830.61, 1108.73];
 /** «risposta» e «misura» sono registrate in Re: le altre note si fanno cambiando velocità. */
 const RE = 587.33;
 /** Le note su cui cadono le risposte del Monitor: più pronta la risposta, più acuta la nota. */

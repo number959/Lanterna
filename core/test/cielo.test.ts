@@ -6,6 +6,7 @@ import { disegna, type Disegno, type Stato } from '../src/ui/cielo/disegni';
 import { FIGURE, icona, type PaginaId } from '../src/ui/cielo/figure';
 import { dadi, type P3 } from '../src/ui/cielo/lib';
 import { haLuce, nomi, Nuvola, Scena } from '../src/ui/cielo/luce';
+import { tela } from './telafinta';
 
 // Il cielo si prova senza schermo: figure, disegni e gesti sono conti. Come si vede si guarda nel browser (core/prove/cielo.cjs).
 
@@ -36,7 +37,7 @@ describe('figure', () => {
 describe('corpi di luce', () => {
   const ALTRE = PAGINE.filter((p) => p !== 'overview'), quattro = (v: number) => [v, v, v, v];
   beforeEach(() => {
-    vi.stubGlobal('document', { createElement: tela });
+    vi.stubGlobal('document', { createElement: () => tela() });
     vi.stubGlobal('Path2D', class {});
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -177,21 +178,13 @@ describe('disegni', () => {
   });
 });
 
-/** Una tela che non disegna ma misura le parole. */
-const tela = () => {
-  const c = new Proxy({ measureText: (t: string) => ({ width: t.length * 7 }), isPointInPath: () => true, getImageData: () => ({ data: new Uint8ClampedArray(4e6) }) } as Record<string, unknown>, {
-    get: (q, k: string) => (k in q ? q[k] : () => undefined),
-    set: () => true,
-  });
-  return { width: 0, height: 0, getContext: (che: string) => (che === '2d' ? c : null), getBoundingClientRect: () => ({ width: 1280, height: 800 }) } as unknown as HTMLCanvasElement;
-};
 const stella = (nome: string, tono: StellaScena['tono'] = 'ok'): StellaScena => ({ nome, breve: '', tono, disegno: null });
 const VIVO = { fermo: true, cliente: false };
 
 describe('cielo', () => {
   afterEach(() => vi.unstubAllGlobals());
   const nuovo = () => {
-    vi.stubGlobal('document', { createElement: tela });
+    vi.stubGlobal('document', { createElement: () => tela() });
     vi.stubGlobal('Path2D', class {});
     vi.stubGlobal('devicePixelRatio', 1);
     const F = new Scena(tela());

@@ -2041,23 +2041,25 @@ collegamento e la penna è di sola lettura, il rapporto non si scrive, e la pagi
 **Non provato lì.** La copia vera su penna o disco esterno e il confronto di velocità con robocopy; «Riavvia come amministratore»; l'accesso a
 MEGA.
 
-## 20. Apertura cinematografica
+## 20. Apertura
 
-**Perché.** Giovanni ha chiesto, all'apertura dell'app, una transizione cinematografica col logo al centro che si apre, scansiona uno
-alla volta gli elementi della rete e li unisce nella stella (22/12/2026).
+**Perché.** Giovanni, il 23/12/2026: «All ingresso del programma voglio che i componenti del PC siano delle piccole stelle che dopo alcuni giri
+leggeri e delicati tra loro vanno a formare la stella di polaris». Prende il posto dell'apertura cinematografica del 22/12 (logo che si apre, ripresa
+della rete), che aveva chiesto di cambiare; le trenta versioni guardate prima di scegliere sono in `superpowers/specs/2026-12-22-video-apertura/`.
 
-**Cosa è nuovo** (`core/src/ui/apertura/`):
-- `regia.ts`: il copione, solo conti. Marchio fermo 0,9 secondi, facciata che si apre lungo il canale a S, nove riprese con stacchi (7
-  secondi), campo largo finché l'agente non ha finito, salita, unione. Dal 22/12/2026, con l'interfaccia nuova (§21), la stella del film scende sulla
-  stella della Panoramica e il cielo si scopre; prima si richiudeva la facciata e il marchio andava al suo posto nella barra.
-- `modelli.ts`: gli oggetti come superfici, riempite di circa 240.000 puntini, più fitti dove c'è più luce. Le terre del globo vengono da
-  Natural Earth (pubblico dominio), ridotte a una griglia di 2 gradi.
-- `rete.ts`: la ripresa in WebGL. `facciata.ts`: le due metà col marchio, nelle versioni della guida per il tema chiaro e scuro.
-- `apertura.tsx`: quando parte, quando finisce, didascalie con la misura in corso, «Salta», altoparlante.
-- `colonna.ts` e `musica.ts`: la musica. Dal 23/12/2026 è «Artemis» di Scott Buckley (CC BY 4.0), scelta da Giovanni tra trenta. Va a 120 battiti
-  e ripete per tutto il brano una figura di sei note che scende (La, Sol diesis, Fa diesis, Re, Do diesis, La), un sedicesimo l'una. Il film ne usa i
-  secondi dal 24 al 49: l'inizio sotto il montaggio, con ogni stacco su una nota; un'onda in Re di 12 secondi che gira finché dura l'analisi e, da cupa
-  e piano, si apre a ogni elemento misurato; il finale, che cresce per un secondo e mezzo e fiorisce quando gli elementi si uniscono.
+**Cosa fa** (`core/src/ui/apertura/`):
+- `regia.ts`: il copione, solo conti. Nove componenti, come le stelle di quella di Polaris: processore, memoria, disco, scheda video, scheda di rete,
+  schermo, scheda madre, porte USB, alimentazione. Uno ogni mezzo secondo si accendono in fondo al cielo e scendono. Girano a coppie, un giro in quattro
+  secondi e mezzo, e tutte insieme attorno al processore, un giro in tredici. Finita l'analisi corrono sul contorno della stella e si fermano ognuno su
+  una sua stella: memoria, disco, scheda video e scheda di rete alle quattro punte. Poi la stella scende al suo posto nella Panoramica. Con un'analisi
+  di nove secondi dura quindici secondi, al minimo quattordici.
+- `danza.ts`: il disegno. È il cielo della Panoramica (`Cielo`) prima che ci sia la stella: la sua polvere sta nelle scie dei componenti, e all'unione
+  ogni granello va al suo posto. Così l'ultimo fotogramma è la pagina. La vista parte di sbieco e si alza fino a guardare la stella di fronte.
+- `apertura.tsx`: quando parte, quando finisce, la misura in corso con quante ne sono finite, «Suoni», «Salta». I colori sono quelli del tema.
+- `colonna.ts` e `musica.ts`: la musica, «Artemis» di Scott Buckley (CC BY 4.0), scelta da Giovanni tra trenta. Va a 120 battiti e ripete per tutto
+  il brano una figura di sei note che scende (La, Sol diesis, Fa diesis, Re, Do diesis, La), un sedicesimo l'una. Il film ne usa i secondi dal 24 al 49:
+  l'inizio mentre arrivano i componenti; un'onda in Re di 12 secondi che gira finché dura l'analisi e, da cupa e piano, si apre a ogni componente
+  misurato; il finale, che cresce per un secondo e mezzo e fiorisce quando i componenti si uniscono.
 - `core/src/ui/audio/`: tre brani e un file con trenta suoni, 1,3 MB in tutto, scritti da `scripts/musica/genera.py` a partire dal brano, che non sta
   nel repository. Crediti in `THIRD_PARTY_NOTICES.md` e nell'app, in fondo ad «Altro».
 - `suoni.ts`: i suoni dell'interfaccia. Le note dell'ostinato sono rifatte come si misurano nel brano: armoniche dispari (la terza a −24 dB, la quinta a
@@ -2067,10 +2069,10 @@ alla volta gli elementi della rete e li unisce nella stella (22/12/2026).
 **Regole.**
 - Copre solo l'analisi dell'avvio, una volta per finestra: non quando la pagina si ricarica né quando Polaris si riapre come
   amministratore sul trasferimento. Durante l'apertura l'interfaccia sotto non riceve né clic né tastiera.
-- L'unione parte solo quando l'agente ha finito davvero; un elemento si accende quando sono finite le sue misure.
+- L'unione parte solo quando l'agente ha finito davvero; un componente è tutto acceso quando sono finite le sue misure.
 - Con «riduci movimento», grafica leggera o senza WebGL accelerato dalla scheda grafica si va dritti all'interfaccia: il disegno fatto dal
-  processore falserebbe la misura del carico. Se i fotogrammi rallentano, prima diminuiscono puntini e risoluzione, poi l'apertura si chiude.
-- La scelta della struttura dell'inventario si apre sul campo largo e tiene ferma la ripresa finché non si è scelto.
+  processore falserebbe la misura del carico. Se i fotogrammi rallentano oltre i 50 millesimi l'apertura si chiude.
+- La scelta della struttura dell'inventario si apre mentre i componenti girano, e li tiene fermi finché non si è scelto.
 - La musica segue il film, non un orologio suo: se il film rallenta, aspetta o si ferma, aspetta anche lei. L'unione arriva da 1,5 a 2,25 secondi
   dopo la fine dell'analisi: il tempo dell'onda che cresce, fino all'inizio di una figura. Con la scelta della struttura
   aperta si abbassa, a finestra nascosta tace, con «Salta» sfuma. Rispetta l'interruttore dei suoni, che resta com'è all'avvio dopo.
@@ -2079,22 +2081,20 @@ alla volta gli elementi della rete e li unisce nella stella (22/12/2026).
 - L'avviso «Analisi completata» non compare durante l'apertura: sarebbe coperto, e il suo segnale stonerebbe con la musica.
 
 **Verifiche fatte.**
-- `core/test/apertura.test.ts`: ordine delle riprese, facciata chiusa all'inizio e alla fine, unione solo ad analisi finita, elementi che
-  visti dall'alto coincidono con i vertici della stella, taglio che non tocca le due metà, casi in cui non si apre. Diciannove errori
-  messi apposta nel codice: le prove li vedono tutti.
-- In Chromium con un agente finto (WebGL calcolato dal processore), a 1360 e a 390 pixel, nei due temi: percorso intero, «Salta»,
-  analisi non riuscita, niente WebGL, movimento ridotto, pagina ricaricata, scelta della struttura.
-- Musica: `core/test/colonna.test.ts` (22 prove: quale brano suona in ogni momento, tempi di `genera.py` uguali a quelli del film, stacchi sui sedicesimi,
+- `core/test/apertura.test.ts` (21 prove). I componenti si accendono uno alla volta e l'unione aspetta la fine vera dell'analisi. Con sette durate, da
+  zero a 47 secondi: nessuno scatto, e alla fine ogni componente è su una stella diversa di quella di Polaris. In 40 secondi di giri nessuno va addosso
+  a un altro e nessuno attraversa la finestra in meno di due secondi. Ogni nome sta accanto alla sua stella. A 1320×880, 2560×1080 e 390×844 l'ultimo
+  fotogramma e la pagina hanno gli stessi puntini nello stesso posto.
+- In Chromium con un agente finto (WebGL calcolato dal processore), `core/prove/cielo.cjs film`, 33 prove a 1320 e a 390 punti e nel tema chiaro:
+  percorso intero, stella che arriva a meno di un punto da quella della pagina, «Salta», Esc, «Rivedi l'apertura», analisi non riuscita. Il calcolo di
+  un fotogramma prende tra 0,6 e 1,3 millesimi di processore (il limite è 2).
+- Musica: `core/test/colonna.test.ts` (22 prove: quale brano suona in ogni momento, tempi di `genera.py` uguali a quelli del film, eventi sui sedicesimi,
   brani attaccati al millesimo sullo stesso orologio, attesa che si apre, note in fila, ripresa dal punto giusto dopo una pausa, spegnimento a metà,
   durata vera dei file) e `sound.test.ts` (16). Sui file, montati come nel film con tre giri d'attesa: in tutte le giunte la nota giusta dell'ostinato cade
   sul suo sedicesimo; l'ostinato rifatto somiglia al vero (correlazione tra gli spettri 0,90). Volume come nella pagina d'ascolto scelta da Giovanni,
-  −18 LUFS nell'app. In Chromium, col film vero e l'analisi finta: partenze a 0, 8,025 e unione −1,5 secondi, picco 0,73, nessun errore. Con la prima
-  musica, nello stesso Chromium: provati «Salta», analisi non riuscita, suoni spenti e riaccesi a metà, Invio sull'altoparlante, browser che aspetta un
-  clic.
-- Sul PC di Giovanni (22/12/2026), nella finestra vera con la scheda grafica Intel, a 1304×841 e con l'analisi vera: circa 60 fotogrammi al
-  secondo, attesa più lunga 50 millesimi, 13 secondi in tutto. Riviste 23 immagini in fila: apertura del logo, i nove elementi, unione nella
-  stella, logo che va al suo posto (il finale di prima).
-- Musica nella stessa finestra (22/12/2026, tre avvii senza premere niente): l'audio è attivo da subito; spento a metà film resta spento
+  −18 LUFS nell'app.
+- Sul PC di Giovanni (22/12/2026), nella finestra vera con la scheda grafica Intel e con l'analisi vera, che prende circa nove secondi, ma con
+  l'apertura di prima: circa 60 fotogrammi al secondo, attesa più lunga 50 millesimi. L'audio è attivo da subito; spento a metà film resta spento
   all'avvio dopo, che non apre nemmeno l'audio. Due finestre sulla stessa cartella con argomenti diversi: la seconda si chiude da
   sola (codice 2), come previsto; con la cartella nuova Polaris si apre anche accanto a una versione vecchia già aperta.
 
@@ -2102,8 +2102,8 @@ alla volta gli elementi della rete e li unisce nella stella (22/12/2026).
 tema, la grafica leggera, le guide lette, le spunte del piano e la mappa del Wi-Fi, che la guida dà per salvati sul PC. Corretto solo per i
 suoni, che servivano alla musica.
 
-**Da provare.** Un PC lento o vecchio, e uno schermo ad alta frequenza. La musica è misurata, non ascoltata: il PC di Giovanni non ha casse né
-cuffie collegate, e come suona lo dice lui.
+**Da provare.** L'apertura nuova nella finestra vera e su un PC lento o vecchio, e uno schermo ad alta frequenza. La musica è misurata, non ascoltata:
+il PC di Giovanni non ha casse né cuffie collegate, e come suona lo dice lui.
 
 ## 21. Interfaccia nuova: la stella ferma e una costellazione per pagina
 
@@ -2128,10 +2128,10 @@ il 22/12/2026. Progetto e piano in `superpowers/` (`2026-12-22-disegno-unico`); 
 - Lo stato di una stella è il peggiore dei giudizi del motore: l'interfaccia non ne dà di suoi.
 
 **Verifiche fatte** il 23/12/2026.
-- Prove automatiche: 62 file e 1133 prove dell'interfaccia e del motore; `go vet` nelle quattro varianti; `go test -race ./...`, 41 pacchetti, nessuna
+- Prove automatiche: 62 file e 1138 prove dell'interfaccia e del motore; `go vet` nelle quattro varianti; `go test -race ./...`, 41 pacchetti, nessuna
   prova saltata; licenze identiche (30 componenti).
 - Pagina vera in Chromium con un agente finto (`core/prove/cielo.cjs`), scheda grafica simulata: 198 prove in otto finestre da 360×640 a 1920×1000 (nomi
-  che non si coprono, non escono e non finiscono sul numero, stelle che si toccano), 182 dei gesti, 30 del film d'apertura, e tutte le schede aperte in tre
+  che non si coprono, non escono e non finiscono sul numero, stelle che si toccano), 182 dei gesti, 33 del film d'apertura, e tutte le schede aperte in tre
   finestre e due temi, 48 per misura: niente che esce di lato, contrasto WCAG 2.1 AA, bersagli per il dito.
 - Quella delle schede ha trovato un errore della pulizia, corretto: due colori del grafico delle reti tolti perché sembravano senza uso.
 - Voce delle videoguide: due frasi registrate di nuovo perché parlavano della finestra vecchia. Su 147 registrazioni, tono e volume nella norma per 146; quella

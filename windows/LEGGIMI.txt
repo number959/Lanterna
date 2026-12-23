@@ -187,10 +187,9 @@ INTERFACCIA
   il cielo resta fermo.
   Suoni: brevi segnali a volume basso (fine di analisi e test, avvisi,
   errori, interruzioni durante il monitor) e una musica durante l'apertura.
-  Si spengono con "Suoni" nel menu o, durante l'apertura, con
-  l'altoparlante in basso a sinistra; la scelta resta salvata. Musica e
-  suoni vengono da "Artemis" di Scott Buckley (CC BY 4.0,
-  www.scottbuckley.com.au).
+  Si spengono con "Suoni", nel menu e durante l'apertura; la scelta resta
+  salvata. Musica e suoni vengono da "Artemis" di Scott Buckley
+  (CC BY 4.0, www.scottbuckley.com.au).
 
 RIGA DI COMANDO (Prompt dei comandi o PowerShell, nella cartella del programma)
   polaris-cli report                  rapporto a schermo

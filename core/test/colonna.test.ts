@@ -1,15 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { branoA, misuratiTra, pienezza } from '../src/ui/apertura/colonna';
-import { ELEMENTI } from '../src/ui/apertura/modelli';
-import { APRE, BATTITO, CHIUSO, copioneFisso, copioneVero, FIGURA, INIZI, LARGO, PRIMA_UNIONE, prosegui, RINCORSA, type Copione } from '../src/ui/apertura/regia';
+import { CHIUSO, COMPONENTI, copioneFisso, copioneVero, FIGURA, INIZI, LARGO, PRIMA_UNIONE, prosegui, RINCORSA, type Copione } from '../src/ui/apertura/regia';
 import { GIRO_ATTESA, INDICE } from '../src/ui/audio/indice';
 import { arrivano, DURATE, finto, scaricaFinta, type Sorgente } from './audiofinto';
 
 // La colonna sonora dell'apertura: qui si prova che segua il film e che non lasci suoni accesi. Come suona si misura sui file
 // (docs/VERIFICHE.md §20).
 
-const TUTTE = ELEMENTI.flatMap((e) => e.sonde);
+const TUTTE = COMPONENTI.flatMap((e) => e.sonde);
 const py = readFileSync(new URL('../../scripts/musica/genera.py', import.meta.url), 'utf8');
 /** Un secondo di «Artemis» scritto nel programma che la taglia. */
 const secondo = (nome: string) => +new RegExp(`^${nome}\\b.*?= ([\\d.]+)`, 'm').exec(py)![1];
@@ -23,13 +22,10 @@ function durata(nome: string) {
 
 describe('i file', () => {
   it('la musica è scritta sui tempi del film', () => {
-    expect(py).toContain(`BATTITO, APRE, FIGURA, RINCORSA = ${BATTITO}, ${APRE}, ${FIGURA}, ${RINCORSA}\n`);
-    expect(py).toContain('LARGO = APRE + 0.25 + 11 * BATTITO\n');
-    expect(LARGO).toBeCloseTo(INIZI[0] + 11 * BATTITO, 9);
-    expect(INIZI[0]).toBeCloseTo(APRE + 0.25, 9);
+    expect(py).toContain(`FIGURA, RINCORSA, LARGO = ${FIGURA}, ${RINCORSA}, ${LARGO}\n`);
   });
 
-  it('l’inizio copre il montaggio, il finale la rincorsa, la chiusura e la coda', () => {
+  it('l’inizio copre l’arrivo dei componenti, il finale la rincorsa, la stella e la coda', () => {
     expect(durata('inizio')).toBeGreaterThan(LARGO + 0.3);
     expect(durata('finale')).toBeGreaterThan(RINCORSA + CHIUSO + 5);
   });
@@ -51,9 +47,9 @@ describe('i file', () => {
 });
 
 describe('che cosa suona', () => {
-  it('l’inizio col montaggio, l’attesa nel campo largo, il finale con l’onda che porta all’unione', () => {
+  it('l’inizio mentre arrivano i componenti, l’attesa finché girano, il finale con l’onda che porta all’unione', () => {
     const c = copioneFisso();
-    expect([0, APRE, c.unione - RINCORSA - 0.01].map((t) => branoA(c, t))).toEqual([['inizio', 0], ['inizio', 0], ['inizio', 0]]);
+    expect([0, INIZI[3], LARGO - 0.01].map((t) => branoA(c, t))).toEqual([['inizio', 0], ['inizio', 0], ['inizio', 0]]);
     expect(branoA(c, c.unione + 3)).toEqual(['finale', c.unione - RINCORSA]);
     const lunga = { ...c, unione: LARGO + 20 };
     expect(branoA(lunga, LARGO)).toEqual(['attesa', LARGO]);
@@ -62,28 +58,29 @@ describe('che cosa suona', () => {
     expect(branoA(copioneVero(), 500)).toEqual(['attesa', LARGO]); // l'analisi può durare quanto vuole
   });
 
-  it('nel campo largo un elemento suona quando finiscono le sue misure; quelli già misurati no', () => {
-    const dns = ELEMENTI.findIndex((e) => e.id === 'dns');
+  it('durante l’attesa un componente suona quando finiscono le sue misure; quelli già misurati no', () => {
+    const rete = COMPONENTI.findIndex((e) => e.nome === 'Scheda di rete');
     let v = prosegui(copioneVero(), 4, TUTTE.filter((s) => s !== 'dns'), false);
     v = prosegui(v, LARGO + 3, TUTTE, false);
     expect(misuratiTra(v, 0, LARGO + 2.9)).toEqual([]);
-    expect(misuratiTra(v, LARGO + 2.9, LARGO + 3)).toEqual([dns]);
+    expect(misuratiTra(v, LARGO + 2.9, LARGO + 3)).toEqual([rete]);
     expect(misuratiTra(v, LARGO + 3, LARGO + 9)).toEqual([]);
     expect(misuratiTra(copioneFisso(), 0, 99)).toEqual([]);
   });
 
-  it('l’attesa si riempie a ogni elemento misurato', () => {
-    const v = prosegui(copioneVero(), LARGO + 1, ELEMENTI[0].sonde, false), uno = pienezza(v, LARGO + 1);
+  it('l’attesa si riempie a ogni componente misurato', () => {
+    const v = prosegui(copioneVero(), LARGO + 1, ['adapters', 'pc'], false), uno = pienezza(v, LARGO + 1);
     expect(pienezza(v, LARGO + 0.9)).toBe(0);
     expect(uno).toBeGreaterThan(0);
     expect(uno).toBeLessThan(1);
-    expect(pienezza(prosegui(v, LARGO + 2, TUTTE, false), LARGO + 2)).toBe(1);
+    expect(pienezza(v, LARGO + 1.2)).toBeGreaterThan(uno); // finiti insieme, si accendono in fila
+    expect(pienezza(prosegui(v, LARGO + 2, TUTTE, false), LARGO + 4)).toBe(1);
     expect(pienezza(copioneFisso(), 0)).toBe(1);
   });
 });
 
 describe('a tempo di musica', () => {
-  it('gli stacchi cadono sui sedicesimi di «Artemis»', () => {
+  it('i componenti si accendono sui sedicesimi di «Artemis»', () => {
     for (const t of [...INIZI, LARGO, PRIMA_UNIONE]) intero((t + secondo('ZERO')) / 0.125);
   });
 
@@ -185,7 +182,7 @@ describe('musica dentro l’app', () => {
     expect(dentro(brani()[0], orologio().currentTime)).toBeCloseTo(3.1, 1);
   });
 
-  it('a ogni elemento misurato suona la sua nota e l’attesa si apre: più chiara e più forte', async () => {
+  it('a ogni componente misurato suona la sua nota e l’attesa si apre: più chiara e più forte', async () => {
     const { musica } = await carica(), m = musica();
     await arrivano();
     let c = copioneVero();
@@ -193,13 +190,13 @@ describe('musica dentro l’app', () => {
     expect(f.filtri).toHaveLength(1);
     const chiara = () => f.filtri[0].frequency.verso!, forti = () => f.guadagni.map((g) => g.gain.verso ?? 1), prima = chiara(), piano = forti();
     expect(prima).toBeLessThan(1000);
-    c = prosegui(c, LARGO + 1.01, ELEMENTI[0].sonde, false);
+    c = prosegui(c, LARGO + 1.01, COMPONENTI[4].sonde, false);
     film(m, c, LARGO + 1, LARGO + 1.2);
     expect(f.sorgenti.filter((s) => s.nome === 'suoni')).toHaveLength(1);
     expect(chiara()).toBeGreaterThan(prima);
     expect(forti().some((v, i) => v > (piano[i] ?? 1))).toBe(true);
     c = prosegui(c, LARGO + 1.21, TUTTE, false);
-    film(m, c, LARGO + 1.2, LARGO + 1.4);
+    film(m, c, LARGO + 1.2, LARGO + 2.6);
     expect(chiara()).toBeGreaterThan(15000);
   });
 
@@ -208,8 +205,8 @@ describe('musica dentro l’app', () => {
     await arrivano();
     film(m, prosegui(copioneVero(), LARGO + 1, TUTTE, false), LARGO + 0.9, LARGO + 2.5);
     const note = f.sorgenti.filter((s) => s.nome === 'suoni');
-    expect(new Set(note.map((s) => s.playbackRate.value)).size).toBe(ELEMENTI.length);
-    note.slice(1).forEach((s, i) => expect(s.da! - note[i].da!).toBeGreaterThanOrEqual(FIGURA / 6 - 1e-6));
+    expect(new Set(note.map((s) => s.playbackRate.value)).size).toBe(COMPONENTI.length);
+    note.slice(1).forEach((s, i) => expect(Math.abs(s.da! - note[i].da! - FIGURA / 6)).toBeLessThan(0.05)); // uno scatto del film di prova
   });
 
   it('se il film si ferma resta l’attesa, piano; quando riparte la musica torna dov’era', async () => {

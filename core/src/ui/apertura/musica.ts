@@ -2,7 +2,7 @@ import { carica, type Nastro } from '../audio/file';
 import { GIRO_ATTESA } from '../audio/indice';
 import { ascoltaSuoni, audio, play, soundOn, VOLUME } from '../sound';
 import { branoA, misuratiTra, pienezza, type Brano } from './colonna';
-import { CHIUSO, FIGURA, LARGO, type Copione } from './regia';
+import { CHIUSO, LARGO, type Copione } from './regia';
 
 // La colonna sonora dentro l'app: stesso contesto e stesso interruttore degli altri suoni.
 
@@ -23,7 +23,7 @@ interface Viva {
   via: number;
   sorgente: AudioBufferSourceNode;
   volume: GainNode;
-  /** L'attesa, che a ogni elemento misurato si apre e si alza. */
+  /** L'attesa, che a ogni componente misurato si apre e si alza. */
   filtro?: BiquadFilterNode;
   strato?: GainNode;
   piena?: number;
@@ -35,9 +35,6 @@ export function musica() {
   const nastri: Partial<Record<Nastro, AudioBuffer>> = {};
   let ctx: AudioContext | null = null, uscita: GainNode | null = null, viva: Viva | null = null;
   let partite: AudioBufferSourceNode[] = [], forte = 1, chiusa = false, finita = false;
-  /** Gli elementi misurati che devono ancora suonare: finiti insieme, suonano uno dopo l'altro come le note di «Artemis». */
-  const daSuonare: number[] = [];
-  let prossima = 0;
 
   const accendi = () => {
     if (finita || !soundOn() || !(ctx = audio())) return;
@@ -99,11 +96,7 @@ export function musica() {
       if (!uscita || ctx?.state !== 'running') return;
       const ora = ctx.currentTime, zero = viva && Math.abs(viva.zero - (ora - a)) <= SCARTO ? viva.zero : ora - a, [nome, inizio] = branoA(c, a + ANTICIPO);
       if (viva?.nome !== nome || viva.zero !== zero) attacca(nome, zero + inizio, zero);
-      daSuonare.push(...misuratiTra(c, da, a));
-      if (daSuonare.length && ora >= prossima) {
-        play('misura', { i: daSuonare.shift() });
-        prossima = ora + FIGURA / 6;
-      }
+      for (const i of misuratiTra(c, da, a)) play('misura', { i });
       const piena = pienezza(c, a);
       if (!viva?.filtro || viva.piena === piena) return;
       viva.piena = piena;
@@ -117,7 +110,7 @@ export function musica() {
       forte = k;
       if (!uscita || !ctx) return;
       uscita.gain.setTargetAtTime(VOLUME * k, ctx.currentTime, 0.2);
-      // Il montaggio si è fermato: sotto resta l'attesa, che può durare quanto vuole. Quando riparte, avanza() torna all'inizio.
+      // Il film si è fermato: sotto resta l'attesa, che può durare quanto vuole. Quando riparte, avanza() torna all'inizio.
       if (k && k < 1 && viva?.nome === 'inizio') attacca('attesa', ctx.currentTime, -Infinity);
     },
     /** Il film non c'è più: saltato, la musica sfuma; arrivato in fondo, il finale si spegne da solo. */
