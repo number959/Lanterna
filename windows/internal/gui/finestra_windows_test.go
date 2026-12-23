@@ -108,14 +108,14 @@ func datiFinestra(t *testing.T) string {
 	return dir
 }
 
-// Con la finestra ridotta a icona il cielo non si disegna e la musica tace: la pagina lo deve sapere, e non deve credersi larga
-// zero, altrimenti al ritorno ha perso il segno.
+// Con la finestra ridotta a icona il cielo non si disegna e la musica tace, perché la pagina sa di non vedersi. Microsoft dice al
+// programma di avvisarla; WebView2 (qui la versione 158) se ne accorge da solo, e la pagina non si crede larga zero.
 func TestRidottaWindows(t *testing.T) {
 	const minimizza, ripristina = 6, 9 // SW_MINIMIZE, SW_RESTORE
 	mostra := windows.NewLazySystemDLL("user32.dll").NewProc("ShowWindowAsync")
 	f := apriFinestra(t, datiFinestra(t), 0, `let f = 0;
 		(function giro() { f++; requestAnimationFrame(giro) })();
-		setInterval(() => { fetch("?vista=" + document.visibilityState + "&larga=" + innerWidth + "&fotogrammi=" + f + "&tastiera=" + document.hasFocus()); f = 0 }, 1000)`)
+		setInterval(() => { fetch("?vista=" + document.visibilityState + "&larga=" + innerWidth + "&fotogrammi=" + f); f = 0 }, 1000)`)
 	siVede := func(q url.Values) bool { return q.Get("vista") == "visible" && q.Get("fotogrammi") != "0" }
 	prima := f.racconta(t, siVede)
 	var h windows.HWND

@@ -2108,6 +2108,12 @@ della rete), che aveva chiesto di cambiare; le trenta versioni guardate prima di
 finestre usavano la stessa cartella con argomenti diversi, WebView2 rifiutava la seconda, e go-webview2 non riconosceva l'errore, così Polaris si
 chiudeva senza dire niente. La stessa prova, con la cartella in comune, lo rifà.
 
+**Finestra ridotta a icona** (23/12/2026). Nella CI, con una finestra vera ridotta e poi riaperta (`TestRidottaWindows`): prima 66 fotogrammi al secondo; ridotta,
+la pagina sa di non vedersi e non ne disegna nessuno; riaperta, ricomincia, larga come prima. Quindi cielo, musica, Wi-Fi in diretta e sensori si fermano. Il
+Monitor invece deve continuare, e non lo faceva: in una pagina che non si vede Chromium, dopo cinque minuti, lascia passare i timer una volta al minuto. Corretto
+nel commit c8d7e25: il battito del Monitor sta in un Worker, che non rallenta. Provato con l'agente vero in una scheda nascosta di Chromium, con i cinque minuti
+accorciati a dieci secondi: prima una misura al minuto, ora una al secondo per tutti i 110 secondi della prova. Non provato per ore, e non nella finestra vera.
+
 **Trovato, da decidere con Giovanni.** Nella finestra `localStorage` riparte vuoto a ogni avvio, perché cambia la porta: non restano il
 tema, la grafica leggera, le guide lette, le spunte del piano e la mappa del Wi-Fi, che la guida dà per salvati sul PC. Corretto solo per i
 suoni, che servivano alla musica.
@@ -2177,7 +2183,7 @@ scritte sbagliate, che nelle dimostrazioni non si vedevano; sono corrette, con u
   accessi: attivo» per l'accesso automatico: accanto alla stella non si scrive più, e dentro la stella si legge per intero;
 - nei primi dieci secondi il Monitor diceva insieme «Tutto risponde come al solito» e «Sto imparando come va di solito»: ora dice solo «Tutto risponde».
 
-**Da provare.** La finestra vera su un PC, con la scheda grafica, anche ridotta a icona; un telefono vero; un PC lento; lo storico dopo più giorni
+**Da provare.** La finestra vera su un PC, con la scheda grafica; un telefono vero; un PC lento; lo storico dopo più giorni
 d'uso; un lettore di schermo; una stampa vera.
 
 ## 22. Il Wi-Fi in diretta
@@ -2211,7 +2217,7 @@ piano (`2026-12-23-wifi-in-diretta.md`) in `superpowers/`. Il sensore non c'è a
 - 96 guasti messi apposta nel codice nuovo, uno alla volta, e altri 67 nelle correzioni della revisione: le prove li hanno visti tutti. Quelli che
   all'inizio sfuggivano hanno una prova in più.
 - Pagina vera in Chromium con un agente finto: 51 prove della diretta, e quelle del disegno unico rifatte anche con le letture accese (350 in tredici
-  finestre, 200 dei gesti, 75 dei casi rari, 52 per misura con tutte le schede aperte).
+  finestre, 204 dei gesti, 75 dei casi rari, 52 per misura con tutte le schede aperte).
 - Costo: una lettura al secondo costa alla pagina da 2 a 5 millesimi di secondo; un fotogramma della scena viva quanto quello della scena ferma.
 
 **Trovato lanciando nella CI tutte le prove native**, e non più un elenco di cartelle (commit 03de093 e 87a3115). Un ping al PC stesso risultava di 0 ms:

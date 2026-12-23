@@ -294,7 +294,8 @@ Organizzazione di `core/src/ui/`:
   scarto, media, 95° percentile, massimo con l'ora, perdite, interruzioni di almeno tre risposte consecutive, picchi oltre 2,5
   volte il valore tipico); le quattro stelle le scrive `quadroMonitor` in `cielo/stelle-altre.ts`.
   CSV per i fogli di calcolo italiani (`;` e virgola decimale). Tre misure perse di fila suonano un richiamo, il ritorno della
-  connessione un segnale di via libera.
+  connessione un segnale di via libera. Il battito di ogni secondo viene da un Worker (`battito.ts`): a finestra nascosta i timer della
+  pagina rallentano fino a uno al minuto, i suoi no.
 - `isoprims.tsx`, `isoart.tsx`, `isoart-net.tsx`, `isoart-home.tsx` (dalla 0.13.0): i dispositivi in prospettiva isometrica (30°),
   uno per tipo, disegnati a linee nel colore corrente con tre toni per le facce, appoggiati sul punto a terra del nodo
   (`IsoDevice`, `isoTop` per l'altezza). Li usano la mappa e il traffico passo passo.
@@ -368,7 +369,8 @@ script si aggiunge la prima riga scritta da PowerShell.
 Modalità del programma: `Polaris.exe` (finestra), `report` (anche `--html`), `serve`, `bench cpu`, `bench disk`, `bench ram` (`--preset`, `--quick`),
 `defender status|quick|full|update`, `tools status|kit`, `clock` e `sensors` (anche `--csv`), `space`, `certs`, `crashes`,
 `wifi-survey` e `speedtest` (senza `--accetto` mostra solo il consenso). La finestra usa WebView2; se il runtime manca (o non
-funziona) STARNET Polaris lo dice con un messaggio e apre l'interfaccia nel browser predefinito. `Polaris.exe` è compilato come
+funziona) STARNET Polaris lo dice con un messaggio e apre l'interfaccia nel browser predefinito. Con la finestra ridotta a icona la
+pagina sa di non vedersi: cielo, musica, Wi-Fi in diretta e sensori si fermano, il Monitor e i lavori dell'agente no. `Polaris.exe` è compilato come
 applicazione grafica e si aggancia alla console del prompt quando riceve un comando; `polaris-cli.exe` è la stessa cosa compilata
 per la console, comoda negli script.
 
