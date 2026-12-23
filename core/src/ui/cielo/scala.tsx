@@ -6,8 +6,11 @@ const scrivi = (q: number) => String(Math.round(q)).replace('-', '−');
 /** Quanto occupa una scritta, in parti su cento della scala più stretta, 270 pixel. */
 const larga = (t: string) => (t.length * 7.6 + 10) / 2.7;
 
-/** Dove sta un valore tra i gradini del motore: i numeri sono i limiti, le parole dicono com'è quel tratto. */
-export function ScalaVista({ s, v }: { s: Scala; v: number }) {
+/**
+ * Dove sta un valore tra i gradini del motore: i numeri sono i limiti, le parole dicono com'è quel tratto.
+ * `scia`: i secondi prima, dal più recente; salgono sbiadendo. `tono`: il giudizio, se pesa anche altro.
+ */
+export function ScalaVista({ s, v, tono, scia }: { s: Scala; v: number; tono?: Tono; scia?: readonly (number | undefined)[] }) {
   const X = (q: number) => 100 * Math.min(1, Math.max(0, (q - s.da) / (s.a - s.da)));
   const qui = gradino(s, v), tratti = s.g.map(([q, parola, tono], i) => {
     const prima = i ? X(s.g[i - 1][0]) : X(s.su ? s.a : s.da), fine = X(q);
@@ -21,14 +24,20 @@ export function ScalaVista({ s, v }: { s: Scala; v: number }) {
     if (t.suo || (t.a - t.da > l * 0.8 && !parole.some((p) => Math.abs(p.x - x) < (larga(p.t) + l) / 2))) parole.push({ x, t: t.parola, tono: t.tono, suo: t.suo });
   }
   const detto = s.g.map(([q, parola], i) => (Number.isFinite(q) ? `${parola} ${s.su ? 'da' : 'fino a'} ${scrivi(q)}` : `${parola} ${s.su ? 'sotto' : 'oltre'} ${scrivi(s.g[i - 1]?.[0] ?? q)}`)).join(', ');
+  const visti = (scia ?? []).filter((x): x is number => x !== undefined);
   return (
-    <div className="scala" role="img" aria-label={`${qui[1]}: ${scrivi(v)} ${s.unita}. Gradini: ${detto}.`}>
+    <div className={scia ? 'scala viva' : 'scala'} role="img" aria-label={`${qui[1]}: ${scrivi(v)} ${s.unita}.${visti.length ? ` Negli ultimi ${scia!.length} secondi da ${scrivi(Math.min(...visti))} a ${scrivi(Math.max(...visti))}.` : ''} Gradini: ${detto}.`}>
+      {scia && (
+        <svg className="scia">
+          {scia.map((x, i) => x !== undefined && <circle key={i} data-tono={gradino(s, x)[2]} cx={`${X(x)}%`} cy={40 - i} r="1.4" opacity={0.8 * (1 - i / 40)} />)}
+        </svg>
+      )}
       <div className="binario">
         {tratti.map((t) => (
           <i key={t.parola} data-tono={t.tono} style={{ left: `${t.da}%`, width: `${t.a - t.da}%` }} />
         ))}
       </div>
-      <svg data-tono={qui[2]} style={{ left: `${X(v)}%` }} viewBox="0 0 24 24">
+      <svg data-tono={tono ?? qui[2]} style={{ left: `${X(v)}%` }} viewBox="0 0 24 24">
         <path className="piena" d={QUATTRO} />
       </svg>
       {limiti.map((q) => (
@@ -37,7 +46,7 @@ export function ScalaVista({ s, v }: { s: Scala; v: number }) {
         </span>
       ))}
       {parole.map((p) => (
-        <span key={p.t} className={p.suo ? 'parola qui' : 'parola'} data-tono={p.suo ? p.tono : undefined} style={{ left: `${p.x}%` }}>
+        <span key={p.t} className={p.suo ? 'parola qui' : 'parola'} data-tono={p.suo ? tono ?? p.tono : undefined} style={{ left: `${p.x}%` }}>
           {p.t}
         </span>
       ))}

@@ -66,6 +66,8 @@ export interface ValoreVivo {
   che: string;
   /** Che cosa fare: solo se non va. */
   fare: string;
+  /** Da dove viene. */
+  da: string;
   v?: number;
   perche?: string;
 }
@@ -173,6 +175,7 @@ const VECCHIO_MS = 90_000;
 /** Sotto, una caduta può essere la distanza. */
 const LIMITE = SURVEY_INFO_DBM;
 const APPENA = 'la misura è appena partita', CERCO = 'sto cercando le reti', ZITTO = 'il router non risponde ai ping';
+const PROVE = 'cinque prove al secondo verso il router';
 
 export const SCALE: Record<string, ScalaViva> = {
   segnale: { da: -90, a: -40, su: true, unita: 'dBm', g: [[SURVEY_GREAT_DBM, 'ottimo', 'ok'], [SURVEY_OK_DBM, 'buono', 'ok'], [SURVEY_INFO_DBM, 'sufficiente', 'info'], [SURVEY_CRIT_DBM, 'debole', 'attenzione'], [-Infinity, 'molto debole', 'problema']] },
@@ -225,15 +228,16 @@ interface Voce {
   numero?: string;
   unita?: string;
   che: string;
+  da: string;
   fare?: string;
   g?: Gradino;
   /** Perché manca. */
   no?: string;
 }
-function voce({ id, nome, v, numero = v === undefined ? undefined : String(Math.round(v)), unita = '', che, fare = '', g, no }: Voce): ValoreVivo {
-  if (numero === undefined) return { id, nome, numero: '', unita: '', tono: 'niente', parola: 'non misurato', che, fare: '', perche: no };
+function voce({ id, nome, v, numero = v === undefined ? undefined : String(Math.round(v)), unita = '', che, da, fare = '', g, no }: Voce): ValoreVivo {
+  if (numero === undefined) return { id, nome, numero: '', unita: '', tono: 'niente', parola: 'non misurato', che, fare: '', da, perche: no };
   const [parola, tono] = g ?? (v !== undefined && SCALE[id] ? gradino(id, v) : ['', 'niente']);
-  return { id, nome, numero, unita, tono, parola, che, fare: male(tono) ? fare : '', v };
+  return { id, nome, numero, unita, tono, parola, che, fare: male(tono) ? fare : '', da, v };
 }
 
 /** Il giudizio di una stella è il peggiore dei suoi valori. */
@@ -247,12 +251,12 @@ export function leggi(c: Campione, vista: boolean): RispostaViva[] {
   const lenta = c.risposta === undefined ? undefined : gradino('risposta', c.risposta);
 
   const segnale = voce({
-    id: 'segnale', nome: 'Segnale', v: se(c.rssi), numero: se(meno(c.rssi)), unita: 'dBm', no: no(''),
+    id: 'segnale', nome: 'Segnale', da: 'scheda del PC, ogni secondo', v: se(c.rssi), numero: se(meno(c.rssi)), unita: 'dBm', no: no(''),
     che: `Quanto forte arriva l’access point. Più è vicino a zero, meglio è: tre dB in meno sono metà della potenza.${c.stimato ? ' Questa scheda non dà i dBm: il numero è stimato dalla qualità che dice Windows.' : ''}`,
     fare: 'Avvicinati, togli ostacoli o sposta l’access point. Se il posto è questo, qui ne serve un altro.',
   });
   const rumore = voce({
-    id: 'rumore', nome: 'Rumore', v: c.rumore, numero: c.rumore === undefined ? undefined : meno(c.rumore), unita: 'dBm', no: 'Windows non lo dice, serve il sensore',
+    id: 'rumore', nome: 'Rumore', da: 'sensore, ogni secondo', v: c.rumore, numero: c.rumore === undefined ? undefined : meno(c.rumore), unita: 'dBm', no: 'Windows non lo dice, serve il sensore',
     che: 'Il fruscio di fondo sul canale: microonde, telecamere senza fili, motori. Più è basso, meglio è.',
     fare: 'Spegni un apparecchio alla volta finché scende, oppure cambia canale o banda.',
   });
@@ -260,12 +264,12 @@ export function leggi(c: Campione, vista: boolean): RispostaViva[] {
     segnale,
     rumore,
     voce({
-      id: 'margine', nome: 'Margine sul rumore', v: c.rumore === undefined ? undefined : se(c.rssi - c.rumore), unita: 'dB', no: no('Windows non dice il rumore, serve il sensore'),
+      id: 'margine', nome: 'Margine sul rumore', da: 'segnale meno rumore', v: c.rumore === undefined ? undefined : se(c.rssi - c.rumore), unita: 'dB', no: no('Windows non dice il rumore, serve il sensore'),
       che: 'Di quanto il segnale esce dal fruscio. È questo che decide la velocità, non il segnale da solo.',
       fare: 'O alzi il segnale, avvicinandoti, o abbassi il rumore, togliendo il disturbo.',
     }),
     voce({
-      id: 'ap', nome: 'Access point', numero: se(c.ap), no: no(''),
+      id: 'ap', nome: 'Access point', da: 'scheda del PC ed elenco delle reti', numero: se(c.ap), no: no(''),
       che: `Quello a cui il PC è collegato.${
         c.no.reti ? ''
         : altro === undefined ? ' Da qui non se ne sentono altri della stessa rete su questa banda.'
@@ -276,72 +280,72 @@ export function leggi(c: Campione, vista: boolean): RispostaViva[] {
   ];
 
   const occupato = voce({
-    id: 'occupato', nome: 'Canale occupato', v: c.occupato, unita: '%', no: no(c.no.reti ?? (c.mia ? 'questo access point non lo dichiara' : c.no.mia)),
+    id: 'occupato', nome: 'Canale occupato', da: 'dichiarato dall’access point', v: c.occupato, unita: '%', no: no(c.no.reti ?? (c.mia ? 'questo access point non lo dichiara' : c.no.mia)),
     che: 'Per quanto tempo l’access point sente parlare qualcuno. Sopra il 40 % si comincia ad aspettare il proprio turno.',
     fare: c.banda === '2.4' ? 'Cambia canale, o passa ai 5 GHz, dove c’è più posto.' : 'Cambia canale, o dividi i dispositivi su più access point.',
   });
   const radar = c.banda === '5' && c.canale !== undefined && c.canale >= 52 && c.canale <= 144;
   const altri = [
     voce({
-      id: 'canale', nome: 'Il tuo canale', numero: se(c.canale)?.toString(), unita: `a ${ghz(c.banda)} GHz${c.largo ? `, largo ${c.largo} MHz` : ''}`, no: no('la scheda Wi-Fi non lo dice'),
+      id: 'canale', nome: 'Il tuo canale', da: 'scheda del PC ed elenco delle reti', numero: se(c.canale)?.toString(), unita: `a ${ghz(c.banda)} GHz${c.largo ? `, largo ${c.largo} MHz` : ''}`, no: no('la scheda Wi-Fi non lo dice'),
       che: `Il posto nell’aria in cui parla l’access point. Più è largo, più si corre, ma più facilmente ci si sovrappone agli altri.${radar ? ' Questo è un canale radar: se l’access point sente un radar deve spostarsi, e la rete resta muta per un minuto o più.' : ''}`,
     }),
     voce({
-      id: 'reti', nome: 'Reti sul tuo canale', v: c.vicini?.length, unita: vicini.length === 1 ? 'altra rete' : 'altre reti', no: no(c.no.reti),
+      id: 'reti', nome: 'Reti sul tuo canale', da: 'elenco delle reti di Windows, con una ricerca al minuto', v: c.vicini?.length, unita: vicini.length === 1 ? 'altra rete' : 'altre reti', no: no(c.no.reti),
       che: `Sul canale si parla uno alla volta${vicini.length ? `: più reti, più attesa. La più forte è ${vicini[0].ssid || 'una rete nascosta'}, ${meno(vicini[0].rssiDbm)} dBm.` : '. Qui non c’è nessun altro che arrivi forte.'}`,
       fare: c.consiglio ?? 'Porta l’access point su un canale più libero.',
       g: vicini.length > 3 ? ['affollato', c.occupato !== undefined && c.occupato <= 40 ? 'info' : 'attenzione'] : vicini.length ? ['condiviso', 'info'] : ['libero', 'ok'],
     }),
     occupato,
-    voce({ id: 'dispositivi', nome: 'Dispositivi collegati', v: c.dispositivi, unita: 'sull’access point', no: occupato.perche, che: 'Quanti si dividono lo stesso access point. Conta quanto trasmettono, non quanti sono.' }),
+    voce({ id: 'dispositivi', nome: 'Dispositivi collegati', da: 'dichiarato dall’access point', v: c.dispositivi, unita: 'sull’access point', no: occupato.perche, che: 'Quanti si dividono lo stesso access point. Conta quanto trasmettono, non quanti sono.' }),
   ];
 
   const router = no(c.no.persi ?? 'il router non risponde più');
   const velocita = voce({
-    id: 'velocita', nome: 'Velocità del collegamento', v: c.rx, numero: c.rx === undefined ? undefined : `${Math.round(c.rx)}${c.tx ? ` / ${Math.round(c.tx)}` : ''}`, unita: 'Mbit/s', no: no('la scheda Wi-Fi non la dice'),
+    id: 'velocita', nome: 'Velocità del collegamento', da: 'scheda del PC, ogni secondo', v: c.rx, numero: c.rx === undefined ? undefined : `${Math.round(c.rx)}${c.tx ? ` / ${Math.round(c.tx)}` : ''}`, unita: 'Mbit/s', no: no('la scheda Wi-Fi non la dice'),
     che: `La velocità a cui il PC e l’access point si parlano, in ricezione e in invio: la più alta degli ultimi 15 secondi, perché a riposo la scheda la abbassa da sola. ${c.rx ? `Quella vera di un file sta tra la metà e due terzi: qui da ${vero[0]} a ${vero[1]} Mbit/s.` : 'Quella vera di un file sta tra la metà e due terzi.'}`,
     fare: 'Guarda prima il segnale, poi chi altro parla sul canale.',
   });
   const risponde = voce({
-    id: 'risposta', nome: 'Risposta del router', v: c.risposta, unita: 'ms', no: router,
+    id: 'risposta', nome: 'Risposta del router', da: PROVE, v: c.risposta, unita: 'ms', no: router,
     che: 'Quanto ci mette il router a rispondere: in Wi-Fi bastano pochi millesimi. Da solo un tempo alto non è un guasto, perché il router risponde quando ha tempo. Conta se intanto si perde qualcosa.',
     fare: 'Guarda chi altro parla sul canale e quanti invii si ripetono.',
     g: lenta && !perde && male(lenta[1]) ? [lenta[0], 'info'] : lenta,
   });
   const varia = voce({
-    id: 'varia', nome: 'Regolarità delle risposte', v: c.varia, numero: c.varia === undefined ? undefined : uno(c.varia), unita: 'ms', no: router,
+    id: 'varia', nome: 'Regolarità delle risposte', da: PROVE, v: c.varia, numero: c.varia === undefined ? undefined : uno(c.varia), unita: 'ms', no: router,
     che: 'Di quanto cambia il tempo da una risposta all’altra (jitter). È quello che fa scattare una chiamata: sotto i 10 ms non si sente.',
     fare: 'Guarda il canale: di solito è affollato, o il segnale è debole.',
   });
   const persi = voce({
-    id: 'persi', nome: 'Risposte perse', v: c.persi, numero: c.persi === undefined ? undefined : uno(c.persi), unita: '%', no: router,
+    id: 'persi', nome: 'Risposte perse', da: PROVE, v: c.persi, numero: c.persi === undefined ? undefined : uno(c.persi), unita: '%', no: router,
     che: `Le prove rimaste senza risposta negli ultimi 15 secondi. Oltre l’1 % le chiamate cominciano a scattare.${c.unaSola ? ' Qui se ne è persa una sola: può capitare.' : ''}`,
     fare: 'Cerca la causa nel segnale, nel rumore e nel canale, in quest’ordine.',
     g: c.unaSola ? ['una sola', 'info'] : undefined,
   });
   const ripetuti = voce({
-    id: 'ripetuti', nome: 'Invii ripetuti', v: c.ripetuti, unita: '%', no: no(c.no.ripetuti ?? 'il driver di questa scheda non li conta'),
+    id: 'ripetuti', nome: 'Invii ripetuti', da: 'contatori della scheda, se il driver li tiene', v: c.ripetuti, unita: '%', no: no(c.no.ripetuti ?? 'il driver di questa scheda non li conta'),
     che: 'Quante volte il PC ha dovuto rispedire la stessa cosa. Qualcuna è normale; tante vogliono dire disturbi o segnale debole.',
     fare: 'Se il segnale è buono, il problema è nell’aria: rumore o canale affollato.',
   });
   const corre = [
     velocita, risponde, varia, persi, ripetuti,
-    voce({ id: 'annunci', nome: 'Annunci arrivati', v: c.annunci, unita: 'su 10', no: 'Windows mostra solo l’ultimo, per contarli serve il sensore', che: 'L’access point si annuncia dieci volte al secondo. Se ne mancano, qualcosa li copre.', g: [(c.annunci ?? 10) < 8 ? 'ne mancano' : 'tutti o quasi', 'niente'] }),
+    voce({ id: 'annunci', nome: 'Annunci arrivati', da: 'sensore', v: c.annunci, unita: 'su 10', no: 'Windows mostra solo l’ultimo, per contarli serve il sensore', che: 'L’access point si annuncia dieci volte al secondo. Se ne mancano, qualcosa li copre.', g: [(c.annunci ?? 10) < 8 ? 'ne mancano' : 'tutti o quasi', 'niente'] }),
   ];
 
   const s = c.sicurezza, conPmf = !!s && ['wpa2', 'wpa2/wpa3', 'wpa3'].indexOf(s.protocol) >= 0, firma = conPmf && s.pmf ? PMF[s.pmf] : undefined;
   const sicurezza = voce({
-    id: 'sicurezza', nome: 'Protezione', numero: s && nomeProtezione(s), g: s && protezione(s), no: no(c.no.mia ?? 'l’access point non la dice'),
+    id: 'sicurezza', nome: 'Protezione', da: 'annunci dell’access point', numero: s && nomeProtezione(s), g: s && protezione(s), no: no(c.no.mia ?? 'l’access point non la dice'),
     che: 'WPA3 è la protezione attuale. WPA2 con AES va ancora bene. Rete aperta, WEP e TKIP no.',
     fare: 'Sull’access point scegli WPA2 con AES o WPA3.',
   });
   const pmf = voce({
-    id: 'pmf', nome: 'Protezione degli ordini (PMF)', numero: firma, g: firma === PMF.disabled ? ['scoperta', 'attenzione'] : ['bene', 'ok'], no: s && !conPmf ? 'c’è solo con WPA2 e WPA3' : no(c.no.mia ?? 'l’access point non la dice'),
+    id: 'pmf', nome: 'Protezione degli ordini (PMF)', da: 'annunci dell’access point', numero: firma, g: firma === PMF.disabled ? ['scoperta', 'attenzione'] : ['bene', 'ok'], no: s && !conPmf ? 'c’è solo con WPA2 e WPA3' : no(c.no.mia ?? 'l’access point non la dice'),
     che: 'Firma gli ordini di disconnessione, così nessuno può mandarne di falsi. WPA3 la pretende.',
     fare: 'Attivala sull’access point: di solito la voce è «PMF» o «802.11w».',
   });
   const ordini = voce({
-    id: 'ordini', nome: 'Ordini di disconnessione (deauth)', v: c.ordini, unita: 'in 10 secondi', no: 'Windows vede solo le proprie disconnessioni, per sentirli tutti serve il sensore',
+    id: 'ordini', nome: 'Ordini di disconnessione (deauth)', da: 'sensore', v: c.ordini, unita: 'in 10 secondi', no: 'Windows vede solo le proprie disconnessioni, per sentirli tutti serve il sensore',
     che: 'I messaggi che dicono ai dispositivi «scollegati». Uno ogni tanto è normale, a raffica no.',
     fare: 'Attiva la PMF o passa a WPA3: gli ordini falsi smettono di valere.',
     g: (c.ordini ?? 0) > 20 ? ['a raffica', 'problema'] : ['normali', 'ok'],

@@ -215,7 +215,7 @@ function manca(id: StellaId, s: Scan): [titolo: string, perche: string] {
   return [NM, s.pc ? 'Windows non ha dato questo dato.' : 'In questo rapporto non ci sono i dati del computer.'];
 }
 
-const CHE: Record<StellaId, string> = {
+export const CHE: Record<StellaId, string> = {
   avvio: 'Ogni cometa è un programma che parte da solo. L’aurora è il momento in cui il PC è pronto: meno comete ci sono, prima arriva.',
   memoria: 'Ogni stella è un pezzo di memoria, accesa se è occupata. Quando la memoria finisce, Windows si appoggia al disco e tutto rallenta.',
   disco: 'La galassia che gira sono i tuoi file. Lo spicchio buio è lo spazio libero.',
@@ -267,9 +267,7 @@ const DISEGNI: Record<StellaId, (s: Scan, q: Finding, g: Finding[]) => Disegno |
   }),
   canale({ wifi }) {
     const m = mia(wifi);
-    if (!wifi || !m) return null;
-    const blocco = (b: Bss): Rete => ({ nome: b.ssid, da: spectrum(b)[0], a: spectrum(b)[1], dbm: b.rssiDbm }), sopra = cochannel(m, wifi.networks).all;
-    return { tipo: 'canale', banda: m.band, mia: blocco(m), altre: wifi.networks.filter((b) => b !== m && b.band === m.band).map((b) => ({ ...blocco(b), sopra: sopra.indexOf(b) >= 0 })), occupato: m.bssLoad?.utilizationPct };
+    return wifi && m ? bande(m, wifi.networks) : null;
   },
   velocita: ({ wifi }) => (wifi?.connected?.rxMbps ?? wifi?.connected?.txMbps ? { tipo: 'corsie', giu: wifi?.connected?.rxMbps ?? 0, su: wifi?.connected?.txMbps ?? 0 } : null),
   protezione: (_s, _q, g) => ({ tipo: 'scudo', buchi: buchi(g) }),
@@ -335,7 +333,17 @@ const DISEGNI: Record<StellaId, (s: Scan, q: Finding, g: Finding[]) => Disegno |
 };
 const mia = (w: Scan['wifi']): Bss | undefined => w?.networks.find((b) => b.connected) ?? w?.networks.find((b) => !!w.connected?.bssid && b.bssid.toLowerCase() === w.connected.bssid.toLowerCase());
 const chi = (h: { ip: string; name?: string; netbios?: string }) => (h.name || h.netbios || h.ip).split('.local')[0];
-const buchi = (g: Finding[]) => (g.some((f) => f.severity === 'crit') ? 1 : Math.min(0.9, 0.6 * Math.min(1, g.filter((f) => f.severity === 'warn').length) + 0.15 * Math.max(0, g.filter((f) => f.severity === 'warn').length - 1)));
+const buchi = (g: Finding[]) => cupola(g.map((f) => DI_TONO[f.severity]));
+/** Quante stelle mancano alla cupola: tutte con un problema, più della metà dal primo avviso. */
+export function cupola(t: (Tono | undefined)[]): number {
+  const n = t.filter((x) => x === 'attenzione').length;
+  return t.indexOf('problema') >= 0 ? 1 : n ? Math.min(0.9, 0.45 + 0.15 * n) : 0;
+}
+/** Le reti della tua banda, ognuna sul suo pezzo d'aria. */
+export function bande(m: Bss, reti: readonly Bss[]): Disegno {
+  const blocco = (b: Bss): Rete => ({ nome: b.ssid, da: spectrum(b)[0], a: spectrum(b)[1], dbm: b.rssiDbm }), sopra = cochannel(m, [...reti]).all;
+  return { tipo: 'canale', banda: m.band, mia: blocco(m), altre: reti.filter((b) => b !== m && b.band === m.band).map((b) => ({ ...blocco(b), sopra: sopra.indexOf(b) >= 0 })), occupato: m.bssLoad?.utilizationPct };
+}
 
 // ---- Dal giudizio alle parole ----------------------------------------------------------------------------------------------------
 /** Il valore del giudizio, detto da solo: con il suo titolo quando da solo non dice niente. */

@@ -125,11 +125,23 @@ html.di-notte { filter: url(#rossa); }
 /* La scala: i gradini del motore, con le parole, e la stella dove sta il valore. */
 .scala { position: relative; height: 62px; margin: 12px 0 4px; font-size: 14px; line-height: 18px; }
 .binario i { position: absolute; top: 8px; height: 3px; background: radial-gradient(circle at 1.5px 1.5px, var(--tono) 1.3px, transparent 1.8px) 0 0 / 7px 3px repeat-x; opacity: 0.75; }
-.prima .scala svg { position: absolute; top: -1px; width: 21px; height: 21px; margin-left: -10.5px; color: var(--tono); }
+.prima .scala > svg:not(.scia) { position: absolute; top: -1px; width: 21px; height: 21px; margin-left: -10.5px; color: var(--tono); }
 .limite, .parola { position: absolute; transform: translateX(-50%); white-space: nowrap; color: var(--text-2); }
 .limite { top: 20px; font-variant-numeric: tabular-nums; }
 .parola { top: 40px; }
 .parola.qui { color: var(--tono); font-weight: 600; }
+/* In diretta: il numero di adesso, e sopra la scala la scia dei 40 secondi prima. */
+.valore { padding: 10px 0 14px; }
+.valore h3 { margin: 0; font: 600 16px/1.3 var(--font); }
+.numero { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.numero b { font: 300 40px/1.15 var(--display); font-stretch: 100%; font-variant-numeric: tabular-nums; }
+.numero b.scritto { font-size: 26px; }
+.numero > span { color: var(--text-2); }
+.numero em { display: flex; align-items: center; gap: 8px; margin-left: auto; font-style: normal; font-weight: 600; }
+.numero .segno svg { width: 18px; height: 18px; stroke-width: 1.6; }
+.scala.viva { margin-top: 46px; }
+.scia { position: absolute; left: 0; bottom: calc(100% - 8px); width: 100%; height: 40px; overflow: visible; }
+.scia circle { fill: var(--tono); }
 
 .comandi { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin-top: 10px; }
 
