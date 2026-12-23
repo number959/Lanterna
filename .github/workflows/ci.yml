@@ -265,6 +265,17 @@ jobs:
           $po = ./polaris-cli.exe procs
           if ($LASTEXITCODE -ne 0) { throw "comando procs non riuscito" }
           $po | Select-Object -First 12
+      - name: Analisi con la pulizia della memoria sempre in moto (indirizzi dati a Windows)
+        run: |
+          # Un indirizzo che Go non aggiorna dà in uso normale un errore raro. Con la memoria restituita resa
+          # illeggibile (efence) e la pulizia sempre in moto, il programma cade subito e dice dove.
+          $env:GODEBUG = 'efence=1'; $env:GOGC = '1'
+          $t = Measure-Command { ./polaris-cli.exe report --json > $null 2> pressione.err }
+          if ($LASTEXITCODE -ne 0) {
+            Get-Content pressione.err | Where-Object { $_ -match '^(unexpected fault|fatal error|panic|lanterna/)' } | Select-Object -First 8
+            throw "analisi caduta con la memoria sotto pressione: uscita $LASTEXITCODE"
+          }
+          "Analisi riuscita in {0:n1} s" -f $t.TotalSeconds
       - name: Velocità dei core in tempo reale (contatori di Windows)
         timeout-minutes: 3
         run: |

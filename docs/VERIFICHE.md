@@ -2103,6 +2103,7 @@ della rete), che aveva chiesto di cambiare; le trenta versioni guardate prima di
   sola (codice 2), come previsto; con la cartella nuova Polaris si apre anche accanto a una versione vecchia già aperta.
 - Nella CI, con due finestre WebView2 vere aperte insieme, una normale e una da amministratore (`TestDueFinestreWindows`): in quella normale l'audio parte
   senza un clic, in quella da amministratore aspetta.
+- L'apertura nuova sul PC di Giovanni (23/12/2026): §23.
 
 **Difetto trovato e corretto** (23/12/2026, commit fd535d5 e a38201b). Dal commit 235e38e «Riavvia come amministratore» poteva non riaprire Polaris: le due
 finestre usavano la stessa cartella con argomenti diversi, WebView2 rifiutava la seconda, e go-webview2 non riconosceva l'errore, così Polaris si
@@ -2112,14 +2113,13 @@ chiudeva senza dire niente. La stessa prova, con la cartella in comune, lo rifà
 la pagina sa di non vedersi e non ne disegna nessuno; riaperta, ricomincia, larga come prima. Quindi cielo, musica, Wi-Fi in diretta e sensori si fermano. Il
 Monitor invece deve continuare, e non lo faceva: in una pagina che non si vede Chromium, dopo cinque minuti, lascia passare i timer una volta al minuto. Corretto
 nel commit c8d7e25: il battito del Monitor sta in un Worker, che non rallenta. Provato con l'agente vero in una scheda nascosta di Chromium, con i cinque minuti
-accorciati a dieci secondi: prima una misura al minuto, ora una al secondo per tutti i 110 secondi della prova. Non provato per ore, e non nella finestra vera.
+accorciati a dieci secondi: prima una misura al minuto, ora una al secondo per tutti i 110 secondi della prova. Nella finestra vera su un PC: §23.
 
 **Trovato, da decidere con Giovanni.** Nella finestra `localStorage` riparte vuoto a ogni avvio, perché cambia la porta: non restano il
 tema, la grafica leggera, le guide lette, le spunte del piano e la mappa del Wi-Fi, che la guida dà per salvati sul PC. Corretto solo per i
 suoni, che servivano alla musica.
 
-**Da provare.** L'apertura nuova nella finestra vera e su un PC lento o vecchio, e uno schermo ad alta frequenza. La musica è misurata, non ascoltata:
-il PC di Giovanni non ha casse né cuffie collegate, e come suona lo dice lui.
+**Da provare.** Un PC lento o vecchio, e uno schermo ad alta frequenza. La musica è misurata, non ascoltata: come suona lo dice Giovanni.
 
 ## 21. Interfaccia nuova: la stella ferma e una costellazione per pagina
 
@@ -2183,8 +2183,9 @@ scritte sbagliate, che nelle dimostrazioni non si vedevano; sono corrette, con u
   accessi: attivo» per l'accesso automatico: accanto alla stella non si scrive più, e dentro la stella si legge per intero;
 - nei primi dieci secondi il Monitor diceva insieme «Tutto risponde come al solito» e «Sto imparando come va di solito»: ora dice solo «Tutto risponde».
 
-**Da provare.** La finestra vera su un PC, con la scheda grafica; un telefono vero; un PC lento; lo storico dopo più giorni
-d'uso; un lettore di schermo; una stampa vera.
+**Nella finestra vera su un PC**: §23.
+
+**Da provare.** Un telefono vero; un PC lento; lo storico dopo più giorni d'uso; un lettore di schermo; una stampa vera.
 
 ## 22. Il Wi-Fi in diretta
 
@@ -2223,7 +2224,7 @@ piano (`2026-12-23-wifi-in-diretta.md`) in `superpowers/`. Il sensore non c'è a
 **Trovato lanciando nella CI tutte le prove native**, e non più un elenco di cartelle (commit 03de093 e 87a3115). Un ping al PC stesso risultava di 0 ms:
 su Windows l'orologio di Go va avanti a scatti, di mezzo millisecondo sulla macchina della CI e, secondo la documentazione, fino a 15,6 su un PC a riposo. Un
 ping di 2 ms poteva risultare di 15,6 qui, nel Monitor e nell'analisi. Ora ping, connessioni TCP, DNS e HTTPS si misurano con il contatore di Windows, che va
-avanti di un decimo di milionesimo di secondo alla volta. Quanto cambiano i tempi su un PC vero non è misurato.
+avanti di un decimo di milionesimo di secondo alla volta. Sul PC di Giovanni quello di Go va a scatti di 0,52 ms.
 
 **Revisione indipendente.** Un revisore che non aveva scritto il codice ha trovato 25 difetti: 3 critici, 12 importanti, 10 minori. Sono corretti tutti, con una
 prova che prima falliva; fanno eccezione tre: i testi della guida, la nota che torna a suonare quando il secondo scelto esce dai cinque minuti, e i ping dalla
@@ -2242,5 +2243,48 @@ il consiglio parla di loro, non di un numero.
 **Da provare.** Tutto quello che dipende da una scheda vera: il PC di Giovanni era scollegato dal Wi-Fi e con la posizione spenta. Cioè: se il driver tiene
 i contatori degli invii, se durante un cambio di access point Windows segnala una disconnessione, l'icona della posizione, il confronto con
 `netsh wlan show interfaces`, una passeggiata con il segnale che cala, un access point che dichiara l'occupazione, i ping con cavo e Wi-Fi collegati insieme, la
-velocità che la scheda dice a riposo. E la pagina nella finestra vera. La CI prova su Windows solo che il ping parta dall'indirizzo chiesto e che il router e
-l'indirizzo di una scheda si leggano giusti.
+velocità che la scheda dice a riposo. Nella finestra vera, sul PC di Giovanni, si è vista solo la pagina con il permesso di posizione spento: lo dice e offre il
+comando per accenderlo. Le prove native, lì come nella CI, dicono solo che il ping parte dall'indirizzo chiesto e che il router e l'indirizzo di una scheda si
+leggono giusti.
+
+## 23. Prova sul PC di Giovanni e memoria data a Windows
+
+Il 23/12/2026 Polaris è stato provato sul PC di Giovanni: Windows 11 in italiano, WebView2 159, scheda grafica Intel, schermo a 60 Hz, tema chiaro, utente senza
+privilegi elevati, rete via cavo a 2,5 Gbit/s, posizione spenta e Wi-Fi scollegato. La finestra vera era guidata dal protocollo degli strumenti di sviluppo.
+
+**Che cosa si è visto.**
+- Apertura, misurata tre volte: quindici secondi a 60 fotogrammi al secondo, 99 su 100 entro 17 millesimi, l'attesa più lunga tra 50 e 83. Trenta foto, dalla prima
+  stella alla Panoramica: i componenti arrivano, girano, si uniscono e la stella va al suo posto. L'audio parte da solo su due canali.
+- Le dodici pagine, con i dati veri di quel PC, a 60 fotogrammi al secondo, nessun fotogramma oltre i 18 millesimi. La pagina intera, non solo il disegno, usa da 1,2
+  a 2,6 millesimi di processore per fotogramma; il massimo è in Computer. Si apre ogni stella di ogni pagina, sempre a 60; quelle dell'Inventario aspettano la
+  scelta della struttura, e lo dicono. Nessun errore nella pagina.
+- Il Monitor ridotto a icona per quasi sette minuti: 60 misure in ogni minuto, mai più di un secondo senza, e riaperto riprende da dov'era.
+- Tutte le prove native, 57 con quella nuova; ne resta saltata una, `TestDueFinestreWindows`, che vuole l'amministratore. L'orologio di Go lì va a scatti di 0,52 ms.
+
+**Difetti trovati e corretti**, ognuno con una prova che prima falliva.
+- *Finestra vuota* (commit 2c39891). Alla prima apertura la finestra è rimasta bianca. go-webview2 passa a Windows il percorso dei dati e non lo tiene: se intanto Go
+  libera la memoria, e l'analisi parte proprio mentre la finestra si apre, al posto del percorso arriva un pezzo dell'analisi. La finestra resta vuota, o Polaris si
+  chiude da solo. Ora, finché la finestra non c'è, Go non libera memoria: costa al massimo 72 MB, quanta ne chiede in tutto un'analisi di quel PC. Con la memoria
+  sotto pressione (`TestMemoriaWindows`), senza la correzione 7 aperture su 7 non riescono; con la correzione riescono tutte. **La versione pubblicata, la 0.13.1,
+  ha questo difetto**: chi lo incontra chiude Polaris e lo riapre. Ce l'ha anche l'ultima versione di go-webview2.
+- *Risposte di Windows perse* (commit c61383f). Le funzioni Wi-Fi si chiamavano con una funzione nostra a cui mancava `//go:uintptrescapes`: quando Go sposta lo stack
+  durante la chiamata, Windows scrive dov'era prima. `TestCallWindows` ci passa da 500 profondità: prima ne perdeva 5, ora nessuna. Sistemati anche i dati del ping.
+- *Servizi in avvio automatico*. Windows riempie un buffer con indirizzi che puntano al buffer stesso; se lo stack si sposta tra la lettura del programma e quella
+  dell'account, il secondo indirizzo è vecchio. Quando capita l'account è sbagliato, o Polaris si chiude a metà analisi. È raro, ma con la pulizia della memoria sempre
+  in moto e la memoria restituita resa illeggibile (`GOGC=1 GODEBUG=efence=1`) l'analisi vera cadeva lì 8 volte su 8, in meno di un secondo. Corretto, ne
+  riescono 8 su 8, e le letture del solo account sono 920.000 senza un errore (`TestServizioStackWindows`). C'era nelle versioni di sviluppo dal 17/11/2026, non
+  nella 0.13.1. La CI ora rifà l'analisi in quelle condizioni a ogni commit.
+- *Pagina Wi-Fi con la posizione spenta* (commit 8da0b41 e seguente): scriveva sette volte le stesse istruzioni di otto righe. Ora stanno una volta sola sotto la
+  frase, o nella riga in alto se la posizione si spegne dopo l'analisi, e dentro la stella che si apre; altrove si legge «Manca il permesso di posizione».
+- *«Misura qui» senza fine*. Una funzione Wi-Fi di Windows può non tornare per minuti: visto due volte, la prima volta che si leggeva il Wi-Fi, forse perché Windows
+  stava chiedendo il permesso per la posizione. L'analisi e la diretta avevano già un tempo massimo; «Misura qui» e `polaris-cli wifi-survey` no. Ora finiscono lo stesso
+  e dicono perché (`TestProtetta`, `TestSurveyBloccata`).
+- *Monitor dove i ping sono bloccati*: ogni misura lasciava aperto un handle, 3.600 l'ora per ogni punto misurato, fino alla chiusura di Polaris.
+- In Rete locale, sotto «Visti da poco: 20» c'era di nuovo «20».
+
+**Revisione indipendente** delle prime tre correzioni: tre revisori e due verificatori che non avevano scritto il codice. Sulla finestra nessun difetto. Sul resto cinque,
+tutti confermati e tutti corretti: i servizi, il Monitor, `wifi-survey` e due sui testi della posizione. Un dubbio provato e tolto: anche la versione di WebView2 si legge
+con lo stesso modo di go-webview2, ma in 68.000 letture sotto pressione non si è perso niente.
+
+**Da provare.** Il Wi-Fi in diretta con la scheda collegata e la posizione accesa (§22): Giovanni l'ha rimandato. «Riavvia come amministratore» con la domanda di Windows. Un PC
+lento, o con lo schermo ad alta frequenza. La musica è misurata, non ascoltata.

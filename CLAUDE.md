@@ -78,7 +78,7 @@ Provati il 23/12/2026 su Linux, tutti riusciti:
 |---|---|
 | `cd core && npm ci` | 113 pacchetti |
 | `npm run typecheck` | ok |
-| `npm test` | 65 file, 1311 test |
+| `npm test` | 65 file, 1313 test |
 | `npm run build` | `dist/` e `dist-engine/engine.js` (Vite avvisa per il blocco da 2,5 MB) |
 | `cd windows && go mod verify` | all modules verified |
 | `go vet ./...`, poi con `GOOS=windows` e `GOARCH` amd64, arm64 e 386 | ok (le 4 varianti della CI) |
@@ -126,6 +126,10 @@ Windows.
   password non si scrive mai, nemmeno in errori e registri, e nessun test usa la rete vera di MEGA.
   PowerShell sempre tramite `winps`. I tempi brevi (ping, connessioni, risposte) si misurano con `cronometro.Parte()`, mai con
   `time.Since`, che su Windows va avanti a scatti.
+- **Indirizzi dati a Windows.** `uintptr(unsafe.Pointer(&x))` si scrive solo negli argomenti della chiamata, mai in una variabile; una funzione nostra che inoltra
+  `...uintptr` vuole `//go:uintptrescapes`. Se no Go sposta o libera la memoria mentre Windows la usa. go-webview2 non lo rispetta: per questo `gui.crea` ferma la
+  pulizia della memoria finché la finestra non c'è (`TestMemoriaWindows`, `TestCallWindows`). Se Windows scrive in un buffer indirizzi che puntano al buffer
+  stesso, si leggono tutti insieme in variabili puntatore, prima di ogni altra chiamata. Questi errori sono rari: `GODEBUG=efence=1 GOGC=1` li fa cadere subito.
 - **Dipendenze e licenze.** Solo versioni pubblicate da almeno 14 giorni, anche per i programmi inclusi.
   `THIRD_PARTY_NOTICES.md` non si scrive a mano: si aggiorna `scripts/notices.sh` e si rigenera (la CI fallisce
   se non è allineato). Per l'inventario `go.mod` e `package.json` restano invariati.
@@ -218,19 +222,21 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   e Giovanni non li ha ancora letti.
 - **Apertura:** `core/src/ui/apertura/`, `docs/VERIFICHE.md` §20. Dal 23/12/2026 i componenti del PC sono piccole stelle che girano tra loro e formano la
   stella di Polaris, come ha chiesto Giovanni. La musica è «Artemis» di Scott Buckley, scelta da lui: CC BY 4.0, il credito va sempre mostrato
-  (`THIRD_PARTY_NOTICES.md` e «Altro» nell'app) e il brano intero non sta nel repository. Anche i suoni vengono da lì. Né il film né la musica
-  sono ancora provati nella finestra vera.
+  (`THIRD_PARTY_NOTICES.md` e «Altro» nell'app) e il brano intero non sta nel repository. Anche i suoni vengono da lì. Provata nella finestra vera sul PC
+  di Giovanni il 23/12/2026 (§23); la musica è misurata, non ascoltata.
 - **Interfaccia nuova:** un solo disegno per tutta Polaris, la stella STARNET ferma e una costellazione per pagina, sempre con quattro stelle.
   Approvato da Giovanni il 22/12/2026; dal 23/12/2026 è dentro Polaris (`core/src/ui/cielo/`, `docs/VERIFICHE.md` §21, piano
   `2026-12-22-disegno-unico`). Le differenze dall'anteprima sono segnate «[scelta di Claude]» nel progetto e Giovanni non le ha ancora lette. Tutto
-  quello che si aggiunge segue quel disegno: polvere di stelle, niente riquadri, ombre, esagoni o coni. Nella finestra vera si è vista solo su
-  Windows Server, nelle foto della CI: mai su un PC.
+  quello che si aggiunge segue quel disegno: polvere di stelle, niente riquadri, ombre, esagoni o coni. Provata nella finestra vera sul PC di Giovanni
+  il 23/12/2026 (§23): tutte le pagine e tutte le stelle.
 - **Wi-Fi in diretta** (quello che Giovanni chiama «modalità monitor»): prima consegna fatta il 23/12/2026 (piano `2026-12-23-wifi-in-diretta`,
   `docs/VERIFICHE.md` §22). Con la pagina Wi-Fi aperta le quattro stelle seguono la scheda del PC. Motore in `core/src/engine/diretta.ts`, che non deve
   finire in `engine.js`; tipi gemelli `diretta.Lettura` in Go e `LetturaWifi` in TypeScript, da cambiare insieme. Le letture non vanno mai nello Scan, nei
   rapporti, in `storico.json` o in localStorage, e Polaris non trasmette niente di suo. Il progetto non è ancora stato letto da Giovanni; mai provato con una
-  scheda vera. Revisione indipendente fatta: 25 difetti, corretti (punti segnati «[revisione, 23/12]» nel progetto). Seconda consegna: il sensore XIAO
+  scheda vera collegata e con la posizione accesa. Revisione indipendente fatta: 25 difetti, corretti (punti segnati «[revisione, 23/12]» nel progetto). Seconda consegna: il sensore XIAO
   ESP32-C5, che ordina lui, con un piano suo.
+- **La v0.13.1 pubblicata può aprirsi con la finestra vuota, o chiudersi da sola**: a volte, non sempre (`docs/VERIFICHE.md` §23). Corretto il 23/12/2026 nelle
+  versioni di sviluppo; una versione corretta da pubblicare la decide Giovanni.
 - **Difetto trovato il 22/12/2026, non corretto:** nella finestra `localStorage` riparte vuoto a ogni avvio (la porta cambia): si perdono
   tema, spunte del piano, mappa del Wi-Fi. Da decidere con Giovanni (`docs/VERIFICHE.md` §20).
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la
