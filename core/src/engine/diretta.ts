@@ -89,6 +89,8 @@ export interface FraseViva {
   fare: string;
   /** Un fatto si dice subito; una causa deve reggere due letture. */
   fatto?: boolean;
+  /** La frase com'era quando è cambiato l'argomento o la gravità: chi la ascolta non la risente a ogni numero. */
+  detta?: string;
 }
 
 /** Quello che si sa adesso: il secondo di adesso, gli ultimi 15 per il router, l'ultimo elenco delle reti. */
@@ -163,6 +165,8 @@ interface Memoria {
   tenute: Tenuta[];
 }
 export interface MomentoVivo {
+  /** L'ora della lettura, in millisecondi dal 1970. */
+  quando: number;
   c: Campione;
   /** Nell'ordine delle stelle: Segnale, Canale, Velocità, Protezione. */
   risposte: RispostaViva[];
@@ -172,6 +176,8 @@ export interface MomentoVivo {
 
 /** Oltre, l'elenco delle reti è vecchio e non si giudica più. */
 const VECCHIO_MS = 90_000;
+/** Due letture più lontane di così non sono di seguito: che cosa è successo in mezzo non si sa. */
+export const SEGUITO_MS = 5000;
 /** Sotto, una caduta può essere la distanza. */
 const LIMITE = SURVEY_INFO_DBM;
 const APPENA = 'la misura è appena partita', CERCO = 'sto cercando le reti', ZITTO = 'il router non risponde ai ping';
@@ -576,27 +582,30 @@ function incontra(l: LetturaWifi, rssi: number, m: Memoria): Memoria {
 export function momento(letture: readonly LetturaWifi[], reti: readonly Bss[], cercato: number | undefined, prima?: MomentoVivo): MomentoVivo | undefined {
   const l = letture[letture.length - 1], dbm = l.rssiDbm ?? (l.qualita === undefined ? undefined : qualityToDbm(l.qualita));
   if (l.errore || (l.collegato && dbm === undefined)) return prima; // non dice niente: resta quello che c'era
-  const altra = !prima || (l.collegato && l.ssid !== prima.memoria.ssid), v = altra ? undefined : prima;
-  let m: Memoria = v?.memoria ?? { ssid: l.ssid, da: l.n, ap: [], passi: [], tenute: [] };
+  const sua = prima?.memoria, stessa = !!sua && (!l.collegato || l.ssid === sua.ssid), v = stessa && Math.abs(l.quando - prima!.quando) <= SEGUITO_MS ? prima : undefined;
+  let m: Memoria = v?.memoria ?? { ssid: l.collegato ? l.ssid : sua?.ssid, da: l.n, ap: stessa ? sua!.ap : [], passi: [], tenute: [] };
   if (l.collegato) m = incontra(l, dbm!, m);
   else {
     m = { ...m, avviso: m.avviso || !!l.cadute, passi: [...m.passi.slice(-59), { collegato: false, rssi: m.ora?.rssi ?? -100 }] };
     // Una o due letture senza collegamento possono essere un cambio di access point: resta tutto com'era.
-    if (v && m.passi.slice(-3).some((x) => x.collegato)) return { ...v, memoria: m };
+    if (v && m.passi.slice(-3).some((x) => x.collegato)) return { ...v, quando: l.quando, memoria: m };
   }
   const c: Campione = l.collegato ? campione(l, dbm!, letture, reti, cercato, m) : { collegato: false, rssi: m.ora?.rssi ?? -100, ap: '', no: {} };
 
   // Le parole non ballano: una novità deve reggere due letture, e quello che si diceva prima esserci da almeno tre secondi.
-  const subito = !v || v.c.collegato !== c.collegato, tenute: Tenuta[] = [];
-  const passa = (i: number, uguale: boolean, fatto = false) => {
-    const t = m.tenute[i], si = uguale || subito || fatto || (t.volte > 0 && l.quando - t.da >= 3000);
+  // Da fermi il segnale va e viene di un paio di dB: appena sopra un gradino il giudizio migliora solo dopo dieci letture di fila.
+  const subito = !v || v.c.collegato !== c.collegato, bordo = gradino('segnale', c.rssi - 2)[1] !== gradino('segnale', c.rssi)[1], tenute: Tenuta[] = [];
+  const passa = (i: number, uguale: boolean, fermo: boolean, fatto = false) => {
+    const t = m.tenute[i], si = uguale || subito || fatto || (t.volte > (fermo ? 8 : 0) && l.quando - t.da >= 3000);
     tenute[i] = si ? { volte: 0, da: uguale && t ? t.da : l.quando } : { volte: t.volte + 1, da: t.da };
     return si;
   };
   const risposte = leggi(c, m.passi.some((x) => x.collegato)).map((r, i) => {
     const p = v?.risposte[i];
-    return passa(i, p?.tono === r.tono && p.titolo === r.titolo) ? r : { ...p!, breve: r.breve, valori: r.valori };
+    return passa(i, p?.tono === r.tono && p.titolo === r.titolo, !i && bordo && !!p && PESO[r.tono] < PESO[p.tono]) ? r : { ...p!, breve: r.breve, valori: r.valori };
   });
-  const f = racconta(c, m.passi), frase = passa(4, v?.frase.id === f.id, f.fatto) ? f : v!.frase;
-  return { c, risposte, frase, memoria: { ...m, tenute } };
+  const f = racconta(c, m.passi), era = v?.frase, lei = (x: FraseViva) => era?.id === x.id && era.tono === x.tono;
+  const scelta = passa(4, lei(f), bordo && (era?.id === 'debole' || era?.id === 'lontano') && PESO[f.tono] <= PESO[era.tono], f.fatto) ? f : era!;
+  const frase = { ...scelta, detta: lei(scelta) ? era!.detta : scelta.frase };
+  return { quando: l.quando, c, risposte, frase, memoria: { ...m, tenute } };
 }

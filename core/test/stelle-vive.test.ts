@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { MomentoVivo } from '../src/engine/diretta';
 import { STELLE } from '../src/ui/cielo/frasi';
+import { quadroVuoto } from '../src/ui/cielo/stelle';
 import { quadroVivo } from '../src/ui/cielo/stelle-vive';
 import { ValoriVivi } from '../src/ui/cielo/valori-vivi';
 import { film, fine, MIA, rete, scorri, sicura, T0, volte } from './wififinto';
@@ -51,6 +52,37 @@ describe('le quattro stelle vive', () => {
   });
 });
 
+describe('quello che la diretta prende dall’analisi', () => {
+  const passo = (id: string) => ({ id, titolo: `Passo ${id}` }), oggi = quadroVuoto('wifi');
+  const analisi = { ...oggi, azione: 'canale', stelle: oggi.stelle.map((s, i) => ({ ...s, azione: passo(['segnale', 'canale', 'velocita', 'protezione'][i]) })) };
+
+  it('una stella che va male anche adesso tiene il suo passo del piano; una che sta bene no', () => {
+    const bene = quadroVivo(fine(film(volte(20, {}))), analisi);
+    expect([bene.azione, ...bene.stelle.map((s) => s.azione)]).toEqual(volte(5, undefined));
+    const lontano = quadroVivo(fine(film(volte(20, { rssiDbm: -84 }))), analisi);
+    expect(lontano.stelle.map((s) => s.azione?.id)).toEqual(['segnale', undefined, undefined, undefined]);
+    expect(lontano.azione).toBe('segnale');
+    // In alto il passo della stella più grave.
+    const tutto = quadroVivo(fine(film(volte(20, { rssiDbm: -76, ping: [null, 3, null, 3, 3] }))), analisi);
+    expect(tutto.stelle.map((s) => s.tono)).toEqual(['attenzione', 'ok', 'problema', 'ok']);
+    expect(tutto.azione).toBe('velocita');
+    expect(quadroVivo(fine(film(volte(20, { rssiDbm: -84 })))).azione).toBeUndefined();
+  });
+
+  it('nella rete dimostrativa dice che le letture sono simulate, senza cambiare la frase', () => {
+    const m = fine(film(volte(20, {}))), q = quadroVivo(m, analisi, true);
+    expect(q.perche).toBe(`Sono letture simulate: senza l’agente non si misura niente. ${m.frase.perche}`);
+    expect(q.frase).toBe(m.frase.frase);
+  });
+
+  it('chi ascolta sente la frase com’era quando è cambiata', () => {
+    const v = scorri(film([...volte(20, {}), ...[-76, -76, -76, -78].map((rssiDbm) => ({ rssiDbm }))]));
+    const q = quadroVivo(v[v.length - 1]);
+    expect(q.frase).toContain('−78');
+    expect(q.detta).toContain('−76');
+  });
+});
+
 describe('i valori dentro la stella', () => {
   it('numero, parola, scala, che cos’è; che cosa fare solo se non va', () => {
     const bene = pezzo(vede(0, scorri(film(volte(20, {})))), 'Segnale'), male = pezzo(vede(0, scorri(film(volte(20, { rssiDbm: -84 })))), 'Segnale');
@@ -70,6 +102,11 @@ describe('i valori dentro la stella', () => {
     expect(punti(60)).toHaveLength(40);
     expect(punti(60)[0]).toBeGreaterThan(punti(60)[39]);
     expect(pezzo(vede(0, m), 'Segnale')).toContain('Negli ultimi 40 secondi da −71 a −51');
+    // Ogni riga è un secondo: dove le letture mancano resta vuota.
+    const buco = scorri(film(volte(20, {})).map((l, j) => (j < 15 ? l : { ...l, quando: l.quando + 3000 })));
+    const righe = [...pezzo(vede(0, buco), 'Segnale').matchAll(/<circle [^>]*cy="(\d+)" r="1.4"/g)].map((x) => Number(x[1]));
+    expect(righe.slice(0, 6)).toEqual([40, 39, 38, 37, 33, 32]);
+    expect(righe).toHaveLength(19);
   });
 
   it('quello che misura solo il sensore dice perché manca, e non è mai un guasto', () => {

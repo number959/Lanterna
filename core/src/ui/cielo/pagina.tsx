@@ -150,7 +150,7 @@ export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati,
           {tecnico && quadro.misura && <p className="misura">{quadro.misura}</p>}
           {quadro.fare && <p className="fare">{quadro.fare}</p>}
           {quadro.azione && bottone({ id: 'piano', nome: 'Apri il piano d’azione', fai: () => vai('plan', quadro.azione) })}
-          <p className="sr-only" role="status">{`${NOMI[pagina]}. ${quadro.frase}`}</p>
+          <p className="sr-only" role="status">{`${NOMI[pagina]}. ${quadro.detta ?? quadro.frase}`}</p>
         </section>
         {buio && tempo}
         <section className="righe" aria-label="Le quattro stelle">

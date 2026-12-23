@@ -318,9 +318,80 @@ describe('le parole non ballano', () => {
     expect(v[23].frase.id).toBe('debole');
   });
 
+  it('sul confine tra due gradini la stella e la frase stanno ferme: per migliorare servono tre dB, o dieci secondi', () => {
+    const cambi = (dbm: number[], di: (m: MomentoVivo) => string) => {
+      const v = scorri(film([...volte(20, -70), ...dbm].map((rssiDbm) => ({ rssiDbm }))));
+      return v.filter((m, i) => i && di(m) !== di(v[i - 1])).map((m) => `${(m.quando - T0) / 1000} ${di(m)}`);
+    };
+    const onda = Array.from({ length: 10 }, () => [-73, -73, -71, -72]).flat(), stella = (m: MomentoVivo) => m.risposte[0].tono, frase = (m: MomentoVivo) => m.frase.detta!;
+    expect(cambi([...onda, ...volte(6, -70)], stella)).toEqual(['21 attenzione', '60 ok']);
+    expect(cambi([...onda, ...volte(6, -70)], frase)).toEqual(['21 Il segnale è debole: −73 dBm.', '60 Il segnale è sufficiente: −70 dBm.']);
+    expect(cambi([-73, -73, ...volte(20, -72)], stella)).toEqual(['21 attenzione', '31 ok']);
+    expect(cambi([-73, -73, ...volte(20, -72)], frase)).toEqual(['21 Il segnale è debole: −73 dBm.', '31 Il segnale è sufficiente: −72 dBm.']);
+    // Due dB sopra il gradino sono ancora confine, tre no.
+    expect(cambi([-73, -73, ...volte(6, -71)], stella)).toEqual(['21 attenzione']);
+    expect(cambi([-73, -73, ...volte(6, -70)], stella)).toEqual(['21 attenzione', '24 ok']);
+    // Una lettura sola più bassa non dice niente, e il peggio non aspetta.
+    expect(cambi([-73, ...volte(20, -71)], frase)).toEqual([]);
+    expect(cambi([-73, -73, -72, -71, -84, -84], stella)).toEqual(['21 attenzione', '24 problema']);
+    const perde = scorri(film([...volte(20, { rssiDbm: -70 }), ...volte(3, { rssiDbm: -73 }), ...volte(5, { rssiDbm: -72, ping: Array<null>(5).fill(null) })]));
+    expect(perde.slice(22).map((m) => m.frase.tono)).toEqual(['attenzione', 'attenzione', 'problema', 'problema', 'problema', 'problema']);
+    // Il valore dentro la stella invece è sempre quello del secondo.
+    const [, v] = scorri(film([-73, -72].map((rssiDbm) => ({ rssiDbm }))));
+    expect(v.risposte[0].valori[0]).toMatchObject({ numero: '−72', parola: 'sufficiente' });
+  });
+
   it('un errore di Windows tiene l’ultima cosa detta', () => {
     const v = scorri(film([...volte(20, {}), { collegato: false, errore: 'attimo', ping: [] }]));
     expect(v[20].frase).toEqual(v[19].frase);
     expect(fine(film([{ collegato: false, errore: 'posizione negata', ping: [] }]))).toBeUndefined();
+  });
+});
+
+describe('un vuoto tra le letture', () => {
+  /** Le letture dopo la `i` arrivano `ms` più tardi. */
+  const buco = (v: LetturaWifi[], i: number, ms: number) => v.map((l, j) => (j < i ? l : { ...l, quando: l.quando + ms }));
+
+  it('ogni momento ha la sua ora, anche quando non cambia niente', () => {
+    const v = scorri(film([...volte(3, {}), null, {}]));
+    expect(v.map((m) => m.quando)).toEqual([0, 1, 2, 3, 4].map((i) => T0 + 1000 * i));
+  });
+
+  it('oltre cinque secondi si riparte: quello di prima non entra nei conti', () => {
+    const v = buco(film([...volte(20, { rssiDbm: -53 }), ...volte(3, { rssiDbm: -84, ping: [300, 300, 300, 300, 300] })]), 20, 60_000);
+    const m = fine(v);
+    expect(m.c).toMatchObject({ rssi: -84, no: { persi: 'la misura è appena partita' } });
+    expect(m.frase.frase).toBe('Il segnale è molto debole: −84 dBm.'); // non «sta calando: era −53»
+    expect(m.memoria.passi).toHaveLength(3);
+    // Fino a cinque secondi si va avanti: qualche lettura può saltare.
+    expect(fine(buco(film(volte(23, {})), 20, 3000)).memoria.passi).toHaveLength(23);
+    // Vale anche se l'orologio del PC torna indietro.
+    expect(fine(buco(film(volte(23, {})), 20, -60_000)).memoria.passi).toHaveLength(3);
+  });
+
+  it('gli access point tengono il nome, e il cambio a cavallo del vuoto non si racconta', () => {
+    const B = { bssid: 'aa:bb:cc:00:00:20' }, righe = [...volte(3, {}), ...volte(3, B)];
+    expect(fine(film(righe)).frase.id).toBe('passaggio');
+    const dopo = fine(buco(film(righe), 3, 60_000));
+    expect([dopo.c.ap, dopo.frase.id]).toEqual(['AP B', 'ascolto']);
+    // Anche se intanto il PC si era staccato.
+    expect(fine(buco(film([...volte(3, B), ...volte(3, {}), null, ...volte(2, {})]), 6, 60_000)).c.ap).toBe('AP B');
+    // Un'altra rete no: i suoi sono altri.
+    expect(fine(buco(film([...volte(3, B), ...volte(3, { ssid: 'Altra' })]), 3, 60_000)).c.ap).toBe('AP A');
+  });
+
+  it('rimasto senza rete durante il vuoto, il PC non è «appena» scollegato', () => {
+    expect(fine(buco(film([...volte(5, {}), ...volte(4, null)]), 5, 60_000)).frase.id).toBe('spento');
+  });
+});
+
+describe('la frase per chi ascolta', () => {
+  it('si ripete solo se cambia argomento o gravità, non a ogni numero', () => {
+    const v = scorri(film([...volte(20, {}), ...[-76, -76, -76, -76, -76, -77, -78].map((rssiDbm) => ({ rssiDbm })), ...volte(6, { rssiDbm: -84 })]));
+    expect(v[19].frase.detta).toBe('Va tutto bene.');
+    const deboli = v.slice(20).filter((m) => m.frase.id === 'debole');
+    expect(new Set(deboli.map((m) => m.frase.frase)).size).toBeGreaterThan(3);
+    expect(new Set(deboli.map((m) => m.frase.detta)).size).toBe(2);
+    expect(deboli[0].frase.detta).toBe(deboli[0].frase.frase);
   });
 });

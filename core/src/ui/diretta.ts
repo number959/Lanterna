@@ -1,0 +1,131 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { direttaDemo } from '../demo/diretta';
+import type { Bss, Scan } from '../engine';
+import { momento, SEGUITO_MS, type LetturaWifi, type MomentoVivo } from '../engine/diretta';
+import { avviaDiretta, cercaReti, fermaDiretta, statoDiretta, type StatoDiretta } from './api';
+import type { Tono } from './cielo/figure';
+import { TONO } from './cielo/stelle-vive';
+import { readError } from './errors';
+
+// Il Wi-Fi in diretta visto dalla pagina: finché è aperta chiede le letture all'agente, una volta al secondo, e le dà al motore.
+// Stanno solo nella memoria della pagina: mai nell'analisi, nei rapporti, nello storico o in localStorage.
+
+/** Chi legge la scheda: Polaris.exe, o la rete dimostrativa. */
+export interface Agente {
+  avvia: () => Promise<unknown>;
+  stato: (dopo: number) => Promise<StatoDiretta>;
+  cerca: () => Promise<unknown>;
+  ferma: () => Promise<unknown>;
+}
+const POLARIS: Agente = { avvia: avviaDiretta, stato: statoDiretta, cerca: cercaReti, ferma: fermaDiretta };
+
+/** Cinque minuti, come l'agente. */
+const QUANTE = 300;
+
+export interface Sessione {
+  letture: LetturaWifi[];
+  momenti: MomentoVivo[];
+  reti: Bss[];
+  cercato?: number;
+  /** Le stelle seguono le letture. Se no restano quelle dell'analisi, e `perche` dice il motivo. */
+  viva: boolean;
+  perche: string;
+}
+export const SPENTA: Sessione = { letture: [], momenti: [], reti: [], viva: false, perche: '' };
+
+/** Quello che manda l'agente entra nella sessione; una stringa è il motivo per cui non risponde. */
+export function accogli(s: Sessione, x: StatoDiretta | string): Sessione {
+  if (typeof x === 'string') return { ...s, viva: false, perche: x };
+  const reti = JSON.stringify(x.reti) === JSON.stringify(s.reti) ? s.reti : x.reti;
+  let { letture, momenti } = s;
+  for (const l of x.letture) {
+    const u = letture[letture.length - 1];
+    if (u && l.quando <= u.quando) {
+      if (letture.some((y) => y.quando === l.quando)) continue; // già vista: l'agente l'ha rimandata
+      letture = momenti = []; // l'orologio del PC è tornato indietro
+    }
+    // Ogni volta che si riaccende l'agente conta da uno: qui i numeri salgono sempre.
+    letture = [...letture, { ...l, n: (u?.n ?? 0) + 1 }].slice(-QUANTE);
+    const prima = momenti[momenti.length - 1], m = momento(letture, reti, x.cercato, prima);
+    if (m && m !== prima) momenti = [...momenti, m].slice(-QUANTE);
+  }
+  const viva = x.attiva && (s.viva || momenti !== s.momenti);
+  return { letture, momenti, reti, cercato: x.cercato, viva, perche: viva ? '' : (x.letture.length && letture[letture.length - 1].errore) || x.motivo || s.perche };
+}
+
+/** La stella che all'ultima lettura ha cambiato giudizio. */
+export function cambiata(momenti: readonly MomentoVivo[]): { i: number; tono: Tono } | undefined {
+  const [p, m] = momenti.slice(-2);
+  if (!m || m.quando - p.quando > SEGUITO_MS) return undefined;
+  const i = m.risposte.findIndex((r, j) => TONO[r.tono] !== TONO[p.risposte[j].tono]);
+  return i < 0 ? undefined : { i, tono: TONO[m.risposte[i].tono] };
+}
+
+/** Chi rientra subito nella pagina aspetta che la lettura di prima sia ferma. */
+let uscita: Promise<unknown> = Promise.resolve();
+
+/** Tiene accesa la lettura e porta quello che arriva, finché non si chiama la funzione che torna. */
+export function segui(a: Agente, arriva: (x: StatoDiretta | string) => void): () => void {
+  let via = false, accesa = false, dopo = 0, timer: ReturnType<typeof setTimeout>;
+  const giro = async () => {
+    let fra = 1000;
+    if (document.hidden) accesa = false; // l'agente si ferma da solo: al ritorno si riaccende
+    else
+      try {
+        if (!accesa) {
+          await a.avvia();
+          dopo = 0;
+        }
+        const x = await a.stato(dopo);
+        if (via) return;
+        dopo = x.letture[x.letture.length - 1]?.n ?? dopo;
+        accesa = x.attiva;
+        arriva(x);
+        if (x.scaduta) return;
+        if (!accesa) fra = 3000;
+      } catch (e) {
+        if (via) return;
+        accesa = false;
+        fra = 3000;
+        arriva(readError(e));
+      }
+    if (!via) timer = setTimeout(() => (corso = giro()), fra);
+  };
+  let corso = uscita.then(giro);
+  return () => {
+    via = true;
+    clearTimeout(timer);
+    // Un avvio ancora in viaggio la riaccenderebbe dopo.
+    uscita = corso.then(a.ferma).catch(() => undefined);
+  };
+}
+
+/** `fonte`: chi legge. `qui`: la pagina del Wi-Fi è aperta e niente la copre. */
+export function useDiretta(fonte: 'agente' | 'demo' | null, qui: boolean, scan: Scan | null) {
+  const [su, setSu] = useState(true), [s, setS] = useState(SPENTA), [chiesta, setChiesta] = useState(0);
+  // Una stanza misurata cambia la scansione dimostrativa, ma la rete è la stessa.
+  const quale = fonte === 'demo' ? scan?.agent : undefined;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const agente = useMemo(() => (fonte === 'agente' ? POLARIS : fonte && scan ? direttaDemo(scan) : null), [fonte, quale]);
+  useEffect(() => setS(SPENTA), [agente]);
+  useEffect(() => {
+    if (!agente || !su || !qui) return;
+    setS((v) => ({ ...v, perche: '' }));
+    const smetti = segui(agente, (x) => {
+      setS((v) => accogli(v, x));
+      if (typeof x !== 'string' && x.scaduta) setSu(false);
+    });
+    return () => {
+      smetti();
+      setS((v) => ({ ...v, viva: false }));
+    };
+  }, [agente, su, qui]);
+  const accendi = useCallback((si: boolean) => (setSu(si), setS((v) => ({ ...v, perche: '' }))), []);
+  const cerca = useCallback(async () => {
+    setChiesta(Date.now());
+    await agente?.cerca();
+  }, [agente]);
+  // La lettura che dice «sto cercando» arriva uno o due secondi dopo la richiesta.
+  const cercando = !!s.letture[s.letture.length - 1]?.cerca || Date.now() - chiesta < 3000;
+  return { su, accendi, momenti: s.momenti, viva: s.viva, perche: s.perche, cerca, cercando };
+}

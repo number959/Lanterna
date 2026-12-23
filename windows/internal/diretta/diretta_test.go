@@ -313,8 +313,8 @@ func TestSiFermaDaSola(t *testing.T) {
 		}
 	}
 	l.Aspetta()
-	if s := l.Stato(0); s.Attiva || !strings.Contains(s.Motivo, "nessuno") || len(s.Letture) == 0 {
-		t.Errorf("senza nessuno che guarda: %v %q, letture %d", s.Attiva, s.Motivo, len(s.Letture))
+	if s := l.Stato(0); s.Attiva || s.Scaduta || !strings.Contains(s.Motivo, "nessuno") || len(s.Letture) == 0 {
+		t.Errorf("senza nessuno che guarda: %v %v %q, letture %d", s.Attiva, s.Scaduta, s.Motivo, len(s.Letture))
 	}
 	if !r.chiusa {
 		t.Error("la scheda resta aperta")
@@ -326,8 +326,8 @@ func TestSiFermaDaSola(t *testing.T) {
 	q.massimo = 30 * time.Millisecond
 	l, _ = parte(t, &finta{link: su(A, -53)}, q)
 	l.Aspetta()
-	if s := l.Stato(0); s.Attiva || !strings.Contains(s.Motivo, "ora") {
-		t.Errorf("durata massima: %+v", s.Motivo)
+	if s := l.Stato(0); s.Attiva || !s.Scaduta || !strings.Contains(s.Motivo, "ora") {
+		t.Errorf("durata massima: %v %+v", s.Scaduta, s.Motivo)
 	}
 }
 

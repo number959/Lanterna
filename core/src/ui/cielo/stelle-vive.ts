@@ -2,7 +2,7 @@ import type { Campione, GiudizioVivo, MomentoVivo, RispostaViva } from '../../en
 import type { Disegno } from './disegni';
 import type { Tono } from './figure';
 import { STELLE, type StellaId } from './frasi';
-import { bande, CHE, cupola, type Quadro, type Stella } from './stelle';
+import { bande, CHE, cupola, male, type Quadro, type Stella } from './stelle';
 
 // Le quattro stelle del Wi-Fi in diretta, un secondo alla volta. Giudizi e parole vengono dal motore (`engine/diretta.ts`).
 
@@ -19,10 +19,18 @@ const DISEGNI: Record<Viva, (c: Campione, r: RispostaViva) => Disegno | null> = 
 };
 const VISTO: Partial<Record<Viva, string>> = { segnale: 'L’antenna è al centro, e il PC è una stella: più il segnale è debole, più è lontana. Camminando si sposta.' };
 
-export function quadroVivo({ c, risposte, frase }: MomentoVivo): Quadro {
+/** `analisi`: le stelle dell'ultima analisi, da cui viene il passo del piano. `simulata`: è la rete dimostrativa. */
+export function quadroVivo({ c, risposte, frase }: MomentoVivo, analisi?: Quadro, simulata = false): Quadro {
   const stelle = STELLE.wifi.map(({ id, nome }, i): Stella => {
-    const r = risposte[i], disegno = DISEGNI[id](c, r);
-    return { id, nome, tono: TONO[r.tono], titolo: r.titolo, sotto: grande(r.sotto), breve: r.breve, perche: '', misura: '', che: disegno && c.collegato ? VISTO[id] ?? CHE[id] : '', disegno, giudizi: [] };
+    const r = risposte[i], tono = TONO[r.tono], disegno = DISEGNI[id](c, r);
+    return {
+      id, nome, tono, titolo: r.titolo, sotto: grande(r.sotto), breve: r.breve, perche: '', misura: '', che: disegno && c.collegato ? VISTO[id] ?? CHE[id] : '', disegno, giudizi: [],
+      azione: male(tono) ? analisi?.stelle[i].azione : undefined,
+    };
   });
-  return { stelle, frase: frase.frase, perche: frase.perche, misura: '', fare: frase.fare };
+  const passo = stelle.find((s) => s.tono === 'problema' && s.azione) ?? stelle.find((s) => s.azione);
+  return {
+    stelle, frase: frase.frase, detta: frase.detta, perche: (simulata ? 'Sono letture simulate: senza l’agente non si misura niente. ' : '') + frase.perche, misura: '', fare: frase.fare,
+    azione: passo?.azione!.id,
+  };
 }

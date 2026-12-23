@@ -2,6 +2,7 @@ import { AnimatePresence, LazyMotion, MotionConfig, domMax, useReducedMotion } f
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { analyze, ENGINE_VERSION, primaryAdapter, renderText, surveyForExport } from '../engine';
+import type { MomentoVivo } from '../engine/diretta';
 import type { AnswerValue, CertData, CpuBench, DiskBench, RamTest, InfraData, PcData, Scan, SpaceReport, SpeedTest, SurveySample, WifiSurvey } from '../engine';
 import { clinicScan } from '../demo/clinic';
 import { demoScan } from '../demo/sample';
@@ -17,9 +18,12 @@ import { STELLE, type PaginaAnalisi } from './cielo/frasi';
 import { haLuce, luceLenta } from './cielo/luce';
 import { Leva, Menu, Tendina } from './cielo/menu';
 import { Prima, stonata, type Comando } from './cielo/pagina';
-import { puntaDi, quadro, quadroAttesa, quadroVuoto, stellaDi, type Quadro } from './cielo/stelle';
+import { bello, puntaDi, quadro, quadroAttesa, quadroVuoto, senzaScheda, stellaDi, type Quadro } from './cielo/stelle';
+import { quadroVivo, TONO } from './cielo/stelle-vive';
 import { Tempo } from './cielo/tempo';
 import { gruppoDelPiano, quadroGuida, quadroInventario, quadroMonitor, quadroPiano, quadroTrasferimento } from './cielo/stelle-altre';
+import { ValoriVivi } from './cielo/valori-vivi';
+import { cambiata, useDiretta } from './diretta';
 import { DocumentPreview } from './document';
 import { GuideLinkContext, ToastProvider, useToast } from './components';
 import { readError } from './errors';
@@ -679,14 +683,23 @@ function Shell() {
     [agent, invSnap, scansioneInv],
   );
   const stelleTrasferimento = useMemo(() => quadroTrasferimento(infoTrasf, erroreTrasf), [infoTrasf, erroreTrasf]);
-  const quadri = useMemo(() => ({ ...quadriAnalisi, monitor: stelleMonitor, inventario: stelleInventario, trasferimento: stelleTrasferimento }), [quadriAnalisi, stelleMonitor, stelleInventario, stelleTrasferimento]);
-  // La striscia del tempo: le analisi già fatte qui, o le misure del monitor. Senza un momento scelto si guarda adesso.
+  // Con la sua pagina aperta il Wi-Fi si legge ogni secondo: finché la lettura è viva le quattro stelle seguono quella, se no restano quelle dell'analisi.
+  const fonteWifi = senzaScheda(scan) ? null : live ? 'agente' : source === 'demo' && agent === null ? 'demo' : null;
+  const wifi = useDiretta(fonteWifi, view === 'wifi' && !scanning && !coperta, scan), { momenti: vivi } = wifi, viva = wifi.viva && view === 'wifi';
+  const vivo = useCallback((m: MomentoVivo) => quadroVivo(m, quadriAnalisi.wifi, fonteWifi === 'demo'), [quadriAnalisi, fonteWifi]);
+  const quadri = useMemo(
+    () => ({ ...quadriAnalisi, ...(viva && { wifi: vivo(vivi[vivi.length - 1]) }), monitor: stelleMonitor, inventario: stelleInventario, trasferimento: stelleTrasferimento }),
+    [quadriAnalisi, viva, vivi, vivo, stelleMonitor, stelleInventario, stelleTrasferimento],
+  );
+  // La striscia del tempo: le analisi già fatte qui, le misure del monitor o le letture del Wi-Fi. Senza un momento scelto si guarda adesso.
   const storico = useStorico(source === 'agent' && agent ? effective : null, analysis), giaMisurate = useMisure(misure, stelleMonitor);
-  const momenti = useMemo(() => (view === 'monitor' ? giaMisurate : momentiDi(storico, view)), [view, giaMisurate, storico]);
+  const letti = useMemo(() => (viva ? vivi.map((m) => ({ quando: m.quando, toni: m.risposte.map((r) => TONO[r.tono]) })) : null), [viva, vivi]);
+  const momenti = useMemo(() => (view === 'monitor' ? giaMisurate : letti ?? momentiDi(storico, view)), [view, giaMisurate, letti, storico]);
   const ultimo = momenti.length - 1, qui = momento === null ? -1 : momenti.findIndex((m) => m.quando === momento), scelto = qui < 0 ? ultimo : qui;
   useEffect(() => setMomento(null), [source, scan?.agent.startedAt, scanning]);
   const quadroDiAllora = useMemo(() => {
     if (momento === null || scelto === ultimo) return null;
+    if (viva) return vivo(vivi.find((m) => m.quando === momento)!);
     if (view !== 'monitor') return allora(storico.find((v) => Date.parse(v.quando) === momento)!.stelle[view], momento, quadri[view]);
     const v = misure.filter((s) => s.t <= momento);
     return quadroMonitor({ live: monitor.live, running: true, samples: v, riepilogo: riepiloga(v) });
@@ -700,6 +713,17 @@ function Shell() {
     setMomento(i === ultimo ? null : momenti[i].quando);
   };
   quadriRef.current = visti;
+  // La stella che cambia giudizio mentre si guarda adesso suona la sua nota, non più di una ogni tre secondi.
+  const nota = useRef(0);
+  useEffect(() => {
+    const c = viva && momento === null && Date.now() - nota.current > 3000 && cambiata(vivi);
+    if (!c) return;
+    nota.current = Date.now();
+    play('tocco', { i: c.i, male: stonata(c.tono) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vivi]);
+  // Dentro una stella viva ci sono i suoi valori, com'erano nel secondo che si guarda.
+  const valori = viva && { dentro: (i: number) => <ValoriVivi i={i} momenti={vivi.slice(0, scelto + 1)} tecnico={tecnico} /> };
 
   // Nel piano ogni stella ha «Fatto» di fianco e i passi dentro.
   const azioneDi = (i: number) => analysis?.plan.find((p) => p.action.id === quadri.plan.stelle[i]?.id)?.action;
@@ -764,6 +788,10 @@ function Shell() {
     /** Un comando che porta alla scheda da cui si parte: lì ci sono le scelte e le conferme. */
     const scheda = (nome: string, stella: string, id: string): Comando[] => (fogliDi(props, view as PaginaFogli).some((f) => f.id === id) ? [{ id, nome, fai: () => go(view, `s:${stella}/${id}`) }] : []);
     const rapporto = effective ?? props.scan;
+    const dalVivo: Comando[] = [
+      { id: 'diretta', nome: 'In diretta', su: wifi.su, fai: () => (play('scatto', { verso: wifi.su ? -1 : 1 }), wifi.accendi(!wifi.su)) },
+      ...(viva ? [{ id: 'reti', nome: wifi.cercando ? 'Cerco le reti…' : 'Cerca le reti', spento: wifi.cercando, fai: () => (play('tap'), void wifi.cerca().catch((e) => toast(readError(e), 'error'))) }] : []),
+    ];
     switch (view) {
       case 'overview':
         return [...rifai, {
@@ -776,7 +804,7 @@ function Shell() {
       case 'pc':
         return [...rifai, ...scheda('Prova la velocità', 'disco', 'velocita-disco')];
       case 'wifi':
-        return [...rifai, ...(live && props.scan.wifi?.error?.includes(LOCATION_MARK) ? [{ id: 'posizione', nome: 'Apri le impostazioni della posizione', fai: () => void openTool('location-privacy', 'app').catch((e) => toast(readError(e), 'error')) }] : scheda('Misura qui', 'segnale', 'stanze'))];
+        return [...rifai, ...(fonteWifi ? dalVivo : []), ...(live && props.scan.wifi?.error?.includes(LOCATION_MARK) ? [{ id: 'posizione', nome: 'Apri le impostazioni della posizione', fai: () => void openTool('location-privacy', 'app').catch((e) => toast(readError(e), 'error')) }] : scheda('Misura qui', 'segnale', 'stanze'))];
       case 'lan':
         return [...rifai, ...scheda('Cerca gli apparecchi', 'apparecchi', 'inventario')];
       case 'internet':
@@ -803,7 +831,9 @@ function Shell() {
       // Queste pagine raccontano il PC di adesso, non l'analisi.
       [infoTrasf?.pc, quadroDiAllora && `misura delle ${new Date(momento!).toLocaleTimeString('it-IT')}`].filter((x) => !!x).join(', ') || null
     ) : scan && !scanning ? (
-      `${source === 'file' ? 'Rapporto aperto da file: ' : ''}${scan.agent.host ?? 'questo PC'}, ${quando(quadroDiAllora ? new Date(momento!).toISOString() : scan.agent.startedAt)}`
+      `${source === 'file' ? 'Rapporto aperto da file: ' : ''}${scan.agent.host ?? 'questo PC'}, ${
+        !viva ? quando(quadroDiAllora ? new Date(momento!).toISOString() : scan.agent.startedAt) : quadroDiAllora ? `letture delle ${new Date(momento!).toLocaleTimeString('it-IT')}` : 'in diretta'
+      }${view === 'wifi' && !viva && wifi.perche ? `. Niente diretta: ${bello(wifi.perche)}.` : ''}`
     ) : null;
 
   return (
@@ -874,7 +904,7 @@ function Shell() {
           <Prima
             pagina={view} punta={punta} quadri={visti} aperta={aperta} apri={apri} vai={go} comandi={comandi} dati={dati} errore={error} tecnico={tecnico} onTecnico={setTecnico}
             giro={scan ? `${source}${scan.agent.startedAt}${view === 'plan' ? gruppo : ''}` : ''} attesa={scanning} fermo={fermo || fx.prova} chiaro={temaVero(theme) === 'light'} spento={sipario} cielo={cielo} apriGiudizio={apriGiudizio}
-            tempo={ultimo > 0 && <Tempo momenti={momenti} scelto={scelto} onScelto={sposta} aperta={aperta} />} {...(view === 'plan' ? azioni : view === 'inventario' ? scomparti : view === 'trasferimento' && tappe)}
+            tempo={ultimo > 0 && <Tempo momenti={momenti} scelto={scelto} onScelto={sposta} aperta={aperta} />} {...(view === 'plan' ? azioni : view === 'inventario' ? scomparti : view === 'trasferimento' ? tappe : valori)}
           />
           {schede && (
             <div className="fogli" id="fogli" tabIndex={-1}>

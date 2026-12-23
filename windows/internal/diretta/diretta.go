@@ -43,7 +43,8 @@ type Lettura struct {
 // Stato è quello che la pagina riceve a ogni richiesta.
 type Stato struct {
 	Attiva  bool       `json:"attiva"`
-	Motivo  string     `json:"motivo,omitempty"` // perché si è fermata
+	Motivo  string     `json:"motivo,omitempty"`  // perché si è fermata
+	Scaduta bool       `json:"scaduta,omitempty"` // è passata un'ora: la pagina non la riaccende da sola
 	Letture []Lettura  `json:"letture"`
 	Reti    []scan.Bss `json:"reti"`
 	Cercato int64      `json:"cercato,omitempty"` // fine dell'ultima ricerca riuscita, ms dal 1970
@@ -53,6 +54,8 @@ const (
 	quante = 300 // letture tenute: cinque minuti
 	errori = 5   // errori di fila dopo i quali è inutile insistere
 )
+
+var errScaduta = errors.New("dopo un'ora la lettura si ferma da sola")
 
 // ritmo: ogni quanto si fa che cosa. Cerca ed elenco contano le letture.
 type ritmo struct {
@@ -144,7 +147,8 @@ func (l *Lavoro) gira(ctx context.Context, r Radio, nuovo func() (winapi.Pinger,
 	var volo sync.WaitGroup // ping e ricerca ancora fuori
 	defer func() {
 		l.mu.Lock()
-		l.stato.Attiva, l.stato.Motivo, l.cerca = false, context.Cause(ctx).Error(), false
+		perche := context.Cause(ctx)
+		l.stato.Attiva, l.stato.Motivo, l.stato.Scaduta, l.cerca = false, perche.Error(), perche == errScaduta, false
 		l.mu.Unlock()
 		volo.Wait()
 		r.Close()
@@ -260,7 +264,7 @@ func (l *Lavoro) gira(ctx context.Context, r Radio, nuovo func() (winapi.Pinger,
 		case time.Since(visto) > q.occhi:
 			l.Ferma("nessuno guarda la pagina")
 		case time.Now().After(fine):
-			l.Ferma("dopo un'ora la lettura si ferma da sola")
+			l.ferma(errScaduta)
 		}
 
 		if daCerca++; daCerca >= q.cerca {

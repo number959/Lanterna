@@ -1,5 +1,6 @@
-import type { CertData, CertTarget, CpuBench, DefenderInfo, DiskBench, Inventory, RamTest, ReachData, ReachTarget, Scan, SpaceReport, SpeedServer, SpeedTest, SurveySample, Threat } from '../engine';
+import type { Bss, CertData, CertTarget, CpuBench, DefenderInfo, DiskBench, Inventory, RamTest, ReachData, ReachTarget, Scan, SpaceReport, SpeedServer, SpeedTest, SurveySample, Threat } from '../engine';
 import type { ADSubnets, CrashData, L2Discovery, OpzioniMappa, ProcessesData, SnmpResult, Win11CPUCheck } from '../engine';
+import type { LetturaWifi } from '../engine/diretta';
 import type { Anteprima, VistoInRete } from '../engine/inventario';
 import type { Tono } from './cielo/figure';
 import type { AccessoMega, Albero, Conteggio, Elenco, Impostazioni, InfoMega, InfoRitorno, InfoTrasferimento, LetturaCopia, PianoRitorno, RichiestaCopia, RichiestaRitorno, RispostaMega, UnitaECopie } from './trasferimento/tipi';
@@ -808,6 +809,24 @@ export interface VoceStorico {
 }
 /** Ricorda le stelle dell'ultima analisi. Dà tutte quelle della stessa rete, dalla più vecchia. */
 export const ricordaAnalisi = (analisi: string, stelle: VoceStorico['stelle']) => chiedi<VoceStorico[]>('api/storico', 'POST', { analisi, stelle });
+
+/** Il Wi-Fi in diretta. Il tipo gemello è Stato in windows/internal/diretta/diretta.go. */
+export interface StatoDiretta {
+  attiva: boolean;
+  /** Perché si è fermata. */
+  motivo?: string;
+  /** Si è fermata perché è passata un'ora: non riparte da sola. */
+  scaduta?: boolean;
+  /** Quelle con un numero più alto di quello chiesto. */
+  letture: LetturaWifi[];
+  reti: Bss[];
+  /** Fine dell'ultima ricerca delle reti riuscita, millisecondi dal 1970. */
+  cercato?: number;
+}
+export const avviaDiretta = () => chiedi<unknown>('api/wifi/diretta', 'POST', {});
+export const statoDiretta = (dopo: number) => chiedi<StatoDiretta>(`api/wifi/diretta?dopo=${dopo}`);
+export const cercaReti = () => chiedi<unknown>('api/wifi/diretta/cerca', 'POST', {});
+export const fermaDiretta = () => chiedi<unknown>('api/wifi/diretta', 'DELETE');
 
 export const inventarioStato = () => chiedi<StatoInventario>('api/inventario');
 /** Sceglie la struttura su cui lavorare (o nessuna) fino alla chiusura di Polaris; nuova la crea. */

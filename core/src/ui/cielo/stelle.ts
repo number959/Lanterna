@@ -55,6 +55,8 @@ export interface Quadro {
   fare: string;
   /** Il passo del piano da cui cominciare. */
   azione?: string;
+  /** Che cosa sente chi ascolta, se la frase cambia a ogni secondo. */
+  detta?: string;
 }
 
 export const DI_TONO: Partial<Record<Finding['severity'], Tono>> = { crit: 'problema', warn: 'attenzione' };
@@ -196,7 +198,8 @@ export const SONDE: Record<StellaId, string[]> = {
 const NM = 'Non misurato', WIFI = { segnale: 1, canale: 1, velocita: 1, protezione: 1 };
 /** Il PC sta usando il Wi-Fi: lo dice la scheda di rete, anche quando le misure del Wi-Fi non ci sono. */
 const inWifi = (s: Scan) => s.adapters.some((a) => a.kind === 'wifi' && a.up);
-const SENZA_SCHEDA = 'Questo PC non ha una scheda Wi-Fi.', senzaScheda = (s: Scan) => s.wifi?.error === NO_WIFI;
+const SENZA_SCHEDA = 'Questo PC non ha una scheda Wi-Fi.';
+export const senzaScheda = (s: Scan | null) => s?.wifi?.error === NO_WIFI;
 function manca(id: StellaId, s: Scan): [titolo: string, perche: string] {
   if (id in WIFI) return s.wifi?.connected ? [NM, 'La scheda Wi-Fi non dà questo valore.'] : inWifi(s) ? [NM, s.wifi?.error ? frasetta(s.wifi.error) : 'Il Wi-Fi è collegato, ma la sua scheda non ha detto niente.'] : ['Non in uso', senzaScheda(s) ? SENZA_SCHEDA : 'Questo PC non è collegato al Wi-Fi.'];
   if (id === 'cavi') {

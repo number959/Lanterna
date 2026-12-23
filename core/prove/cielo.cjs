@@ -1,5 +1,5 @@
 // Prove della pagina vera in Chromium, con un agente finto. Prima `npm run build`, poi:
-//   NODE_PATH=$(npm root -g) node prove/cielo.cjs <misure [LxA]|fogli [LxA]|gesti|casi|film [cartella delle foto]>
+//   NODE_PATH=$(npm root -g) node prove/cielo.cjs <misure [LxA]|fogli [LxA]|gesti|casi|diretta|film [cartella delle foto]>
 //   NODE_PATH=$(npm root -g) node prove/cielo.cjs foto <L> <A> <cartella> pagina[:stella][+opzione]…   opzioni: demo, clinica, chiaro, cliente, fogli, buio, vuoto, attesa, errore, inventario, dialogo, lavoro, esito, clic=<testo>, secondi=<N> (il tempo passa in fretta: per il monitor), buco, lento, muto
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), vm = require('vm');
 const CORE = path.join(__dirname, '..'), PAGINE = ['overview', 'pc', 'wifi', 'lan', 'internet', 'router', 'infra', 'plan', 'monitor', 'guide', 'inventario', 'trasferimento'];
@@ -8,7 +8,7 @@ const sleep = (ms) => new Promise((f) => setTimeout(f, ms));
 
 /** Le due scansioni dimostrative e l'agente finto del trasferimento, presi dai sorgenti. */
 const [demo, TRASF] = (() => {
-  const r = require('esbuild').buildSync({ stdin: { contents: "export { demoScan as casa } from './src/demo/sample'; export { clinicScan as clinica } from './src/demo/clinic'; export { agenteDemo, infoDemo } from './src/demo/trasferimento';", resolveDir: CORE, loader: 'ts' }, bundle: true, format: 'cjs', write: false });
+  const r = require('esbuild').buildSync({ stdin: { contents: "export { demoScan as casa } from './src/demo/sample'; export { clinicScan as clinica } from './src/demo/clinic'; export { agenteDemo, infoDemo } from './src/demo/trasferimento'; export { direttaDemo } from './src/demo/diretta';", resolveDir: CORE, loader: 'ts' }, bundle: true, format: 'cjs', write: false });
   const m = { exports: {} };
   vm.runInNewContext(r.outputFiles[0].text, { module: m, exports: m.exports, console, Date, Math, Intl });
   return [JSON.parse(JSON.stringify({ casa: m.exports.casa, clinica: m.exports.clinica })), m.exports];
@@ -76,6 +76,29 @@ async function trasferimento(q, u, stato) {
   throw new Error('non previsto nella prova');
 }
 
+/** Il Wi-Fi in diretta: la rete dimostrativa, già in lettura da `da` secondi. Una lettura al secondo, che qualcuno la chieda o no. */
+function direttaFinta(scan, da) {
+  let ora = Date.now() - 1000 * da, ultimo;
+  const a = TRASF.direttaDemo(scan, () => ora), letture = [];
+  return {
+    ...a,
+    stato: async (dopo) => {
+      for (; ora <= Date.now(); ora += 1000) letture.push(...(ultimo = await a.stato()).letture);
+      return { ...ultimo, letture: letture.filter((l) => l.n > dopo) };
+    },
+  };
+}
+/** Le risposte di /api/wifi/diretta: `stato.diretta` sono i secondi già letti, `stato.no` il motivo per cui è ferma. */
+async function wifi(q, u, stato) {
+  const cosa = `${q.method} ${u.pathname.slice('/api/wifi/diretta'.length)}`;
+  if (cosa === 'GET ') return stato.lettura && !stato.no ? stato.lettura.stato(Number(u.searchParams.get('dopo'))) : { attiva: false, motivo: stato.no, letture: [], reti: [] };
+  if (cosa === 'DELETE ') return (stato.lettura = null), {};
+  if (stato.diretta === undefined || stato.no) throw new Error(stato.no ?? 'non previsto nella prova');
+  if (cosa === 'POST /cerca') return stato.lettura.cerca().then(() => ({}));
+  stato.lettura ??= direttaFinta(stato.scan, stato.diretta);
+  return stato.lettura.avvia().then(() => ({}));
+}
+
 /** L'agente finto: `stato` si cambia dalla prova. Senza scansione risponde come un agente appena aperto. */
 function agente(stato) {
   const srv = http.createServer((q, r) => {
@@ -100,6 +123,7 @@ function agente(stato) {
       if (p === 'api/inventario') return json(inventario(!!stato.inventario, stato.dialogo));
       if (p === 'api/inventario/rete') return json(RETE);
       if (p === 'api/inventario/controllo') return json(CONTROLLO);
+      if (p.startsWith('api/wifi/diretta')) return wifi(q, u, stato).then(json, (e) => json({ error: e.message }, 404));
       if (p.startsWith('api/trasferimento')) return trasferimento(q, u, stato).then(json, (e) => json({ error: e.message }, 422));
       return json({ error: 'non previsto nella prova' }, 404);
     }
@@ -154,6 +178,14 @@ function agente(stato) {
   const vai = async (p, id) => {
     await p.evaluate((id) => document.querySelector(`.voci [data-pag="${id}"]`).click(), id);
     await p.waitForSelector(`.prima[data-pag="${id}"]`);
+  };
+  /** Tutte le pagine, poi il Wi-Fi un'altra volta con la lettura in diretta già accesa da mezzo minuto. */
+  const TUTTE = [...PAGINE, 'wifi in diretta'], vaiO = async (p, che) => {
+    const viva = che === TUTTE[12];
+    Object.assign(stato, { diretta: viva ? 30 : undefined, lettura: null });
+    await vai(p, viva ? 'wifi' : che);
+    if (viva) await p.waitForFunction(() => /, in diretta$/.test(document.querySelector('.dati').textContent), null, { timeout: 60000, polling: 60 });
+    return viva;
   };
   const quieto = (p) => p.waitForFunction(() => !document.querySelector('.scena')?.cielo?.inViaggio, null, { timeout: 60000, polling: 60 });
   const riga = '.riga:nth-child(', ora = (p) => p.evaluate(() => ({ pag: document.querySelector('.prima').dataset.pag, aperta: [...document.querySelectorAll('.riga')].findIndex((e) => e.classList.contains('su')), y: Math.round(scrollY), fuoco: (document.activeElement?.textContent ?? '').slice(0, 40), frase: document.querySelector('.frase').textContent }));
@@ -224,11 +256,12 @@ function agente(stato) {
     fs.mkdirSync(dove, { recursive: true });
     for (const q of quali) {
       const [chi, ...op] = q.split('+'), [id, stella] = chi.split(':'), con = (x) => op.includes(x);
-      Object.assign(stato, { agente: !(con('demo') || con('clinica')), scan: con('vuoto') || con('attesa') || con('errore') ? null : con('storia') ? fresca(demo.casa) : demo.casa, fermo: con('attesa') ? 3 : undefined, errore: con('errore') ? 'PowerShell non risponde.' : undefined, inventario: con('inventario'), dialogo: con('dialogo'), lavoro: LAVORI[op.find((x) => LAVORI[x])], ping: GUAI[op.find((x) => GUAI[x])], giri: 0, storia: con('storia') ? STORIA.length : 0 });
+      Object.assign(stato, { agente: !(con('demo') || con('clinica')), scan: con('vuoto') || con('attesa') || con('errore') ? null : con('storia') ? fresca(demo.casa) : demo.casa, fermo: con('attesa') ? 3 : undefined, errore: con('errore') ? 'PowerShell non risponde.' : undefined, inventario: con('inventario'), dialogo: con('dialogo'), lavoro: LAVORI[op.find((x) => LAVORI[x])], ping: GUAI[op.find((x) => GUAI[x])], giri: 0, storia: con('storia') ? STORIA.length : 0, diretta: con('diretta') ? 55 : undefined, lettura: null });
       const secondi = +(op.find((x) => x.startsWith('secondi='))?.slice(8) ?? 0), p = await apri(+w, +h, { secondi, mosso: con('mosso'), senza: con('buio'), chiaro: con('chiaro'), preferenze: { ...(con('clinica') && { 'polaris.demo': 'clinic' }), ...(con('cliente') && { 'polaris.tecnico': false }) } });
       await vai(p, id);
       if (stella !== undefined) await p.evaluate((i) => document.querySelectorAll('.capo')[i].click(), +stella);
       for (let i = 0; i < secondi; i++) await p.clock.runFor(1000), await sleep(12); // le risposte arrivano dalla rete vera
+      if (con('diretta')) await p.waitForFunction(() => /in diretta/.test(document.querySelector('.dati').textContent)), await sleep(2500);
       const indietro = +(op.find((x) => x.startsWith('prima='))?.slice(6) ?? 0);
       if (indietro) await p.locator('.tempo canvas').focus();
       for (let i = 0; i < indietro; i++) await p.keyboard.press('ArrowLeft');
@@ -252,8 +285,8 @@ function agente(stato) {
       Object.assign(stato, { scan, inventario: quale === 'clinica', storia: quale === 'casa' ? STORIA.length : 0 });
       const p = await apri(w, h);
       if (stato.storia) await p.waitForSelector('[role="slider"]');
-      for (const id of PAGINE) {
-        await vai(p, id);
+      for (const id of TUTTE) {
+        const viva = await vaiO(p, id);
         const r = await p.evaluate(async ([id, storia]) => {
           const R = (e) => e.getBoundingClientRect(), attimo = () => new Promise((f) => setTimeout(f, 60)), grande = innerWidth >= 1000, out = [], $ = (q) => [...document.querySelectorAll(q)], tutto = document.documentElement;
           const guarda = (dove) => {
@@ -315,7 +348,7 @@ function agente(stato) {
             await attimo();
           }
           return out;
-        }, [id, !!stato.storia]);
+        }, [id, !!stato.storia || viva]);
         vero(`${w}x${h} ${quale} ${id}`, !r.length, r.slice(0, 6).join('; '));
       }
       if (w < 1000) {
@@ -332,8 +365,8 @@ function agente(stato) {
     for (const [w, h] of quali) for (const [quale, scan] of Object.entries(demo)) for (const chiaro of [false, true]) {
       Object.assign(stato, { scan, inventario: true });
       const p = await apri(w, h, { chiaro, hasTouch: w < 1000 });
-      for (const id of PAGINE) {
-        await vai(p, id);
+      for (const id of TUTTE) {
+        await vaiO(p, id);
         const r = await p.evaluate(async (dito) => {
           const attimo = () => new Promise((f) => setTimeout(f, 120)), cx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }), memo = {}, out = new Set();
           const rgba = (c) => (memo[c] ??= (() => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const [r, g, b, a] = cx.getImageData(0, 0, 1, 1).data; return [r, g, b, a / 255]; })());
@@ -560,6 +593,93 @@ function agente(stato) {
       vero(`${w} «Avvia la copia» non è mai coperto`, r[0] > 3 && !r[1], r.join(' '));
       await p.context().close();
     }
+  }
+  // Il Wi-Fi in diretta: le stelle seguono le letture, e la lettura c'è solo finché si guarda la pagina.
+  if (parte === 'diretta') {
+    const chieste = (che) => stato.chiamate.filter((x) => x.includes('api/wifi/diretta') && x.startsWith(che)).length, dati = (p) => p.locator('.dati').textContent(), detto = (p, i) => p.locator(`${riga}${i}) .detto`).textContent();
+    for (const [w, h] of [[1320, 880], [390, 844]]) {
+      Object.assign(stato, { agente: true, scan: demo.casa, storia: STORIA.length, diretta: undefined, lettura: null, no: undefined, chiamate: [] });
+      const p = await apri(w, h, { mosso: true });
+      vero(`${w} sulle altre pagine non si legge`, !chieste(''));
+      await vai(p, 'wifi');
+      // La mappa delle stanze il browser la ricorda da sempre: è un'altra cosa.
+      const analisi = await detto(p, 1), memoria = () => p.evaluate(() => JSON.stringify([Object.entries(localStorage).filter(([k]) => !k.startsWith('polaris.wifimap')).sort(), { ...sessionStorage }, document.cookie])), scritto = await memoria();
+      stato.diretta = 12;
+      await quando(p, `${w} le stelle diventano vive`, () => /, in diretta$/.test(document.querySelector('.dati').textContent) && document.querySelector('.riga:nth-child(3)').dataset.tono === 'problema');
+      vero(`${w} e dicono il secondo`, (await detto(p, 1)) !== analisi && /dBm/.test(await detto(p, 1)), await detto(p, 1));
+      // La riga cambia sul posto, senza riscriversi a ogni secondo; chi ascolta non risente la frase.
+      const r = await p.evaluate(async () => {
+        const b = document.querySelector('.riga:nth-child(1) .detto'), s = document.querySelector('.prima [role="status"]'), detti = new Set(), numeri = new Set(), t0 = Date.now();
+        while (Date.now() - t0 < 9000) numeri.add(document.querySelector('.riga:nth-child(1) .detto').textContent), detti.add(s.textContent), await new Promise((f) => setTimeout(f, 100));
+        return [numeri.size, detti.size, b.isConnected];
+      });
+      vero(`${w} il numero si muove, la riga è la stessa, la frase non si ripete`, r[0] > 1 && r[1] === 1 && r[2], r.join(' '));
+      // Dentro la stella: i valori, la scala con la scia.
+      await p.click(`${riga}1) .capo`);
+      await quando(p, `${w} dentro ci sono i valori con la scia`, () => document.querySelectorAll('.riga.su .valore').length > 2 && document.querySelectorAll('.riga.su .scia circle').length > 12);
+      const scia = await p.locator('.riga.su .scia circle').count();
+      await sleep(3000);
+      vero(`${w} la scia si allunga`, (await p.locator('.riga.su .scia circle').count()) > scia);
+      await p.keyboard.press('Escape');
+      // La striscia: si torna a un secondo, che resta fermo mentre arrivano gli altri.
+      await p.locator('.tempo canvas').focus();
+      for (let i = 0; i < 10; i++) await p.keyboard.press('ArrowLeft');
+      const allora = await dati(p), numero = await detto(p, 1);
+      vero(`${w} si torna a un secondo`, /letture delle \d/.test(allora), allora);
+      await sleep(3000);
+      vero(`${w} che resta quello`, (await dati(p)) === allora && (await detto(p, 1)) === numero, await dati(p));
+      await p.keyboard.press('End');
+      await quando(p, `${w} e poi ad adesso`, () => /, in diretta$/.test(document.querySelector('.dati').textContent));
+      // La ricerca delle reti.
+      await premi(p, 'Cerca le reti');
+      vero(`${w} mentre cerca il comando aspetta`, await p.getByRole('button', { name: 'Cerco le reti…' }).isDisabled());
+      await quando(p, `${w} e poi torna`, () => [...document.querySelectorAll('.comandi button')].some((b) => b.textContent === 'Cerca le reti' && !b.disabled));
+      vero(`${w} una ricerca chiesta`, chieste('POST api/wifi/diretta/cerca') === 1);
+      // Spenta: le stelle dell'analisi, e niente richieste.
+      await premi(p, 'In diretta');
+      await quando(p, `${w} spenta, tornano le stelle dell'analisi`, (t) => document.querySelector('.riga:nth-child(1) .detto').textContent === t && !/diretta/.test(document.querySelector('.dati').textContent), analisi);
+      await sleep(1500);
+      const ferme = chieste('');
+      await sleep(2500);
+      vero(`${w} e l'agente si ferma`, chieste('DELETE') === 1 && chieste('') === ferme, stato.chiamate.slice(-3).join(', '));
+      await premi(p, 'In diretta');
+      await quando(p, `${w} riaccesa`, () => /, in diretta$/.test(document.querySelector('.dati').textContent));
+      // Fermata da un altro lavoro: lo dice, e riparte da sola.
+      stato.no = 'è partito un test del PC';
+      await quando(p, `${w} fermata, dice perché`, (t) => /Niente diretta: è partito un test del PC\.$/.test(document.querySelector('.dati').textContent) && document.querySelector('.riga:nth-child(1) .detto').textContent === t, analisi);
+      stato.no = undefined;
+      await quando(p, `${w} e riparte da sola`, () => /, in diretta$/.test(document.querySelector('.dati').textContent));
+      // Cambiando pagina si ferma; niente resta scritto.
+      await vai(p, 'pc');
+      await sleep(1500);
+      const uscita = chieste('');
+      await sleep(2500);
+      vero(`${w} fuori dalla pagina non si legge`, !stato.lettura && chieste('') === uscita);
+      vero(`${w} nella memoria del browser non è rimasto niente`, (await memoria()) === scritto);
+      // Un'analisi nuova la ferma, poi la pagina la riaccende.
+      await vai(p, 'wifi');
+      await quando(p, `${w} rientrando riparte`, () => /, in diretta$/.test(document.querySelector('.dati').textContent));
+      stato.dopo = demo.casa;
+      await premi(p, 'Rifai l’analisi');
+      await quando(p, `${w} durante l'analisi niente diretta`, () => document.querySelectorAll('.riga[data-tono="attesa"]').length > 1 && !/diretta/.test(document.querySelector('.dati')?.textContent ?? ''));
+      await quando(p, `${w} finita l'analisi riparte`, () => /, in diretta$/.test(document.querySelector('.dati').textContent));
+      await p.context().close();
+    }
+    // Un PC senza scheda Wi-Fi non ha niente da leggere; un rapporto aperto da file nemmeno.
+    Object.assign(stato, { scan: { ...demo.casa, adapters: demo.casa.adapters.filter((a) => a.kind !== 'wifi'), wifi: { source: 'wlanapi', networks: [], error: 'nessuna scheda Wi-Fi presente' } }, chiamate: [], lettura: null });
+    let p = await apri(1320, 880);
+    await vai(p, 'wifi');
+    await sleep(2500);
+    vero('senza scheda Wi-Fi non si legge', !chieste('') && !(await p.getByRole('button', { name: 'In diretta' }).count()));
+    await p.context().close();
+    // Le reti dimostrative, senza agente: letture simulate, e la pagina lo dice.
+    Object.assign(stato, { agente: false, scan: null });
+    p = await apri(1320, 880, { mosso: true });
+    await vai(p, 'wifi');
+    await quando(p, 'senza agente la dimostrazione si muove', () => /^Sono letture simulate/.test(document.querySelector('.adesso .perche')?.textContent) && document.querySelector('.tempo'));
+    await premi(p, 'Clinica');
+    await quando(p, 'cambiata rete si ricomincia', () => /attaccato all’access point lontano/.test(document.querySelector('.frase').textContent));
+    await p.context().close();
   }
   if (parte === 'gesti') {
     for (const [w, h] of [[390, 760], [1320, 880]]) {
