@@ -117,7 +117,8 @@ describe('le quattro stelle di ogni pagina', () => {
         x.errors = [{ probe: PASSI.wifi, message: lungo }];
       }), q = di(s, 'wifi');
       expect(q).toMatchObject({ frase: up ? 'Il Wi-Fi non si è potuto leggere.' : 'Questo PC non è collegato al Wi-Fi.', perche: lungo.replace('l\'', 'l’') });
-      for (const x of q.stelle) expect(x).toMatchObject({ titolo: 'Non misurato', sotto: 'Manca il permesso di posizione.', perche: 'Manca il permesso di posizione.' });
+      // Nell'elenco poche parole; dentro la stella tutto, perché in una finestra bassa la frase in alto non c'è.
+      for (const x of q.stelle) expect(x).toMatchObject({ titolo: 'Non misurato', sotto: 'Manca il permesso di posizione.', perche: q.perche });
     }
   });
 

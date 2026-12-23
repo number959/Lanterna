@@ -4,6 +4,8 @@
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), vm = require('vm');
 const CORE = path.join(__dirname, '..'), PAGINE = ['overview', 'pc', 'wifi', 'lan', 'internet', 'router', 'infra', 'plan', 'monitor', 'guide', 'inventario', 'trasferimento'];
 const TIPI = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.ogg': 'audio/ogg', '.json': 'application/json' };
+/** Quello che dice l'agente quando Windows nega la posizione. */
+const POSIZIONE = /const LocationHint = "(.*)"\n/.exec(fs.readFileSync(path.join(CORE, '../windows/internal/winapi/hints.go'), 'utf8'))[1].replace(/\\"/g, '"');
 const sleep = (ms) => new Promise((f) => setTimeout(f, ms));
 
 /** Le due scansioni dimostrative e l'agente finto del trasferimento, presi dai sorgenti. */
@@ -653,8 +655,14 @@ function agente(stato) {
       // Fermata da un altro lavoro: lo dice, e riparte da sola.
       stato.no = 'è partito un test del PC';
       await quando(p, `${w} fermata, dice perché`, (t) => /Niente diretta: è partito un test del PC\.$/.test(document.querySelector('.dati').textContent) && document.querySelector('.riga:nth-child(1) .detto').textContent === t, analisi);
+      // La posizione spenta dopo l'analisi: le istruzioni qui sono scritte solo in alto, e il comando c'è.
+      stato.no = POSIZIONE;
+      const comandi = () => p.evaluate(() => [...document.querySelectorAll('.comandi button')].map((b) => b.textContent).join(' | '));
+      await quando(p, `${w} posizione spenta, dice come accenderla`, () => /Niente diretta: Windows richiede il permesso di posizione .*[^.]\.$/.test(document.querySelector('.dati').textContent));
+      vero(`${w} e offre il comando`, /Apri le impostazioni della posizione/.test(await comandi()) && !/Misura qui/.test(await comandi()), await comandi());
       stato.no = undefined;
       await quando(p, `${w} e riparte da sola`, () => /, in diretta$/.test(document.querySelector('.dati').textContent));
+      vero(`${w} con i comandi di prima`, /Misura qui/.test(await comandi()) && !/posizione/.test(await comandi()), await comandi());
       // Cambiando pagina si ferma; niente resta scritto.
       await vai(p, 'pc');
       await sleep(1500);
@@ -671,6 +679,18 @@ function agente(stato) {
       await quando(p, `${w} finita l'analisi riparte`, () => /, in diretta$/.test(document.querySelector('.dati').textContent));
       await p.context().close();
     }
+    // La posizione spenta già all'analisi: le istruzioni una volta sola, e in una finestra bassa, dove la frase in alto non c'è, dentro la stella.
+    Object.assign(stato, { scan: { ...demo.casa, wifi: { source: 'wlanapi', networks: [], error: POSIZIONE } }, no: POSIZIONE, chiamate: [], lettura: null });
+    for (const [l, a] of [[1320, 880], [1190, 593]]) {
+      const p = await apri(l, a), w = `posizione spenta ${l}×${a}`, volte = () => p.evaluate(() => document.querySelector('.prima').innerText.split('apri le impostazioni della posizione').length - 1);
+      await vai(p, 'wifi');
+      await quando(p, `${w}: in alto due parole`, () => /Niente diretta: manca il permesso di posizione\.$/.test(document.querySelector('.dati').textContent));
+      vero(`${w}: istruzioni nella pagina`, (await volte()) === (a > 660 ? 1 : 0), String(await volte()));
+      await p.click('.riga:nth-child(2) .capo');
+      await quando(p, `${w}: istruzioni nella stella`, () => /apri le impostazioni della posizione/.test(document.querySelector('.riga.su .dentro')?.innerText));
+      await p.context().close();
+    }
+    stato.no = undefined;
     // Un PC senza scheda Wi-Fi non ha niente da leggere; un rapporto aperto da file nemmeno.
     Object.assign(stato, { scan: { ...demo.casa, adapters: demo.casa.adapters.filter((a) => a.kind !== 'wifi'), wifi: { source: 'wlanapi', networks: [], error: 'nessuna scheda Wi-Fi presente' } }, chiamate: [], lettura: null });
     let p = await apri(1320, 880);

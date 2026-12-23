@@ -18,7 +18,7 @@ import { STELLE, type PaginaAnalisi } from './cielo/frasi';
 import { haLuce, luceLenta } from './cielo/luce';
 import { Leva, Menu, Tendina } from './cielo/menu';
 import { Prima, stonata, type Comando } from './cielo/pagina';
-import { inBreve, puntaDi, quadro, quadroAttesa, quadroVuoto, senzaScheda, stellaDi, type Quadro } from './cielo/stelle';
+import { bello, inBreve, punto, puntaDi, quadro, quadroAttesa, quadroVuoto, senzaScheda, stellaDi, type Quadro } from './cielo/stelle';
 import { quadroVivo, TONO } from './cielo/stelle-vive';
 import { Tempo } from './cielo/tempo';
 import { gruppoDelPiano, quadroGuida, quadroInventario, quadroMonitor, quadroPiano, quadroTrasferimento } from './cielo/stelle-altre';
@@ -804,7 +804,7 @@ function Shell() {
       case 'pc':
         return [...rifai, ...scheda('Prova la velocità', 'disco', 'velocita-disco')];
       case 'wifi':
-        return [...rifai, ...(fonteWifi ? dalVivo : []), ...(live && props.scan.wifi?.error?.includes(LOCATION_MARK) ? [{ id: 'posizione', nome: 'Apri le impostazioni della posizione', fai: () => void openTool('location-privacy', 'app').catch((e) => toast(readError(e), 'error')) }] : scheda('Misura qui', 'segnale', 'stanze'))];
+        return [...rifai, ...(fonteWifi ? dalVivo : []), ...(live && !viva && [props.scan.wifi?.error, wifi.perche].some((t) => t?.includes(LOCATION_MARK)) ? [{ id: 'posizione', nome: 'Apri le impostazioni della posizione', fai: () => void openTool('location-privacy', 'app').catch((e) => toast(readError(e), 'error')) }] : scheda('Misura qui', 'segnale', 'stanze'))];
       case 'lan':
         return [...rifai, ...scheda('Cerca gli apparecchi', 'apparecchi', 'inventario')];
       case 'internet':
@@ -833,7 +833,7 @@ function Shell() {
     ) : scan && !scanning ? (
       `${source === 'file' ? 'Rapporto aperto da file: ' : ''}${scan.agent.host ?? 'questo PC'}, ${
         !viva ? quando(quadroDiAllora ? new Date(momento!).toISOString() : scan.agent.startedAt) : quadroDiAllora ? `letture delle ${new Date(momento!).toLocaleTimeString('it-IT')}` : 'in diretta'
-      }${view === 'wifi' && !viva && wifi.perche ? `. Niente diretta: ${inBreve(wifi.perche)}.` : ''}`
+      }${view === 'wifi' && !viva && wifi.perche ? `. Niente diretta: ${punto((scan.wifi?.error?.includes(LOCATION_MARK) ? inBreve : bello)(wifi.perche))}` : ''}`
     ) : null;
 
   return (
