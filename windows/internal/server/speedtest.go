@@ -83,6 +83,7 @@ func (s *Server) startSpeed() (int, error) {
 	s.speedRunning, s.speedErr, s.speedProg, s.speedCancel, s.speedLast = true, "", nil, cancel, nil
 	s.speedFinish = make(chan struct{})
 	finish := s.speedFinish
+	s.fermaDiretta("è partito il test di velocità di Internet")
 	go func() {
 		defer close(finish)
 		defer cancel()

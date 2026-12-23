@@ -50,11 +50,9 @@ func (s *Server) surveyBusy() bool {
 	return s.survey.running
 }
 
-// startSurvey avvia la misura in background. Ordine dei lock: mu (analisi),
-// poi benchMu, invMu, speedMu e survey.mu, come in startBench.
-func (s *Server) startSurvey(opt survey.Options) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+// occupata dice quale lavoro in corso falserebbe una misura del Wi-Fi. Va
+// chiamata con mu preso.
+func (s *Server) occupata() error {
 	if s.running {
 		return errors.New("analisi in corso: la misura del Wi-Fi ne sarebbe falsata. Riprova quando l'analisi è finita")
 	}
@@ -76,6 +74,17 @@ func (s *Server) startSurvey(opt survey.Options) error {
 	if s.speedBusy() {
 		return errors.New("test di velocità di Internet in corso: la misura del Wi-Fi ne sarebbe falsata. Riprova quando il test è finito")
 	}
+	return nil
+}
+
+// startSurvey avvia la misura in background. Ordine dei lock: mu (analisi),
+// poi benchMu, invMu, speedMu e survey.mu, come in startBench.
+func (s *Server) startSurvey(opt survey.Options) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.occupata(); err != nil {
+		return err
+	}
 	j := &s.survey
 	j.mu.Lock()
 	defer j.mu.Unlock()
@@ -86,6 +95,7 @@ func (s *Server) startSurvey(opt survey.Options) error {
 	j.running, j.room, j.err, j.prog, j.cancel, j.last = true, opt.Room, "", nil, cancel, nil
 	j.finish = make(chan struct{})
 	finish := j.finish
+	s.fermaDiretta("è partita una misura per stanza")
 	opt.Progress = func(p survey.Progress) {
 		j.mu.Lock()
 		j.prog = &p

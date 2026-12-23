@@ -69,6 +69,7 @@ var vero = ritmo{
 
 // Lavoro è una lettura in corso.
 type Lavoro struct {
+	ctx    context.Context
 	ferma  context.CancelCauseFunc
 	chiedi chan struct{}
 	fatto  chan struct{}
@@ -85,7 +86,7 @@ func Avvia(r Radio, nuovo func() (winapi.Pinger, error)) *Lavoro { return avvia(
 func avvia(r Radio, nuovo func() (winapi.Pinger, error), q ritmo) *Lavoro {
 	ctx, ferma := context.WithCancelCause(context.Background())
 	l := &Lavoro{
-		ferma: ferma, chiedi: make(chan struct{}, 1), fatto: make(chan struct{}),
+		ctx: ctx, ferma: ferma, chiedi: make(chan struct{}, 1), fatto: make(chan struct{}),
 		stato: Stato{Attiva: true, Letture: []Lettura{}, Reti: []scan.Bss{}},
 		visto: time.Now(), cerca: true,
 	}
@@ -105,6 +106,9 @@ func (l *Lavoro) Stato(dopo int) Stato {
 	s.Letture = append([]Lettura{}, s.Letture[i:]...)
 	return s
 }
+
+// Attiva è falso da quando si è fermata, o le è stato chiesto di farlo.
+func (l *Lavoro) Attiva() bool { return l.ctx.Err() == nil }
 
 // Cerca chiede una ricerca delle reti; false se è ferma o ne ha già una in corso.
 func (l *Lavoro) Cerca() bool {

@@ -44,6 +44,7 @@ import (
 	"lanterna/internal/cpuclock"
 	"lanterna/internal/crash"
 	"lanterna/internal/defender"
+	"lanterna/internal/diretta"
 	"lanterna/internal/engine"
 	"lanterna/internal/gui"
 	"lanterna/internal/infra"
@@ -424,6 +425,7 @@ func startServer(port int, finestra bool) (*server.Server, string, error) {
 		OpenTool:   func(id, target string) error { return tools.Open(id, target, fetcher) },
 		OpenRouter: tools.OpenRouter,
 		Survey:     survey.Sample,
+		Diretta:    diretta.Apri,
 		ListenL2:   l2disc.Listen,
 		ADSubnets: func(ctx context.Context) netdisc.ADSubnets {
 			return netdisc.ADSubnetsOf(ctx, winapi.Domain())

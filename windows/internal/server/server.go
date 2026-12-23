@@ -85,6 +85,7 @@ import (
 	"lanterna/internal/collect"
 	"lanterna/internal/cpuclock"
 	"lanterna/internal/defender"
+	"lanterna/internal/diretta"
 	"lanterna/internal/infra"
 	"lanterna/internal/inventario"
 	"lanterna/internal/l2disc"
@@ -192,6 +193,11 @@ type Server struct {
 	// disponibile). Non si sovrappone a un'analisi o a un inventario.
 	Survey func(ctx context.Context, opt survey.Options) (*scan.SurveySample, error)
 	survey surveyJob
+	// Diretta apre la scheda Wi-Fi per la lettura in diretta (nil = non
+	// disponibile; vedi diretta.go). Gli altri lavori la fermano quando partono.
+	Diretta   func() (diretta.Radio, error)
+	direttaMu sync.Mutex
+	diretta   *diretta.Lavoro
 	// SpeedTest esegue il test di velocità di Internet con M-Lab (nil = non
 	// disponibile); SpeedLimit ne limita la frequenza (nil = predefinito).
 	// Non parte durante un'analisi e viceversa.
@@ -387,6 +393,7 @@ func (s *Server) startScan() error {
 	s.running, s.runErr, s.steps = true, "", nil
 	s.scanDone = make(chan struct{})
 	done := s.scanDone
+	s.fermaDiretta("è partita un'analisi")
 	s.mu.Unlock()
 	go func() {
 		defer close(done)
@@ -515,6 +522,7 @@ func (s *Server) startInventory(req infra.InventoryRequest) bool {
 	s.invRunning, s.invErr, s.invPhase, s.invDone, s.invTotal = true, "", "ping", 0, 0
 	s.invFinish = make(chan struct{})
 	finish := s.invFinish
+	s.fermaDiretta("è partito l'inventario della rete")
 	s.invMu.Unlock()
 	go func() {
 		defer close(finish)
@@ -601,6 +609,7 @@ func (s *Server) startBench(kind, drive string) error {
 	s.benchRunning, s.benchKind, s.benchDrive, s.benchErr, s.benchProg, s.benchCancel = true, kind, drive, "", nil, cancel
 	s.benchFinish = make(chan struct{})
 	finish := s.benchFinish
+	s.fermaDiretta("è partito un test del PC")
 	go func() {
 		defer close(finish)
 		defer cancel()
@@ -1513,6 +1522,7 @@ func (s *Server) Handler() http.Handler {
 		}))
 	}
 	s.surveyRoutes(mux)
+	s.direttaRoutes(mux)
 	s.discoverRoutes(mux)
 	s.win11Routes(mux)
 	s.inventarioRoutes(mux)
