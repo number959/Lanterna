@@ -147,7 +147,8 @@ export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati,
         )}
         <section className="adesso">
           <p className="frase">{quadro.frase}</p>
-          {quadro.perche && <p className={quadro.perche.length > 240 ? 'perche lungo' : 'perche'}>{quadro.perche}</p>}
+          {/* Le istruzioni per la posizione, nelle finestre basse, stanno solo nella stella: il motivo in breve è già in alto. */}
+          {quadro.perche && <p className={pagina === 'wifi' && quadro.perche.length > 240 ? 'perche lungo' : 'perche'}>{quadro.perche}</p>}
           {tecnico && quadro.misura && <p className="misura">{quadro.misura}</p>}
           {quadro.fare && <p className="fare">{quadro.fare}</p>}
           {quadro.azione && bottone({ id: 'piano', nome: 'Apri il piano d’azione', fai: () => vai('plan', quadro.azione) })}

@@ -259,7 +259,7 @@ button.barra { position: fixed; z-index: 31; left: 0; right: 0; bottom: 0; displ
   .fogli { margin-left: 240px; max-width: 1240px; padding: 44px clamp(28px, 4vw, 64px) 72px 0; }
   .toasts { left: auto; right: 20px; bottom: calc(var(--invt-bar-h, 0px) + 20px); justify-items: end; }
 }
-/* Finestra bassa: vanno via prima la misura, un perché di molte righe e le righe piccole, poi ogni perché. Restano dentro le stelle: mai una parola sopra l'altra. */
+/* Finestra bassa: vanno via prima la misura, le istruzioni lunghe del Wi-Fi e le righe piccole, poi ogni perché. Restano dentro le stelle: mai una parola sopra l'altra. */
 @container prima (max-height: 840px) { .adesso :is(.misura, .lungo) { display: none; } .righe { margin-top: 16px; } }
 @container prima (max-height: 780px) {
   .riga:not(.su) small, .adesso .fare { display: none; }

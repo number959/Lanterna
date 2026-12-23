@@ -722,9 +722,9 @@ function Shell() {
     play('tocco', { i: c.i, male: stonata(c.tono) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vivi]);
-  // La diretta ferma dice perché in alto, in poche parole: le quattro risposte devono restare in vista. Se non lo sapeva già l'analisi, resta scritto
-  // anche con una stella aperta, e lì dentro c'è come accendere la posizione.
-  const ferma = view === 'wifi' && !viva ? wifi.perche : '', nuova = !!ferma && !scan?.wifi?.error?.includes(LOCATION_MARK);
+  // La diretta ferma dice perché in alto, in poche parole: le quattro risposte devono restare in vista. Se non è la posizione che mancava già
+  // all'analisi, resta scritto anche con una stella aperta; e se la posizione manca adesso, lì dentro c'è come accenderla.
+  const ferma = view === 'wifi' && !viva ? wifi.perche : '', nuova = !!ferma && !(ferma.includes(LOCATION_MARK) && scan?.wifi?.error?.includes(LOCATION_MARK));
   // Dentro una stella viva ci sono i suoi valori, com'erano nel secondo che si guarda.
   const valori = viva
     ? { dentro: (i: number) => <ValoriVivi i={i} momenti={vivi.slice(0, scelto + 1)} tecnico={tecnico} agente={fonteWifi === 'agente'} /> }
@@ -809,7 +809,7 @@ function Shell() {
       case 'pc':
         return [...rifai, ...scheda('Prova la velocità', 'disco', 'velocita-disco')];
       case 'wifi':
-        return [...rifai, ...(fonteWifi ? dalVivo : []), ...(live && !viva && [props.scan.wifi?.error, wifi.perche].some((t) => t?.includes(LOCATION_MARK)) ? [{ id: 'posizione', nome: 'Accendi la posizione…', fai: () => void openTool('location-privacy', 'app').catch((e) => toast(readError(e), 'error')) }] : props.scan.wifi?.connected ? scheda('Misura qui', 'segnale', 'stanze') : [])];
+        return [...rifai, ...(fonteWifi ? dalVivo : []), ...(live && !viva && (wifi.perche || props.scan.wifi?.error)?.includes(LOCATION_MARK) ? [{ id: 'posizione', nome: 'Accendi la posizione…', fai: () => void openTool('location-privacy', 'app').catch((e) => toast(readError(e), 'error')) }] : props.scan.wifi?.connected ? scheda('Misura qui', 'segnale', 'stanze') : [])];
       case 'lan':
         return [...rifai, ...scheda('Cerca gli apparecchi', 'apparecchi', 'inventario')];
       case 'internet':

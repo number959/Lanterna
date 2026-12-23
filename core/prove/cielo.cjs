@@ -575,6 +575,22 @@ function agente(stato) {
       vero('e uscendo con Tab si chiude', !(await aperto()));
       await p.context().close();
     }
+    // Un caricamento su MEGA che si è fermato: il motivo, anche lungo, si legge in alto; dove la finestra è troppo bassa, o con la stella aperta, lo porta la stella.
+    const motivo = 'Lo spazio su MEGA è finito: libera spazio o passa a un piano più grande, poi riprendi. Su MEGA ci sono già 6.200 file su 13.234 (14,0 GB). Quando riprendi si caricano solo quelli che mancano, nella stessa cartella: SalvaDati_Studio_Rossi_segreteria_2026-12-23_1030.';
+    stato.lavoro = { tipo: 'mega', inCorso: false, stato: { fase: 'finita', cartella: COPIA.cartella, dove: 'STARNET Vega', account: 'copie@esempio.it', esito: { testo: 'INTERROTTO', titolo: 'Caricamento interrotto', sotto: motivo, copia: { file: 13234, byte: 30e9 }, caricati: { file: 6200, byte: 14e9 }, giaPresenti: { file: 0, byte: 0 }, nonCaricati: { file: 7034, byte: 16e9 }, rinominati: 0, cartelle: 0, prova: 'riuscita', controllo: '', campione: '', problemi: [], altriProblemi: 0, note: [], secondi: 4000, velocita: 4e6, spazio: { usato: 20e9, totale: 20e9 }, rapporto: '' } } };
+    for (const [w, h, barra] of [[1304, 841, true], [1304, 735, false], [1027, 552, true]]) {
+      stato.inventario = barra;
+      const p = await apri(w, h), dove = `caricamento fermo ${w}×${h}`;
+      await vai(p, 'trasferimento');
+      await quando(p, dove, () => document.querySelector('.frase').textContent === 'Caricamento interrotto.');
+      const letto = (q) => p.evaluate(([q, t]) => { const e = document.querySelector(q); return !!e?.offsetHeight && e.innerText.includes(t); }, [q, motivo.slice(0, 60)]);
+      if (h > 700) vero(`${dove}: il motivo si legge in alto`, await letto('.adesso .perche'));
+      await stella(p, 2);
+      await quando(p, `${dove}: la stella si apre`, () => document.querySelector('.riga.su .dentro'));
+      vero(`${dove}: e il motivo è nella stella`, (await letto('.riga.su .dentro')) && !/in alto/.test(await p.locator('.riga.su').innerText()), await p.locator('.riga.su').innerText());
+      await p.context().close();
+    }
+    Object.assign(stato, { lavoro: undefined, inventario: true });
     // «Avvia la copia» resta sopra la barra del menu e sopra quella dell'inventario.
     for (const [w, h] of [[880, 700], [1284, 690]]) {
       const p = await apri(w, h);
@@ -716,8 +732,12 @@ function agente(stato) {
       vero(`${w}: «Misura qui» non c'è`, !(await p.locator('.comandi').getByRole('button', { name: 'Misura qui' }).count()));
       await p.fill('#foglio-stanze input.field', 'Soggiorno');
       await p.click('#foglio-stanze button[type=submit]');
-      await quando(p, `${w}: la scheda dice di rifare l'analisi`, () => /rifai l’analisi/.test(document.querySelector('#foglio-stanze [role="alert"]')?.textContent));
+      await quando(p, `${w}: la scheda dice che cosa serve`, () => /collega il PC al Wi-Fi, con la posizione accesa, rifai l’analisi/.test(document.querySelector('#foglio-stanze [role="alert"]')?.textContent));
       vero(`${w}: e non misura`, !misure.length);
+      // Si ferma per un altro motivo: con la stella aperta si legge quello, e la posizione non si chiede più.
+      stato.no = 'è partito un test del PC';
+      await quando(p, `${w}: fermata da un test, lo dice in alto`, () => document.querySelector('.riga.su') && document.querySelector('.dati').offsetHeight && /Niente diretta: è partito un test del PC\.$/.test(document.querySelector('.dati').textContent));
+      vero(`${w}: e non chiede la posizione`, !(await p.locator('.comandi').innerText()).includes('posizione'), await p.locator('.comandi').innerText());
       Object.assign(stato, { no: POSIZIONE, lettura: null });
       await p.context().close();
     }

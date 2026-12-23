@@ -354,6 +354,7 @@ describe('Inventario tecnico', () => {
     expect(tutti.map((q) => q.frase)).toEqual(['L’inventario si fa dal PC.', 'Leggo l’inventario.', 'L’inventario non si legge.', 'Come si chiama la struttura?', 'Su quale struttura lavori?']);
     expect(tutti.map((q) => q.stelle[0].tono)).toEqual(['niente', 'attesa', 'niente', 'niente', 'niente']);
     expect(tutti[2].perche).toBe('Polaris non risponde');
+    for (const s of tutti[2].stelle) expect(s.perche).toBe('Polaris non risponde');
     tutti.forEach((q) => expect(q.stelle.map((x) => x.nome)).toEqual(['Questo PC', 'PC salvati', 'In rete', 'Foglio Excel']));
   });
 
@@ -455,6 +456,8 @@ describe('Trasferimento dati', () => {
     const ferma = copia({ trovati: 0, errore: 'Sull\'unità scelta non si può scrivere.' });
     expect(toni(ferma)).toEqual(['niente', 'attenzione', 'niente', 'niente']);
     expect(ferma).toMatchObject({ frase: 'La copia non è partita.', perche: 'Sull’unità scelta non si può scrivere.' });
+    // Con la finestra bassa, o la stella aperta, in alto il motivo non c'è: lo porta la stella.
+    expect(ferma.stelle[1].perche).toBe(ferma.perche);
   });
 
   it('sul PC nuovo le prime due stelle sono già fatte: si rilegge la copia, poi i file tornano', () => {
@@ -479,7 +482,9 @@ describe('Trasferimento dati', () => {
     expect(guai.stelle[2]).toMatchObject({ titolo: '2 sono rovinati', disegno: { male: 2 } });
     expect(guai.stelle[3]).toMatchObject({ titolo: '1 file non è tornato', sotto: 'Percorso troppo lungo' });
     expect(toni(fine('INTERROTTO', { creato: 10, interrotto: 90 }))).toEqual(['ok', 'ok', 'ok', 'problema']);
-    expect(ritorno({ fase: 'finita', errore: 'La copia non c\'è più.' })).toMatchObject({ frase: 'Il ritorno non è partito.', perche: 'La copia non c’è più.' });
+    const fermo = ritorno({ fase: 'finita', errore: 'La copia non c\'è più.' });
+    expect(fermo).toMatchObject({ frase: 'Il ritorno non è partito.', perche: 'La copia non c’è più.' });
+    expect(fermo.stelle[3].perche).toBe(fermo.perche);
   });
 
   it('verso MEGA la copia è la seconda stella, e il controllo la rilegge da lì', () => {
@@ -505,7 +510,9 @@ describe('Trasferimento dati', () => {
     expect(toni(fine({ testo: 'COMPLETATO CON ERRORI', titolo: 'Caricamento finito, con problemi' }))).toEqual(['ok', 'ok', 'attenzione', 'niente']);
     // MEGA non ha risposto al momento del controllo: non si sa se torna, nemmeno quando manca anche dell'altro.
     expect(fine({ testo: 'COMPLETATO CON ERRORI', nonCaricati: { file: 2, byte: 1 }, controllo: '', campione: '' }).stelle[2]).toMatchObject({ tono: 'attenzione', titolo: 'C’è qualcosa da vedere' });
-    expect(toni(fine({ testo: 'INTERROTTO', titolo: 'Caricamento interrotto' }))).toEqual(['ok', 'problema', 'niente', 'niente']);
+    const fermo = fine({ testo: 'INTERROTTO', titolo: 'Caricamento interrotto', sotto: 'Lo spazio su MEGA è finito.' });
+    expect(toni(fermo)).toEqual(['ok', 'problema', 'niente', 'niente']);
+    expect(fermo.stelle[1]).toMatchObject({ titolo: 'Si è fermata', perche: 'Lo spazio su MEGA è finito.' });
     // L'indirizzo dell'account sta nella scheda, non nel cielo.
     expect(JSON.stringify(fine({}))).not.toContain('tizio@');
   });
@@ -515,5 +522,6 @@ describe('Trasferimento dati', () => {
     const q = quadroTrasferimento(null, 'La pagina non ha la chiave di Polaris: chiudi Polaris e riaprilo.');
     expect(q).toMatchObject({ frase: 'Il trasferimento non si apre.', perche: 'La pagina non ha la chiave di Polaris: chiudi Polaris e riaprilo.' });
     expect(toni(q)).toEqual(['niente', 'niente', 'niente', 'niente']);
+    for (const s of q.stelle) expect(s.perche).toBe(q.perche);
   });
 });

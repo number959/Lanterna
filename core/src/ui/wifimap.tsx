@@ -363,7 +363,7 @@ export function WifiMapCard({ scan, analysis, go, live, source, addSurvey, setSu
   const start = (e?: FormEvent) => {
     e?.preventDefault();
     // Una misura si unisce solo alla rete dell'analisi: se manca, si dice adesso e non dopo venti secondi.
-    if (live && target.ssid === undefined) return publish({ target, error: 'In quest’analisi non c’è la rete Wi-Fi a cui unire la misura: rifai l’analisi, poi misura.' });
+    if (live && target.ssid === undefined) return publish({ target, error: 'In quest’analisi non c’è la rete Wi-Fi a cui unire la misura: collega il PC al Wi-Fi, con la posizione accesa, rifai l’analisi e poi misura.' });
     setTouched(true);
     const problem = roomNameError(room);
     if (problem) {

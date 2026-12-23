@@ -210,7 +210,7 @@ export interface DatiInventario {
 export function quadroInventario({ agente, stato, errore, rete, cambiate, scansione }: DatiInventario): Quadro {
   const tutte = (frase: string, perche: string, p: Partial<Stella>): Quadro => ({ stelle: POSTI_INVENTARIO.map(([id, nome]) => ({ ...SPENTA, id, nome, ...p })), frase, perche, misura: '', fare: '' });
   if (!agente) return tutte('L’inventario si fa dal PC.', 'Apri Polaris.exe dalla penna e scegli la struttura: ogni PC si salva solo quando lo confermi tu.', { titolo: 'Da qui non si vede', sotto: 'serve Polaris avviato su un PC' });
-  if (!stato) return errore ? tutte('L’inventario non si legge.', errore, { titolo: 'Non si legge', sotto: 'il motivo è scritto in alto' }) : tutte('Leggo l’inventario.', 'Un momento.', { tono: 'attesa', titolo: 'Leggo' });
+  if (!stato) return errore ? tutte('L’inventario non si legge.', errore, { titolo: 'Non si legge', sotto: 'leggi il motivo', perche: errore }) : tutte('Leggo l’inventario.', 'Un momento.', { tono: 'attesa', titolo: 'Leggo' });
   if (!stato.scelta) return tutte(stato.strutture.length ? 'Su quale struttura lavori?' : 'Come si chiama la struttura?', 'Dillo qui sotto. Poi su ogni PC, a fine analisi, Polaris chiede se salvarlo.', { titolo: 'In attesa', sotto: 'prima serve la struttura' });
 
   const { corrente: c, excel: e, pc } = stato, conto = new Map<string, number>(), stella = (i: number, p: Partial<Stella>): Stella => ({ ...SPENTA, id: POSTI_INVENTARIO[i][0], nome: POSTI_INVENTARIO[i][1], ...p });
@@ -292,7 +292,7 @@ function laCopia({ fase, verifica, cartella, trovati, avanzamento: a, avvisi, es
   if (fase === 'copia') return ['Sto copiando i file.', `${manca(a)}Non staccare l’unità.`, dove, letto, va('Sto copiando', a, 'preparo le cartelle'), {}, FERMO];
   const unita: Tappa = { tono: 'ok', titolo: `È sull’unità ${cartella.slice(0, 2)}`, parte: 1 };
   if (fase === 'verifica') return ['Rileggo la copia.', `${manca(a)}${verifica === 'completa' ? 'Ogni file si rilegge dall’unità e si confronta con l’originale.' : 'Guardo che i file ci siano tutti, con la dimensione giusta.'}`, dove, letto, unita, va('Rileggo i file', a, 'comincio adesso'), FERMO];
-  if (!e) return ['La copia non è partita.', bello(errore ?? ''), '', trovati ? letto : {}, { tono: 'attenzione', titolo: 'Non è partita', sotto: 'il motivo è scritto in alto', breve: 'ferma' }, {}, FERMO];
+  if (!e) return ['La copia non è partita.', bello(errore ?? ''), '', trovati ? letto : {}, { tono: 'attenzione', titolo: 'Non è partita', sotto: 'leggi il motivo', perche: bello(errore ?? ''), breve: 'ferma' }, {}, FERMO];
 
   const suoi = (id: string) => e.gruppi.filter((g) => g.causa.id === id).reduce((n, g) => n + g.file, 0), rotti = suoi('verifica'), fuori = e.nonCopiati - rotti, dentro = e.copiati + e.giaPresenti;
   const chiuse = e.gruppi.filter((g) => g.cartelle), n = chiuse.reduce((t, g) => t + (g.cartelle ?? 0), 0), persi = e.gruppi.find((g) => g.file && g.causa.id !== 'verifica' && g.causa.gravita === 'errore');
@@ -323,7 +323,7 @@ function ilRitorno({ fase, avanzamento: a, esito: e, errore }: StatoRitorno): Ra
   if (fase === 'controllo') return ['Rileggo la copia.', 'Prima di scrivere guardo la copia e le cartelle di questo PC.', '', ...prime, { tono: 'attesa', titolo: 'Rileggo la copia', sotto: 'e le cartelle di questo PC', corre: true }, FERMO];
   const letta: Tappa = { tono: 'ok', titolo: 'La copia si legge', sotto: 'i file si possono rimettere', corre: true };
   if (fase === 'scrittura') return ['Rimetto i file al loro posto.', `${manca(a)}Non staccare l’unità con la copia.`, '', ...prime, letta, va('Stanno tornando', a, 'preparo le cartelle')];
-  if (!e) return ['Il ritorno non è partito.', bello(errore ?? ''), '', ...prime, {}, { tono: 'attenzione', titolo: 'Non è partito', sotto: 'il motivo è scritto in alto', breve: 'fermo' }];
+  if (!e) return ['Il ritorno non è partito.', bello(errore ?? ''), '', ...prime, {}, { tono: 'attenzione', titolo: 'Non è partito', sotto: 'leggi il motivo', perche: bello(errore ?? ''), breve: 'fermo' }];
   const { creato = 0, rinominato = 0, presente = 0, rovinato = 0, errore: persi = 0, interrotto = 0 } = e.conteggi, messi = creato + rinominato, parte = e.daParte, tutti = parte > 0 && parte === messi + presente, causa = e.gruppi.find((g) => g.file && g.causa.gravita === 'errore');
   const quanti = `${nFile(messi)} rimess${messi === 1 ? 'o' : 'i'}${presente ? `, ${thousands(presente)} c’era${presente === 1 ? '' : 'no'} già` : ''}`;
   const ritorno: Tappa =
@@ -350,7 +350,7 @@ function versoMega({ fase, dove, avanzamento: a, esito: e }: StatoMega): Raccont
   }
   const fuori = e.nonCaricati.file, fermo = e.testo === 'INTERROTTO' || e.testo === 'NON AVVIATO', male = e.testo === 'COMPLETATO CON ERRORI';
   const copia: Tappa =
-    fermo ? { tono: e.testo === 'INTERROTTO' ? 'problema' : 'attenzione', titolo: e.testo === 'INTERROTTO' ? 'Si è fermata' : 'Non è partita', sotto: 'il motivo è scritto in alto', breve: 'ferma', parte: e.copia.byte ? (e.caricati.byte + e.giaPresenti.byte) / e.copia.byte : 0 }
+    fermo ? { tono: e.testo === 'INTERROTTO' ? 'problema' : 'attenzione', titolo: e.testo === 'INTERROTTO' ? 'Si è fermata' : 'Non è partita', sotto: 'leggi il motivo', perche: bello(e.sotto), breve: 'ferma', parte: e.copia.byte ? (e.caricati.byte + e.giaPresenti.byte) / e.copia.byte : 0 }
     : fuori ? { ...su, tono: 'attenzione', titolo: fuori === 1 ? '1 file è rimasto fuori' : `${nFile(fuori)} sono rimasti fuori`, breve: `${thousands(fuori)} fuori` }
     : su;
   // I due controlli come li scrive l'agente; del file rovinato mette il nome, che qui non si dice.
@@ -369,7 +369,7 @@ export function quadroTrasferimento(info: InfoTrasferimento | null, errore = '')
   const [frase, perche, misura, ...tappe]: Racconto =
     l ? (l.tipo === 'copia' ? laCopia(l.stato) : l.tipo === 'ritorno' ? ilRitorno(l.stato) : versoMega(l.stato))
     : info ? ['Sei sul PC vecchio o su quello nuovo?', 'Sul vecchio si fa la copia, su una penna o un disco. Sul nuovo i file tornano nelle loro cartelle, senza toccare quelli che ci sono già.', `Questo PC è ${info.pc}${info.amministratore ? ', e Polaris è aperto come amministratore' : ''}.`, { titolo: 'Da fare', sotto: 'il disco si apre solo in lettura' }, { titolo: 'Da fare', sotto: 'su una penna o un disco' }, { titolo: 'Da fare', sotto: 'ogni file si rilegge' }, DOPO]
-    : errore ? ['Il trasferimento non si apre.', bello(errore), '', ...POSTI_TRASFERIMENTO.map(() => ({ titolo: 'Non si legge', sotto: 'il motivo è scritto in alto' }))]
+    : errore ? ['Il trasferimento non si apre.', bello(errore), '', ...POSTI_TRASFERIMENTO.map(() => ({ titolo: 'Non si legge', sotto: 'leggi il motivo', perche: bello(errore) }))]
     : ['Leggo le cartelle del PC.', 'Un momento.', '', ...POSTI_TRASFERIMENTO.map(() => ({ tono: 'attesa' as const, titolo: 'Un momento' }))];
   return {
     frase, perche, misura, fare: '',
