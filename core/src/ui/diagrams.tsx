@@ -25,7 +25,6 @@ import type { Variants } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { DiagramId } from '../guides';
-import { hexPath } from './brand';
 import { ease } from './motion';
 
 // Diagrammi delle guide. Sono SVG disegnati a mano con i colori del tema:
@@ -211,7 +210,7 @@ function Osi({ still }: DProps) {
         <m.line key={i} className="d-line d-faint" x1={246} x2={394} y1={cy(i)} y2={cy(i)} strokeDasharray="3 6" variants={fade(0.55 + i * 0.06)} />
       ))}
       <m.path className="d-line" d={`M270 ${cy(0)} V270 H370 V${cy(0)}`} variants={draw(0.6, 0.9)} />
-      <m.path className="d-node" d={hexPath(320, 270, 17)} variants={pop(0.9)} />
+      <m.circle className="d-node" cx={320} cy={270} r={17} variants={pop(0.9)} />
       <m.text className="d-m" x={320} y={274} textAnchor="middle" variants={fade(1)}>rete</m.text>
       {stack(24, -1, 'PC')}
       {stack(394, 1, 'Server')}
@@ -429,7 +428,7 @@ function Roaming({ still }: DProps) {
   ];
   const ap = (p: Pt, name: string, ch: string, d: number) => (
     <m.g variants={pop(d)}>
-      <path className="d-ap" d={hexPath(p[0], p[1], 19)} />
+      <circle className="d-ap" cx={p[0]} cy={p[1]} r={18} />
       <text className="d-m" x={p[0]} y={p[1] + 4} textAnchor="middle">AP</text>
       <text className="d-t" x={p[0]} y={p[1] - 46} textAnchor="middle">{name}</text>
       <text className="d-s" x={p[0]} y={p[1] - 29} textAnchor="middle">{ch}</text>
@@ -631,7 +630,7 @@ function Clinic({ still }: DProps) {
         );
       })}
       <m.g variants={pop(0.35)}>
-        <path className="d-fw-hex" d={hexPath(FW[0], FW[1], 50)} />
+        <circle className="d-fw" cx={FW[0]} cy={FW[1]} r={46} />
         <text className="d-t" x={FW[0]} y={FW[1] - 2} textAnchor="middle">Firewall</text>
         <text className="d-s" x={FW[0]} y={FW[1] + 15} textAnchor="middle">interno</text>
       </m.g>
@@ -865,7 +864,7 @@ function InterVlan({ still }: DProps) {
         );
       })}
       <m.g variants={pop(0.35)}>
-        <path className="d-fw-hex" d={hexPath(FWc[0], FWc[1], 50)} />
+        <circle className="d-fw" cx={FWc[0]} cy={FWc[1]} r={46} />
         <text className="d-t" x={FWc[0]} y={FWc[1] - 2} textAnchor="middle">Firewall</text>
         <text className="d-s" x={FWc[0]} y={FWc[1] + 15} textAnchor="middle">o switch L3</text>
       </m.g>

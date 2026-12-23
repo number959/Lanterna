@@ -2048,7 +2048,8 @@ alla volta gli elementi della rete e li unisce nella stella (22/12/2026).
 
 **Cosa è nuovo** (`core/src/ui/apertura/`):
 - `regia.ts`: il copione, solo conti. Marchio fermo 0,9 secondi, facciata che si apre lungo il canale a S, nove riprese con stacchi (7
-  secondi), campo largo finché l'agente non ha finito, salita, unione, facciata che si richiude, marchio che va al suo posto.
+  secondi), campo largo finché l'agente non ha finito, salita, unione. Dal 22/12/2026, con l'interfaccia nuova (§21), la stella del film scende sulla
+  stella della Panoramica e il cielo si scopre; prima si richiudeva la facciata e il marchio andava al suo posto nella barra.
 - `modelli.ts`: gli oggetti come superfici, riempite di circa 240.000 puntini, più fitti dove c'è più luce. Le terre del globo vengono da
   Natural Earth (pubblico dominio), ridotte a una griglia di 2 gradi.
 - `rete.ts`: la ripresa in WebGL. `facciata.ts`: le due metà col marchio, nelle versioni della guida per il tema chiaro e scuro.
@@ -2092,7 +2093,7 @@ alla volta gli elementi della rete e li unisce nella stella (22/12/2026).
   clic.
 - Sul PC di Giovanni (22/12/2026), nella finestra vera con la scheda grafica Intel, a 1304×841 e con l'analisi vera: circa 60 fotogrammi al
   secondo, attesa più lunga 50 millesimi, 13 secondi in tutto. Riviste 23 immagini in fila: apertura del logo, i nove elementi, unione nella
-  stella, logo che va al suo posto.
+  stella, logo che va al suo posto (il finale di prima).
 - Musica nella stessa finestra (22/12/2026, tre avvii senza premere niente): l'audio è attivo da subito; spento a metà film resta spento
   all'avvio dopo, che non apre nemmeno l'audio. Due finestre sulla stessa cartella con argomenti diversi: la seconda si chiude da
   sola (codice 2), come previsto; con la cartella nuova Polaris si apre anche accanto a una versione vecchia già aperta.
@@ -2103,3 +2104,38 @@ suoni, che servivano alla musica.
 
 **Da provare.** Un PC lento o vecchio, e uno schermo ad alta frequenza. La musica è misurata, non ascoltata: il PC di Giovanni non ha casse né
 cuffie collegate, e come suona lo dice lui.
+
+## 21. Interfaccia nuova: la stella ferma e una costellazione per pagina
+
+**Perché.** Giovanni ha chiesto un'interfaccia futuristica con un disegno unico, che ricordi una stella o una costellazione, e ha approvato l'anteprima
+il 22/12/2026. Progetto e piano in `superpowers/` (`2026-12-22-disegno-unico`); quello che nell'anteprima non c'era è segnato «[scelta di Claude]».
+
+**Cosa è nuovo** (`core/src/ui/cielo/`):
+- La stella STARNET resta ferma e ogni pagina è una costellazione di quattro stelle, una per risposta. Il giudizio si legge dalla forma: quattro punte
+  sottili, tonda, gonfia, spenta. Toccando una stella ci si vola dentro: valore, disegno di quello che misura, scala con le soglie, passo del piano.
+- Tutte le schede di prima ci sono ancora, sotto la stella a cui appartengono, senza riquadri, ombre né esagoni. I percorsi scritti nelle guide e
+  nei programmi («Computer > Disco > Cosa occupa spazio») si controllano contro l'elenco vero.
+- Piano, Monitor, Guida, Inventario tecnico e Trasferimento dati hanno la loro costellazione. Il Monitor misura quattro linee invece di due: router,
+  primo nodo dell'operatore, DNS in uso, un sito.
+- La striscia del tempo: `windows/internal/storico` tiene in `%LOCALAPPDATA%\STARNET Polaris\storico.json` i giudizi delle analisi di quel PC, al massimo
+  400 e 60 giorni. Solo giudizi, numeri con la loro unità e una lista chiusa di parole: tutto il resto viene rifiutato dall'agente.
+- Tolti barra laterale, barra in alto, fondale, schermata di caricamento e la dipendenza `@radix-ui/colors`.
+
+**Regole.**
+- Niente è inventato: quello che non si è misurato resta spento, con il motivo. Quello che si vede nella scena c'è anche scritto di fianco.
+- Il cielo non si disegna quando non si vede, a finestra nascosta e durante i test di processore e disco. Con la grafica leggera o il movimento
+  ridotto resta fermo e si ridisegna solo quando cambia qualcosa. Senza WebGL 2 le righe prendono tutto il posto.
+- Lo stato di una stella è il peggiore dei giudizi del motore: l'interfaccia non ne dà di suoi.
+
+**Verifiche fatte** il 23/12/2026.
+- Prove automatiche: 62 file e 1133 prove dell'interfaccia e del motore; `go vet` nelle quattro varianti; `go test -race ./...`, 41 pacchetti, nessuna
+  prova saltata; licenze identiche (30 componenti).
+- Pagina vera in Chromium con un agente finto (`core/prove/cielo.cjs`), scheda grafica simulata: 198 prove in otto finestre da 360×640 a 1920×1000 (nomi
+  che non si coprono, non escono e non finiscono sul numero, stelle che si toccano), 182 dei gesti, 30 del film d'apertura, e tutte le schede aperte in tre
+  finestre e due temi, 48 per misura: niente che esce di lato, contrasto WCAG 2.1 AA, bersagli per il dito.
+- Quella delle schede ha trovato un errore della pulizia, corretto: due colori del grafico delle reti tolti perché sembravano senza uso.
+- Voce delle videoguide: due frasi registrate di nuovo perché parlavano della finestra vecchia. Su 147 registrazioni, tono e volume nella norma per 146; quella
+  fuori c'era già. Nessuno le ha ascoltate.
+- CI verde su Linux e su Windows Server fino al commit 54fc31e.
+
+**Da provare.** La finestra vera su un PC, con WebView2 e la scheda grafica; un telefono vero; un PC lento; lo storico dopo più giorni d'uso.

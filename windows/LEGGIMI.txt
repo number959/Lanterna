@@ -47,8 +47,8 @@ COSA FA
   a cui va ogni dispositivo e le porte in errore. La cassetta degli attrezzi apre gli strumenti di
   Windows e i programmi inclusi (vedi STRUMENTI INCLUSI) e scarica dal sito
   ufficiale, solo su richiesta, i programmi che non si possono includere
-  (vedi PROGRAMMI SCARICATI E KIT). Il pulsante Documento prepara un
-  documento sullo stato del PC da stampare, salvare in PDF o in HTML.
+  (vedi PROGRAMMI SCARICATI E KIT). "Documento da stampare" ne prepara
+  uno sullo stato del PC, da stampare o da salvare in PDF o in HTML.
   Misura Wi-Fi (segnale in dBm, canale, larghezza, carico dell'access point,
   reti vicine), rete locale (router, perdite, stabilita'), Internet (latenza,
   percorso, MTU), DNS, servizi esposti dal router, UPnP e firewall di Windows.
@@ -168,13 +168,23 @@ REQUISITI
     (e la temperatura dei dischi SATA nel monitor dei sensori).
 
 INTERFACCIA
-  Tasti 1-9 e 0: sezioni; tasto /: cerca nella guida. Prima volta? Nella
-  barra laterale c'e' "Come si usa". Il tema (automatico, scuro,
-  chiaro) si cambia con il pulsante in alto a destra.
-  Su macchine virtuali o in desktop remoto, se le animazioni risultano lente,
-  Polaris passa da solo alla "grafica leggera" (si puo' anche scegliere in
-  fondo alla barra laterale). Se in Windows le animazioni sono disattivate,
-  restano solo brevi dissolvenze.
+  Al centro c'e' la stella STARNET, ferma come la stella polare; ogni pagina
+  e' una costellazione di quattro stelle, una per risposta. Una stella che
+  sta bene ha quattro punte sottili; una che sta male si gonfia, perde le
+  punte e strappa i suoi fili. Tocca una stella per entrarci: ci sono il
+  valore, la scala con le soglie, la spiegazione e il passo del piano che
+  risolve. "Tabelle" porta a tutti i dati e agli strumenti della pagina.
+  "Cliente" e "Tecnico" scelgono quanto si legge.
+  La striscia sotto le stelle e' la storia di questo PC: trascinala e la
+  pagina torna com'era nelle analisi gia' fatte (giudizi e numeri, che
+  restano sul PC al massimo 60 giorni).
+  Tasti 1-9 e 0: sezioni; tasto /: cerca nella guida; Esc: un passo indietro.
+  Prima volta? In fondo al menu apri "Altro", poi "Come si usa". Li' ci sono
+  anche il tema (automatico, scuro, chiaro) e la "Grafica leggera", che
+  tiene fermo il cielo: Polaris ci passa da solo se le animazioni sono
+  lente, per esempio su macchine virtuali o in desktop remoto. "Luce rossa"
+  serve per lavorare al buio. Se in Windows le animazioni sono disattivate
+  il cielo resta fermo.
   Suoni: brevi segnali a volume basso (fine di analisi e test, avvisi,
   errori, interruzioni durante il monitor) e una musica durante l'apertura.
   Si spengono con "Suoni" nel menu o, durante l'apertura, con
@@ -186,7 +196,7 @@ RIGA DI COMANDO (Prompt dei comandi o PowerShell, nella cartella del programma)
   polaris-cli report                  rapporto a schermo
   polaris-cli report --verbose        con spiegazioni e passi da seguire
   polaris-cli report --out r.txt      salva il rapporto in un file
-  polaris-cli report --json           dati grezzi, riapribili con "Importa"
+  polaris-cli report --json           dati grezzi, da riaprire con "Altro", "Apri un rapporto"
   polaris-cli serve --open            interfaccia nel browser (http://127.0.0.1:8737)
   polaris-cli bench cpu               test di velocita' del processore (25 s)
   polaris-cli bench disk --drive D:   test di un'unita' (scrive un file

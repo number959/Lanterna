@@ -74,7 +74,7 @@ describe('la prima schermata', () => {
           const html = vede(s, { pagina: p, aperta: i }), dentro = html.slice(html.indexOf('class="dentro"'));
           const dove = `${nome}, ${p}, ${x.nome}`;
           expect(html.match(/aria-expanded="true"/g)?.length, dove).toBe(1);
-          expect(dentro, dove).toContain(x.perche);
+          expect(html.split('class="riga')[i + 1].split(`>${x.perche}<`).length, `${dove}: una volta sola`).toBe(2);
           expect(dentro, dove).toContain(x.che);
           if (x.scala) expect(dentro, dove).toMatch(/role="img" aria-label="[^"]*(buono|fino a|da )/);
           else expect(dentro, dove).not.toContain('class="scala"');

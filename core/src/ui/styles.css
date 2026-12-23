@@ -517,7 +517,7 @@ mark { background: none; color: inherit; font-weight: 700; text-decoration: unde
 .d-dev { fill: var(--lastra); stroke-width: 1.4; }
 .d-dev-t { fill: var(--text-2); }
 .d-zone-hot { stroke: color-mix(in srgb, var(--accent) 50%, var(--line-strong)); }
-.d-fw-hex { fill: var(--surface-3); stroke: var(--accent); stroke-width: 2; }
+.d-fw { fill: var(--surface-3); stroke: var(--accent); stroke-width: 2; }
 .d-ok-bg { fill: var(--lastra); stroke: var(--ok); stroke-width: 1.5; }
 .d-crit-bg { fill: var(--lastra); stroke: var(--crit); stroke-width: 1.5; }
 .d-ok-mark { fill: none; stroke: var(--ok); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }

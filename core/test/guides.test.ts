@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ACTIONS, METRICS } from '../src/engine';
 import { blockTexts, CHAPTERS, fold, GLOSSARY, GUIDES, guideById, linksIn, parseInline, plainText, search } from '../src/guides';
+import { STELLE } from '../src/ui/cielo/frasi';
+import { quadroVuoto } from '../src/ui/cielo/stelle';
+import { quadroMonitor } from '../src/ui/cielo/stelle-altre';
+import { riepiloga } from '../src/ui/monitor';
 
 // La biblioteca è un insieme di dati scritti a mano: questi test impediscono
 // collegamenti rotti, riferimenti a misure o azioni inesistenti e markup
@@ -157,10 +161,16 @@ describe('due test di velocità: del PC e di Internet', () => {
     const table = blocksOf('sezioni-del-programma').find((b) => b.t === 'table');
     const rows = table && table.t === 'table' ? table.rows : [];
     const row = (section: string) => rows.find((r) => r[1] === section)!;
-    expect(row('Computer')[2]).toContain('file delle schermate blu');
-    expect(row('Computer')[2]).toContain('test di velocità del processore e del disco');
-    expect(row('Wi-Fi')[2]).toContain('mappa del Wi-Fi per stanza');
-    expect(row('Internet e DNS')[2]).toContain('test di velocità di Internet');
+    expect(row('Computer')[3]).toContain('schermate blu');
+    expect(row('Computer')[3]).toContain('test del processore e del disco');
+    expect(row('Wi-Fi')[3]).toContain('segnale stanza per stanza');
+    expect(row('Internet e DNS')[3]).toContain('test di velocità di Internet');
+    // Le quattro stelle scritte qui sono quelle che si vedono nella pagina.
+    const NOMI = { Computer: 'pc', 'Wi-Fi': 'wifi', 'Rete locale': 'lan', 'Internet e DNS': 'internet', 'Router e sicurezza': 'router', Infrastruttura: 'infra' } as const;
+    for (const [sezione, id] of Object.entries(NOMI)) expect(row(sezione)[2], sezione).toBe(STELLE[id].map((x) => x.nome).join(', '));
+    const nomi = (q: { stelle: { nome: string }[] }) => q.stelle.map((x) => x.nome).join(', ');
+    expect(row('Panoramica')[2]).toBe(nomi(quadroVuoto('overview')));
+    expect(row('Monitor')[2]).toBe(nomi(quadroMonitor({ live: false, running: false, samples: [], riepilogo: riepiloga([]) })));
   });
 
   it('le domande frequenti e la privacy non negano il test di velocità di Internet', () => {

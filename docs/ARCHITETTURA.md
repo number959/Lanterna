@@ -136,25 +136,39 @@ motore lo mostra come "non misurato" invece di inventare un giudizio.
 
 ## Interfaccia
 
-L'identità visiva viene dal marchio STARNET (`brand/`): blu profondo `#022D62` e ciano `#00B9FE`, esagono a punta in alto come la
-cornice del logo, stella a quattro punte come accento. Il logo si usa solo nelle due versioni previste dalla sua guida (bianco sui
-fondi scuri, a colori sui chiari), mai con ombre o deformazioni.
+L'identità visiva viene dal marchio STARNET (`brand/`): blu profondo `#022D62` e ciano `#00B9FE`, e la stella a quattro punte. Un solo
+disegno per tutta l'applicazione (progetto in `superpowers/specs/2026-12-22-disegno-unico-design.md`): **la stella STARNET resta ferma, come la
+stella polare, e ogni pagina è una costellazione di quattro stelle che le gira attorno**. Il logo si usa solo nelle due versioni previste
+dalla sua guida (bianco sui fondi scuri, a colori sui chiari), mai con ombre o deformazioni.
 
 React 18 con un piccolo insieme di librerie, ciascuna con un compito preciso (versioni e licenze in `THIRD_PARTY_NOTICES.md`):
 
 | Libreria | A cosa serve |
 | --- | --- |
-| Motion 13 (`motion/react`, MIT) | tutte le animazioni: entrate in cascata, molle fisiche, `AnimatePresence` per pagine/avvisi/pannelli, indicatori che scivolano (`layoutId`), tracciamento delle linee SVG (`pathLength`), barra superiore legata allo scorrimento. Caricata con `LazyMotion` in modalità *strict* e `MotionConfig reducedMotion="user"` |
-| Lucide (`lucide-react`, ISC) | icone: si importano solo quelle usate |
-| Radix Colors (MIT) | scale dei colori di stato (verde, indaco, ambra, rosso) per tema chiaro e scuro, nella variante P3 dove lo schermo la supporta; il blu e il ciano sono lasciati al marchio |
+| Motion 13 (`motion/react`, MIT) | le animazioni delle schede: pannelli che si aprono, molle fisiche, `AnimatePresence`, indicatori che scivolano (`layoutId`), tracciamento delle linee SVG (`pathLength`) |
+| Lucide (`lucide-react`, ISC) | le poche icone rimaste (frecce, cestino, dispositivi nella mappa e nei diagrammi): si importano solo quelle usate |
 | Fontsource (font OFL-1.1) | Inter (testo), Saira con l'asse della larghezza (titoli e numeri grandi in versione estesa, vicina alla scritta STARNET), JetBrains Mono (valori misurati); solo i sottoinsiemi latini, incorporati nell'exe (~270 kB) |
 
 Organizzazione di `core/src/ui/`:
 
-- `brand.tsx` e `brand-paths.ts`: il marchio disegnato con i tracciati originali (generati da `scripts/brand.mjs` a partire dagli
-  SVG ufficiali, mai ricopiati a mano). All'avvio la cornice si rivela in senso orario dal vertice alto, come il tratto ciano, e
-  le due metà della stella si incastrano lungo la S; la forma finale è sempre quella originale. Da qui anche l'esagono del
-  punteggio (`HexGauge`), che si riempie nello stesso verso.
+- `cielo/`: la prima schermata di ogni pagina.
+  - `luce.ts` disegna puntini di luce con WebGL 2 (senza, la scena non c'è e le righe prendono tutto il posto); `lib.ts` ha i conti sui vettori.
+  - `figure.ts`: le dodici costellazioni, con le quattro stelle grandi al primo posto. Le stesse figure sono le icone del menu.
+  - `cielo.ts`: la scena. Stella polare, costellazione, salute delle stelle, volo dentro una stella, cielo che gira cambiando pagina, raggio della
+    nuova analisi. `corpi.ts`: i corpi di luce (una stella sana, una gonfia). `disegni.ts`: che cosa si vede dentro ogni stella, meno di 6.000
+    puntini ciascuno.
+  - `stelle.ts` e `stelle-altre.ts`: dal rapporto e dai giudizi del motore alle quattro stelle di ogni pagina (`quadro`). Solo conti, senza DOM.
+    Lo stato di una stella è sempre quello del motore, il peggiore dei suoi giudizi; quello che non è misurato resta spento con il motivo.
+    `frasi.ts` dà a ogni identificativo del motore la sua stella e le parole semplici: una prova fallisce se ne manca uno.
+  - `palco.tsx` mette la scena nella pagina e la ferma quando non si vede, durante i test del processore e del disco, con la grafica leggera e con
+    il movimento ridotto. `pagina.tsx` scrive frase, righe e comandi; `menu.tsx`, `tempo.tsx` (la striscia del tempo), `scala.tsx` (le soglie),
+    `segno.tsx` (la forma di ogni giudizio).
+  - `fogli.tsx`: quali schede stanno in quale stella. Ogni scheda è nominata una volta sola; i percorsi scritti nelle guide e nei programmi
+    si controllano contro questo elenco.
+- `storico.ts`: a ogni analisi manda all'agente i giudizi delle quattro stelle di sette pagine e riceve la storia di questo PC
+  (`POST /api/storico`): solo giudizi, numeri con la loro unità e una lista chiusa di parole.
+- `brand.tsx` e `brand-paths.ts`: il marchio disegnato con i tracciati originali (generati da `scripts/brand.mjs` a partire dagli SVG
+  ufficiali, mai ricopiati a mano), senza animazioni.
 
 - `videoguide.tsx` e `narrazione.ts`: il lettore delle videoguide. La narrazione è registrata, una registrazione Ogg Opus per
   frase in `guides/narrazione/` con l'indice `guides/narrazione.ts` (dal testo della frase al file e alla durata), generati
@@ -168,14 +182,13 @@ Organizzazione di `core/src/ui/`:
 - `motion.ts`: il linguaggio del movimento in un solo posto. Curva di uscita lunga per ciò che entra, curva simmetrica e breve per
   ciò che esce, tre molle (`snappy` per pressioni e indicatori, `smooth` per pannelli e layout, `gentle` per numeri e grafici).
   Tempi: 150-200 ms le microinterazioni, 300-450 ms le transizioni, 600-1200 ms i dati.
-- `styles.css`: token di colore, raggi e ombre per i due temi; nessun framework CSS.
-- `theme.ts`: tema automatico, scuro o chiaro (classi `dark`/`light` su `<html>`, le stesse usate da Radix); il cambio usa le View
+- `styles.css` e `cielo/cielo.css`: token di colore per i due temi; nessun framework CSS. Niente riquadri né ombre: separano lo spazio, una linea
+  sottile e la grandezza delle parole. Nel tema chiaro la scena è la stessa con i colori rovesciati, come una carta stellare stampata.
+- `theme.ts`: tema automatico, scuro o chiaro (classi `dark`/`light` su `<html>`); il cambio usa le View
   Transitions con un cerchio che si apre dal pulsante.
-- `fx.ts`: grafica leggera. Misura la mediana del tempo tra i fotogrammi nei primi secondi; se supera 26 ms (meno di ~38 fps) toglie
-  sfocature, trasparenze, bagliori e stelle animati e la rivelazione circolare del tema. La scelta manuale nella barra laterale vince
-  sulla misura ed è ricordata.
-- `scan.tsx`: la schermata di analisi. Al centro il simbolo STARNET, con una cornice esagonale che si completa con l'avanzamento
-  reale di `/api/progress`; ogni sonda è una stella in orbita che, finita, si collega alla precedente formando una costellazione.
+- `fx.ts`: grafica leggera. Misura la mediana del tempo tra i fotogrammi nei primi secondi; se supera 26 ms (meno di ~38 fps) il cielo
+  resta fermo e si ridisegna solo quando cambia qualcosa, e spariscono le animazioni pesanti e la rivelazione circolare del tema. La scelta
+  manuale, in «Altro», vince sulla misura ed è ricordata.
 - `charts.tsx`: grafici SVG disegnati alla larghezza reale del contenitore (1 unità = 1 pixel, testi mai deformati), curve monotone
   che non inventano picchi; il monitor scorre in modo continuo invece che a scatti.
 - `guides.tsx` e `diagrams.tsx`: il centro guide (biblioteca, lettore con indice, glossario, riferimento delle soglie, ricerca) e i
@@ -223,9 +236,8 @@ Organizzazione di `core/src/ui/`:
 - `infra.tsx`: la sezione Infrastruttura. L'inventario vive a livello di modulo, quindi prosegue anche cambiando pagina; senza
   agente (demo) inventario e verifiche sono simulati da `demo/simulate.ts` e dichiarati come tali; con un rapporto importato si
   consultano solo i risultati salvati.
-- `anim.tsx`: icone animate in CSS (si disegnano, entrano con una spinta, girano, pulsano, scorrono), il caricamento a esagono
-  (`HexLoader`, un tratto che percorre la cornice del marchio) e i segnaposto con riflesso (`Skeleton`). Tutto sotto
-  `prefers-reduced-motion: no-preference`; il marchio non viene mai animato con effetti.
+- `anim.tsx`: il caricamento (`Caricamento`, una stellina che si accende) e i segnaposto con riflesso (`Skeleton`), sotto
+  `prefers-reduced-motion: no-preference`.
 - `audio/`: la musica dell'apertura (`inizio`, `attesa`, `finale`) e i suoni (`suoni`), quattro file Ogg Opus da 1,3 MB in tutto, ricavati da
   «Artemis» di Scott Buckley (CC BY 4.0). Li scrive `scripts/musica/genera.py` insieme a `indice.ts`, che dice dove sta ogni suono; `file.ts` li
   prende dall'agente e li decodifica.
@@ -235,8 +247,9 @@ Organizzazione di `core/src/ui/`:
   primo clic o tasto e finché è sospeso i suoni si saltano invece di accumularsi; nella finestra parte da subito
   (`--autoplay-policy=no-user-gesture-required`, dato a WebView2 con `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` in `gui_windows.go`).
 - `apertura/`: il film dell'avvio. `regia.ts` dice che cosa si vede a ogni secondo, `colonna.ts` quale brano suona in quel momento, da che
-  punto, e quanto è piena l'attesa; `musica.ts` fa partire i brani sull'orologio dell'audio, li rimette in riga se il film scivola di oltre un
-  decimo di secondo, e li lega all'interruttore dei suoni, alle pause e a «Salta».
+  punto, e quanto è piena l'attesa; `musica.ts` fa partire i brani tutti sullo stesso orologio, quello dell'audio, li rimette in riga se il film scivola di oltre un
+  decimo di secondo, apre il filtro dell'attesa a ogni elemento misurato e li lega all'interruttore dei suoni, alle pause e a «Salta».
+  Alla fine la stella del film scende sulla stella della Panoramica (`cielo.posto()`), e il cielo si scopre.
 - `document.tsx`: anteprima del documento in un dialogo; "Stampa o salva PDF" aggiunge a `<html>` la classe `pdoc-printing`, che
   in stampa nasconde tutto tranne il documento.
 - `clock.tsx`: velocità dei core in tempo reale nella scheda tecnica. Una lettura al secondo solo mentre il riquadro è montato e la

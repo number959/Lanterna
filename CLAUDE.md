@@ -47,12 +47,14 @@ goja lo stesso `engine.js`, quindi il rapporto da riga di comando è uguale a qu
 | Cartella | Contenuto |
 |---|---|
 | `windows/cmd/lanterna/` | main dell'agente: finestra e comandi |
-| `windows/internal/` | `collect` (Scan), `engine` (goja), `server`, `gui`, `tools` (cassetta), sonde di rete (`probe`, `wlan`, `netdisc`, `snmp`...) e del PC (`pcinfo`, `procs`, `autoruns`, `bench`, `win11`...) |
+| `windows/internal/` | `collect` (Scan), `engine` (goja), `server`, `gui`, `tools` (cassetta), sonde di rete (`probe`, `wlan`, `netdisc`, `snmp`...) e del PC (`pcinfo`, `procs`, `autoruns`, `bench`, `win11`...), `storico` (i giudizi delle analisi già fatte) |
 | `windows/internal/trasferimento/` | «Trasferimento dati»: `formato` (nomi, rapporto e impronte delle copie SalvaDati), `sistema` (chiamate a Windows), `copia` (albero, analisi, motore, rapporti), `ritorno` (lettura di una copia, piano, scrittura sul PC nuovo), `mega` (accesso, rete, caricamento e rapporto) |
 | `windows/third_party/go-mega/` | copia di go-mega con le modifiche di STARNET, segnate `// STARNET` ed elencate in `starnet.go`; `replace` in `go.mod` |
 | `windows/winres/` | icona e `winres.json` (manifest e versione) |
 | `core/src/engine/` | motore senza DOM; `global.ts` è l'ingresso per goja |
 | `core/src/ui/` | interfaccia React |
+| `core/src/ui/cielo/` | la prima schermata di ogni pagina: costellazioni, stelle, disegni dentro le stelle, parole semplici, quali schede stanno in quale stella |
+| `core/prove/cielo.cjs` | prove e foto della pagina vera in Chromium, con un agente finto (servono `npm run build` e Playwright) |
 | `core/src/guides/` | guide; `narrazione/` ha i 147 `.ogg` delle videoguide |
 | `core/src/ui/audio/` | musica dell'apertura e suoni: quattro `.ogg` e `indice.ts`, scritti da `scripts/musica/genera.py` |
 | `core/src/demo/` | scansioni dimostrative (Casa, Clinica) |
@@ -70,19 +72,19 @@ passa da solo alla 1.27.2 (`GOTOOLCHAIN=auto`). Per i programmi inclusi servono 
 **Prima `npm run build`, poi `go test`:** il test del motore in goja legge `core/dist-engine/engine.js` e, se
 manca, si salta da solo.
 
-Provati il 13/12/2026 su Linux, tutti riusciti:
+Provati il 23/12/2026 su Linux, tutti riusciti:
 
 | Comando | Esito |
 |---|---|
-| `cd core && npm ci` | 114 pacchetti |
+| `cd core && npm ci` | 113 pacchetti |
 | `npm run typecheck` | ok |
-| `npm test` | 41 file, 693 test |
-| `npm run build` | `dist/` e `dist-engine/engine.js` (Vite avvisa per il blocco da 2,3 MB) |
+| `npm test` | 62 file, 1133 test |
+| `npm run build` | `dist/` e `dist-engine/engine.js` (Vite avvisa per il blocco da 2,5 MB) |
 | `cd windows && go mod verify` | all modules verified |
 | `go vet ./...`, poi con `GOOS=windows` e `GOARCH` amd64, arm64 e 386 | ok (le 4 varianti della CI) |
-| `go test -race ./...` | 32 pacchetti ok, 3 senza test, nessuno saltato |
+| `go test -race ./...` | 41 pacchetti ok, 3 senza test, nessuno saltato |
 | `VERSION=0.13.1 STRUMENTI=no scripts/build-windows.sh` | `build/STARNET-Polaris/` e lo zip, senza `strumenti/` |
-| `scripts/notices.sh` | 29 componenti, file identico |
+| `scripts/notices.sh` | 30 componenti, file identico |
 
 - `scripts/build-windows.sh`: build di `core/`, risorse con go-winres, `Polaris.exe` (GUI) e `polaris-cli.exe`
   (console), programmi inclusi, zip. Versione: `VERSION`, altrimenti `0.13.1+<commit>`. `STRUMENTI=no` salta i
@@ -110,7 +112,8 @@ Windows.
   stampabile maschera MAC e IP pubblici. La CI su Windows cerca nell'output nome utente, SID completi e ID dei
   dispositivi. «Trasferimento dati» ha un'eccezione, come l'inventario tecnico: nomi utente e percorsi stanno solo nei
   file dentro la cartella della copia, in `Dati dal PC vecchio` e nelle API della pagina (`/api/trasferimento*`, con la
-  chiave della finestra); mai in `s.last`, `/api/scan`, nei rapporti, nel documento stampabile o in localStorage.
+  chiave della finestra); mai in `s.last`, `/api/scan`, nei rapporti, nel documento stampabile o in localStorage. In `storico.json` (la striscia del tempo) stanno solo giudizi,
+  numeri con la loro unità e una lista chiusa di parole; le stelle di Inventario e Trasferimento non ci vanno mai.
 - **Sola lettura, tranne la pagina «Trasferimento dati».** Lì la copia parte solo quando il tecnico la avvia e scrive solo
   sull'unità scelta, in una cartella `SalvaDati_*`; il PC da copiare si apre solo in lettura (`GENERIC_READ`). Il ritorno
   parte solo con «Avvia il ritorno» e scrive nelle cartelle dell'utente senza mai sostituire, spostare o cancellare un file:
@@ -216,9 +219,10 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   il 22/12/2026 sul PC di Giovanni, nella finestra vera, con la prima musica. Quella di oggi è «Artemis» di Scott Buckley, scelta da Giovanni: CC BY 4.0, il credito
   va sempre mostrato (`THIRD_PARTY_NOTICES.md` e «Altro» nell'app) e il brano intero non sta nel repository. Anche i suoni vengono da lì. Non
   ancora sentita nella finestra vera. Il video è da cambiare: Giovanni sceglie tra trenta (`specs/2026-12-22-video-apertura/`).
-- **Interfaccia nuova:** un solo disegno per tutta Polaris, la stella STARNET ferma e una costellazione per pagina. Approvato da Giovanni il
-  22/12/2026 («Ok, per i suoni ispirati a Interstellar/ starfield»). Anteprima da toccare e sorgenti in
-  `docs/superpowers/specs/2026-12-22-disegno-unico/`; dentro Polaris non c'è ancora.
+- **Interfaccia nuova:** un solo disegno per tutta Polaris, la stella STARNET ferma e una costellazione per pagina, sempre con quattro stelle.
+  Approvato da Giovanni il 22/12/2026; dal 23/12/2026 è dentro Polaris (`core/src/ui/cielo/`, `docs/VERIFICHE.md` §21, piano
+  `2026-12-22-disegno-unico`). Le differenze dall'anteprima sono segnate «[scelta di Claude]» nel progetto e Giovanni non le ha ancora lette. Tutto
+  quello che si aggiunge segue quel disegno: polvere di stelle, niente riquadri, ombre, esagoni o coni. Non ancora provata nella finestra vera.
 - **Difetto trovato il 22/12/2026, non corretto:** nella finestra `localStorage` riparte vuoto a ogni avvio (la porta cambia): si perdono
   tema, spunte del piano, mappa del Wi-Fi. Da decidere con Giovanni (`docs/VERIFICHE.md` §20).
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la

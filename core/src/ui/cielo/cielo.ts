@@ -146,6 +146,7 @@ const numero = (n: Nuvola, c: P3, testo: string, peso: number, l: number, t: num
   }
   const a = Math.min(largo / f.w, 0.0052);
   for (const [x, y, w] of f.p) n.p(c[0] + (x - f.w / 2) * a, c[1] + (f.h / 2 - y) * a, c[2], l * (0.5 + 0.5 * w), t, 1.15);
+  return [(f.w * a) / 2, 36 * a]; // le cifre sono alte circa 65 dei 90 punti del carattere
 };
 
 // Il cielo dietro: in altezze di schermo, attorno alla stella polare.
@@ -187,6 +188,8 @@ export class Cielo {
   readonly nomiQui: (Nome | undefined)[] = [];
   /** Le scritte dentro la stella aperta, dove sono finite. */
   readonly detti: Nome[] = [];
+  /** Mezza larghezza e mezza altezza del numero scritto con la luce, sulla scena. */
+  cifra: readonly number[] | null = null;
   readonly scintille: { p: P3; v: P3; e: number }[] = [];
 
   private casa = new Viva('overview');
@@ -307,6 +310,7 @@ export class Cielo {
     F.t += dt;
     F.sotto = vivo.fermo ? this.sotto : mix(F.sotto, this.sotto, va(5));
     this.scritte.length = 0;
+    this.cifra = null;
     this.inquadra(vivo.fermo ? 0 : 1);
     let e = 1;
     const eraGira = this.gira;
@@ -465,7 +469,7 @@ export class Cielo {
     }
     // Di un'analisi passata resta solo com'era: si vede lei, da vicino.
     else if (LUCE[c.tono] === 1) this.stella(q.mondo(0, 0.12, 0), 2.9 * k, MALE[c.tono], t, k, q.i);
-    if (c.breve) numero(F.n, [0, this.alto, 0], c.breve, PESO[c.tono], q.k ** 3 * 0.95, t, lato ? 1.9 : 1.7);
+    if (c.breve) this.cifra = numero(F.n, [0, this.alto, 0], c.breve, PESO[c.tono], q.k ** 3 * 0.95, t, lato ? 1.9 : 1.7);
   }
   /** Il raggio parte dalla stella polare e fa il giro. Mentre si cerca gira e basta; alla fine riscrive ogni stella che incontra. */
   private raggio(dt: number) {
@@ -531,9 +535,11 @@ export class Cielo {
     // La stella polare riporta sempre a casa.
     const h = (1 - this.h) * (1 - K), p = F.dove(...this.polo);
     if (punti && f && h > 0.5 && p) this.nomiQui[CASA] = M.scrivi([p[0] + (grande ? 56 : 40), p[1] + 5], ['Panoramica'], 0.3, h * 0.8);
+    const n = this.cifra, cima = n && F.dove(-n[0], this.alto + n[1], 0), piede = n && F.dove(n[0], this.alto - n[1], 0);
+    if (cima && piede) M.occupa(cima[0], piede[0], cima[1], piede[1]);
     for (const [p, testo, t, a, al] of this.scritte.sort((a, b) => b[2] - a[2])) {
       const s = F.dove(...p);
-      const qui = M.scrivi(s && [s[0], s[1] - 4 - M.riga * (testo.length - 1)], testo, t, a, al); // sta tutta sopra il suo punto, senza coprire la stella
+      const qui = M.scrivi(s && [s[0], s[1] - 4 - M.riga * (testo.length - 1)], testo, t, a, al, 3.2 * M.riga); // sta tutta sopra il suo punto, senza coprire la stella
       if (qui) this.detti.push(qui);
     }
   }

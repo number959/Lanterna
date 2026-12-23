@@ -344,7 +344,7 @@ const list: Action[] = [
     why: 'Se la rete di casa è sana (gateway veloce e senza perdite) ma la latenza o le perdite compaiono dai primi salti dopo il router, il problema è sulla linea o nella rete dell\'operatore.',
     steps: [
       'Ripeti l\'analisi in orari diversi e collegato via cavo per escludere il Wi-Fi.',
-      'Salva il rapporto di Polaris (pulsante Esporta) come prova: mostra latenza, perdite e il salto in cui iniziano.',
+      'Salva il rapporto di Polaris ("Salva il rapporto", nella Panoramica) come prova: mostra latenza, perdite e il salto in cui iniziano.',
       'Contatta l\'assistenza tecnica dell\'operatore indicando che il problema è presente anche via cavo e riavviando il modem.',
       'Chiedi la verifica dei parametri di linea (attenuazione, SNR, errori) se hai FTTC/ADSL.',
     ],

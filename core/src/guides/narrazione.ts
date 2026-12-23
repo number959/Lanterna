@@ -135,9 +135,9 @@ export const CLIP: Record<string, { file: string; ms: number }> = {
     "file": "46c54630c8dd.ogg",
     "ms": 4630
   },
-  "Verde vuol dire buono, giallo da sistemare, rosso da sistemare per primo.": {
-    "file": "5527b697adc3.ogg",
-    "ms": 4788
+  "Una stella azzurra sta bene, una gialla è da sistemare, una rossa è da sistemare per prima.": {
+    "file": "d406d86760a9.ogg",
+    "ms": 5640
   },
   "Con un problema critico il punteggio resta sotto 70, anche se tutto il resto va bene.": {
     "file": "172ad0f89b66.ogg",
@@ -167,9 +167,9 @@ export const CLIP: Record<string, { file: string; ms: number }> = {
     "file": "0ac43bfd4b17.ogg",
     "ms": 4298
   },
-  "Il pulsante Documento prepara una pagina sullo stato del PC e sul lavoro da fare.": {
-    "file": "c78cf6560701.ogg",
-    "ms": 5024
+  "Il documento da stampare racconta lo stato del PC e il lavoro da fare.": {
+    "file": "734b3724a2e2.ogg",
+    "ms": 3955
   },
   "Si stampa o si salva in un file PDF, da consegnare a chi usa il computer.": {
     "file": "452821e5afa0.ogg",

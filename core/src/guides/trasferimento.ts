@@ -41,7 +41,7 @@ export const trasferimento: Guide[] = [
       ] },
       { t: 'p', text: 'La copia si ferma da sola solo se non può più andare avanti: la destinazione è stata scollegata, oppure rifiuta 40 scritture di fila.' },
       { t: 'h', text: 'Cartelle degli altri utenti e file di OneDrive' },
-      { t: 'p', text: 'Per le cartelle degli altri utenti del PC serve **Riavvia come amministratore**, in alto nella pagina: Windows chiede conferma e Polaris si riapre sulla stessa pagina.' },
+      { t: 'p', text: 'Per le cartelle degli altri utenti del PC serve **Riavvia come amministratore**, sotto le stelle, in cima alle schede: Windows chiede conferma e Polaris si riapre sulla stessa pagina.' },
       { t: 'p', text: 'I file di OneDrive «solo online» non sono sul PC ma nel cloud: di norma vengono saltati e contati a parte. Con **Scarica e copia anche i file solo online** Windows li scarica durante la copia, e servono Internet e OneDrive acceso.' },
       { t: 'h', text: 'Per andare più veloce' },
       { t: 'p', text: 'Polaris copia quattro file piccoli alla volta (due se il disco del PC è meccanico) e i file grandi uno alla volta, leggendo in anticipo dal PC mentre scrive sulla penna. Il resto lo decide l\'unità:' },

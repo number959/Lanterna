@@ -248,6 +248,12 @@ function agente(stato) {
               P.forEach((q, j) => j !== C.aperta && q[0] > a.x + 1 && q[0] < a.x1 - 7 && q[1] > a.y - 13 && q[1] < a.y + a.alto - 16 && out.push(`${dove}: nome ${i + 1} sulla stella ${j + 1}`));
             });
             C.detti.forEach((a, i) => (a.x < 4 || a.x1 > tutto.clientWidth + 2 || a.y < 12 || a.y + a.alto - 16 > F.h) && out.push(`${dove}: scritta ${i + 1} fuori (${[a.x, a.x1, a.y].map(Math.round)})`));
+            // Dentro una stella: il numero grande resta scoperto, e nessuna scritta sta sull'altra.
+            const cima = C.cifra && F.dove(-C.cifra[0], C.alto + C.cifra[1], 0), piede = C.cifra && F.dove(C.cifra[0], C.alto - C.cifra[1], 0);
+            C.detti.forEach((a, i) => {
+              if (cima && a.x < piede[0] && a.x1 - 6 > cima[0] && a.y - 11 < piede[1] && a.y + a.alto - 16 > cima[1]) out.push(`${dove}: scritta ${i + 1} sul numero (${[a.x, a.x1, a.y, ...cima, ...piede].map(Math.round)})`);
+              C.detti.forEach((b, j) => j > i && a.x < b.x1 && a.x1 > b.x && a.y - 11 < b.y + b.alto - 16 && a.y + a.alto - 16 > b.y - 11 && out.push(`${dove}: scritte ${i + 1} e ${j + 1} attaccate`));
+            });
             // La striscia del tempo: tutta nella finestra, e né stelle né nomi le stanno sopra.
             const striscia = document.querySelector('.tempo');
             if (!!striscia !== (storia && !['plan', 'guide', 'inventario', 'trasferimento', 'monitor'].includes(id)) && id !== 'monitor') out.push(`${dove}: la striscia ${striscia ? 'non ci va' : 'manca'}`);

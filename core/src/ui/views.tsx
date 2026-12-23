@@ -834,7 +834,7 @@ export function PlanView({ analysis: a, focus, scan, live, go, rescan }: ViewPro
         </div>
         {live && rescan && (
           <button className="btn small" onClick={rescan}>
-            Nuova analisi
+            Rifai l'analisi
           </button>
         )}
         <span className="meter" aria-hidden>

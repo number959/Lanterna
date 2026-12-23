@@ -11,7 +11,7 @@ import { createRoot } from 'react-dom/client';
 import { analyze } from '../src/engine';
 import { clinicScan } from '../src/demo/clinic';
 import { demoScan } from '../src/demo/sample';
-import { BrandSymbol } from '../src/ui/brand';
+import { BrandLogo } from '../src/ui/brand';
 import { Segmented } from '../src/ui/components';
 import { NetMap } from '../src/ui/netmap';
 import { TrafficExplorer } from '../src/ui/traffic';
@@ -37,7 +37,7 @@ function Preview() {
   return (
     <main className="pv">
       <header className="pv-head">
-        <BrandSymbol size={34} title="STARNET" />
+        <BrandLogo width={64} />
         <div className="pv-titles">
           <h1>Mappa della rete e traffico</h1>
           <p>Anteprima della versione 0.13.1 di STARNET Polaris, con i dati dimostrativi di una casa e di un poliambulatorio.</p>

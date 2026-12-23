@@ -149,6 +149,17 @@ describe('disegni', () => {
     }
   });
 
+  it('i nomi degli apparecchi stanno su orbite lontane tra loro, e il primo c’è sempre', () => {
+    for (const quanti of [3, 7, 8, 19, 26]) {
+      const nomi: [string, number][] = [], S = { ...stato(0, []), scrivi: (p: number[], t: unknown) => void nomi.push([String(t), Math.hypot(p[0], p[2])]) } as unknown as Stato;
+      disegna(new Nuvola(true), S, { tipo: 'orbite', centro: 'router', altri: Array.from({ length: quanti }, (_, i) => ({ nome: `PC-${i}`, spento: false })) });
+      const r = nomi.filter(([n]) => n !== 'router').map(([, x]) => x);
+      expect(nomi[0][0], `${quanti}`).toBe('PC-0');
+      expect(r.length, `${quanti}`).toBe(Math.min(7, quanti));
+      expect(Math.max(...r) - Math.min(...r), `${quanti}`).toBeGreaterThan(0.45);
+    }
+  });
+
   it('ogni tipo di disegno è provato', () => {
     expect(new Set(DISEGNI.map((d) => d.tipo)).size).toBe(27);
   });

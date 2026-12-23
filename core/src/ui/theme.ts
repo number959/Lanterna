@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 // Tema: preferenza dell'utente (auto/scuro/chiaro) e tema effettivo, esposto
-// come classe "dark"/"light" su <html> (la usano anche le scale Radix Colors).
+// come classe "dark"/"light" su <html>.
 
 export type ThemePref = 'auto' | 'dark' | 'light';
 const KEY = 'polaris.theme';

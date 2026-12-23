@@ -40,31 +40,30 @@ Il nome nasce dal marchio STARNET: Polaris è la stella polare, quella che indic
 
 ![Panoramica](docs/img/panoramica.webp)
 
-<sub>Sopra: dati dimostrativi. Sotto: la finestra su Windows reale (macchina di collaudo della CI) con i dati misurati.</sub>
-
-![STARNET Polaris su Windows reale](docs/img/windows-reale.webp)
+<sub>Le immagini di questa pagina mostrano i dati dimostrativi.</sub>
 
 ## Interfaccia
 
-Costruita attorno al marchio STARNET: i colori sono il blu profondo `#022D62` e il ciano `#00B9FE` del logo, la geometria è
-l'esagono della sua cornice, i titoli usano un carattere esteso vicino alla scritta STARNET. Il logo compare come vuole la sua
-guida: bianco sui fondi scuri, a colori sui fondi chiari, senza ombre né deformazioni.
+Costruita attorno al marchio STARNET: i colori sono il blu profondo `#022D62` e il ciano `#00B9FE` del logo, i titoli usano un carattere
+esteso vicino alla scritta STARNET, e al centro di tutto c'è la stella del marchio. **Resta ferma, come la stella polare, e ogni pagina è una
+costellazione che le gira attorno.** Il logo compare come vuole la sua guida: bianco sui fondi scuri, a colori sui fondi chiari, senza ombre
+né deformazioni.
 
-Il movimento riprende il marchio:
-- all'avvio la schermata col logo si apre lungo la S della stella e fa entrare in una ripresa della rete, disegnata a puntini di
-  luce: PC, cavo e switch, firewall, router, Wi-Fi, dispositivi, operatore, DNS e Internet vengono scansionati uno alla volta. Finita
-  l'analisi vera, visti dall'alto sono i vertici della stella del marchio e si uniscono nel logo, che va al suo posto. **Salta**, o Esc,
-  porta subito all'interfaccia;
-- senza l'apertura (analisi ripetuta, grafica leggera, PC senza accelerazione) la cornice si disegna in senso orario dal vertice alto,
-  come il tratto ciano, e le due metà della stella si incastrano lungo la S;
-- il punteggio è un esagono che si riempie allo stesso modo;
-- durante le analisi successive il simbolo sta al centro, la sua cornice si completa con l'avanzamento reale e le sonde, man mano che
-  finiscono, si collegano in una costellazione;
-- le sezioni entrano in cascata, i numeri si assestano con una molla, il monitor scorre in modo continuo;
-- le icone della sezione scelta si disegnano, quelle delle operazioni in corso si animano (scansione, test, download), i
-  caricamenti percorrono l'esagono del marchio e i dati in arrivo hanno segnaposto con un riflesso.
+- **Quattro stelle, quattro risposte.** La Panoramica è la stella STARNET: le sue punte sono Internet, Sicurezza, Rete e Computer. Le altre
+  undici pagine sono costellazioni (un portatile, un'antenna, una casa, un globo, uno scudo...), sempre con quattro stelle grandi: le quattro
+  risposte della pagina, le stesse delle righe a parole.
+- **Il giudizio si legge dalla forma**, non solo dal colore: una stella che sta bene ha quattro punte sottili, una che sta male si gonfia,
+  perde le punte e strappa i suoi fili. Quello che non si è potuto misurare resta spento, con il motivo.
+- **Un gesto solo.** Si tocca una stella e ci si vola dentro: il valore diventa una scritta di luce, sotto c'è il disegno di quello che misura,
+  di fianco la scala con le soglie, la spiegazione e il passo del piano che risolve. Le tabelle e gli strumenti stanno in fondo alla pagina.
+- **La striscia del tempo** riporta la pagina alle analisi già fatte su quel PC, per vedere il prima e il dopo. Sul PC restano solo giudizi
+  e numeri: al massimo 400 analisi e 60 giorni.
+- **Cliente** o **Tecnico** sceglie quanto si legge; **Luce rossa** mette tutto in rosso, per lavorare al buio.
+- **All'avvio** la schermata col logo si apre lungo la S della stella e fa entrare in una ripresa della rete, disegnata a puntini di luce: PC,
+  cavo e switch, firewall, router, Wi-Fi, dispositivi, operatore, DNS e Internet vengono scansionati uno alla volta. Finita l'analisi vera si
+  uniscono nella stella, che scende al suo posto nella Panoramica. **Salta**, o Esc, porta subito all'interfaccia.
 
-Se in Windows le animazioni sono disattivate restano solo brevi dissolvenze: niente spostamenti, rotazioni o scorrimenti.
+Se in Windows le animazioni sono disattivate il cielo resta fermo e restano solo brevi dissolvenze.
 
 **Suoni**: segnali brevi e a volume basso per il cambio di sezione, le aperture, le operazioni riuscite, la fine di analisi e test,
 avvisi, errori, minacce trovate e, nel monitor, l'interruzione e il ritorno della connessione. Durante l'apertura suona «Artemis» di Scott Buckley
@@ -72,13 +71,13 @@ avvisi, errori, minacce trovate e, nel monitor, l'interruzione e il ritorno dell
 stella si accende. Anche i suoni vengono da lì: le sue note, la sua eco, i suoi accordi. Si spengono con «Suoni» nel menu, o con l'altoparlante in
 basso a sinistra durante l'apertura, e la scelta resta salvata.
 
-- **Tastiera**: `1`…`9` e `0` per le sezioni, `/` per cercare nella guida, frecce nei selettori e nelle risposte dell'autovalutazione;
+- **Tastiera**: `1`…`9` e `0` per le sezioni, `/` per cercare nella guida, Esc per tornare indietro, frecce nella striscia del tempo, nei selettori e nelle risposte dell'autovalutazione;
   ogni comando è raggiungibile con Tab.
 - **Grafica leggera**: senza accelerazione grafica (macchine virtuali, desktop remoto) Polaris se ne accorge dai fotogrammi lenti e
-  toglie sfocature e trasparenze; si può anche attivare a mano in fondo alla barra laterale.
-- Contrasto conforme a WCAG 2.1 AA in entrambi i temi; la gravità è sempre indicata da icona e testo, non solo dal colore.
+  tiene fermo il cielo; si può anche attivare a mano in **Altro**, in fondo al menu. Senza WebGL 2 la scena non c'è e le righe prendono tutto il posto.
+- Contrasto conforme a WCAG 2.1 AA in entrambi i temi; la gravità è sempre indicata dalla forma e dal testo, non solo dal colore.
 
-| Wi-Fi e spettro radio | Piano d'azione con i passi guidati (tema chiaro) | Mobile |
+| Dentro la stella del segnale Wi-Fi | Piano d'azione con i passi guidati (tema chiaro) | Finestra stretta |
 | --- | --- | --- |
 | ![Wi-Fi](docs/img/wifi.webp) | ![Piano d'azione](docs/img/piano.webp) | ![Mobile](docs/img/mobile.webp) |
 
@@ -100,7 +99,7 @@ Ogni azione del piano dice perché farla e come, un passo alla volta:
   mai. Quando il rapporto indica un driver ricorrente nelle schermate blu, il comando per cercarlo contiene già il suo nome,
   solo se è un semplice nome di file `.sys`;
 - avvertenze per i passi che richiedono l'amministratore, che si fanno sul router o su un altro dispositivo; spunta per ogni
-  passo, "Come verificare" e "Nuova analisi";
+  passo, "Come verificare" e "Rifai l'analisi";
 - **Programmi utili per questa azione**: i programmi della cassetta degli attrezzi che servono all'azione, con lo stato e i
   pulsanti per aprirli o scaricarli; se Polaris fa già la stessa cosa, la scheda lo dice e porta alla sezione.
 
@@ -223,29 +222,17 @@ script PowerShell nascosto: nessuna impostazione viene modificata.
   note e firma. Dall'interfaccia si stampa, si salva in PDF o si scarica in HTML autonomo; da riga di comando
   `polaris-cli report --html`. Non contiene numeri di serie, indirizzi MAC né l'IP pubblico.
 
-Il punteggio della panoramica descrive PC e rete insieme; un disco che sta per guastarsi diventa il problema più urgente e la
+Il punteggio, nella Panoramica con **Tecnico**, descrive PC e rete insieme; un disco che sta per guastarsi diventa il problema più urgente e la
 prima azione del piano (copiare i dati). Nei rapporti la cartella dell'utente diventa `%USERPROFILE%` e non compaiono numeri di
 serie.
 
-| Test di velocità | Dischi e attributi SMART |
+| Dentro la stella del disco | Documento stampabile |
 | --- | --- |
-| ![Test di velocità](docs/img/test-velocita.webp) | ![Dischi](docs/img/dischi.webp) |
-
-| Scheda tecnica | Microsoft Defender | Programmi inclusi (exe reale sotto Wine) |
-| --- | --- | --- |
-| ![Scheda tecnica](docs/img/scheda-tecnica.webp) | ![Antivirus](docs/img/antivirus.webp) | ![Cassetta degli attrezzi](docs/img/cassetta.webp) |
-
-| Documento stampabile | Kit per i PC senza Internet (agente simulato) |
-| --- | --- |
-| ![Documento stampabile](docs/img/documento.webp) | ![Kit per i PC senza Internet](docs/img/kit.webp) |
+| ![Disco](docs/img/dischi.webp) | ![Documento stampabile](docs/img/documento.webp) |
 
 | Sensori in tempo reale (demo: il portatile si scalda e limita il processore) |
 | --- |
 | ![Sensori in tempo reale](docs/img/sensori.webp) |
-
-| Cosa occupa spazio (demo: C: quasi pieno per Windows.old, download e video) |
-| --- |
-| ![Cosa occupa spazio](docs/img/spazio.webp) |
 
 ## Cosa misura
 
@@ -336,9 +323,9 @@ e **senza scansioni di porte**.
 Nelle reti con dominio Polaris non suggerisce di cambiare DNS sul PC (romperebbe i nomi interni) ma di potenziare il DNS interno.
 Senza agente, le due reti dimostrative (*Casa* e *Clinica*) mostrano tutte le funzioni con dati e simulazioni dichiarati come tali.
 
-| AP della rete (demo Clinica) | Esiti delle verifiche | Autovalutazione (tema chiaro) |
+| Apparati letti (demo Clinica) | Reti che devono restare separate | Servizi critici e certificati |
 | --- | --- | --- |
-| ![AP della rete](docs/img/ap-rete.webp) | ![Verifiche](docs/img/verifiche.webp) | ![Autovalutazione](docs/img/autovalutazione.webp) |
+| ![Apparati](docs/img/apparati.webp) | ![Separazione](docs/img/separazione.webp) | ![Servizi](docs/img/servizi.webp) |
 
 ## Trasferimento dati
 
@@ -423,7 +410,7 @@ Nella cartella `strumenti` ci sono CrystalDiskInfo, CrystalDiskMark e BlueScreen
 polaris-cli report                  rapporto a schermo
 polaris-cli report --verbose        con spiegazioni e passi per la versione di Windows del PC
 polaris-cli report --out r.txt      salva il rapporto (UTF-8, si apre col Blocco note)
-polaris-cli report --json           dati grezzi, riapribili nell'interfaccia con "Importa"
+polaris-cli report --json           dati grezzi, da riaprire con "Apri un rapporto"
 polaris-cli serve --open            interfaccia nel browser su http://127.0.0.1:8737
 polaris-cli bench cpu               test di velocità del processore (circa 25 secondi)
 polaris-cli bench disk --drive D:   test di un'unità (file temporaneo cancellato alla fine)

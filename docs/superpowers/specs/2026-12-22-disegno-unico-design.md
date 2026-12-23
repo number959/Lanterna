@@ -135,6 +135,8 @@ Il come è **[scelta di Claude]**.
 - **Dentro le stelle** (`disegni.ts`) niente spigoli, griglie o esagoni: polvere, stelle piccole, aurore. Lo scudo è una cupola di diciannove stelle attorno a una stella; le difese sono aurore una
   davanti all'altra; i cavi trecce di polvere; la velocità un fiume di stelle; i certificati colonne di polvere con una stella in cima. Il significato di ogni disegno non è cambiato: è la tabella qui sotto.
 - **I nomi** hanno un alone scuro dietro e stanno per intero sopra il loro punto, così si leggono anche sulla polvere e non coprono la stella. Sul Piano due nomi hanno cambiato lato.
+- **Dentro una stella** un nome non copre mai il numero scritto con la luce e non finisce a più di tre righe dal suo punto: se non c'è posto non si scrive, e si legge nelle tabelle. Tra gli
+  apparecchi se ne leggono al massimo sette, sparsi sulle orbite; «questo PC» c'è sempre. Una stella spenta dice solo il motivo, una volta, senza descrivere un disegno che non c'è.
 
 ### I dati che muovono i disegni
 

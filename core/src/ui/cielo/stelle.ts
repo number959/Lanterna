@@ -259,7 +259,7 @@ const DISEGNI: Record<StellaId, (s: Scan, q: Finding, g: Finding[]) => Disegno |
     return p ? { tipo: 'interruttore', nome: p.name, porta: p.port, vlan: p.vlan } : null;
   },
   apparecchi({ infra, lan, gateway }) {
-    const inv = infra?.inventory?.hosts, altri = inv ? inv.filter((h) => !h.gateway).map((h) => ({ nome: h.self ? 'questo PC' : chi(h), spento: !h.self && h.rttMs === undefined })) : (lan?.neighbors ?? []).filter((n) => n.ip !== gateway?.ip).map((n) => ({ nome: n.ip, spento: false }));
+    const inv = infra?.inventory?.hosts, altri = inv ? inv.filter((h) => !h.gateway).sort((a, b) => +!!b.self - +!!a.self).map((h) => ({ nome: h.self ? 'questo PC' : chi(h), spento: !h.self && h.rttMs === undefined })) : (lan?.neighbors ?? []).filter((n) => n.ip !== gateway?.ip).map((n) => ({ nome: n.ip, spento: false }));
     return altri.length ? { tipo: 'orbite', centro: 'router', altri } : null;
   },
   sito({ internet }) {
@@ -346,7 +346,7 @@ export const stellaDi = (f: Finding) => TUTTE.find(([, id]) => id === frase(f.id
 export const paginaDi = (f: Finding): PaginaAnalisi => stellaDi(f)[0];
 
 function stella(id: StellaId, nome: string, s: Scan, a: Analysis): Stella {
-  const suoi = a.findings.filter((f) => frase(f.id)?.[0] === id), grave = primo(suoi), comune = { id, nome, che: CHE[id] };
+  const suoi = a.findings.filter((f) => frase(f.id)?.[0] === id), grave = primo(suoi);
   // A pari gravità parla la misura principale della stella: per l'avvio la durata, non il riavvio in sospeso.
   const guasto = grave?.metric === 'pc.disk.health' ? grave : BENE[id].map(([k]) => suoi.find((f) => f.severity === grave?.severity && di(k, f))).find((f) => !!f) ?? grave;
   let titolo = guasto ? risposta(guasto) : '', q = guasto;
@@ -359,16 +359,16 @@ function stella(id: StellaId, nome: string, s: Scan, a: Analysis): Stella {
     }
   if (!q) {
     const nomi = SONDE[id].map((x) => PASSI[x]), e = s.errors.find((x) => nomi.indexOf(x.probe) >= 0), [t, perche] = e && !(id in WIFI && s.wifi?.source === 'none') ? [NM, frasetta(e.message)] : manca(id, s);
-    return { ...comune, tono: 'niente', titolo: t, sotto: perche, breve: '', perche, misura: '', disegno: null, giudizi: suoi };
+    return { ...spenta(id, nome, t, perche), giudizi: suoi };
   }
   const [perche, resto] = taglia(q.verdict), tono = DI_TONO[q.severity] ?? 'ok', g = scala(q, s), piano = guasto && passo(guasto, a);
   // Un giudizio può pesare più cose insieme: se il gradino dicesse altro, la scala non si mostra.
-  const mostra = g && gradino(g, q.numeric!)[2] === tono;
+  const mostra = g && gradino(g, q.numeric!)[2] === tono, disegno = DISEGNI[id](s, q, suoi);
   return {
-    ...comune, tono, titolo, sotto: sotto(q, s), breve: bello(valoreBreve(q)), perche, misura: `${misura(q)}${resto ? ` ${resto}` : ''}`,
+    id, nome, che: disegno ? CHE[id] : '', tono, titolo, sotto: sotto(q, s), breve: bello(valoreBreve(q)), perche, misura: `${misura(q)}${resto ? ` ${resto}` : ''}`,
     ...(piano ? { azione: { id: piano.action.id, titolo: bello(piano.action.title) } } : {}),
     ...(mostra ? { scala: g, v: q.numeric } : {}),
-    disegno: DISEGNI[id](s, q, suoi), giudizi: q === suoi[0] ? suoi : [q, ...suoi.filter((f) => f !== q)],
+    disegno, giudizi: q === suoi[0] ? suoi : [q, ...suoi.filter((f) => f !== q)],
   };
 }
 
@@ -428,19 +428,19 @@ export function quadro(p: PaginaAnalisi | 'overview', s: Scan, a: Analysis): Qua
 
 // ---- Prima che ci sia un rapporto ------------------------------------------------------------------------------------------------
 /** Le stelle di una pagina con le sonde che le riempiono. */
-const conSonde = (p: PaginaAnalisi | 'overview'): [id: string, nome: string, sonde: string[], che: string][] =>
-  p === 'overview' ? PUNTE.map(([id, nome, pagine, che]) => [id, nome, pagine.flatMap((q) => STELLE[q].flatMap((x) => SONDE[x.id])), che]) : STELLE[p].map((x) => [x.id, x.nome, SONDE[x.id], CHE[x.id]]);
-const spenta = (id: string, nome: string, che: string, titolo: string, perche: string): Stella => ({ id, nome, che, tono: 'niente', titolo, sotto: perche, breve: '', perche, misura: '', disegno: null, giudizi: [] });
+const conSonde = (p: PaginaAnalisi | 'overview'): [id: string, nome: string, sonde: string[]][] =>
+  p === 'overview' ? PUNTE.map(([id, nome, pagine]) => [id, nome, pagine.flatMap((q) => STELLE[q].flatMap((x) => SONDE[x.id]))]) : STELLE[p].map((x) => [x.id, x.nome, SONDE[x.id]]);
+const spenta = (id: string, nome: string, titolo: string, perche: string): Stella => ({ id, nome, che: '', tono: 'niente', titolo, sotto: perche, breve: '', perche, misura: '', disegno: null, giudizi: [] });
 const finito = (x: ProgressStep) => x.state === 'done' || x.state === 'error';
 
 /** Durante l'analisi ogni stella aspetta le sue sonde; quando hanno finito si accende, e il giudizio arriva alla fine. null = Polaris non ha ancora risposto. */
 export function quadroAttesa(p: PaginaAnalisi | 'overview', passi: ProgressStep[] | null): Quadro {
   const v = passi ?? [], ora = v.find((x) => x.state === 'running'), n = v.filter(finito).length;
-  const stelle = conSonde(p).map(([id, nome, sonde, che]): Stella => {
-    if (!sonde.length) return spenta(id, nome, che, 'Solo su richiesta', 'Non fa parte dell’analisi: parte quando lo chiedi tu.');
+  const stelle = conSonde(p).map(([id, nome, sonde]): Stella => {
+    if (!sonde.length) return spenta(id, nome, 'Solo su richiesta', 'Non fa parte dell’analisi: parte quando lo chiedi tu.');
     const suoi = v.filter((x) => sonde.indexOf(x.id) >= 0);
-    if (suoi.length && suoi.every(finito)) return { ...spenta(id, nome, che, 'Misurato', 'Il giudizio arriva alla fine.'), accesa: true };
-    return { ...spenta(id, nome, che, 'Sto misurando', bello(suoi.find((x) => x.state === 'running')?.label ?? 'In attesa del suo turno')), tono: 'attesa' };
+    if (suoi.length && suoi.every(finito)) return { ...spenta(id, nome, 'Misurato', 'Il giudizio arriva alla fine.'), accesa: true };
+    return { ...spenta(id, nome, 'Sto misurando', bello(suoi.find((x) => x.state === 'running')?.label ?? 'In attesa del suo turno')), tono: 'attesa' };
   });
   if (!passi) return { stelle, frase: 'Mi collego a Polaris.', perche: 'Un momento.', misura: '', fare: '' };
   return { stelle, frase: 'Sto analizzando PC e rete.', perche: v.length ? `${ora ? bello(ora.label) : 'Ultimi controlli'}. ${conta(n, 'misura', 'misure')} su ${v.length}.` : 'Preparo le misure.', misura: '', fare: '' };
@@ -448,8 +448,8 @@ export function quadroAttesa(p: PaginaAnalisi | 'overview', passi: ProgressStep[
 
 /** Nessun rapporto: analisi non riuscita, o mai fatta. Senza pagina, quattro posti vuoti. */
 export function quadroVuoto(p?: PaginaAnalisi | 'overview', errore?: string | null): Quadro {
-  if (!p) return { stelle: [0, 1, 2, 3].map((i) => ({ ...spenta(`vuoto${i}`, '', '', '', ''), vuota: true })), frase: '', perche: '', misura: '', fare: '' };
-  return { stelle: conSonde(p).map(([id, nome, , che]) => spenta(id, nome, che, NM, 'Serve un’analisi.')), frase: errore ? 'L’analisi non è riuscita.' : 'Non c’è ancora nessuna analisi.', perche: errore ? '' : 'Falla partire da qui sotto, oppure apri un rapporto da «Altro».', misura: '', fare: '' };
+  if (!p) return { stelle: [0, 1, 2, 3].map((i) => ({ ...spenta(`vuoto${i}`, '', '', ''), vuota: true })), frase: '', perche: '', misura: '', fare: '' };
+  return { stelle: conSonde(p).map(([id, nome]) => spenta(id, nome, NM, 'Serve un’analisi.')), frase: errore ? 'L’analisi non è riuscita.' : 'Non c’è ancora nessuna analisi.', perche: errore ? '' : 'Falla partire da qui sotto, oppure apri un rapporto da «Altro».', misura: '', fare: '' };
 }
 
 /** Quale punta della Panoramica riassume una pagina, o -1. */

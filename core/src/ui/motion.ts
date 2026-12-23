@@ -38,16 +38,3 @@ export const cascade = (step = 0.045, delay = 0): Variants => ({
  * `total` secondi, così trenta voci non impiegano due secondi ad apparire.
  */
 export const stagger = (count: number, step = 0.045, total = 0.6) => Math.min(step, total / Math.max(1, count));
-
-/**
- * Cambio di pagina: l'uscita è rapida e sale appena; l'entrata è una
- * dissolvenza breve mentre le sezioni arrivano in cascata (ciascuna con "rise").
- */
-export const page: Variants = {
-  hidden: { opacity: 0 },
-  show: {
-    opacity: 1,
-    transition: { duration: 0.3, ease: ease.out, staggerChildren: 0.055, delayChildren: 0.02 },
-  },
-  exit: { opacity: 0, y: -8, transition: { duration: 0.16, ease: ease.inOut } },
-};

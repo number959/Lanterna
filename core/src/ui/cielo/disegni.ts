@@ -401,7 +401,8 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
     const v = altri.slice(0, 26), g = S.t * 0.06;
     corona(q, [0, 0.02, 0], 0.34, 460, 1.1, 0.15);
     q.astro(0, 0.03, 0, 1.4, 0.3, 0.19);
-    let nomi = 0;
+    // Al massimo sette nomi, su orbite lontane tra loro: tutti vicini al router starebbero uno sull'altro.
+    const con = v.flatMap((x, i) => (x.nome ? [i] : [])), ogni = Math.max(1, con.length / 7);
     v.forEach(({ nome, spento }, i) => {
       const r = mix(0.2, 0.94, (i + 0.5) / v.length), a0 = hash(i * 3) * TAU + g * (1.4 - r), n = Math.round(r * TAU * (v.length < 12 ? 40 : 26)), c = [r * Math.cos(a0), 0.02, r * Math.sin(a0)];
       for (let j = 0; j < n; j++) {
@@ -409,10 +410,7 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
         if (!spento || j % 8 < 4) grano(q, u * Math.cos(a), 0.02, u * Math.sin(a), spento ? 0.6 : 1.9 * (1 - j / n) ** 1.3 + 0.25, spento ? 0.6 : mix(-0.4, 0.3, hash(i)), caso(s + 1700));
       }
       lume(q, c, spento ? 0.45 : 1, spento ? 0.8 : 0.25);
-      if (nome && nomi < 7) {
-        nomi++;
-        S.scrivi([c[0], 0.11, c[2]], nome, spento ? 0.6 : -0.2, S.k);
-      }
+      if (nome && con.indexOf(i) % ogni < 1) S.scrivi([c[0], 0.11, c[2]], nome, spento ? 0.6 : -0.2, S.k);
     });
     S.scrivi([0, 0.27, 0], centro, 0.3, S.k);
   },
@@ -575,7 +573,7 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
   candele(q, S, { voci }) {
     const v = voci.slice(0, 9), r = Math.min(0.1, 0.5 / Math.max(1, v.length));
     v.forEach(({ nome, testo, alta, male }, i) => {
-      const x = lungo(i, v.length, 0.86), z = i % 2 ? 0.3 : -0.15, h = 0.08 + 0.72 * cl(alta), t = male > 0.8 ? 1 : male > 0.3 ? 0.68 : -0.4, n = Math.round(110 + 330 * h);
+      const x = lungo(i, v.length, 0.86), z = i % 2 ? 0.3 : -0.15, h = 0.08 + 0.5 * cl(alta), t = male > 0.8 ? 1 : male > 0.3 ? 0.68 : -0.4, n = Math.round(110 + 330 * h);
       for (let j = 0; j < n; j++) {
         const s = i * 607 + j * 3, g = TAU * caso(s), k = caso(s + 1), u = r * Math.sqrt(caso(s + 5));
         grano(q, x + u * Math.cos(g), h * k, z + u * Math.sin(g), 0.6 + 1.1 * k, t, caso(s + 2));

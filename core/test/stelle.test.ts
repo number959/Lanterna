@@ -29,7 +29,9 @@ describe('le quattro stelle di ogni pagina', () => {
       for (const p of ['overview', ...PAGINE] as const) {
         const q = di(s, p), dove = `${nome}, ${p}`;
         expect(q.stelle.length, dove).toBe(4);
-        for (const t of [q.frase, q.perche, ...q.stelle.flatMap((x) => [x.id, x.nome, x.titolo, x.sotto, x.perche, x.che])]) expect(t, dove).toMatch(/\S/);
+        for (const t of [q.frase, q.perche, ...q.stelle.flatMap((x) => [x.id, x.nome, x.titolo, x.sotto, x.perche])]) expect(t, dove).toMatch(/\S/);
+        // Che cosa si vede dentro si dice solo se dentro c'è un disegno. Le punte della Panoramica non si aprono.
+        if (p !== 'overview') for (const x of q.stelle) expect(!!x.che, `${dove}, ${x.nome}`).toBe(!!x.disegno);
         expect(q.frase, dove).toMatch(/^[A-ZÈ].*\.$/);
         expect(JSON.stringify([q, q.stelle.map((x) => x.disegno)]), dove).not.toMatch(/undefined|NaN|\[object/);
         // Le parole hanno l'apostrofo tipografico e il segno meno vero; i nomi nei disegni restano come li ha scritti chi li ha dati.
@@ -205,6 +207,12 @@ describe('i disegni', () => {
     expect(c.altre.filter((r) => r.sopra).length).toBe(7);
     expect(dis(clinicScan, 'infra', 'separazione')).toMatchObject({ tipo: 'recinti', reti: expect.arrayContaining([expect.objectContaining({ aperta: true }), expect.objectContaining({ aperta: false })]) });
     expect(dis(clinicScan, 'infra', 'apparati')).toMatchObject({ tipo: 'unita' });
+  });
+
+  it('tra gli apparecchi trovati questo PC è il primo: ha sempre il suo nome', () => {
+    const q = di(demoScan, 'lan').stelle.find((x) => x.id === 'apparecchi')!.disegno;
+    expect(q).toMatchObject({ tipo: 'orbite' });
+    expect((q as Extract<typeof q, { tipo: 'orbite' }>).altri[0].nome).toBe('questo PC');
   });
 
   it('una stella spenta non ha disegno', () => {

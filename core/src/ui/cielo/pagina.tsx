@@ -176,7 +176,7 @@ function Riga({ s, su, colpo, casa, tecnico, apri, sopra, vai, apriGiudizio, lat
         <span className="nome">{s.nome}</span>
         <span className="detto" key={colpo}>
           <b>{s.titolo}</b>
-          <small>{s.sotto}</small>
+          {!(su && s.sotto === s.perche) && <small>{s.sotto}</small>}
         </span>
         {casa && s.va && <span className="sr-only">, apri {NOMI[s.va]}</span>}
       </button>
@@ -193,7 +193,7 @@ function Riga({ s, su, colpo, casa, tecnico, apri, sopra, vai, apriGiudizio, lat
             </>
           )}
           {dentro}
-          <p className="che">{s.che}</p>
+          {s.che && <p className="che">{s.che}</p>}
           {altri.length > 0 && (
             <ul className="altri" aria-label="Gli altri giudizi di questa stella">
               {altri.map((f) => (

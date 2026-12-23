@@ -28,15 +28,6 @@ export const SevIcon = ({ sev, size = 16, ...p }: { sev: Severity; size?: number
   <Forma tono={DI[sev]} info={sev === 'info'} width={size} height={size} strokeWidth={size < 20 ? 2.4 : 1.5} {...p} />
 );
 
-export function SevBadge({ sev }: { sev: Severity }) {
-  return (
-    <span className={`sev ${sev}`}>
-      <SevIcon sev={sev} size={14} />
-      {SEV_LABEL[sev]}
-    </span>
-  );
-}
-
 export const sevColor = (s: Severity) => `var(--${s})`;
 
 export const fmtNum = (v: number, decimals = 0) => v.toFixed(decimals).replace('.', ',');

@@ -111,7 +111,7 @@ export const VIDEOS: VideoGuide[] = [
         map: 'clinica',
         narration: [
           'Il punteggio va da 0 a 100 e riassume la salute del computer e della rete.',
-          'Verde vuol dire buono, giallo da sistemare, rosso da sistemare per primo.',
+          'Una stella azzurra sta bene, una gialla è da sistemare, una rossa è da sistemare per prima.',
           'Con un problema critico il punteggio resta sotto 70, anche se tutto il resto va bene.',
         ],
       },
@@ -137,7 +137,7 @@ export const VIDEOS: VideoGuide[] = [
         title: 'Il documento da stampare',
         diagram: 'printpath',
         narration: [
-          'Il pulsante Documento prepara una pagina sullo stato del PC e sul lavoro da fare.',
+          'Il documento da stampare racconta lo stato del PC e il lavoro da fare.',
           'Si stampa o si salva in un file PDF, da consegnare a chi usa il computer.',
           'E se la stampante non stampa, c\'è una guida anche per questo.',
           'Dopo gli interventi, una nuova analisi conferma il risultato.',

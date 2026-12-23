@@ -440,19 +440,21 @@ export function nomi(F: Scena, da: number) {
   const scritti: Nome[] = [], c = F.c, corpo = F.w > 640 ? 15 * (F.lato ? 1.1 : 1) : 13, riga = corpo + 4;
   const carattere = (i: number) => void (c.font = `${i ? 400 : 600} ${corpo}px ${CARATTERE}`);
   const larga = (righe: string[]) => Math.max(...righe.map((q, i) => (carattere(i), c.measureText(q).width)));
-  const scrivi = (p: readonly number[] | null, righe: string[], t: number, a = 1, al: Verso = 'left'): Nome | undefined => {
+  /** lontano: di quanti pixel si può spostare per trovare posto. Più in là non si capirebbe più di chi è il nome, e non si scrive. */
+  const scrivi = (p: readonly number[] | null, righe: string[], t: number, a = 1, al: Verso = 'left', lontano = Infinity): Nome | undefined => {
     if (!p || a < 0.05) return undefined;
     const w = larga(righe), alto = righe.length * riga + 3;
     let x = p[0] - (al === 'center' ? w / 2 : al === 'right' ? w : 0), y = p[1];
     x = Math.min(F.bordo - 12 - w, Math.max(da, x));
-    const min = corpo + 6, max = F.h - F.sotto - 8 - (righe.length - 1) * riga, sopra = (v: number) => scritti.find((q) => x < q.x1 && x + w > q.x && v < q.y + q.alto && v + alto > q.y);
-    y = Math.min(max, Math.max(min, y));
+    const min = corpo + 6, max = F.h - F.sotto - 8 - (righe.length - 1) * riga, sopra = (v: number) => scritti.find((q) => x - 4 < q.x1 && x + w + 10 > q.x && v < q.y + q.alto && v + alto > q.y);
+    const suo = (y = Math.min(max, Math.max(min, y)));
     // Il primo posto libero verso l'alto e il primo verso il basso: vince il più vicino.
     let su = y, giu = y;
     for (let r; (r = sopra(su)); ) su = r.y - alto;
     for (let r; (r = sopra(giu)); ) giu = r.y + r.alto;
     if (su < min && giu > max) return undefined;
     y = giu > max || (su >= min && y - su <= giu - y) ? su : giu;
+    if (Math.abs(y - suo) > lontano) return undefined;
     const qui = { x, x1: x + w + 6, y, alto };
     scritti.push(qui);
     if (F.muto) return qui;
@@ -476,5 +478,7 @@ export function nomi(F: Scena, da: number) {
     c.restore();
     return qui;
   };
-  return { scrivi, larga, riga };
+  /** Un posto già preso da altro, in pixel: le scritte gli girano attorno. */
+  const occupa = (x: number, x1: number, cima: number, piede: number) => void scritti.push({ x, x1, y: cima + 0.7 * corpo, alto: piede - cima + 0.5 * corpo });
+  return { scrivi, larga, riga, occupa };
 }
