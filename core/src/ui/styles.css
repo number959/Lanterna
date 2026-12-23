@@ -543,8 +543,9 @@ mark { background: none; color: inherit; font-weight: 700; text-decoration: unde
 .ref-guides { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 0; font-size: 14px; color: var(--text-3); }
 
 /* ---------- Avvisi temporanei ---------- */
+/* Un avviso sta sopra i comandi per qualche secondo: non deve prendersi i loro clic. */
 .toasts { position: fixed; right: 20px; bottom: 20px; z-index: 50; display: grid; gap: 8px; justify-items: end; pointer-events: none; }
-.toast { display: flex; align-items: center; gap: 12px; padding: 12px 18px; pointer-events: auto; max-width: min(440px, 90vw); background: var(--lastra); }
+.toast { display: flex; align-items: center; gap: 12px; padding: 12px 18px; max-width: min(440px, 90vw); background: var(--lastra); }
 .toast svg { flex: none; color: var(--ok); }
 .toast.error svg { color: var(--crit); }
 .toast.warn svg { color: var(--warn); }

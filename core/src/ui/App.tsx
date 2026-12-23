@@ -18,7 +18,7 @@ import { haLuce, luceLenta } from './cielo/luce';
 import { Leva, Menu, Tendina } from './cielo/menu';
 import { Prima, stonata, type Comando } from './cielo/pagina';
 import { puntaDi, quadro, quadroAttesa, quadroVuoto, stellaDi, type Quadro } from './cielo/stelle';
-import { gruppoDelPiano, quadroGuida, quadroInventario, quadroMonitor, quadroPiano } from './cielo/stelle-altre';
+import { gruppoDelPiano, quadroGuida, quadroInventario, quadroMonitor, quadroPiano, quadroTrasferimento } from './cielo/stelle-altre';
 import { DocumentPreview } from './document';
 import { GuideLinkContext, ToastProvider, useToast } from './components';
 import { readError } from './errors';
@@ -44,7 +44,8 @@ import type { SpaceTarget } from './space';
 import { apply, effective as temaVero, useTheme } from './theme';
 import type { ThemePref } from './theme';
 import { LOCATION_MARK } from '../tools';
-import { TrasferimentoView } from './trasferimento/pagina';
+import { PaginaTrasferimento, SCHEDE } from './trasferimento/pagina';
+import { useIstantaneaTrasferimento, useTrasferimento, type Scheda } from './trasferimento/stato';
 import { Fatto, PassiAzione, useFatti } from './views';
 import type { AssessmentState, GatewayMacChange, View, ViewProps } from './views';
 
@@ -202,6 +203,8 @@ function Shell() {
   const quadriRef = useRef({} as Record<PaginaId, Quadro>);
   const inv = useInventario(!!agent);
   const invSnap = useIstantanea(inv);
+  const trasf = useTrasferimento(agent === undefined ? undefined : !!agent);
+  const { info: infoTrasf, errore: erroreTrasf } = useIstantaneaTrasferimento(trasf);
   const [salvaAperto, setSalvaAperto] = useState(false);
 
   // La schermata "collegamento all'agente" compare solo se la risposta tarda:
@@ -547,6 +550,7 @@ function Shell() {
     if (q?.vuota) return;
     if (i >= 0 && i !== aperta) play('stella', { i, male: stonata(q.tono) });
     else if (aperta >= 0) play('chiudi');
+    if (view === 'trasferimento' && i >= 0) trasf?.mostra(schedaDi(i));
     setAperta(i === aperta ? -1 : i);
   };
   const apriGiudizio = (id: string) => {
@@ -662,7 +666,8 @@ function Shell() {
     () => quadroInventario({ agente: agent !== null, stato: invSnap.stato, errore: invSnap.errore, rete: invSnap.rete, cambiate: righeCambiate(invSnap.stato?.pc ?? [], invSnap.modifiche).length, scansione: scansioneInv }),
     [agent, invSnap, scansioneInv],
   );
-  const quadri = useMemo(() => ({ ...quadriAnalisi, monitor: stelleMonitor, inventario: stelleInventario }), [quadriAnalisi, stelleMonitor, stelleInventario]);
+  const stelleTrasferimento = useMemo(() => quadroTrasferimento(infoTrasf, erroreTrasf), [infoTrasf, erroreTrasf]);
+  const quadri = useMemo(() => ({ ...quadriAnalisi, monitor: stelleMonitor, inventario: stelleInventario, trasferimento: stelleTrasferimento }), [quadriAnalisi, stelleMonitor, stelleInventario, stelleTrasferimento]);
   quadriRef.current = quadri;
 
   // Nel piano ogni stella ha «Fatto» di fianco e i passi dentro.
@@ -691,6 +696,11 @@ function Shell() {
     },
   };
 
+  // Nel trasferimento ogni stella apre la sua scheda.
+  const apriScheda = (s: Scheda) => (trasf?.mostra(s), go('trasferimento', 's:/scheda'));
+  const schedaDi = (i: number): Scheda => (i === 3 ? 'ritorno' : infoTrasf?.lavoro?.tipo ?? 'copia');
+  const tappe = { dentro: (i: number) => infoTrasf && <button type="button" className="tasto" onClick={() => apriScheda(schedaDi(i))}>{SCHEDE[schedaDi(i)].nome}</button> };
+
   const documento: Comando = { id: 'documento', nome: 'Documento da stampare', fai: () => (play('open'), setDocOpen(true)) };
   const comandi = ((): Comando[] => {
     const rifai: Comando[] = agent ? [{ id: 'analisi', nome: busy ? 'Analisi in corso' : 'Rifai l’analisi', spento: busy, fai: () => (play('raggio'), setAperta(-1), void scanNow()) }] : [];
@@ -705,6 +715,7 @@ function Shell() {
         { id: 'ascolta', nome: 'Ascolta le risposte', su: ascolta, fai: () => (!ascolta && !soundOn && setSoundOn(true), play('scatto', { verso: ascolta ? -1 : 1 }), setAscolta(!ascolta)) },
       ];
     }
+    if (view === 'trasferimento') return infoTrasf ? (Object.keys(SCHEDE) as Scheda[]).map((id) => ({ id, nome: SCHEDE[id].nome, fai: () => apriScheda(id) })) : [];
     if (view === 'inventario') {
       const s = invSnap.stato;
       if (!agent || !s) return [];
@@ -757,6 +768,9 @@ function Shell() {
           </button>
         ))}
       </div>
+    ) : agent && (view === 'monitor' || view === 'inventario' || view === 'trasferimento') ? (
+      // Queste pagine raccontano il PC di adesso, non l'analisi.
+      infoTrasf?.pc ?? null
     ) : scan && !scanning ? (
       `${source === 'file' ? 'Rapporto aperto da file: ' : ''}${scan.agent.host ?? 'questo PC'}, ${quando(scan.agent.startedAt)}`
     ) : null;
@@ -770,7 +784,7 @@ function Shell() {
         </filter>
       </svg>
       <div className={`app${conMenu ? ' col-menu' : ''}`} {...(coperta ? { inert: '' } : {})}>
-        <Menu pagina={view} quadri={quadri} vai={go} inCorso={monitor.running ? 'monitor' : undefined} aperto={conMenu} onAperto={setConMenu}>
+        <Menu pagina={view} quadri={quadri} vai={go} inCorso={[...(monitor.running ? ['monitor' as const] : []), ...(infoTrasf?.lavoro?.inCorso ? ['trasferimento' as const] : [])]} aperto={conMenu} onAperto={setConMenu}>
           <Leva su={soundOn} onSu={setSoundOn}>Suoni</Leva>
           <Leva
             su={rossa}
@@ -827,7 +841,7 @@ function Shell() {
         <main id="main" className="main" tabIndex={-1}>
           <Prima
             pagina={view} punta={punta} quadri={quadri} aperta={aperta} apri={apri} vai={go} comandi={comandi} dati={dati} errore={error} tecnico={tecnico} onTecnico={setTecnico}
-            giro={scan ? `${source}${scan.agent.startedAt}${view === 'plan' ? gruppo : ''}` : ''} attesa={scanning} fermo={fermo} chiaro={temaVero(theme) === 'light'} spento={sipario} cielo={cielo} apriGiudizio={apriGiudizio} {...(view === 'plan' ? azioni : view === 'inventario' && scomparti)}
+            giro={scan ? `${source}${scan.agent.startedAt}${view === 'plan' ? gruppo : ''}` : ''} attesa={scanning} fermo={fermo} chiaro={temaVero(theme) === 'light'} spento={sipario} cielo={cielo} apriGiudizio={apriGiudizio} {...(view === 'plan' ? azioni : view === 'inventario' ? scomparti : view === 'trasferimento' && tappe)}
           />
           {schede && (
             <div className="fogli" id="fogli" tabIndex={-1}>
@@ -838,7 +852,7 @@ function Shell() {
               )}
               {view === 'trasferimento' ? (
                 // Una copia si prepara e si segue anche mentre Polaris analizza.
-                agent !== undefined && <TrasferimentoView agente={!!agent} />
+                trasf && <PaginaTrasferimento t={trasf} agente={!!agent} />
               ) : scanning && view !== 'monitor' && view !== 'guide' ? null : view === 'inventario' ? (
                 // L'inventario non usa l'analisi: si apre anche se non ce n'è una (per esempio non riuscita).
                 <InventarioView inv={inv} agente={!!agent} />

@@ -1,8 +1,12 @@
+import { thousands } from '../../engine/fmt';
+import { sizeText } from '../../engine/space';
 import { METRICS, type Analysis, type Finding, type PlanItem, type Scan } from '../../engine';
 import type { ReteInventario, StatoInventario } from '../api';
 import type { Scansione } from '../inventario';
 import { giornoOra, ora as alle } from '../inventario-dialoghi';
 import { PER_STRADA, percentile, SERIE, type MonitorEvent, type MonitorSession, type Serie } from '../monitor';
+import { quantita } from '../trasferimento/comuni';
+import type { Avanzamento, InfoTrasferimento, StatoCopia, StatoMega, StatoRitorno } from '../trasferimento/tipi';
 import { cl } from './lib';
 import { fraseIntera, valoreBreve } from './frasi';
 import { bello, conta, corto, DI_TONO, gradino, misura, paginaDi, passo, primo, quadro, quadroVuoto, scala, scalaDi, stellaDi, type Quadro, type Stella } from './stelle';
@@ -240,4 +244,110 @@ export function quadroInventario({ agente, stato, errore, rete, cambiate, scansi
   if (stelle[2].tono === 'attenzione') return di('La scansione della rete aspetta un OK.', 'Il riepilogo è qui sotto, alla voce «Rete».');
   if (!pc.length) return di('L’inventario è ancora vuoto.', 'Il primo PC si salva a fine analisi, quando lo confermi.');
   return di('L’inventario è in ordine.', `${pc.length} PC ${pc.length === 1 ? 'salvato' : 'salvati'}${dove && ` ${dove}`}${e.stato === 'aggiornato' ? ', e il foglio Excel è aggiornato' : ''}.`);
+}
+
+// ---- Trasferimento dati ----------------------------------------------------------------------------------------------------------
+const POSTI_TRASFERIMENTO = [
+  ['lettura', 'Lettura', 'Le cartelle del PC vecchio, aperte solo in lettura: lì non si scrive niente.'],
+  ['copia', 'Copia', 'L’unità che si riempie. Se la stacchi, la copia riprende da dove era.'],
+  ['controllo', 'Controllo', 'Ogni file attraversa un varco che lo rilegge. Quello rovinato esce di lato, e gli altri non si fermano.'],
+  ['ritorno', 'Ritorno', 'Sul PC nuovo i file tornano nelle loro cartelle. Quelli che ci sono già non si toccano.'],
+] as const;
+/** Una stella del trasferimento e il suo convoglio: a che punto è, se corre, quanti file escono rovinati. */
+type Tappa = Partial<Stella> & { parte?: number; corre?: boolean; rovinati?: number };
+
+const nFile = (n: number) => `${thousands(n)} file`;
+const percento = (a?: Avanzamento) => (a ? Math.floor(cl(a.byteTotali ? a.byte / a.byteTotali : a.file / (a.fileTotali || 1)) * 100) : 0);
+/** Un lavoro che va: quanto è fatto, a che velocità, quanto manca. */
+const va = (titolo: string, a: Avanzamento | undefined, sotto: string): Tappa => ({
+  tono: 'attesa', titolo, corre: true, parte: percento(a) / 100, breve: a ? `${percento(a)} %` : '',
+  sotto: a ? `${sizeText(a.byte)} di ${sizeText(a.byteTotali)}${a.velocita > 0 ? `, ${sizeText(a.velocita)} al secondo` : ''}` : sotto,
+});
+const manca = (a?: Avanzamento) => (a && a.velocita > 0 ? `Tempo rimasto: circa ${tempo((a.byteTotali - a.byte) / a.velocita)}. ` : '');
+const rovinati = (n: number): Tappa => ({ tono: 'attenzione', titolo: n === 1 ? 'Uno è rovinato' : `${thousands(n)} sono rovinati`, sotto: 'gli altri sono a posto', breve: `${thousands(n)} rovinat${n === 1 ? 'o' : 'i'}`, rovinati: n, corre: true });
+const DOPO: Tappa = { titolo: 'Da fare', sotto: 'sul PC nuovo' }, FERMO: Tappa = { titolo: 'Aspetta il controllo', sotto: 'parte quando i file sono tutti uguali', breve: 'fermo' }, FATTA: Tappa = { tono: 'ok', titolo: 'Già fatta', parte: 1 };
+
+type Racconto = [frase: string, perche: string, misura: string, ...tappe: Tappa[]];
+
+function laCopia({ fase, verifica, cartella, trovati, avanzamento: a, avvisi, esito: e, errore }: StatoCopia): Racconto {
+  const letto: Tappa = { tono: 'ok', titolo: 'Letto tutto', sotto: `${nFile(trovati)} trovati`, breve: nFile(trovati), parte: 1 }, dove = cartella ? `Nella cartella ${cartella}.` : '';
+  if (fase === 'analisi') return ['Leggo le cartelle scelte.', 'Il disco del PC si apre solo in lettura.', '', { tono: 'attesa', titolo: 'Conto i file', sotto: trovati ? `${thousands(trovati)} finora` : 'apro le cartelle scelte', corre: true }, {}, {}, FERMO];
+  if (fase === 'conferma') return ['Prima di copiare c’è una domanda.', 'Rispondi qui sotto: finché non lo fai non copio niente.', dove, letto, { tono: 'attenzione', titolo: 'Aspetta una risposta', sotto: bello(avvisi?.[0]?.titolo ?? ''), breve: 'ferma' }, {}, FERMO];
+  if (fase === 'copia') return ['Sto copiando i file.', `${manca(a)}Non staccare l’unità.`, dove, letto, va('Sto copiando', a, 'preparo le cartelle'), {}, FERMO];
+  const unita: Tappa = { tono: 'ok', titolo: `È sull’unità ${cartella.slice(0, 2)}`, parte: 1 };
+  if (fase === 'verifica') return ['Rileggo la copia.', `${manca(a)}${verifica === 'completa' ? 'Ogni file si rilegge dall’unità e si confronta con l’originale.' : 'Guardo che i file ci siano tutti, con la dimensione giusta.'}`, dove, letto, unita, va('Rileggo i file', a, 'comincio adesso'), FERMO];
+  if (!e) return ['La copia non è partita.', bello(errore ?? ''), '', trovati ? letto : {}, { tono: 'attenzione', titolo: 'Non è partita', sotto: 'il motivo è scritto in alto', breve: 'ferma' }, {}, FERMO];
+
+  const suoi = (id: string) => e.gruppi.filter((g) => g.causa.id === id).reduce((n, g) => n + g.file, 0), rotti = suoi('verifica'), fuori = e.nonCopiati - rotti, dentro = e.copiati + e.giaPresenti;
+  const chiuse = e.gruppi.filter((g) => g.cartelle), n = chiuse.reduce((t, g) => t + (g.cartelle ?? 0), 0), persi = e.gruppi.find((g) => g.file && g.causa.id !== 'verifica' && g.causa.gravita === 'errore');
+  const rotta = e.stato === 'interrotta' || e.stato === 'incompleta', aMeta = rotta && fuori > 0;
+  const lettura = n ? { ...letto, tono: 'attenzione' as const, titolo: n === 1 ? 'Una cartella non si apre' : `${n} cartelle non si aprono`, sotto: bello(chiuse[0].causa.titolo) } : letto;
+  const copia: Tappa =
+    aMeta ? { tono: 'problema', titolo: 'Si è fermata', sotto: fuori === 1 ? 'manca 1 file' : `mancano ${nFile(fuori)}`, breve: 'interrotta', parte: dentro / (dentro + fuori) }
+    : { ...unita, sotto: quantita({ file: dentro, byte: e.byte }), breve: sizeText(e.byte), ...(fuori > 0 && { tono: 'attenzione', titolo: fuori === 1 ? '1 file è rimasto fuori' : `${nFile(fuori)} sono rimasti fuori`, sotto: bello(persi?.causa.titolo ?? ''), breve: `${thousands(fuori)} fuori` }) };
+  const controllo: Tappa =
+    aMeta ? { titolo: 'Non fatto', sotto: 'la copia si è fermata prima' }
+    : rotti ? rovinati(rotti)
+    : rotta ? { tono: 'attenzione', titolo: 'Da finire', sotto: 'si è fermato prima della fine', breve: 'a metà' }
+    : { tono: 'ok', corre: true, ...(verifica === 'completa' ? { titolo: 'Tutti uguali', sotto: `${nFile(dentro)} riletti e confrontati`, breve: 'tutti uguali' } : { titolo: 'Ci sono tutti', sotto: 'presenza e dimensione controllate', breve: 'ci sono' }) };
+  copia.misura = `Copiati ${thousands(e.copiati)}, già presenti ${thousands(e.giaPresenti)}, esclusi ${thousands(e.esclusi)}, solo online ${thousands(e.soloOnline)}.`;
+  const tappe = [lettura, copia, controllo, rotta ? { ...FERMO, titolo: 'Aspetta la copia', sotto: 'prima va finita' } : { tono: 'ok' as const, titolo: 'Pronto per il PC nuovo', sotto: 'niente viene sostituito', breve: 'pronto' }];
+  if (e.stato !== 'ok' && e.stato !== 'note') return [`${bello(e.titolo)}.`, bello(e.sotto || e.testo.replace(/^[^:]*: /, '')), dove, ...tappe];
+  return dentro
+    ? ['La copia è buona.', `${verifica === 'completa' ? `${nFile(dentro)} uguali agli originali.` : `${nFile(dentro)} copiati.`} Puoi portarli sul PC nuovo.${e.stato === 'note' ? ' Nel rapporto ci sono delle note.' : ''}`, dove, ...tappe]
+    : ['Non c’era niente da copiare.', bello(e.sotto), dove, lettura, {}, {}, DOPO];
+}
+
+function ilRitorno({ fase, avanzamento: a, esito: e, errore }: StatoRitorno): Racconto {
+  const prime: Tappa[] = [{ ...FATTA, sotto: 'sul PC vecchio' }, { ...FATTA, sotto: 'è quella che torna qui' }];
+  if (fase === 'controllo') return ['Rileggo la copia.', 'Prima di scrivere guardo la copia e le cartelle di questo PC.', '', ...prime, { tono: 'attesa', titolo: 'Rileggo la copia', sotto: 'e le cartelle di questo PC', corre: true }, FERMO];
+  const letta: Tappa = { tono: 'ok', titolo: 'La copia si legge', sotto: 'i file si possono rimettere', corre: true };
+  if (fase === 'scrittura') return ['Rimetto i file al loro posto.', `${manca(a)}Non staccare l’unità con la copia.`, '', ...prime, letta, va('Stanno tornando', a, 'preparo le cartelle')];
+  if (!e) return ['Il ritorno non è partito.', bello(errore ?? ''), '', ...prime, {}, { tono: 'attenzione', titolo: 'Non è partito', sotto: 'il motivo è scritto in alto', breve: 'fermo' }];
+  const { creato = 0, rinominato = 0, presente = 0, rovinato = 0, errore: persi = 0, interrotto = 0 } = e.conteggi, messi = creato + rinominato, causa = e.gruppi.find((g) => g.file && g.causa.gravita === 'errore');
+  const quanti = `${nFile(messi)} rimess${messi === 1 ? 'o' : 'i'}${presente ? `, ${thousands(presente)} c’era${presente === 1 ? '' : 'no'} già` : ''}`;
+  const ritorno: Tappa =
+    e.testo === 'INTERROTTO' ? { tono: 'problema', titolo: 'Si è fermato', sotto: interrotto === 1 ? 'manca 1 file' : `mancano ${nFile(interrotto)}`, breve: 'interrotto', parte: messi / (messi + interrotto || 1) }
+    : persi ? { tono: 'attenzione', titolo: persi === 1 ? '1 file non è tornato' : `${nFile(persi)} non sono tornati`, sotto: bello(causa?.causa.titolo ?? quanti), breve: `${thousands(persi)} fuori`, parte: 1 }
+    : { tono: 'ok', titolo: 'Sono al loro posto', sotto: quanti, breve: nFile(messi), parte: 1 };
+  const tappe = [...prime, rovinato ? rovinati(rovinato) : letta, ritorno];
+  if (e.testo === 'COMPLETATO') return ['I file sono tornati al loro posto.', `${quanti.charAt(0).toUpperCase() + quanti.slice(1)}. Quelli del PC nuovo non sono stati toccati.`, '', ...tappe];
+  return e.testo === 'INTERROTTO'
+    ? ['Il ritorno si è fermato.', bello(errore ?? 'I file già rimessi restano dove sono: rifacendo il ritorno si saltano.'), '', ...tappe]
+    : ['Qualche file non è tornato.', `${quanti}. L’elenco degli altri è qui sotto.`, '', ...tappe];
+}
+
+/** Su MEGA va una copia già fatta: la seconda stella è il viaggio, la terza la rilettura da lì. */
+function versoMega({ fase, dove, avanzamento: a, esito: e }: StatoMega): Racconto {
+  const letta: Tappa = { tono: 'ok', titolo: 'La copia si legge', sotto: e ? quantita(e.copia) : 'aperta solo in lettura', parte: 1 }, su: Tappa = { tono: 'ok', titolo: 'È su MEGA', sotto: e ? quantita(e.copia) : '', breve: 'su MEGA', parte: 1 }, qui = dove ? `Su MEGA, in ${dove}.` : '';
+  if (!e) {
+    const dico = 'I file partono cifrati, e quelli che ci sono già non si rispediscono.';
+    if (fase === 'analisi' || fase === 'finita') return ['Mando la copia su MEGA.', dico, qui, { tono: 'attesa', titolo: 'Confronto i file', sotto: 'con quelli già su MEGA', corre: true }, {}, {}, DOPO];
+    if (fase === 'controllo') return ['Mando la copia su MEGA.', 'Ogni file deve risultare su MEGA con la sua dimensione, poi ne riscarico alcuni e li confronto.', qui, letta, su, { tono: 'attesa', titolo: 'Rileggo da MEGA', sotto: 'e confronto con l’originale', corre: true }, DOPO];
+    return ['Mando la copia su MEGA.', `${manca(a)}${dico}`, qui, letta, va('Va su MEGA', fase === 'caricamento' ? a : undefined, fase === 'prova' ? 'prima una prova di andata e ritorno' : 'creo le cartelle'), {}, DOPO];
+  }
+  const fuori = e.nonCaricati.file, fermo = e.testo === 'INTERROTTO' || e.testo === 'NON AVVIATO', male = e.testo === 'COMPLETATO CON ERRORI';
+  const copia: Tappa =
+    fermo ? { tono: e.testo === 'INTERROTTO' ? 'problema' : 'attenzione', titolo: e.testo === 'INTERROTTO' ? 'Si è fermata' : 'Non è partita', sotto: 'il motivo è scritto in alto', breve: 'ferma', parte: e.copia.byte ? (e.caricati.byte + e.giaPresenti.byte) / e.copia.byte : 0 }
+    : fuori ? { ...su, tono: 'attenzione', titolo: fuori === 1 ? '1 file è rimasto fuori' : `${nFile(fuori)} sono rimasti fuori`, breve: `${thousands(fuori)} fuori` }
+    : su;
+  const controllo: Tappa = fermo ? {} : male && !fuori ? { tono: 'attenzione', titolo: 'Non torna tutto', sotto: 'i motivi sono qui sotto', breve: 'da vedere', corre: true } : { tono: 'ok', titolo: 'Torna tutto', sotto: 'riletti da MEGA e confrontati', breve: 'torna', corre: true };
+  return [`${bello(e.titolo)}.`, bello(e.sotto), qui, letta, copia, controllo, DOPO];
+}
+
+/** Lettura, copia, controllo, ritorno: a che punto è il lavoro in corso, o com'è finito l'ultimo. */
+export function quadroTrasferimento(info: InfoTrasferimento | null, errore = ''): Quadro {
+  const l = info?.lavoro;
+  const [frase, perche, misura, ...tappe]: Racconto =
+    l ? (l.tipo === 'copia' ? laCopia(l.stato) : l.tipo === 'ritorno' ? ilRitorno(l.stato) : versoMega(l.stato))
+    : info ? ['Sei sul PC vecchio o su quello nuovo?', 'Sul vecchio si fa la copia, su una penna o un disco. Sul nuovo i file tornano nelle loro cartelle, senza toccare quelli che ci sono già.', `Questo PC è ${info.pc}${info.amministratore ? ', e Polaris è aperto come amministratore' : ''}.`, { titolo: 'Da fare', sotto: 'il disco si apre solo in lettura' }, { titolo: 'Da fare', sotto: 'su una penna o un disco' }, { titolo: 'Da fare', sotto: 'ogni file si rilegge' }, DOPO]
+    : errore ? ['Il trasferimento non si apre.', bello(errore), '', ...POSTI_TRASFERIMENTO.map(() => ({ titolo: 'Non si legge', sotto: 'il motivo è scritto in alto' }))]
+    : ['Leggo le cartelle del PC.', 'Un momento.', '', ...POSTI_TRASFERIMENTO.map(() => ({ tono: 'attesa' as const, titolo: 'Un momento' }))];
+  return {
+    frase, perche, misura, fare: '',
+    stelle: POSTI_TRASFERIMENTO.map(([id, nome, che], i) => {
+      const { parte = 0, corre = false, rovinati: male, ...p } = tappe[i] ?? {};
+      return { ...SPENTA, id, nome, che, titolo: 'Dopo', disegno: { tipo: 'convoglio', fase: i as 0 | 1 | 2 | 3, parte, corre, ...(male && { male }) }, ...p };
+    }),
+  };
 }

@@ -9,16 +9,16 @@ const toni = (id: PaginaId, q: Quadro): (Tono | undefined)[] => (id === 'overvie
 const peggiore = (v: (Tono | undefined)[]): Tono | undefined => (v.indexOf('problema') >= 0 ? 'problema' : v.find((t) => t));
 
 /** Le dodici pagine, ognuna con la sua costellazione. Nelle finestre strette si apre dalla barra in basso. */
-export function Menu({ pagina, quadri, vai, inCorso, aperto, onAperto, children }: { pagina: PaginaId; quadri: Record<PaginaId, Quadro>; vai: (p: PaginaId) => void; inCorso?: PaginaId; aperto: boolean; onAperto: (si: boolean) => void; children: ReactNode }) {
+export function Menu({ pagina, quadri, vai, inCorso, aperto, onAperto, children }: { pagina: PaginaId; quadri: Record<PaginaId, Quadro>; vai: (p: PaginaId) => void; inCorso: readonly PaginaId[]; aperto: boolean; onAperto: (si: boolean) => void; children: ReactNode }) {
   return (
     <>
       <nav className="menu" id="menu" aria-label="Pagine">
         <div className="voci">
           {PAGINE.map((id, i) => {
-            const t = toni(id, quadri[id]), p = peggiore(t), tasto = i < 9 ? i + 1 : i === 9 ? 0 : undefined, poi = [p && PAROLA[p], id === inCorso && 'in corso'].filter(Boolean).join(', ');
+            const t = toni(id, quadri[id]), p = peggiore(t), tasto = i < 9 ? i + 1 : i === 9 ? 0 : undefined, vive = inCorso.indexOf(id) >= 0, poi = [p && PAROLA[p], vive && 'in corso'].filter(Boolean).join(', ');
             return (
               <button key={id} type="button" data-pag={id} aria-current={id === pagina ? 'page' : undefined} aria-label={poi ? `${NOMI[id]}, ${poi}` : undefined} title={tasto === undefined ? NOMI[id] : `${NOMI[id]} (tasto ${tasto})`} onClick={() => vai(id)}>
-                <i className={id === inCorso ? 'batte' : undefined} dangerouslySetInnerHTML={{ __html: icona(id, t) }} />
+                <i className={vive ? 'batte' : undefined} dangerouslySetInnerHTML={{ __html: icona(id, t) }} />
                 <span>{NOMI[id]}</span>
               </button>
             );

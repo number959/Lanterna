@@ -106,7 +106,7 @@ describe('durante l’analisi', () => {
 });
 
 describe('il menu', () => {
-  const menu = (s: Scan, pagina: PaginaId = 'wifi', live = false) => testo(renderToStaticMarkup(createElement(Menu, { pagina, quadri: quadri(s), vai: niente, inCorso: live ? 'monitor' : undefined, aperto: false, onAperto: niente, children: 'leve' })));
+  const menu = (s: Scan, pagina: PaginaId = 'wifi', live = false) => testo(renderToStaticMarkup(createElement(Menu, { pagina, quadri: quadri(s), vai: niente, inCorso: live ? ['monitor', 'trasferimento'] : [], aperto: false, onAperto: niente, children: 'leve' })));
   it('dodici costellazioni con il loro tasto; quelle con un guasto si riconoscono dalla figura e dal nome letto', () => {
     const html = menu(demoScan), q = quadri(demoScan), voci = html.split('<button').slice(1).filter((x) => x.includes('data-pag='));
     expect(voci.length).toBe(12);

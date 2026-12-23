@@ -24,6 +24,12 @@ const COPIA = { cartella: 'E:\\SalvaDati_RECEPTION_2026-12-22_1030', trovati: 13
 const LAVORI = {
   lavoro: { tipo: 'copia', inCorso: true, stato: { ...COPIA, verifica: 'completa', fase: 'copia', avanzamento: { fase: 'copia', file: 3308, fileTotali: 13234, byte: 7.6e9, byteTotali: 30e9, corrente: COPIA.corrente, velocita: 41e6, restano: 540, errori: 2 } } },
   esito: { tipo: 'copia', inCorso: false, stato: { ...COPIA, verifica: 'completa', fase: 'finita', corrente: '', esito: { testo: 'COMPLETATA CON ERRORI', titolo: 'Copia completata, ma 25 file non copiati', sotto: '', stato: 'avvisi', copiati: 13209, giaPresenti: 0, nonCopiati: 25, esclusi: 0, soloOnline: 346, byte: 28.8e9, rapporto: 'E:\\r.html', gruppi: [{ causa: { id: 'in-uso', numero: 1, titolo: 'File aperti da un programma', gravita: 'errore', perche: 'Un programma acceso sul PC li tiene aperti e non li lascia leggere a nessuno.', passi: ['Chiudi il programma che li usa: Outlook per la posta, il gestionale per gli archivi.', 'Premi «Riprova i file non copiati».'] }, file: 25, cartelle: 0, byte: 1.2e9, esempi: ['C:\\Users\\mario\\Documents\\File di Outlook\\archivio.pst'] }], note: [{ titolo: '346 file solo online su OneDrive non copiati', testo: 'Sul PC non occupano spazio: stanno nel cloud dell\'account di OneDrive.', voci: ['Accedi a OneDrive sul PC nuovo: ricompaiono da soli.'] }] } } },
+  legge: { tipo: 'copia', inCorso: true, stato: { ...COPIA, trovati: 8120, verifica: 'completa', fase: 'analisi' } },
+  rilegge: { tipo: 'copia', inCorso: true, stato: { ...COPIA, verifica: 'completa', fase: 'verifica', avanzamento: { fase: 'verifica', file: 9100, fileTotali: 13234, byte: 21e9, byteTotali: 30e9, corrente: COPIA.corrente, velocita: 88e6 } } },
+  buona: { tipo: 'copia', inCorso: false, stato: { ...COPIA, verifica: 'completa', fase: 'finita', corrente: '', esito: { testo: 'COMPLETATA', titolo: 'Copia completata', sotto: 'Tutti i 13.234 file sono nella copia, riletti dalla destinazione e identici all\'originale.', stato: 'ok', copiati: 13234, giaPresenti: 0, nonCopiati: 0, esclusi: 0, soloOnline: 0, byte: 30e9, rapporto: 'E:\\r.html', gruppi: [], note: [] } } },
+  rovinato: { tipo: 'copia', inCorso: false, stato: { ...COPIA, verifica: 'completa', fase: 'finita', corrente: '', esito: { testo: 'COMPLETATA CON ERRORI', titolo: 'Copia completata, ma 1 file non è uguale all\'originale', sotto: '13.233 file sono nella copia. Qui sotto trovi che cosa è rimasto fuori e come recuperarlo.', stato: 'avvisi', copiati: 13233, giaPresenti: 0, nonCopiati: 1, esclusi: 0, soloOnline: 0, byte: 30e9, rapporto: 'E:\\r.html', gruppi: [{ causa: { id: 'verifica', numero: 16, titolo: 'Copia non identica all\'originale', gravita: 'errore', perche: 'Il file riletto dalla destinazione è diverso.', passi: ['Premi «Riprova i file non copiati».'] }, file: 1, cartelle: 0, byte: 4e6, esempi: ['C:\\Users\\mario\\Documents\\Bilancio 2025.xlsx'] }], note: [] } } },
+  torna: { tipo: 'ritorno', inCorso: true, stato: { fase: 'scrittura', avanzamento: { fase: 'scrittura', file: 6200, fileTotali: 13234, byte: 14e9, byteTotali: 30e9, corrente: COPIA.corrente, velocita: 120e6 } } },
+  carica: { tipo: 'mega', inCorso: true, stato: { fase: 'caricamento', cartella: COPIA.cartella, dove: 'STARNET Vega/SalvaDati_RECEPTION_2026-12-22_1030', account: 'copie@esempio.it', avanzamento: { fase: 'caricamento', file: 3000, fileTotali: 13234, byte: 6e9, byteTotali: 30e9, corrente: COPIA.corrente, velocita: 6e6 } } },
 };
 
 /** Quanto ci mette ogni linea del monitor, in millisecondi. Poi i guai che si possono fotografare: dal sessantesimo secondo. */
@@ -359,6 +365,7 @@ function agente(stato) {
       await premi(p, 'Pausa');
       await quando(p, `${w} in pausa lo dice`, () => document.querySelector('.frase').textContent === 'Il monitor è in pausa.');
       const [csv] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), premi(p, 'Salva CSV')]), righeCsv = fs.readFileSync(await csv.path(), 'utf8').trim().split(/\r?\n/);
+      await quando(p, `${w} l’avviso non si prende i clic dei comandi`, () => { const r = document.querySelector('.toast')?.getBoundingClientRect(); return r && !document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.toast'); });
       vero(`${w} il CSV ha l'ora e le quattro risposte`, /^\uFEFF?ora;router_ms;operatore_ms;dns_ms;sito_ms$/.test(righeCsv[0]) && /^[\d: -]+(;\d+(,\d+)?){4}$/.test(righeCsv[1]), righeCsv.slice(0, 2).join(' | '));
       await premi(p, 'Azzera');
       await quando(p, `${w} azzerato, le stelle si spengono`, () => document.querySelector('.frase').textContent === 'Il monitor è fermo.' && document.querySelectorAll('.riga[data-tono="niente"]').length === 4);
@@ -480,6 +487,32 @@ function agente(stato) {
     await quando(p, 'la guida si legge anche senza un rapporto', () => document.activeElement?.matches('[data-search]') && document.querySelector('#foglio-guida .guide-bar') && /Ogni valore ha la sua spiegazione/.test(document.querySelector('.frase').textContent));
     await vai(p, 'monitor');
     await quando(p, 'e il monitor misura lo stesso', () => document.querySelectorAll('#foglio-monitor tbody tr').length === 4);
+    // Inventario tecnico: i comandi sono nella pagina, quindi lì la barra in fondo non serve; dalle stelle si va alle tabelle.
+    Object.assign(stato, { scan: demo.casa, errore: undefined, inventario: true, lavoro: LAVORI.lavoro, chiamate: [] });
+    p = await apri(1320, 880);
+    await quando(p, 'la barra dell’inventario sta sotto le altre pagine', () => document.querySelector('.invt-bar'));
+    await vai(p, 'inventario');
+    await quando(p, 'e non nella sua', () => !document.querySelector('.invt-bar') && /foglio Excel/.test(document.querySelector('.frase').textContent));
+    await p.click(`${riga}2) .capo`);
+    await premi(p, 'Vai alla tabella dei PC');
+    await quando(p, 'dalla stella si va alla tabella dei PC', inVista, '#foglio-pc-salvati');
+    await premi(p, 'Aggiorna Excel', '.comandi');
+    await quando(p, 'un errore del foglio si dice', () => /Excel non aggiornato/.test(document.body.textContent));
+    vero('e l’agente è stato chiamato', stato.chiamate.includes('POST api/inventario/excel'), stato.chiamate.slice(-3).join());
+    // Trasferimento: una copia in corso si segue anche dalle altre pagine, e ogni stella apre la sua scheda.
+    await quando(p, 'una copia in corso si vede dal menu', () => /in corso/.test(document.querySelector('[data-pag="trasferimento"][aria-label]')?.getAttribute('aria-label') ?? ''));
+    stato.lavoro = LAVORI.buona;
+    await quando(p, 'e quando finisce il menu lo sa', () => !document.querySelector('.voci [data-pag="trasferimento"]').hasAttribute('aria-label'));
+    await vai(p, 'trasferimento');
+    await quando(p, 'la copia finita è buona', () => document.querySelector('.frase').textContent === 'La copia è buona.' && [...document.querySelectorAll('.riga')].every((r) => r.dataset.tono === 'ok'));
+    const accesa = (nome) => document.querySelector('.trasf-schede [aria-selected=true]').textContent === nome;
+    await p.click(`${riga}4) .capo`);
+    await quando(p, 'la quarta stella apre la scheda del ritorno', accesa, 'Ritorno sul PC nuovo');
+    await p.click(`${riga}1) .capo`);
+    await quando(p, 'la prima quella della copia', accesa, 'Copia dal PC vecchio');
+    await premi(p, 'MEGA', '.comandi');
+    await quando(p, 'e MEGA è un comando', accesa, 'MEGA');
+    await quando(p, 'che porta alla scheda', inVista, '#foglio-scheda');
   }
   for (const b of Object.values(browser)) await b.close();
   srv.close();

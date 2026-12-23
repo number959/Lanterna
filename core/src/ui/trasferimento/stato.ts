@@ -4,8 +4,8 @@ import { fermaLavoro, trasferimentoInfo } from '../api';
 import { readError } from '../errors';
 import type { InfoTrasferimento } from './tipi';
 
-// Stato del trasferimento dati, letto dall'agente a intervalli finché la pagina è aperta. Vive fuori dalla pagina, che si
-// rimonta a ogni cambio di sezione: il lavoro intanto va avanti nell'agente.
+// Stato del trasferimento dati. Si legge all'avvio e, finché c'è un lavoro in corso, a intervalli: anche dalle altre pagine,
+// perché la costellazione nel menu dica a che punto è.
 
 /** Con un lavoro in corso si rilegge a ogni giro. */
 const OGNI = 1000;
@@ -78,7 +78,7 @@ export function trasferimento(agente: boolean) {
       };
     },
     leggi: () => snap,
-    /** La pagina è aperta: legge subito e poi a intervalli. Restituisce come smettere. */
+    /** Legge subito e poi a intervalli. Restituisce come smettere. */
     segui: () => {
       if (!agente) return () => {};
       void ricarica();
@@ -99,10 +99,12 @@ export function trasferimento(agente: boolean) {
 
 let corrente: Trasferimento | undefined;
 
-export function useTrasferimento(agente: boolean): Trasferimento {
-  const t = (corrente ??= trasferimento(agente));
-  useEffect(() => t.segui(), [t]);
+/** Lo stato del trasferimento; niente finché non si sa se c'è l'agente. */
+export function useTrasferimento(agente?: boolean): Trasferimento | undefined {
+  const t = agente === undefined ? undefined : (corrente ??= trasferimento(agente));
+  useEffect(() => t?.segui(), [t]);
   return t;
 }
 
-export const useIstantaneaTrasferimento = (t: Trasferimento) => useSyncExternalStore(t.ascolta, t.leggi, t.leggi);
+const NIENTE: IstantaneaTrasferimento = { info: null, errore: '', interrompe: false }, muto = { ascolta: () => () => {}, leggi: () => NIENTE };
+export const useIstantaneaTrasferimento = (t: Pick<Trasferimento, 'ascolta' | 'leggi'> = muto) => useSyncExternalStore(t.ascolta, t.leggi, t.leggi);

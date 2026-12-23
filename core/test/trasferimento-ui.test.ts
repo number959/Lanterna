@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { infoDemo } from '../src/demo/trasferimento';
-import { PaginaTrasferimento, TrasferimentoView } from '../src/ui/trasferimento/pagina';
+import { PaginaTrasferimento } from '../src/ui/trasferimento/pagina';
 import { trasferimento } from '../src/ui/trasferimento/stato';
 import type { InfoTrasferimento } from '../src/ui/trasferimento/tipi';
 
@@ -23,8 +23,7 @@ const rendi = async (corpo: Partial<InfoTrasferimento> | { error: string }, stat
 
 describe('pagina del trasferimento', () => {
   it('con i dati dimostrativi', () => {
-    const html = testo(renderToStaticMarkup(createElement(TrasferimentoView, { agente: false })));
-    expect(html).toContain('Trasferimento dati');
+    const html = testo(renderToStaticMarkup(createElement(PaginaTrasferimento, { t: trasferimento(false), agente: false })));
     expect(html).toContain('Copia dal PC vecchio');
     expect(html).toContain(infoDemo.pc);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*Riavvia come amministratore/);

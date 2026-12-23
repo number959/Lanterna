@@ -102,7 +102,9 @@ Il resto delle pagine non viene dai giudizi:
 - **Guida.** Il giudizio più grave, tra quelli con una scala, detto in quattro modi, con testi che ci sono già: il valore grezzo, il valore con la sua scala, il verdetto del motore, la frase semplice. Nei fogli tutta la guida di oggi. `/` porta alla ricerca. Guida e Monitor si aprono anche senza un'analisi.
 - **Inventario tecnico.** Questo PC, PC salvati, In rete, Foglio Excel. Il disegno è il palazzo: una stanza per ogni «Stanza» del foglio, una colonna di luce per ogni PC. Nei fogli la pagina di oggi.
   «Salva questo PC…» e «Aggiorna Excel» sono comandi della pagina, quindi lì la barra in fondo non c'è; dalle stelle si va alla tabella dei PC e alla rete.
-- **Trasferimento dati.** Lettura, Copia, Controllo, Ritorno, dallo stato vero del lavoro. Entrare in una stella apre la scheda giusta; MEGA resta una scheda nei fogli.
+- **Trasferimento dati.** Lettura, Copia, Controllo, Ritorno, dallo stato vero del lavoro: una stella alla volta si riempie, poi resta accesa. Un file rovinato esce di lato al Controllo. Il caricamento su MEGA si vede
+  sulla seconda e sulla terza stella (il viaggio e la rilettura). Entrare in una stella apre la scheda giusta, e le tre schede sono anche comandi. Lo stato si segue da ogni pagina: finché un lavoro corre, nel menu la sua
+  costellazione batte. Nel cielo non ci sono mai nomi di file, di utenti o l'indirizzo dell'account.
 
 **Differenze dall'anteprima approvata, perché lì i dati erano finti [scelta di Claude]:**
 - *Infrastruttura*: carico del firewall, dischi del NAS e ventole del server Polaris non li legge. Le quattro stelle sono le quattro cose che sa dire davvero.

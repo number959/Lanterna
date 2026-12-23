@@ -8,11 +8,11 @@ import { Allarme, Nota, Riapertura } from './comuni';
 import { SchedaCopia } from './copia';
 import { SchedaMega } from './mega';
 import { SchedaRitorno } from './ritorno';
-import { useIstantaneaTrasferimento, useTrasferimento } from './stato';
+import { useIstantaneaTrasferimento } from './stato';
 import type { Scheda, Trasferimento } from './stato';
 import './trasferimento.css';
 
-const SCHEDE: Record<Scheda, { nome: string; dove: string; spiega: string; /** Quando è il lavoro in corso, nelle altre schede. */ inCorso: string }> = {
+export const SCHEDE: Record<Scheda, { nome: string; dove: string; spiega: string; /** Quando è il lavoro in corso, nelle altre schede. */ inCorso: string }> = {
   copia: {
     nome: 'Copia dal PC vecchio',
     dove: 'per copiare davvero apri Polaris.exe sul PC vecchio',
@@ -35,11 +35,7 @@ const SCHEDE: Record<Scheda, { nome: string; dove: string; spiega: string; /** Q
 
 const APERTA = { copia: SchedaCopia, ritorno: SchedaRitorno, mega: SchedaMega };
 
-/** Pagina «Trasferimento dati»: la copia dal PC vecchio, il ritorno sul PC nuovo e le copie da mandare su MEGA. */
-export function TrasferimentoView({ agente }: { agente: boolean }) {
-  return <PaginaTrasferimento t={useTrasferimento(agente)} agente={agente} />;
-}
-
+/** Sotto le stelle: la copia dal PC vecchio, il ritorno sul PC nuovo e le copie da mandare su MEGA. */
 export function PaginaTrasferimento({ t, agente }: { t: Trasferimento; agente: boolean }) {
   const { info, errore, scheda } = useIstantaneaTrasferimento(t);
   const lavoro = info?.lavoro;
@@ -48,27 +44,24 @@ export function PaginaTrasferimento({ t, agente }: { t: Trasferimento; agente: b
   const Contenuto = APERTA[aperta];
   return (
     <>
-      <m.section variants={rise} className="card trasf-testa">
-        <div className="trasf-titolo">
-          <h2>Trasferimento dati</h2>
-          {info && (
-            <p className="muted">
-              Questo PC: <b>{info.pc}</b>
-            </p>
-          )}
-        </div>
-        {info?.amministratore ? (
-          <p className="trasf-ammin">
-            <SevIcon sev="ok" /> Polaris è aperto come amministratore
+      {info && (
+        <m.section variants={rise} className="card trasf-testa">
+          <p className="muted">
+            Questo PC: <b>{info.pc}</b>
           </p>
-        ) : (
-          info?.riavvio && (
-            <Riapertura agente={agente} chiedi={riavviaAmministratore} title="Serve per copiare le cartelle degli altri utenti e i file protetti" titolo="Riapro Polaris come amministratore…">
-              Riavvia come amministratore
-            </Riapertura>
-          )
-        )}
-      </m.section>
+          {info.amministratore ? (
+            <p className="trasf-ammin">
+              <SevIcon sev="ok" /> Polaris è aperto come amministratore
+            </p>
+          ) : (
+            info.riavvio && (
+              <Riapertura agente={agente} chiedi={riavviaAmministratore} title="Serve per copiare le cartelle degli altri utenti e i file protetti" titolo="Riapro Polaris come amministratore…">
+                Riavvia come amministratore
+              </Riapertura>
+            )
+          )}
+        </m.section>
+      )}
       {errore && <Allarme>{errore}</Allarme>}
       {!agente && (
         <p className="notice">
@@ -82,7 +75,7 @@ export function PaginaTrasferimento({ t, agente }: { t: Trasferimento; agente: b
           <div className="trasf-schede">
             <Segmented value={aperta} onChange={t.mostra} label="Che cosa fare" options={(Object.keys(SCHEDE) as Scheda[]).map((id) => ({ id, label: SCHEDE[id].nome }))} />
           </div>
-          <Section title={nome}>
+          <Section id="foglio-scheda" title={nome}>
             <p className="muted">{spiega}</p>
             {lavoro?.inCorso && lavoro.tipo !== aperta ? (
               <Nota>{SCHEDE[lavoro.tipo].inCorso}: un altro lavoro si può avviare quando finisce.</Nota>
