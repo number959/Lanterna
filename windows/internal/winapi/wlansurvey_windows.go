@@ -5,6 +5,8 @@ package winapi
 import (
 	"errors"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -13,8 +15,8 @@ import (
 	"lanterna/internal/wlan"
 )
 
-// Primitive di wlanapi per la mappa del Wi-Fi per stanza: un handle che resta
-// aperto per tutta la misura e letture della connessione di una scheda
+// Primitive di wlanapi per la mappa del Wi-Fi per stanza e per la lettura in
+// diretta: un handle che resta aperto e letture della connessione di una scheda
 // precisa (identificata dal GUID), una al secondo. Solo letture: nessuna
 // impostazione della scheda viene cambiata (niente background_scan_enabled
 // né media_streaming_mode).
@@ -23,7 +25,10 @@ import (
 var ErrWlanNotConnected = errors.New("scheda Wi-Fi non collegata")
 
 // WlanSession è un handle di wlanapi per una misura; va chiuso con Close.
-type WlanSession struct{ h windows.Handle }
+type WlanSession struct {
+	h       windows.Handle
+	ascolto uintptr // chiave in ascolti; 0 = non ascolta
+}
 
 // OpenWlan apre l'handle del servizio WLAN.
 func OpenWlan() (*WlanSession, error) {
@@ -35,8 +40,76 @@ func OpenWlan() (*WlanSession, error) {
 	return &WlanSession{h: h}, nil
 }
 
-// Close chiude l'handle.
-func (s *WlanSession) Close() { procWlanCloseHandle.Call(uintptr(s.h), 0) }
+// Close chiude l'handle, e con lui gli avvisi di Ascolta.
+func (s *WlanSession) Close() {
+	procWlanCloseHandle.Call(uintptr(s.h), 0)
+	ascolti.Delete(s.ascolto)
+}
+
+// notifica è WLAN_NOTIFICATION_DATA.
+type notifica struct {
+	Sorgente, Codice uint32
+	Scheda           windows.GUID
+	Lunga            uint32
+	Dati             uintptr
+}
+
+const (
+	sorgenteACM   = 8  // WLAN_NOTIFICATION_SOURCE_ACM
+	acmScollegata = 21 // wlan_notification_acm_disconnected
+)
+
+// ascolto conta le disconnessioni segnalate da Windows, scheda per scheda.
+type ascolto struct {
+	mu     sync.Mutex
+	cadute map[windows.GUID]int
+}
+
+// Windows chiama sempre la stessa funzione (quelle di NewCallback non si
+// possono liberare) e le passa un numero: qui si trova di chi è.
+var (
+	ascolti  sync.Map // numero -> *ascolto
+	prossimo atomic.Uintptr
+	avvisa   = sync.OnceValue(func() uintptr {
+		return windows.NewCallback(func(n *notifica, chi uintptr) uintptr {
+			if v, ok := ascolti.Load(chi); ok && n.Sorgente == sorgenteACM && n.Codice == acmScollegata {
+				a := v.(*ascolto)
+				a.mu.Lock()
+				a.cadute[n.Scheda]++
+				a.mu.Unlock()
+			}
+			return 0
+		})
+	})
+)
+
+// Ascolta chiede a Windows di segnalare le disconnessioni, anche quelle più
+// corte di un secondo. Il motivo non c'è: per le disconnessioni Windows
+// scrive sempre «riuscito» (WLAN_CONNECTION_NOTIFICATION_DATA).
+func (s *WlanSession) Ascolta() error {
+	n := prossimo.Add(1)
+	ascolti.Store(n, &ascolto{cadute: map[windows.GUID]int{}})
+	if err := call(procWlanRegisterNotification, uintptr(s.h), sorgenteACM, 0, avvisa(), n, 0, 0); err != nil {
+		ascolti.Delete(n)
+		return err
+	}
+	s.ascolto = n
+	return nil
+}
+
+// Cadute dice quante volte la scheda si è scollegata dall'ultima chiamata.
+func (s *WlanSession) Cadute(guid [16]byte) int {
+	v, ok := ascolti.Load(s.ascolto)
+	if !ok {
+		return 0
+	}
+	a, g := v.(*ascolto), guidOf(guid)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	n := a.cadute[g]
+	delete(a.cadute, g)
+	return n
+}
 
 // Interfaces elenca le schede Wi-Fi.
 func (s *WlanSession) Interfaces() ([]wlan.Interface, error) { return enumInterfaces(s.h) }

@@ -48,6 +48,9 @@ func openRadio() (*winRadio, error) {
 	return nil, ErrNotConnected
 }
 
+// Su legge una scheda precisa di una sessione già aperta, che Close chiude.
+func Su(s *winapi.WlanSession, guid [16]byte) Radio { return &winRadio{s: s, guid: guid} }
+
 func (w *winRadio) Link() (Link, error) {
 	l, err := w.s.Link(w.guid)
 	if errors.Is(err, winapi.ErrWlanNotConnected) {

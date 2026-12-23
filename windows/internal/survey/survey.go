@@ -141,14 +141,10 @@ func Run(ctx context.Context, r Radio, newPinger func() (winapi.Pinger, error), 
 	var pings chan pingResult
 	pctx, stopPings := context.WithCancel(ctx)
 	defer stopPings()
-	gwText := r.Gateway()
-	gw := net.ParseIP(gwText).To4()
-	switch {
-	case gw == nil:
-		out.Gateway = &scan.SurveyPing{Skipped: "la scheda Wi-Fi non ha un gateway IPv4"}
-	case !gw.IsPrivate() && !gw.IsLinkLocalUnicast():
-		out.Gateway = &scan.SurveyPing{Skipped: "il router ha un indirizzo pubblico: per prudenza non si misura"}
-	default:
+	gw, no := Router(r.Gateway())
+	if no != nil {
+		out.Gateway = &scan.SurveyPing{Skipped: no.Error()}
+	} else {
 		pings = make(chan pingResult, 1)
 		n := int(time.Duration(secs) * tick / every)
 		go func() { pings <- pingSeries(pctx, gw, n, every, timeout, newPinger, &sent, &replies) }()
@@ -338,8 +334,41 @@ func lastBSSID(s *scan.SurveySample) string {
 	return ""
 }
 
+// Router è il gateway da misurare: solo se è IPv4, privato o link-local.
+func Router(gateway string) (net.IP, error) {
+	gw := net.ParseIP(gateway).To4()
+	if gw == nil {
+		return nil, errors.New("la scheda Wi-Fi non ha un gateway IPv4")
+	}
+	if !gw.IsPrivate() && !gw.IsLinkLocalUnicast() {
+		return nil, errors.New("il router ha un indirizzo pubblico: per prudenza non si misura")
+	}
+	return gw, nil
+}
+
+// Raffica invia n ping a ip, uno ogni every, e ne dà gli esiti nell'ordine di
+// invio: nil = senza risposta. Quelli che non sono partiti non ci sono, perché
+// non sono risposte perse.
+func Raffica(ctx context.Context, ip net.IP, n int, every, timeout time.Duration, newPinger func() (winapi.Pinger, error)) ([]Echo, error) {
+	r := pingSeries(ctx, ip, n, every, timeout, newPinger, new(atomic.Int32), new(atomic.Int32))
+	if r.err != nil {
+		return nil, r.err
+	}
+	if r.failed > 0 && r.failed == len(r.echoes) {
+		return nil, errors.New("nessun ping è partito: " + r.lastErr)
+	}
+	out := []Echo{}
+	for k, e := range r.echoes {
+		if r.errs[k] == "" {
+			out = append(out, e)
+		}
+	}
+	return out, nil
+}
+
 type pingResult struct {
 	echoes  []Echo
+	errs    []string // "" = partito
 	failed  int
 	lastErr string
 	err     error
@@ -416,7 +445,7 @@ loop:
 	for p := range pool {
 		p.Close()
 	}
-	out := pingResult{echoes: echoes[:launched]}
+	out := pingResult{echoes: echoes[:launched], errs: errs[:launched]}
 	for _, e := range errs[:launched] {
 		if e != "" {
 			out.failed++

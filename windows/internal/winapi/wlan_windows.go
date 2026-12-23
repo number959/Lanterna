@@ -29,6 +29,8 @@ var (
 	procWlanGetBssList     = wlanapi.NewProc("WlanGetNetworkBssList")
 	procWlanScan           = wlanapi.NewProc("WlanScan")
 	procWlanFreeMemory     = wlanapi.NewProc("WlanFreeMemory")
+
+	procWlanRegisterNotification = wlanapi.NewProc("WlanRegisterNotification")
 )
 
 const (
