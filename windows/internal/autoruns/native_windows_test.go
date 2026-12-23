@@ -6,9 +6,14 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/windows"
 
 	"lanterna/internal/scan"
 )
@@ -48,6 +53,59 @@ func noPersonal(t *testing.T, items []item) {
 			t.Errorf("nome dell'account %q nelle voci", name)
 		}
 	}
+}
+
+// Windows scrive nel buffer indirizzi che puntano al buffer stesso: se Go sposta lo stack mentre si leggono, quelli vecchi non
+// valgono più. Con efence la memoria restituita non si può leggere, e un indirizzo vecchio fa cadere il processo figlio invece
+// di dare ogni tanto l'account sbagliato. Lo stack si sposta quando la pulizia della memoria passa proprio lì: perciò la si fa
+// girare di continuo, e si legge da molte profondità.
+func TestServizioStackWindows(t *testing.T) {
+	if os.Getenv("POLARIS_PROVA_STACK") == "" {
+		c := exec.Command(os.Args[0], "-test.run=^TestServizioStackWindows$")
+		c.Env = append(os.Environ(), "POLARIS_PROVA_STACK=1", "GODEBUG=efence=1", "GOGC=1")
+		if out, err := c.CombinedOutput(); err != nil {
+			riga, _, _ := strings.Cut(string(out), "\n")
+			t.Fatalf("%v: %s", err, riga)
+		}
+		return
+	}
+	m, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sporco atomic.Pointer[[]byte]
+	for range 4 {
+		go func() {
+			for i := 0; ; i++ {
+				b := make([]byte, 16+i%64*16)
+				sporco.Store(&b)
+			}
+		}()
+	}
+	var scendi func(n int, f func())
+	scendi = func(n int, f func()) {
+		if n > 0 {
+			scendi(n-1, f)
+			return
+		}
+		f()
+	}
+	var w sync.WaitGroup
+	fine := time.Now().Add(3 * time.Second)
+	for k := range 8 {
+		w.Go(func() {
+			for n := k; time.Now().Before(fine); n = (n + 8) % 1500 {
+				r := rawService{Name: "EventLog"}
+				fatto := make(chan error)
+				go func() { scendi(n, func() { fatto <- serviceConfig(m, &r) }) }()
+				if err := <-fatto; err != nil || !strings.EqualFold(r.Account, `NT AUTHORITY\LocalService`) {
+					t.Errorf("profondità %d: %v, account %q", n, err, r.Account)
+					return
+				}
+			}
+		})
+	}
+	w.Wait()
 }
 
 func TestServicesWindows(t *testing.T) {

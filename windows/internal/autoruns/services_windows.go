@@ -132,8 +132,11 @@ func serviceConfig(m windows.Handle, r *rawService) error {
 	cfg := (*windows.QUERY_SERVICE_CONFIG)(unsafe.Pointer(&buf[0]))
 	r.Start = cfg.StartType
 	r.Type = cfg.ServiceType
-	r.Image = windows.UTF16PtrToString(cfg.BinaryPathName)
-	r.Account = windows.UTF16PtrToString(cfg.ServiceStartName)
+	// I due indirizzi puntano dentro buf, che sta sullo stack: si prendono insieme, prima di ogni altra chiamata. Dentro buf, se Go
+	// sposta lo stack, resterebbero quelli di prima.
+	image, account := cfg.BinaryPathName, cfg.ServiceStartName
+	r.Image = windows.UTF16PtrToString(image)
+	r.Account = windows.UTF16PtrToString(account)
 	runtime.KeepAlive(buf)
 	if r.Start == windows.SERVICE_AUTO_START {
 		var d windows.SERVICE_DELAYED_AUTO_START_INFO
