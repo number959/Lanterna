@@ -2274,17 +2274,27 @@ privilegi elevati, rete via cavo a 2,5 Gbit/s, posizione spenta e Wi-Fi scollega
   in moto e la memoria restituita resa illeggibile (`GOGC=1 GODEBUG=efence=1`) l'analisi vera cadeva lì 8 volte su 8, in meno di un secondo. Corretto, ne
   riescono 8 su 8, e le letture del solo account sono 920.000 senza un errore (`TestServizioStackWindows`). C'era nelle versioni di sviluppo dal 17/11/2026, non
   nella 0.13.1. La CI ora rifà l'analisi in quelle condizioni a ogni commit.
-- *Pagina Wi-Fi con la posizione spenta* (commit 8da0b41 e seguente): scriveva sette volte le stesse istruzioni di otto righe. Ora stanno una volta sola sotto la
-  frase, o nella riga in alto se la posizione si spegne dopo l'analisi, e dentro la stella che si apre; altrove si legge «Manca il permesso di posizione».
+- *Pagina Wi-Fi con la posizione spenta* (commit 8da0b41 e seguenti): scriveva sette volte le stesse istruzioni di otto righe. Ora stanno per intero una volta sola,
+  sotto la frase se la finestra è alta, se no nella stella che si apre; altrove c'è «Manca il permesso di posizione», con il comando «Accendi la posizione…», che apre le
+  impostazioni di Windows. Lo stesso per la prima analisi in cui Windows chiede il permesso e nessuno risponde. Le quattro risposte restano in vista a tutte le misure
+  provate, da 1027×552 a 1320×880, con la posizione spenta prima o dopo l'analisi. Nelle finestre strette, con una stella aperta, le istruzioni sono anche sotto la
+  frase: lì la pagina si sposta sulla stella, che deve bastare da sola.
 - *«Misura qui» senza fine*. Una funzione Wi-Fi di Windows può non tornare per minuti: visto due volte, la prima volta che si leggeva il Wi-Fi, forse perché Windows
   stava chiedendo il permesso per la posizione. L'analisi e la diretta avevano già un tempo massimo; «Misura qui» e `polaris-cli wifi-survey` no. Ora finiscono lo stesso
   e dicono perché (`TestProtetta`, `TestSurveyBloccata`).
 - *Monitor dove i ping sono bloccati*: ogni misura lasciava aperto un handle, 3.600 l'ora per ogni punto misurato, fino alla chiusura di Polaris.
 - In Rete locale, sotto «Visti da poco: 20» c'era di nuovo «20».
 
-**Revisione indipendente** delle prime tre correzioni: tre revisori e due verificatori che non avevano scritto il codice. Sulla finestra nessun difetto. Sul resto cinque,
-tutti confermati e tutti corretti: i servizi, il Monitor, `wifi-survey` e due sui testi della posizione. Un dubbio provato e tolto: anche la versione di WebView2 si legge
-con lo stesso modo di go-webview2, ma in 68.000 letture sotto pressione non si è perso niente.
+**Revisione indipendente**, in due giri, di chi non aveva scritto il codice.
+- Il primo, sulle prime tre correzioni: sulla finestra nessun difetto, sul resto cinque, tutti confermati e corretti (i servizi, il Monitor, `wifi-survey` e due sui testi
+  della posizione). Un dubbio provato e tolto: anche la versione di WebView2 si legge con lo stesso modo di go-webview2, ma in 68.000 letture sotto pressione non si è
+  perso niente.
+- Il secondo, su quelle cinque: sei difetti, due nati dalle correzioni stesse. Corretti tutti: le istruzioni in alto toglievano il posto alle quattro risposte; riaccesa la
+  posizione, «Misura qui» faceva una misura di venti secondi e poi la buttava, perché l'analisi non aveva la rete a cui unirla (ora la pagina non la offre e la scheda lo dice
+  prima); con una stella aperta non si leggeva che la diretta si era fermata; senza WebGL le istruzioni erano scritte due volte; un doppio punto nel giudizio; gli errori di
+  `wifi-survey` in inglese. Rifatte sul codice corretto anche le prove scritte dal revisore. Nel resto dell'agente (53 file che chiamano Windows) nessun altro indirizzo a
+  rischio.
+- Un limite del passo nuovo della CI: rende illeggibili gli stack restituiti e gli oggetti grandi, non quelli piccoli.
 
 **Da provare.** Il Wi-Fi in diretta con la scheda collegata e la posizione accesa (§22): Giovanni l'ha rimandato. «Riavvia come amministratore» con la domanda di Windows. Un PC
 lento, o con lo schermo ad alta frequenza. La musica è misurata, non ascoltata.

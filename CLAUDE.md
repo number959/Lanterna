@@ -129,7 +129,7 @@ Windows.
 - **Indirizzi dati a Windows.** `uintptr(unsafe.Pointer(&x))` si scrive solo negli argomenti della chiamata, mai in una variabile; una funzione nostra che inoltra
   `...uintptr` vuole `//go:uintptrescapes`. Se no Go sposta o libera la memoria mentre Windows la usa. go-webview2 non lo rispetta: per questo `gui.crea` ferma la
   pulizia della memoria finché la finestra non c'è (`TestMemoriaWindows`, `TestCallWindows`). Se Windows scrive in un buffer indirizzi che puntano al buffer
-  stesso, si leggono tutti insieme in variabili puntatore, prima di ogni altra chiamata. Questi errori sono rari: `GODEBUG=efence=1 GOGC=1` li fa cadere subito.
+  stesso, si leggono tutti insieme in variabili puntatore, prima di ogni altra chiamata. Questi errori sono rari: `GODEBUG=efence=1 GOGC=1` fa cadere subito quelli sullo stack.
 - **Dipendenze e licenze.** Solo versioni pubblicate da almeno 14 giorni, anche per i programmi inclusi.
   `THIRD_PARTY_NOTICES.md` non si scrive a mano: si aggiorna `scripts/notices.sh` e si rigenera (la CI fallisce
   se non è allineato). Per l'inventario `go.mod` e `package.json` restano invariati.
