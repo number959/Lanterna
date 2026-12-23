@@ -34,8 +34,8 @@ html.di-notte { filter: url(#rossa); }
 }
 .chi button::after { transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.3s var(--ease-out); }
 .chi button[aria-pressed='true']::after { transform: none !important; }
-:is(.menu, .prima) .tasto:disabled { color: var(--text-2); cursor: default; }
-:is(.menu, .prima) .tasto:disabled::after { display: none; }
+:is(.menu, .prima) .tasto:is(:disabled, [aria-disabled='true']) { color: var(--text-2); cursor: default; }
+:is(.menu, .prima) .tasto:is(:disabled, [aria-disabled='true'])::after { display: none; }
 /* Un interruttore: la stellina è vuota e la riga spenta, finché non lo si accende. */
 .tasto[aria-pressed] { display: inline-flex; align-items: center; gap: 7px; }
 .tasto[aria-pressed] svg { flex: none; width: 16px; height: 16px; stroke-width: 1.8; }

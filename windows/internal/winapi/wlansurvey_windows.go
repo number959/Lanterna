@@ -4,6 +4,7 @@ package winapi
 
 import (
 	"errors"
+	"net"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -188,12 +189,13 @@ func (s *WlanSession) BssList(guid [16]byte) ([]scan.Bss, []wlan.BssTime, error)
 }
 
 // InterfaceGateway restituisce il primo gateway IPv4 della scheda di rete con
-// questo GUID ("" se non ne ha). Il GUID della scheda Wi-Fi è lo stesso che
+// questo GUID ("" se non ne ha) e mio, l'indirizzo della scheda in quella rete
+// ("" se non si trova). Il GUID della scheda Wi-Fi è lo stesso che
 // GetAdaptersAddresses riporta come AdapterName.
-func InterfaceGateway(guid [16]byte) string {
+func InterfaceGateway(guid [16]byte) (gateway, mio string) {
 	first, err := getAdapters(windows.AF_INET, gaaSkipAnycast|gaaSkipMulticast|gaaIncludeGateways)
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	want := guidOf(guid).String()
 	for a := first; a != nil; a = a.Next {
@@ -201,10 +203,18 @@ func InterfaceGateway(guid [16]byte) string {
 			continue
 		}
 		for gw := a.FirstGatewayAddress; gw != nil; gw = gw.Next {
-			if ip := gw.Address.IP(); ip != nil && ip.To4() != nil && !ip.IsUnspecified() {
-				return ip.String()
+			ip := gw.Address.IP()
+			if ip == nil || ip.To4() == nil || ip.IsUnspecified() {
+				continue
 			}
+			for u := a.FirstUnicastAddress; u != nil && mio == ""; u = u.Next {
+				rete := net.CIDRMask(int(u.OnLinkPrefixLength), 32)
+				if io := u.Address.IP(); io != nil && io.Mask(rete).Equal(ip.Mask(rete)) {
+					mio = io.String()
+				}
+			}
+			return ip.String(), mio
 		}
 	}
-	return ""
+	return "", ""
 }

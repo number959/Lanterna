@@ -17,27 +17,41 @@ import (
 	"lanterna/internal/scan"
 	"lanterna/internal/speedtest"
 	"lanterna/internal/survey"
+	"lanterna/internal/winapi"
 	"lanterna/internal/wlan"
 )
 
-// schedaFinta: una scheda collegata, senza router (così le prove non mandano ping).
-type schedaFinta struct{ aperte *atomic.Int32 }
+// schedaFinta: una scheda collegata, senza router (così le prove non mandano ping). Con cerca, la ricerca
+// delle reti finisce quando si chiude il canale.
+type schedaFinta struct {
+	aperte *atomic.Int32
+	cerca  chan struct{}
+}
 
 func (schedaFinta) Link() (survey.Link, error) {
 	return survey.Link{SSID: "ReteDiProva", BSSID: "aa:bb:cc:00:00:10", RssiDbm: scan.Ptr(-53), Channel: 36}, nil
 }
-func (schedaFinta) Scan(ctx context.Context) error { return nil }
+func (r schedaFinta) Scan(ctx context.Context) error {
+	if r.cerca != nil {
+		select {
+		case <-r.cerca:
+		case <-ctx.Done():
+		}
+	}
+	return nil
+}
 func (schedaFinta) Networks() ([]survey.Seen, error) {
 	return []survey.Seen{{Bss: scan.Bss{SSID: "ReteVicina", BSSID: "11:22:33:44:55:66", RssiDbm: -70, Channel: 36}}}, nil
 }
 func (schedaFinta) Gateway() string                    { return "" }
 func (schedaFinta) Contatori() (wlan.Contatori, error) { return wlan.Contatori{}, nil }
 func (schedaFinta) Cadute() int                        { return 0 }
+func (schedaFinta) Pinger() (winapi.Pinger, error)     { return nil, errors.New("nessun ping nelle prove") }
 func (r schedaFinta) Close()                           { r.aperte.Add(-1) }
 
 func conDiretta(s *Server) *atomic.Int32 {
 	n := new(atomic.Int32)
-	s.Diretta = func() (diretta.Radio, error) { n.Add(1); return schedaFinta{n}, nil }
+	s.Diretta = func() (diretta.Radio, error) { n.Add(1); return schedaFinta{aperte: n}, nil }
 	return n
 }
 
@@ -92,7 +106,7 @@ func TestDiretta(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 		st = leggiDiretta(t, h, "")
 	}
-	if !st.Attiva || len(st.Letture) == 0 || st.Letture[0].SSID != "ReteDiProva" || len(st.Reti) != 1 {
+	if !st.Attiva || st.Inizio == 0 || len(st.Letture) == 0 || st.Letture[0].SSID != "ReteDiProva" || len(st.Reti) != 1 {
 		t.Fatalf("letture: %+v", st)
 	}
 	if n := leggiDiretta(t, h, "?dopo=1000000"); len(n.Letture) != 0 || !n.Attiva {
@@ -183,5 +197,122 @@ func TestDirettaCedeIlPosto(t *testing.T) {
 			s.fermaDiretta("")
 			s.WaitDiretta()
 		})
+	}
+}
+
+// Mentre la scheda cerca le reti i tempi si allungano: chi misura la rete aspetta che abbia finito, ma non per sempre.
+func TestChiMisuraAspettaLaRicerca(t *testing.T) {
+	for _, c := range []struct {
+		che, via, corpo string
+		prepara         func(*Server, chan struct{})
+		fine            func(*Server)
+	}{
+		{"analisi", "/api/scan", "", func(s *Server, partita chan struct{}) {
+			s.Collector.Net.MeasureDNS = func(_ context.Context, srv, l string, _ []string) scan.DNSServerResult {
+				select {
+				case partita <- struct{}{}:
+				default:
+				}
+				return scan.DNSServerResult{Server: srv, Label: l}
+			}
+		}, (*Server).Wait},
+		{"test di Internet", "/api/speedtest", `{"consent":true}`, func(s *Server, partita chan struct{}) {
+			s.SpeedTest = func(context.Context, func(speedtest.Progress)) (*scan.SpeedTest, error) {
+				partita <- struct{}{}
+				return &scan.SpeedTest{}, nil
+			}
+		}, (*Server).WaitSpeed},
+		{"misura per stanza", "/api/wifi/survey", `{"room":"Studio"}`, func(s *Server, partita chan struct{}) {
+			s.Survey = func(context.Context, survey.Options) (*scan.SurveySample, error) {
+				partita <- struct{}{}
+				return &scan.SurveySample{}, nil
+			}
+		}, (*Server).WaitSurvey},
+	} {
+		t.Run(c.che, func(t *testing.T) {
+			s := newServer()
+			h := s.Handler()
+			tipo := ""
+			if c.corpo != "" {
+				tipo = "application/json"
+			}
+			partita := make(chan struct{}, 1)
+			c.prepara(s, partita)
+			avvia := func() chan struct{} {
+				t.Helper()
+				cerca := make(chan struct{})
+				s.SpeedLimit = speedtest.NewLimiter() // una prova dietro l'altra
+				s.Diretta = func() (diretta.Radio, error) { return schedaFinta{aperte: new(atomic.Int32), cerca: cerca}, nil }
+				if r := doBody(t, h, "POST", "/api/wifi/diretta", "", ""); r.Code != http.StatusAccepted {
+					t.Fatalf("lettura: %d %s", r.Code, r.Body)
+				}
+				for i := 0; i < 400 && len(leggiDiretta(t, h, "").Letture) == 0; i++ {
+					time.Sleep(5 * time.Millisecond)
+				}
+				if r := doBody(t, h, "POST", c.via, tipo, c.corpo); r.Code != http.StatusAccepted {
+					t.Fatalf("%s: %d %s", c.che, r.Code, r.Body)
+				}
+				return cerca
+			}
+			cerca := avvia()
+			select {
+			case <-partita:
+				t.Error("misura mentre la scheda cerca ancora le reti")
+			case <-time.After(60 * time.Millisecond):
+			}
+			close(cerca)
+			select {
+			case <-partita:
+			case <-time.After(5 * time.Second):
+				t.Fatal("finita la ricerca, la misura non parte")
+			}
+			c.fine(s)
+
+			// Una chiamata di Windows che non torna più non deve bloccare la misura.
+			prima := attesaDiretta
+			attesaDiretta = 30 * time.Millisecond
+			defer func() { attesaDiretta = prima }()
+			cerca = avvia()
+			select {
+			case <-partita:
+			case <-time.After(5 * time.Second):
+				t.Error("con la scheda bloccata la misura non parte mai")
+			}
+			c.fine(s)
+			close(cerca)
+			s.WaitDiretta()
+		})
+	}
+}
+
+// Chi annulla mentre aspetta la scheda non deve aspettarla anche lui.
+func TestAnnullaMentreAspettaLaRicerca(t *testing.T) {
+	s := newServer()
+	h := s.Handler()
+	cerca := make(chan struct{})
+	s.Diretta = func() (diretta.Radio, error) { return schedaFinta{aperte: new(atomic.Int32), cerca: cerca}, nil }
+	s.Survey = func(ctx context.Context, _ survey.Options) (*scan.SurveySample, error) { return nil, ctx.Err() }
+	if r := doBody(t, h, "POST", "/api/wifi/diretta", "", ""); r.Code != http.StatusAccepted {
+		t.Fatalf("lettura: %d %s", r.Code, r.Body)
+	}
+	for i := 0; i < 400 && len(leggiDiretta(t, h, "").Letture) == 0; i++ {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if r := doBody(t, h, "POST", "/api/wifi/survey", "application/json", `{"room":"Studio"}`); r.Code != http.StatusAccepted {
+		t.Fatalf("misura: %d %s", r.Code, r.Body)
+	}
+	do(t, h, "DELETE", "/api/wifi/survey", nil)
+	finita := make(chan struct{})
+	go func() { s.WaitSurvey(); close(finita) }()
+	select {
+	case <-finita:
+	case <-time.After(3 * time.Second):
+		t.Error("annullata, ma aspetta ancora la scheda")
+	}
+	close(cerca)
+	<-finita
+	s.WaitDiretta()
+	if r := do(t, h, "GET", "/api/wifi/survey", nil); !strings.Contains(r.Body.String(), "misura interrotta") {
+		t.Errorf("esito: %s", r.Body)
 	}
 }

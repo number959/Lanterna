@@ -257,7 +257,7 @@ serie.
 
 - **Wi-Fi in diretta** (sezione Wi-Fi): finché la pagina è aperta Polaris legge la scheda del PC una volta al secondo e manda
   cinque prove al secondo al router. La costellazione dell'antenna si muove con i valori: le bande si spengono quando il segnale
-  cala, le perle sono quello che passa e quanto in fretta risponde il router, l'ambra è il canale occupato da altri; dentro la
+  cala, le perle sono quello che passa e quanto in fretta risponde il router, l'ambra è il canale occupato; dentro la
   stella del segnale il PC lascia la scia degli ultimi 40 secondi. Una frase dice quello che succede, e di chi è la colpa solo se
   si è misurato. La striscia torna indietro fino a cinque minuti. Una ricerca delle reti al minuto, o quando la chiedi. Rumore,
   annunci persi e ordini di disconnessione falsi da un PC non si vedono: serve un sensore, che questa versione non usa ancora.

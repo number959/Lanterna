@@ -29,7 +29,8 @@ type finta struct {
 	cerca     chan struct{} // se c'è, la ricerca finisce quando si chiude
 	cercaErr  error
 	ricerche  int
-	insieme   int32 // ricerche in corso nello stesso momento
+	insieme   int32  // ricerche in corso nello stesso momento
+	mentre    func() // succede mentre si legge il collegamento
 	troppe    bool
 	gwLetti   int
 	chiusa    bool
@@ -39,6 +40,9 @@ func (r *finta) fai(f func()) { r.mu.Lock(); defer r.mu.Unlock(); f() }
 func (r *finta) Link() (survey.Link, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.mentre != nil {
+		r.mentre()
+	}
 	return r.link, r.err
 }
 func (r *finta) Scan(ctx context.Context) error {
@@ -65,6 +69,9 @@ func (r *finta) Networks() ([]survey.Seen, error) {
 }
 func (r *finta) Gateway() string { r.mu.Lock(); defer r.mu.Unlock(); r.gwLetti++; return r.gw }
 func (r *finta) Close()          { r.fai(func() { r.chiusa = true }) }
+func (r *finta) Pinger() (winapi.Pinger, error) {
+	return nil, errors.New("le prove hanno il loro")
+}
 func (r *finta) Contatori() (wlan.Contatori, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -153,6 +160,9 @@ func TestLetture(t *testing.T) {
 	}
 	if !s.Attiva || s.Motivo != "" {
 		t.Errorf("attiva: %+v", s)
+	}
+	if s.Inizio == 0 || s.Inizio > q.Quando || time.Since(time.UnixMilli(s.Inizio)) > time.Minute {
+		t.Errorf("partita a %d, prima lettura a %d", s.Inizio, q.Quando)
 	}
 	// Solo quelle nuove.
 	if n := l.Stato(s.Letture[3].N).Letture; len(n) == 0 || n[0].N != 5 {
@@ -257,9 +267,9 @@ func TestElencoDelleReti(t *testing.T) {
 	fine := make(chan struct{})
 	r := &finta{link: su(A, -53), reti: []survey.Seen{rete("Casa", A, 100), rete("Vicino", "11:22:33:44:55:66", 40)}, cerca: fine}
 	l, _ := parte(t, r, veloce)
-	// La prima ricerca parte con la lettura; finché dura, l'elenco è quello di prima (vuoto) e le letture sono segnate.
+	// La prima ricerca parte con la lettura; finché dura, in elenco c'è solo il proprio access point e le letture sono segnate.
 	s := quando(t, l, "letture durante la ricerca", func(s Stato) bool { return len(s.Letture) >= 8 })
-	if !ultima(s).Cerca || len(s.Reti) != 0 || s.Reti == nil || s.Cercato != 0 {
+	if !ultima(s).Cerca || len(s.Reti) != 1 || s.Reti[0].BSSID != A || s.Cercato != 0 {
 		t.Errorf("durante la ricerca: cerca %v, reti %v, cercato %d", ultima(s).Cerca, s.Reti, s.Cercato)
 	}
 	if l.Cerca() {
@@ -289,6 +299,50 @@ func TestElencoDelleReti(t *testing.T) {
 	defer r.mu.Unlock()
 	if r.troppe {
 		t.Error("due ricerche nello stesso momento")
+	}
+}
+
+// Il numero del canale da solo non distingue 2,4 e 6 GHz: la banda è quella scritta nell'elenco delle reti,
+// e l'elenco si rilegge appena cambia l'access point, anche durante la prima ricerca.
+func TestBandaDelProprioAccessPoint(t *testing.T) {
+	sei := func(bssid string) survey.Seen {
+		return survey.Seen{Bss: scan.Bss{SSID: "Casa", BSSID: bssid, RssiDbm: -60, Channel: 5, Band: "6"}, AgeMs: 90_000}
+	}
+	k := su(A, -53)
+	k.Channel = 5
+	r := &finta{link: k, reti: []survey.Seen{sei(A), rete("Vicino", "11:22:33:44:55:66", 90_000)}, cerca: make(chan struct{})}
+	q := veloce
+	q.elenco = 1000
+	l, _ := parte(t, r, q)
+	s := quando(t, l, "la prima lettura", func(s Stato) bool { return len(s.Letture) > 0 })
+	if s.Letture[0].Banda != "6" || s.Cercato != 0 || len(s.Reti) != 1 || s.Reti[0].BSSID != A {
+		t.Errorf("durante la prima ricerca: banda %q, cercato %d, reti %+v", s.Letture[0].Banda, s.Cercato, s.Reti)
+	}
+	close(r.cerca)
+	quando(t, l, "fine della ricerca", func(s Stato) bool { return s.Cercato != 0 })
+	r.fai(func() { r.link.BSSID, r.reti = B, append(r.reti, sei(B)) })
+	s = quando(t, l, "l'altro access point", func(s Stato) bool { return ultima(s).BSSID == B })
+	for _, x := range s.Letture {
+		if x.BSSID == B && x.Banda != "6" {
+			t.Fatalf("lettura %d sul nuovo access point: banda %q", x.N, x.Banda)
+		}
+	}
+	if len(s.Reti) != 1 || s.Reti[0].BSSID != B {
+		t.Errorf("il nuovo access point deve essere subito in elenco: %+v", s.Reti)
+	}
+}
+
+// La scheda cade mentre la si legge: il collegamento dice già che non c'è, e l'avviso di Windows arriva con la
+// lettura dopo. Al contrario la stessa caduta si conterebbe due volte.
+func TestCadutaDuranteLaLettura(t *testing.T) {
+	r := &finta{link: su(A, -53)}
+	r.mentre = func() { r.cadute, r.mentre = 1, nil }
+	if q := leggi(r, 1); !q.Collegato || q.Cadute != 0 {
+		t.Errorf("collegata, e insieme caduta: %+v", q)
+	}
+	r.err = survey.ErrNotConnected
+	if q := leggi(r, 2); q.Collegato || q.Cadute != 1 {
+		t.Errorf("dopo: %+v", q)
 	}
 }
 
@@ -337,10 +391,17 @@ func TestFerma(t *testing.T) {
 	quando(t, l, "una lettura", func(s Stato) bool { return len(s.Letture) > 0 })
 	l.Ferma("analisi in corso")
 	l.Ferma("un altro motivo") // vale il primo
-	l.Aspetta()
-	if s := l.Stato(0); s.Attiva || s.Motivo != "analisi in corso" {
+	if s := quando(t, l, "ferma", func(s Stato) bool { return !s.Attiva }); s.Motivo != "analisi in corso" {
 		t.Errorf("%+v", s)
 	}
+	// Windows cerca ancora, e chi misura dopo deve poterlo aspettare.
+	select {
+	case <-l.fatto:
+		t.Error("finita mentre la scheda cerca ancora le reti")
+	case <-time.After(30 * time.Millisecond):
+	}
+	close(r.cerca)
+	l.Aspetta()
 	if !r.chiusa {
 		t.Error("la scheda resta aperta")
 	}

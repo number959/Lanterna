@@ -408,6 +408,7 @@ func (s *Server) startScan() error {
 			}()
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 			defer cancel()
+			s.lasciaLaScheda(ctx)
 			result = s.Collector.Run(ctx, func(st []collect.Step) {
 				s.mu.Lock()
 				s.steps = st

@@ -28,7 +28,8 @@ const SOTTO = 52;
 /** Quanto è stonata la nota di una stella. */
 export const stonata = (t: Tono | undefined) => ({ attenzione: 0.6, problema: 1 } as Partial<Record<Tono, number>>)[t ?? 'ok'] ?? 0;
 const bottone = (c: Comando) => (
-  <button key={c.id} type="button" className="tasto" aria-pressed={c.su} disabled={c.spento} onClick={c.fai}>
+  // Spento ma non `disabled`: se no chi l'ha appena premuto dalla tastiera perde il posto.
+  <button key={c.id} type="button" className="tasto" aria-pressed={c.su} aria-disabled={c.spento || undefined} onClick={c.spento ? undefined : c.fai}>
     {c.su !== undefined && <Forma tono={c.su ? 'ok' : 'niente'} />}
     {c.nome}
   </button>

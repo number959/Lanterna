@@ -813,6 +813,8 @@ export const ricordaAnalisi = (analisi: string, stelle: VoceStorico['stelle']) =
 /** Il Wi-Fi in diretta. Il tipo gemello è Stato in windows/internal/diretta/diretta.go. */
 export interface StatoDiretta {
   attiva: boolean;
+  /** Quando è partita, millisecondi dal 1970: ogni volta che si riaccende conta le letture di nuovo da uno. */
+  inizio: number;
   /** Perché si è fermata. */
   motivo?: string;
   /** Si è fermata perché è passata un'ora: non riparte da sola. */

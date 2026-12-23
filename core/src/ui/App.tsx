@@ -686,7 +686,7 @@ function Shell() {
   // Con la sua pagina aperta il Wi-Fi si legge ogni secondo: finché la lettura è viva le quattro stelle seguono quella, se no restano quelle dell'analisi.
   const fonteWifi = senzaScheda(scan) ? null : live ? 'agente' : source === 'demo' && agent === null ? 'demo' : null;
   const wifi = useDiretta(fonteWifi, view === 'wifi' && !scanning && !coperta, scan), { momenti: vivi } = wifi, viva = wifi.viva && view === 'wifi';
-  const vivo = useCallback((v: MomentoVivo[]) => quadroVivo(v, quadriAnalisi.wifi, fonteWifi === 'demo'), [quadriAnalisi, fonteWifi]);
+  const vivo = useCallback((v: MomentoVivo[]) => quadroVivo(v, fonteWifi === 'demo'), [fonteWifi]);
   const quadri = useMemo(
     () => ({ ...quadriAnalisi, ...(viva && { wifi: vivo(vivi) }), monitor: stelleMonitor, inventario: stelleInventario, trasferimento: stelleTrasferimento }),
     [quadriAnalisi, viva, vivi, vivo, stelleMonitor, stelleInventario, stelleTrasferimento],
@@ -716,7 +716,7 @@ function Shell() {
   // La stella che cambia giudizio mentre si guarda adesso suona la sua nota, non più di una ogni tre secondi.
   const nota = useRef(0);
   useEffect(() => {
-    const c = viva && momento === null && Date.now() - nota.current > 3000 && cambiata(vivi);
+    const c = viva && scelto === ultimo && Date.now() - nota.current > 3000 && cambiata(vivi);
     if (!c) return;
     nota.current = Date.now();
     play('tocco', { i: c.i, male: stonata(c.tono) });

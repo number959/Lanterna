@@ -42,7 +42,9 @@ type Lettura struct {
 
 // Stato è quello che la pagina riceve a ogni richiesta.
 type Stato struct {
-	Attiva  bool       `json:"attiva"`
+	Attiva bool `json:"attiva"`
+	// Inizio: quando è partita, ms dal 1970. Riaccesa ha un altro inizio, e le letture ripartono da 1.
+	Inizio  int64      `json:"inizio"`
 	Motivo  string     `json:"motivo,omitempty"`  // perché si è fermata
 	Scaduta bool       `json:"scaduta,omitempty"` // è passata un'ora: la pagina non la riaccende da sola
 	Letture []Lettura  `json:"letture"`
@@ -84,13 +86,13 @@ type Lavoro struct {
 }
 
 // Avvia legge la radio finché qualcuno guarda; alla fine la chiude.
-func Avvia(r Radio, nuovo func() (winapi.Pinger, error)) *Lavoro { return avvia(r, nuovo, vero) }
+func Avvia(r Radio) *Lavoro { return avvia(r, r.Pinger, vero) }
 
 func avvia(r Radio, nuovo func() (winapi.Pinger, error), q ritmo) *Lavoro {
 	ctx, ferma := context.WithCancelCause(context.Background())
 	l := &Lavoro{
 		ctx: ctx, ferma: ferma, chiedi: make(chan struct{}, 1), fatto: make(chan struct{}),
-		stato: Stato{Attiva: true, Letture: []Lettura{}, Reti: []scan.Bss{}},
+		stato: Stato{Attiva: true, Inizio: time.Now().UnixMilli(), Letture: []Lettura{}, Reti: []scan.Bss{}},
 		visto: time.Now(), cerca: true,
 	}
 	l.chiedi <- struct{}{} // la prima ricerca parte con la prima lettura
@@ -128,7 +130,7 @@ func (l *Lavoro) Cerca() bool {
 // Ferma chiude la lettura; vale il primo motivo. Non aspetta.
 func (l *Lavoro) Ferma(motivo string) { l.ferma(errors.New(motivo)) }
 
-// Aspetta la fine, con la scheda chiusa.
+// Aspetta la fine, con la scheda chiusa e senza ricerche in corso.
 func (l *Lavoro) Aspetta() { <-l.fatto }
 
 type raffica struct {
@@ -193,8 +195,8 @@ func (l *Lavoro) gira(ctx context.Context, r Radio, nuovo func() (winapi.Pinger,
 			reti = []scan.Bss{}
 			for _, x := range v {
 				// Windows tiene in elenco anche chi è sparito: vale chi si è sentito
-				// dall'inizio dell'ultima ricerca. Il proprio access point resta.
-				if x.BSSID == mio || time.Duration(x.AgeMs)*time.Millisecond <= time.Since(sentite) {
+				// dall'inizio dell'ultima ricerca. Il proprio access point c'è sempre.
+				if x.BSSID == mio || !sentite.IsZero() && time.Duration(x.AgeMs)*time.Millisecond <= time.Since(sentite) {
 					reti = append(reti, x.Bss)
 				}
 			}
@@ -215,7 +217,11 @@ func (l *Lavoro) gira(ctx context.Context, r Radio, nuovo func() (winapi.Pinger,
 	diFila := 0
 	for n := 1; ; n++ {
 		t := leggi(r, n)
+		altro := t.BSSID != mio
 		mio = t.BSSID
+		if altro && t.Collegato {
+			elenco(nil)
+		}
 		if !t.Collegato {
 			router("")
 		} else if gw == "" || t.SSID != ssid || n%q.elenco == 0 {
@@ -285,7 +291,9 @@ func (l *Lavoro) gira(ctx context.Context, r Radio, nuovo func() (winapi.Pinger,
 				go func() {
 					defer volo.Done()
 					c := ricerca{inizio: time.Now()}
-					c.err = r.Scan(ctx)
+					// Non si interrompe: la scheda cercherebbe lo stesso, e chi misura dopo
+					// deve poter aspettare che abbia finito.
+					c.err = r.Scan(context.Background())
 					select {
 					case cercate <- c:
 					case <-ctx.Done():
@@ -311,9 +319,9 @@ func (l *Lavoro) gira(ctx context.Context, r Radio, nuovo func() (winapi.Pinger,
 }
 
 func leggi(r Radio, n int) Lettura {
-	t := Lettura{N: n, Quando: time.Now().UnixMilli(), Ping: []survey.Echo{}}
+	// Le cadute prima del collegamento: una che arriva in mezzo si vede già da lì, e qui si conterebbe due volte.
+	t := Lettura{N: n, Quando: time.Now().UnixMilli(), Ping: []survey.Echo{}, Cadute: r.Cadute()}
 	k, err := r.Link()
-	t.Cadute = r.Cadute()
 	if errors.Is(err, survey.ErrNotConnected) {
 		return t
 	}

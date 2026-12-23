@@ -58,6 +58,13 @@ describe('la prima schermata', () => {
     expect(no).toContain(q.perche);
   });
 
+  it('un comando che per ora non serve resta raggiungibile da tastiera: chi l’ha appena premuto non perde il posto', () => {
+    const html = vede(demoScan, { comandi: [{ id: 'reti', nome: 'Cerco le reti…', spento: true, fai: niente }] }), b = html.match(/<button[^>]*>Cerco le reti…/)![0];
+    expect(b).toContain('aria-disabled="true"');
+    expect(b).not.toContain('disabled=""');
+    expect(vede(demoScan).match(/<button[^>]*>Rifai l’analisi/)![0]).not.toContain('disabled');
+  });
+
   it('dice di che PC sono i dati, che cosa è andato storto, i comandi, e dove sono le tabelle', () => {
     const html = vede(demoScan, { errore: 'Un’altra analisi è già in corso.' });
     expect(html).toContain('PC-PROVA, 22/12/26, 17:00');

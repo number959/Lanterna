@@ -2168,7 +2168,7 @@ pagina con la scheda del PC, poi il sensore ESP32-C5, che ordina lui. Progetto (
 piano (`2026-12-23-wifi-in-diretta.md`) in `superpowers/`. Il sensore non c'è ancora: i valori che solo lui misura sono scritti «Non misurato».
 
 **Cosa è nuovo.**
-- `windows/internal/diretta`: una lettura al secondo della scheda, cinque ping al secondo al router, i contatori degli invii ripetuti, le disconnessioni
+- `windows/internal/diretta`: una lettura al secondo della scheda, cinque ping al secondo dalla scheda al router, i contatori degli invii ripetuti, le disconnessioni
   segnalate da Windows, una ricerca delle reti al minuto. Solo dati grezzi. Quattro chiamate nuove sotto `/api/wifi/diretta`.
 - `core/src/engine/diretta.ts`: dalle letture ai valori, alle quattro risposte e a una frase. Non entra in `engine.js`: il rapporto non cambia.
 - La costellazione dell'antenna si muove con i valori: bande, perle, attesa in ambra; dentro il Segnale la scia del PC e il secondo access point, dentro
@@ -2179,20 +2179,38 @@ piano (`2026-12-23-wifi-in-diretta.md`) in `superpowers/`. Il sensore non c'è a
 - Le letture stanno solo in memoria: mai nello Scan, in `/api/scan`, nei rapporti, in `storico.json` o in `localStorage`. Una prova nel browser guarda che
   dopo un minuto di letture non sia rimasto niente.
 - Un'analisi, un test del PC, il test di Internet, una stanza e l'inventario fermano la lettura quando partono; finiti quelli, la pagina la riaccende.
-- La colpa si dà solo a quello che si è misurato. «Va tutto bene» esce solo se nessun valore è da guardare: provato anche con letture a caso.
+- La colpa si dà solo a quello che si è misurato. «Va tutto bene» esce solo se nessun valore è da guardare e se router, reti qui attorno e protezione sono
+  misurati davvero; se no «Quello che si misura va bene», con quello che manca. Provato anche con letture a caso.
 - Le parole non ballano: una novità deve reggere due letture, e vicino a un gradino del segnale si migliora solo dopo dieci. Il lettore di schermo sente la
   frase quando cambia argomento, non a ogni secondo.
 - Polaris non trasmette niente di suo: la ricerca delle reti è quella di Windows. Niente frame costruiti, niente traffico degli altri.
 
 **Verifiche fatte** il 23/12/2026.
-- Prove automatiche: 65 file e 1281 prove dell'interfaccia e del motore; `go vet` nelle quattro varianti; `go test -race ./...`, 42 pacchetti, nessuna prova
+- Prove automatiche: 65 file e 1311 prove dell'interfaccia e del motore; `go vet` nelle quattro varianti; `go test -race ./...`, 42 pacchetti, nessuna prova
   saltata. La lettura si prova con una radio finta: PC scollegato all'avvio, cambio di access point, cadute lunghe e corte, ricerca in corso, contatori
   che non ci sono, nessuno che guarda, un'ora passata.
-- 96 guasti messi apposta nel codice nuovo, uno alla volta: le prove li hanno visti tutti. Quelli che all'inizio sfuggivano hanno una prova in più.
-- Pagina vera in Chromium con un agente finto: 47 prove della diretta, e quelle del disegno unico rifatte anche con le letture accese (350 in tredici
-  finestre, 198 dei gesti, 75 dei casi rari, 52 per misura con tutte le schede aperte).
+- 96 guasti messi apposta nel codice nuovo, uno alla volta, e altri 67 nelle correzioni della revisione: le prove li hanno visti tutti. Quelli che
+  all'inizio sfuggivano hanno una prova in più.
+- Pagina vera in Chromium con un agente finto: 51 prove della diretta, e quelle del disegno unico rifatte anche con le letture accese (350 in tredici
+  finestre, 200 dei gesti, 75 dei casi rari, 52 per misura con tutte le schede aperte).
 - Costo: una lettura al secondo costa alla pagina da 2 a 5 millesimi di secondo; un fotogramma della scena viva quanto quello della scena ferma.
+
+**Revisione indipendente.** Un revisore che non aveva scritto il codice ha trovato 25 difetti: 3 critici, 12 importanti, 10 minori. Sono corretti tutti, con una
+prova che prima falliva; fanno eccezione tre: i testi della guida, la nota che torna a suonare quando il secondo scelto esce dai cinque minuti, e i ping dalla
+scheda giusta, che senza Windows non si possono provare (la prova gira solo nella CI). Poi le prove scritte dal revisore sono state rifatte sul codice corretto.
+I tre critici: dopo una pausa il router spento poteva restare sotto un «Va tutto bene»; lo stesso «Va tutto bene» con il PC collegato a una rete che non gli
+dava un router; la colpa di una caduta presa dal segnale di adesso invece che da quello di allora. Tra gli altri:
+- i ping partivano dalla scheda scelta da Windows: con cavo e Wi-Fi insieme si misurava il cavo. Lo stesso difetto c'era in «Misura qui», ed è corretto;
+- gli altri access point della propria rete sullo stesso canale non si contavano, e il canale occupato accusava sempre i vicini;
+- «Misura qui» premuto mentre la scheda cercava le reti partiva subito, con i tempi falsati: ora aspetta, come l'analisi e il test di Internet;
+- con due finestre aperte, o se Windows non rispondeva più, la pagina restava «in diretta» sull'ultimo numero;
+- chi usa la tastiera perdeva il posto premendo «Cerca le reti», e il lettore di schermo rileggeva la striscia a ogni secondo.
+
+Un limite noto resta: `adviseChannels`, che sceglie il canale da consigliare, non guarda gli access point della propria rete. Se sono loro ad affollare il canale
+il consiglio parla di loro, non di un numero.
 
 **Da provare.** Tutto quello che dipende da una scheda vera: il PC di Giovanni era scollegato dal Wi-Fi e con la posizione spenta. Cioè: se il driver tiene
 i contatori degli invii, se durante un cambio di access point Windows segnala una disconnessione, l'icona della posizione, il confronto con
-`netsh wlan show interfaces`, una passeggiata con il segnale che cala, un access point che dichiara l'occupazione. E la pagina nella finestra vera.
+`netsh wlan show interfaces`, una passeggiata con il segnale che cala, un access point che dichiara l'occupazione, i ping con cavo e Wi-Fi collegati insieme, la
+velocità che la scheda dice a riposo. E la pagina nella finestra vera. La CI prova su Windows solo che il ping parta dall'indirizzo chiesto e che il router e
+l'indirizzo di una scheda si leggano giusti.

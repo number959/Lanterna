@@ -4,7 +4,7 @@ Progetto del 22/12/2026. Riletto da un revisore indipendente, che ha controllato
 
 Stato: la prima consegna è costruita (23/12/2026, piano `plans/2026-12-23-wifi-in-diretta.md`), perché Giovanni ha scelto «Sensore e pagina» e poi ha
 chiesto di completare tutto. **Questo documento però non l'ha ancora letto**: quello che non gli va si cambia. I punti cambiati costruendo sono segnati
-«[piano, 23/12]».
+«[piano, 23/12]»; quelli cambiati dopo la revisione indipendente, «[revisione, 23/12]».
 
 - Ricerca con le fonti: `2026-12-21-wifi-monitor-ricerca.md` (qui «ricerca §N»).
 - Anteprima da toccare, con dati finti: https://claude.ai/artifact/GFh1VWGUF8XkdTGRZr3Hof. I sorgenti sono in
@@ -89,7 +89,9 @@ L'aspetto è quello approvato da Giovanni il 22/12 per tutta Polaris.
 - Se è in corso l'analisi le stelle aspettano, e la lettura parte quando finisce.
 - Finisce uscendo dalla pagina, chiudendo Polaris, o da sola dopo 60 minuti. Non resta attiva di nascosto: così non si scontra con i test.
 - «Rifai l'analisi», «Misura qui» e i test fermano prima la lettura, che riprende quando hanno finito. **[piano, 23/12]** La ferma l'agente, non la
-  pagina: ogni lavoro che la falserebbe la chiude quando parte, anche da un'altra finestra, e non deve aspettare nessuno. La pagina scrive il motivo
+  pagina: ogni lavoro che la falserebbe la chiude quando parte, anche da un'altra finestra. **[revisione, 23/12]** Se in quel momento la scheda cerca le reti,
+  l'analisi, la misura di una stanza e il test di Internet aspettano che abbia finito, al massimo sei secondi: prima partivano subito, coi tempi
+  falsati. La pagina scrive il motivo
   («è partita un'analisi») e la riaccende da sola quando il lavoro è finito. Dopo un'ora, invece, si spegne l'interruttore: riparte solo se lo si tocca.
 - Le letture già fatte restano in memoria finché Polaris è aperto: tornando sulla pagina la striscia c'è ancora, con un vuoto.
 
@@ -102,19 +104,19 @@ L'aspetto è quello approvato da Giovanni il 22/12 per tutta Polaris.
 | La forma di ogni stella: quattro punte, tonda, gonfia, spenta | Il giudizio peggiore dei suoi valori, adesso |
 | Quanta luce hanno le tre bande | Il segnale, in dBm. **[piano, 23/12]** Si spengono prima quelle lontane dall'antenna, come nel simbolo del Wi-Fi |
 | Le perle di luce tra access point e PC: quante sono | La velocità del collegamento. **[piano, 23/12]** Vanno dall'antenna alla stella Velocità |
-| Quanto corrono le perle | La risposta del router. **[piano, 23/12]** Se il router smette di rispondere si fermano |
+| Quanto corrono le perle | La risposta del router. **[piano, 23/12]** Se il router smette di rispondere si fermano. **[revisione, 23/12]** Anche se la rete non ha dato un router al PC; se non si può misurare vanno a passo fisso |
 | Le perle che si spengono a metà e ripartono | Gli invii ripetuti |
-| Le bande che ogni tanto diventano ambra, e le perle che aspettano | Le altre reti sul canale: per quanto tempo parlano è l'occupazione |
+| Le bande che ogni tanto diventano ambra, e le perle che aspettano | **[revisione, 23/12]** Quanto tempo il canale è occupato, compreso il traffico della propria rete: di chi è, dall'occupazione non si sa |
 | Le bande spente | Il PC è scollegato |
 
 Dentro le stelle, i disegni che ci sono già (`cielo/disegni.ts`), coi valori del secondo:
 
 | Stella | Che cosa si vede |
 |---|---|
-| **Segnale** | L'antenna al centro e il PC, una stella tanto più lontana quanto è debole il segnale: camminando si sposta, e lascia la scia degli ultimi 40 secondi. Un altro access point della stessa rete e banda, più forte di almeno 8 dB, è una seconda antenna coi suoi dBm. **[piano, 23/12]** La scia gira piano attorno all'antenna, così resta leggibile anche da fermi, e si interrompe dove mancano le letture. Col sensore, il rumore è una foschia che sale da terra |
+| **Segnale** | L'antenna al centro e il PC, una stella tanto più lontana quanto è debole il segnale: camminando si sposta, e lascia la scia degli ultimi 40 secondi. Un altro access point della stessa rete e banda, più forte di almeno 8 dB (**[revisione, 23/12]** all'ultima ricerca e anche adesso), è una seconda antenna coi suoi dBm. **[piano, 23/12]** La scia gira piano attorno all'antenna, così resta leggibile anche da fermi, e si interrompe dove mancano le letture. Col sensore, il rumore è una foschia che sale da terra |
 | **Canale** | La banda in uso, una nebulosa per rete, la propria azzurra; quelle che le si sovrappongono davanti, col nome; la cascata scorre accesa per il tempo in cui il canale è occupato. È quella che prima si chiamava vista «Canali» |
 | **Velocità** | Il fiume di stelle: più Mbit/s, più corsie; una cometa per ogni risposta del router; quelle perse si spengono in viaggio |
-| **Protezione** | La cupola di stelle: ne manca una per ogni cosa da sistemare. Col sensore, ogni ordine di disconnessione è una cometa rossa che la colpisce |
+| **Protezione** | La cupola di stelle: **[revisione, 23/12]** intera se va tutto bene, più di metà in meno se c'è qualcosa da sistemare, spenta se la rete non è protetta. Col sensore, ogni ordine di disconnessione è una cometa rossa che la colpisce |
 
 Le quattro stelle rispondono alle quattro domande del §6.4: Segnale «Arriva forte?», Canale «Chi altro parla?», Velocità «Quanto corre?», Protezione «È
 protetta?».
@@ -145,7 +147,7 @@ Tre righe: **che cosa succede** (grande), **perché**, **che cosa fare**. Vince 
 | 11 | Qualunque altro valore ambra o rosso | La frase di quel valore: «Il collegamento va piano: 40 Mbit/s.» |
 | | **La protezione, solo se il resto va** | |
 | 12 | Rete aperta, WEP, WPA o TKIP; PMF assente | «La rete è aperta.» / «Il collegamento va bene, la protezione è a metà.» |
-| 13 | Niente di tutto questo | «Va tutto bene.» |
+| 13 | Niente di tutto questo | «Va tutto bene.» **[revisione, 23/12]** Se router, reti qui attorno o protezione non sono misurati: «Quello che si misura va bene.», e che cosa manca |
 
 I testi completi sono in `valori.mjs` dell'anteprima, uno per caso; `prova-frase.mjs` li stampa e controlla le regole qui sotto,
 anche con 40.000 letture a caso.
@@ -153,7 +155,12 @@ anche con 40.000 letture a caso.
 Regole:
 - **Se un sintomo è più grave della causa**, la frase resta quella della causa, il perché dice il sintomo e il colore è il
   suo: «Il segnale è sufficiente: -70 dBm. Il router non risponde a 8 prove su 100.»
-- **«Va tutto bene» esce solo se nessun valore è ambra o rosso.** È un test.
+- **«Va tutto bene» esce solo se nessun valore è ambra o rosso.** È un test. **[revisione, 23/12]** E solo se quello che conta è stato misurato davvero.
+- **[revisione, 23/12]** **Un router che non risponde più è sempre la frase** («Il router ha smesso di rispondere.»): la causa, se si vede, passa nel perché. Prima,
+  dopo una pausa della lettura, il router spento poteva restare sotto un «Va tutto bene».
+- **[revisione, 23/12]** **Il PC collegato a una rete che non gli dà un router** ha una frase sua: «Il PC è collegato, ma la rete non gli ha dato un router.»
+- **[revisione, 23/12]** **Il canale occupato non accusa i vicini**: nel conto c'è anche il traffico della propria rete, e la frase lo dice. Gli altri access point
+  della propria rete sullo stesso canale si contano, e si chiamano per quello che sono. Il consiglio tiene conto dei canali radar e della larghezza.
 - Una causa nuova deve reggere **due letture di fila** e la frase vecchia deve essere rimasta almeno **3 secondi**. I fatti
   invece si dicono subito. I numeri dentro la frase si aggiornano a ogni lettura.
 - **[piano, 23/12]** Vicino a un gradino del segnale (meno di 3 dB sopra) stella e frase migliorano solo dopo **dieci letture**; il peggio non aspetta.
@@ -161,7 +168,8 @@ Regole:
 - **Una caduta** sono tre letture di fila senza collegamento. Una o due possono essere un cambio di access point (il
   sopralluogo tollera le stesse due): la frase resta quella di prima. Conta anche una disconnessione più corta, se la segnala
   Windows (§7.2) e il PC torna sullo stesso access point.
-- **Se prima di cadere il segnale era sotto -72 dBm** la colpa è della distanza, e la frase lo dice. Altrimenti dice che non è
+- **Se prima di cadere il segnale era sotto -72 dBm** la colpa è della distanza, e la frase lo dice (**[revisione, 23/12]** di ogni caduta conta il segnale che
+  c'era prima di quella; se alcune sono lontane e altre no, «la distanza da sola non le spiega»). Altrimenti dice che non è
   la distanza e, senza sensore, che chi ha chiuso non si vede.
 - **La colpa si dà solo a quello che si è misurato.** Senza sensore nessuna frase esclude il rumore: dove serve aggiunge «Un
   disturbo nell'aria, da qui, non si vede.»
@@ -206,7 +214,8 @@ Sulle reti forti l'analisi è più severa (1-3 attenzione, 4 o più problema) pe
 in diretta, che è la misura più diretta, e decide lei.
 
 Ogni valore con una scala mostra una **scala viva**: i gradini, il punto di adesso e la traccia dei 40 secondi prima. In
-fondo a ogni risposta un collegamento alla guida.
+fondo a ogni risposta un collegamento alla guida. **[revisione, 23/12]** Il passo del piano d'azione qui non c'è: è dell'analisi, e può parlare di un'altra misura o
+di un'altra rete. Resta nella pagina «Piano».
 
 ### 6.5 La striscia del tempo
 
@@ -227,6 +236,9 @@ Con la lettura spenta la striscia torna quella delle analisi passate. Le letture
 | Windows nega la posizione | Il testo che Polaris usa già (`LocationHint`), con i passi in Impostazioni |
 | Il router non ha mai risposto ai ping | «Non misurata: il router non risponde ai ping.» Nessun giudizio e nessuna perdita, come nel sopralluogo |
 | Il router rispondeva e adesso tace | È un problema vero: «Il router ha smesso di rispondere.» (riga 9), come nel sopralluogo quando risponde in un'altra stanza |
+| **[revisione, 23/12]** La rete non ha dato un router al PC | La frase lo dice, stella Velocità «Senza router», attenzione: di solito è il DHCP che non risponde |
+| **[revisione, 23/12]** Il proprio access point non è nell'elenco delle reti | I valori del canale e della protezione sono «Non misurato», con il motivo: non si giudica un canale senza sapere quale |
+| **[revisione, 23/12]** Da dieci secondi non arriva una lettura | La pagina torna alle stelle dell'analisi e scrive che Windows non risponde |
 | Il driver non tiene i contatori | «Non misurato: il driver di questa scheda non li conta.» |
 | L'access point non dichiara occupazione e dispositivi | «Non misurato: questo access point non lo dichiara.» |
 | L'ultima ricerca riuscita ha più di 90 secondi | **[piano, 23/12]** I valori che vengono dall'elenco sono «Non misurato», con il motivo: un numero vecchio accanto a quelli del secondo confonde |
@@ -272,9 +284,12 @@ Vale il principio di Polaris: le sonde misurano, il motore interpreta. Ogni lett
   permesso della posizione: finché la pagina legge, l'icona della posizione può restare accesa vicino all'orologio. La pagina
   lo dice.
 - **Ogni 200 ms**: un ping al gateway della scheda Wi-Fi, solo verso indirizzi privati, come nel sopralluogo. **[piano, 23/12]** A raffiche di cinque, una
-  per lettura; le risposte arrivano nella lettura dopo, o in quella ancora dopo se il router tarda.
+  per lettura; le risposte arrivano nella lettura dopo, o in quella ancora dopo se il router tarda. **[revisione, 23/12]** Partono dall'indirizzo della scheda
+  Wi-Fi ([IcmpSendEcho2Ex](https://learn.microsoft.com/windows/win32/api/icmpapi/nf-icmpapi-icmpsendecho2ex)): con cavo e Wi-Fi nella stessa rete Windows
+  avrebbe scelto il cavo, e si misurava quello. Vale anche per «Misura qui».
 - **Dopo ogni ricerca** (§7.4) e poi ogni 5 secondi: l'elenco delle reti che Windows ha già (`Networks`). Da qui vengono i
-  vicini, l'occupazione, i dispositivi, la protezione e l'età di ogni voce.
+  vicini, l'occupazione, i dispositivi, la protezione e l'età di ogni voce. **[revisione, 23/12]** Si rilegge anche appena cambia l'access point: il numero del canale da
+  solo non distingue i 2,4 dai 6 GHz.
 - **Quando succede**: le disconnessioni, dalle notifiche ACM di `WlanRegisterNotification`: servono a contare anche quelle
   più corte di un secondo. La funzione chiamata da Windows copia il codice e torna subito. Se la registrazione non riesce si
   va avanti senza. **Il motivo** Microsoft lo garantisce solo per i collegamenti non riusciti
@@ -304,7 +319,7 @@ a -56»).
 | Chiamata | Risposta |
 |---|---|
 | `POST /api/wifi/diretta` | 202; 409 con il motivo se è in corso un altro lavoro; 501 se la lettura non c'è; **[piano, 23/12]** 503 se la scheda non si apre |
-| `GET /api/wifi/diretta?dopo=<n>` | stato, letture con numero maggiore di `n`, elenco delle reti. **[piano, 23/12]** L'elenco c'è sempre, e `scaduta` dice che è passata un'ora |
+| `GET /api/wifi/diretta?dopo=<n>` | stato, letture con numero maggiore di `n`, elenco delle reti. **[piano, 23/12]** L'elenco c'è sempre, e `scaduta` dice che è passata un'ora. **[revisione, 23/12]** `inizio` dice quando è partita: riaccesa, conta le letture di nuovo da 1 |
 | `POST /api/wifi/diretta/cerca` | 202; 409 se non è attiva o sta già cercando |
 | `DELETE /api/wifi/diretta` | ferma |
 

@@ -21,36 +21,44 @@ const POLARIS: Agente = { avvia: avviaDiretta, stato: statoDiretta, cerca: cerca
 
 /** Cinque minuti, come l'agente. */
 const QUANTE = 300;
+/** Senza una lettura nuova da tanto così, Windows non risponde. */
+const FERMO_MS = 10_000;
 
 export interface Sessione {
   letture: LetturaWifi[];
   momenti: MomentoVivo[];
   reti: Bss[];
   cercato?: number;
+  /** Quale lavoro dell'agente le ha lette, l'ultima sua lettura vista, e quando è arrivata. */
+  inizio?: number;
+  vista: number;
+  arrivata: number;
   /** Le stelle seguono le letture. Se no restano quelle dell'analisi, e `perche` dice il motivo. */
   viva: boolean;
   perche: string;
 }
-export const SPENTA: Sessione = { letture: [], momenti: [], reti: [], viva: false, perche: '' };
+export const SPENTA: Sessione = { letture: [], momenti: [], reti: [], vista: 0, arrivata: 0, viva: false, perche: '' };
 
 /** Quello che manda l'agente entra nella sessione; una stringa è il motivo per cui non risponde. */
-export function accogli(s: Sessione, x: StatoDiretta | string): Sessione {
+export function accogli(s: Sessione, x: StatoDiretta | string, ora = Date.now()): Sessione {
   if (typeof x === 'string') return { ...s, viva: false, perche: x };
-  const reti = JSON.stringify(x.reti) === JSON.stringify(s.reti) ? s.reti : x.reti;
-  let { letture, momenti } = s;
+  // Riaccesa, l'agente conta di nuovo da uno, e finché non ha cercato le reti vale l'elenco di prima.
+  const nuova = x.inizio !== s.inizio, cercato = x.cercato ?? s.cercato, reti = x.cercato !== cercato || JSON.stringify(x.reti) === JSON.stringify(s.reti) ? s.reti : x.reti;
+  let { letture, momenti } = s, vista = nuova ? 0 : s.vista;
   for (const l of x.letture) {
-    const u = letture[letture.length - 1];
-    if (u && l.quando <= u.quando) {
-      if (letture.some((y) => y.quando === l.quando)) continue; // già vista: l'agente l'ha rimandata
-      letture = momenti = []; // l'orologio del PC è tornato indietro
-    }
-    // Ogni volta che si riaccende l'agente conta da uno: qui i numeri salgono sempre.
-    letture = [...letture, { ...l, n: (u?.n ?? 0) + 1 }].slice(-QUANTE);
-    const prima = momenti[momenti.length - 1], m = momento(letture, reti, x.cercato, prima);
+    if (l.n <= vista) continue; // l'agente l'ha rimandata
+    vista = l.n;
+    const u = letture[letture.length - 1], indietro = u ? u.quando - l.quando : -1;
+    // L'orologio del PC è tornato indietro: di poco si va avanti lo stesso, di tanto si ricomincia.
+    if (indietro > SEGUITO_MS) letture = momenti = [];
+    // Qui i numeri e le ore salgono sempre.
+    letture = [...letture, { ...l, n: (u?.n ?? 0) + 1, quando: indietro < 0 || indietro > SEGUITO_MS ? l.quando : u!.quando + 1 }].slice(-QUANTE);
+    const prima = momenti[momenti.length - 1], m = momento(letture, reti, cercato, prima);
     if (m && m !== prima) momenti = [...momenti, m].slice(-QUANTE);
   }
-  const viva = x.attiva && (s.viva || momenti !== s.momenti);
-  return { letture, momenti, reti, cercato: x.cercato, viva, perche: viva ? '' : (x.letture.length && letture[letture.length - 1].errore) || x.motivo || s.perche };
+  const arrivata = nuova || letture !== s.letture ? ora : s.arrivata, muta = x.attiva && ora - arrivata > FERMO_MS, viva = x.attiva && !muta && (s.viva || momenti !== s.momenti);
+  const perche = viva ? '' : muta ? 'Windows non risponde, e le letture si sono fermate' : (x.letture.length && letture[letture.length - 1].errore) || x.motivo || s.perche;
+  return { letture, momenti, reti, cercato, inizio: x.inizio, vista, arrivata, viva, perche };
 }
 
 /** La stella che all'ultima lettura ha cambiato giudizio. */
@@ -66,17 +74,19 @@ let uscita: Promise<unknown> = Promise.resolve();
 
 /** Tiene accesa la lettura e porta quello che arriva, finché non si chiama la funzione che torna. */
 export function segui(a: Agente, arriva: (x: StatoDiretta | string) => void): () => void {
-  let via = false, accesa = false, dopo = 0, timer: ReturnType<typeof setTimeout>;
+  let via = false, accesa = false, dopo = 0, inizio: number | undefined, timer: ReturnType<typeof setTimeout>;
   const giro = async () => {
     let fra = 1000;
     if (document.hidden) accesa = false; // l'agente si ferma da solo: al ritorno si riaccende
     else
       try {
-        if (!accesa) {
-          await a.avvia();
-          dopo = 0;
+        if (!accesa) await a.avvia();
+        let x = await a.stato(dopo);
+        // Riaccesa, da qui o da un'altra pagina: conta di nuovo da uno.
+        if (x.inizio !== inizio) {
+          if (dopo) x = await a.stato(0);
+          [inizio, dopo] = [x.inizio, 0];
         }
-        const x = await a.stato(dopo);
         if (via) return;
         dopo = x.letture[x.letture.length - 1]?.n ?? dopo;
         accesa = x.attiva;

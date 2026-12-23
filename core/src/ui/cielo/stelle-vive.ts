@@ -1,10 +1,9 @@
-import { SURVEY_STICKY_DB } from '../../engine';
-import type { Campione, GiudizioVivo, MomentoVivo, RispostaViva } from '../../engine/diretta';
+import { piuForte, type Campione, type GiudizioVivo, type MomentoVivo, type RispostaViva } from '../../engine/diretta';
 import type { Aria } from './corpi';
 import { forza, quante, SCIA, type Disegno } from './disegni';
 import type { Tono } from './figure';
 import { STELLE, type StellaId } from './frasi';
-import { bande, CHE, cupola, male, type Quadro, type Stella } from './stelle';
+import { bande, CHE, cupola, type Quadro, type Stella } from './stelle';
 
 // Le quattro stelle del Wi-Fi in diretta, un secondo alla volta. Giudizi e parole vengono dal motore (`engine/diretta.ts`).
 
@@ -32,7 +31,7 @@ const DISEGNI: Record<Viva, (c: Campione, r: RispostaViva, momenti: readonly Mom
         const p = prima[j]?.memoria.passi.slice(-1)[0];
         return p?.collegato ? p.rssi : undefined;
       }),
-      altro: c.migliore !== undefined && c.migliore - c.rssi >= SURVEY_STICKY_DB ? c.migliore : undefined,
+      altro: piuForte(c),
     };
   },
   canale: (c) => (c.mia && c.vicini ? bande(c.mia, c.reti ?? []) : null),
@@ -44,28 +43,21 @@ const VISTO: Partial<Record<Viva, string>> = {
   velocita: `${CHE.velocita} Una cometa che si spegne in viaggio è una risposta persa.`,
 };
 /** Che cosa si vede nel disegno. */
-const visto = (id: Viva, d: Disegno) => (VISTO[id] ?? CHE[id]!) + (d.tipo === 'segnale' && d.altro !== undefined ? ' L’altra antenna è un access point della stessa rete, che qui arriva più forte.' : '');
+const visto = (id: Viva, d: Disegno) => (VISTO[id] ?? CHE[id]!) + (d.tipo === 'segnale' && d.altro !== undefined ? ' L’altra antenna è un access point della stessa rete, che all’ultima ricerca arrivava più forte.' : '');
 
 /** Che cosa ne mostra la costellazione. Quello che non si misura non si vede: niente perle senza velocità, niente ambra senza occupazione. */
 const aria = (c: Campione): Aria => ({
   forza: c.collegato ? Math.max(0.04, forza(c.rssi)) : 0, perle: quante(c.rx ?? c.tx ?? 0),
-  passo: !c.collegato || c.persi === 100 ? 0 : 1 / (1.6 + Math.min(100, c.risposta ?? 5) / 12),
+  passo: !c.collegato || c.senza || c.persi === 100 ? 0 : 1 / (1.6 + Math.min(100, c.risposta ?? 5) / 12),
   ripetuti: c.ripetuti ?? 0, occupato: c.occupato ?? 0,
 });
 
-/** L'ultimo momento è quello che si guarda. `analisi`: le stelle dell'ultima analisi, da cui viene il passo del piano. `simulata`: è la rete dimostrativa. */
-export function quadroVivo(momenti: readonly MomentoVivo[], analisi?: Quadro, simulata = false): Quadro {
+/** L'ultimo momento è quello che si guarda. `simulata`: è la rete dimostrativa. Il piano d'azione è dell'analisi e qui non entra: può parlare di un'altra misura, o di un'altra rete. */
+export function quadroVivo(momenti: readonly MomentoVivo[], simulata = false): Quadro {
   const { c, risposte, frase } = momenti[momenti.length - 1];
   const stelle = STELLE.wifi.map(({ id, nome }, i): Stella => {
-    const r = risposte[i], tono = TONO[r.tono], disegno = DISEGNI[id](c, r, momenti);
-    return {
-      id, nome, tono, titolo: r.titolo, sotto: grande(r.sotto), breve: r.breve, perche: '', misura: '', che: disegno && c.collegato ? visto(id, disegno) : '', disegno, giudizi: [],
-      azione: male(tono) ? analisi?.stelle[i].azione : undefined,
-    };
+    const r = risposte[i], disegno = DISEGNI[id](c, r, momenti);
+    return { id, nome, tono: TONO[r.tono], titolo: r.titolo, sotto: grande(r.sotto), breve: r.breve, perche: '', misura: '', che: disegno && c.collegato ? visto(id, disegno) : '', disegno, giudizi: [] };
   });
-  const passo = stelle.find((s) => s.tono === 'problema' && s.azione) ?? stelle.find((s) => s.azione);
-  return {
-    stelle, aria: aria(c), frase: frase.frase, detta: frase.detta, perche: (simulata ? 'Sono letture simulate: senza l’agente non si misura niente. ' : '') + frase.perche, misura: '', fare: frase.fare,
-    azione: passo?.azione!.id,
-  };
+  return { stelle, aria: aria(c), frase: frase.frase, detta: frase.detta, perche: (simulata ? 'Sono letture simulate: senza l’agente non si misura niente. ' : '') + frase.perche, misura: '', fare: frase.fare };
 }

@@ -334,11 +334,15 @@ func lastBSSID(s *scan.SurveySample) string {
 	return ""
 }
 
+// SenzaGateway: collegati, ma senza un router con cui parlare. La stessa frase è SENZA_GATEWAY in
+// core/src/engine/diretta.ts, che da qui capisce che la rete non ha dato un indirizzo.
+const SenzaGateway = "la scheda Wi-Fi non ha un gateway IPv4"
+
 // Router è il gateway da misurare: solo se è IPv4, privato o link-local.
 func Router(gateway string) (net.IP, error) {
 	gw := net.ParseIP(gateway).To4()
 	if gw == nil {
-		return nil, errors.New("la scheda Wi-Fi non ha un gateway IPv4")
+		return nil, errors.New(SenzaGateway)
 	}
 	if !gw.IsPrivate() && !gw.IsLinkLocalUnicast() {
 		return nil, errors.New("il router ha un indirizzo pubblico: per prudenza non si misura")

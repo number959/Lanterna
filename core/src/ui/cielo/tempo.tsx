@@ -101,7 +101,9 @@ export const Tempo = (p: Props) => (p.momenti.length > 1 ? <Striscia {...p} /> :
 
 function Striscia({ momenti, scelto, onScelto, aperta }: Props) {
   const [tela, larga] = useWidth<HTMLCanvasElement>(), w = Math.max(1, larga - 2 * LATO), n = momenti.length - 1;
-  const xs = useMemo(() => posti(momenti, w), [momenti, w]), detto = scelto === n ? 'adesso' : fa(momenti[scelto].quando, Date.now());
+  const xs = useMemo(() => posti(momenti, w), [momenti, w]), { quando } = momenti[scelto], detto = scelto === n ? 'adesso' : fa(quando, Date.now());
+  // Un secondo appena passato si dice con la sua ora: «12 secondi fa» cambia di continuo, e chi ascolta lo risentirebbe ogni volta.
+  const letto = scelto === n || Date.now() - quando >= 3600e3 ? detto : `alle ${new Date(quando).toLocaleTimeString('it-IT')}`;
   useEffect(() => {
     if (larga) dipingi(tela.current!, momenti, xs, w, xs[scelto], aperta);
   }, [tela, larga, momenti, xs, w, scelto, aperta]);
@@ -125,7 +127,7 @@ function Striscia({ momenti, scelto, onScelto, aperta }: Props) {
         aria-valuemin={0}
         aria-valuemax={n}
         aria-valuenow={scelto}
-        aria-valuetext={detto}
+        aria-valuetext={letto}
         onKeyDown={tasto}
         onPointerDown={(e) => (e.currentTarget.setPointerCapture(e.pointerId), dito(e))}
         onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && dito(e)}

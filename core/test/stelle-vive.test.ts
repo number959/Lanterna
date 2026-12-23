@@ -1,11 +1,10 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { MomentoVivo } from '../src/engine/diretta';
+import { SENZA_GATEWAY, type MomentoVivo } from '../src/engine/diretta';
 import { guideById } from '../src/guides';
 import { STELLE } from '../src/ui/cielo/frasi';
 import { GuideLinkContext } from '../src/ui/components';
-import { quadroVuoto } from '../src/ui/cielo/stelle';
 import { quadroVivo } from '../src/ui/cielo/stelle-vive';
 import { GUIDA, ValoriVivi } from '../src/ui/cielo/valori-vivi';
 import { film, MIA, rete, scorri, sicura, T0, volte } from './wififinto';
@@ -51,6 +50,8 @@ describe('le quattro stelle vive', () => {
     expect(di([...volte(10, {}), null, null, null, ...volte(3, {})]).scia.slice(0, 7).map((x) => x === undefined)).toEqual([false, false, true, true, true, false, false]);
     const altra = rete('Casa', 100, -58), debole = volte(20, { rssiDbm: -76 });
     expect(di(debole, [MIA, altra]).altro).toBe(-58);
+    // All'ultima ricerca era più forte quello in uso: poi il PC si è spostato, e l'altro da qui non si sa.
+    expect(di([{ rssiDbm: -50 }, ...debole], [MIA, altra]).altro).toBeUndefined();
     expect(di(volte(20, { rssiDbm: -64 }), [MIA, altra]).altro).toBeUndefined(); // solo sei dB in più
     expect(di(debole, [MIA, rete('Bar', 100, -50)]).altro).toBeUndefined(); // un'altra rete
   });
@@ -78,6 +79,7 @@ describe('le quattro stelle vive', () => {
     expect(aria(volte(30, {}), [{ ...MIA, bssLoad: undefined }]).occupato).toBe(0);
     // Il router ha smesso di rispondere: le perle si fermano. Scollegato: è tutto spento.
     expect(aria([...volte(30, {}), ...volte(16, { ping: volte(5, null) })])).toMatchObject({ passo: 0, perle: bene.perle });
+    expect(aria(volte(30, { ping: [], pingNo: SENZA_GATEWAY }))).toMatchObject({ passo: 0, perle: bene.perle });
     expect(aria([...volte(20, {}), null, null, null])).toEqual({ forza: 0, perle: 0, passo: 0, ripetuti: 0, occupato: 0 });
   });
 
@@ -93,25 +95,17 @@ describe('le quattro stelle vive', () => {
   });
 });
 
-describe('quello che la diretta prende dall’analisi', () => {
-  const passo = (id: string) => ({ id, titolo: `Passo ${id}` }), oggi = quadroVuoto('wifi');
-  const analisi = { ...oggi, azione: 'canale', stelle: oggi.stelle.map((s, i) => ({ ...s, azione: passo(['segnale', 'canale', 'velocita', 'protezione'][i]) })) };
-
-  it('una stella che va male anche adesso tiene il suo passo del piano; una che sta bene no', () => {
-    const bene = quadroVivo(scorri(film(volte(20, {}))), analisi);
-    expect([bene.azione, ...bene.stelle.map((s) => s.azione)]).toEqual(volte(5, undefined));
-    const lontano = quadroVivo(scorri(film(volte(20, { rssiDbm: -84 }))), analisi);
-    expect(lontano.stelle.map((s) => s.azione?.id)).toEqual(['segnale', undefined, undefined, undefined]);
-    expect(lontano.azione).toBe('segnale');
-    // In alto il passo della stella più grave.
-    const tutto = quadroVivo(scorri(film(volte(20, { rssiDbm: -76, ping: [null, 3, null, 3, 3] }))), analisi);
-    expect(tutto.stelle.map((s) => s.tono)).toEqual(['attenzione', 'ok', 'problema', 'ok']);
-    expect(tutto.azione).toBe('velocita');
-    expect(quadroVivo(scorri(film(volte(20, { rssiDbm: -84 })))).azione).toBeUndefined();
+describe('le parole intorno alle stelle', () => {
+  it('niente passo del piano: è dell’ultima analisi, che può parlare di un’altra misura o di un’altra rete', () => {
+    const q = quadroVivo(scorri(film(volte(20, { rssiDbm: -76, ping: [null, 3, null, 3, 3] }))));
+    expect(q.stelle.map((s) => s.tono)).toEqual(['attenzione', 'ok', 'problema', 'ok']);
+    expect([q.azione, ...q.stelle.map((s) => s.azione)]).toEqual(volte(5, undefined));
+    // Che cosa fare lo dice la frase, e dentro la stella lo dice ogni valore che non va.
+    expect(q.fare).not.toBe('');
   });
 
   it('nella rete dimostrativa dice che le letture sono simulate, senza cambiare la frase', () => {
-    const v = scorri(film(volte(20, {}))), q = quadroVivo(v, analisi, true), { frase } = v[19];
+    const v = scorri(film(volte(20, {}))), q = quadroVivo(v, true), { frase } = v[19];
     expect(q.perche).toBe(`Sono letture simulate: senza l’agente non si misura niente. ${frase.perche}`);
     expect(q.frase).toBe(frase.frase);
   });

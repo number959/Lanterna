@@ -1,13 +1,14 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"lanterna/internal/diretta"
 	"lanterna/internal/scan"
-	"lanterna/internal/winapi"
 )
 
 // Wi-Fi in diretta: una lettura al secondo della scheda, finché qualcuno
@@ -32,7 +33,24 @@ func (s *Server) fermaDiretta(motivo string) {
 	}
 }
 
-// WaitDiretta attende la fine della lettura (per i test).
+// attesaDiretta: la ricerca delle reti dura fino a 4 secondi, e una chiamata di
+// Windows può anche non tornare più.
+var attesaDiretta = 6 * time.Second
+
+// lasciaLaScheda aspetta che la lettura fermata sia finita davvero: se stava
+// cercando le reti, i tempi di chi misura ne sarebbero falsati. Va chiamata
+// senza lock presi.
+func (s *Server) lasciaLaScheda(ctx context.Context) {
+	finita := make(chan struct{})
+	go func() { s.WaitDiretta(); close(finita) }()
+	select {
+	case <-finita:
+	case <-ctx.Done():
+	case <-time.After(attesaDiretta):
+	}
+}
+
+// WaitDiretta attende la fine della lettura.
 func (s *Server) WaitDiretta() {
 	s.direttaMu.Lock()
 	l := s.diretta
@@ -77,7 +95,7 @@ func (s *Server) startDiretta() (int, error) {
 		r.Close() // due pagine insieme: vale la prima
 		return http.StatusAccepted, nil
 	}
-	s.diretta = diretta.Avvia(r, winapi.NewPinger)
+	s.diretta = diretta.Avvia(r)
 	return http.StatusAccepted, nil
 }
 

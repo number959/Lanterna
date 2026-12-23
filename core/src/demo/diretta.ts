@@ -13,19 +13,19 @@ const VAI = 40, TORNA = 90;
 export function direttaDemo(scan: Scan, adesso: () => number = Date.now): Agente {
   const { connected: c, networks: reti = [] } = scan.wifi!, campioni = scan.gateway?.ping?.samples ?? [];
   const mia = reti.find((b) => b.bssid === c!.bssid)!, altra = reti.find((b) => b.ssid === c!.ssid && b.band === c!.band && b.rssiDbm - c!.rssiDbm! >= 8);
-  let n = 0, attiva = false, cercaDa = 0, cercato: number | undefined;
+  let n = 0, attiva = false, inizio = 0, cercaDa = 0, cercato: number | undefined;
   return {
     avvia: async () => {
-      if (!attiva) [n, attiva, cercaDa] = [0, true, 1];
+      if (!attiva) [n, attiva, inizio, cercaDa] = [0, true, adesso(), 1];
     },
     stato: async (): Promise<StatoDiretta> => {
-      if (!attiva) return { attiva, letture: [], reti };
+      if (!attiva) return { attiva, inizio, letture: [], reti };
       n++;
       if (n - cercaDa >= OGNI) cercaDa = n;
       if (n - cercaDa === DURA) cercato = adesso();
       const io = altra && n % TORNA >= VAI ? altra : mia, trema = Math.round(0.8 * Math.sin(n * 0.9) + 0.6 * Math.sin(n * 0.37 + 1)), svelto = (io === mia ? 1 : 2) * (trema < 0 ? 0.8 : 1);
       return {
-        attiva, reti, cercato,
+        attiva, inizio, reti, cercato,
         letture: [{
           n, quando: adesso(), collegato: true, ssid: io.ssid, bssid: io.bssid, phy: c!.phy, banda: io.band, canale: io.channel, rssiDbm: io.rssiDbm + trema,
           rxMbps: Math.round((c!.rxMbps ?? 0) * svelto), txMbps: Math.round((c!.txMbps ?? 0) * svelto),

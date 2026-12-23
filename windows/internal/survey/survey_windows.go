@@ -23,6 +23,7 @@ type winRadio struct {
 	s    *winapi.WlanSession
 	guid [16]byte
 	gw   string
+	mio  string // l'indirizzo della scheda: i ping partono da lì, non dal cavo se c'è anche quello
 }
 
 func openRadio() (*winRadio, error) {
@@ -41,7 +42,8 @@ func openRadio() (*winRadio, error) {
 	}
 	for _, it := range ifaces {
 		if it.State == wlan.StateConnected {
-			return &winRadio{s: s, guid: it.GUID, gw: winapi.InterfaceGateway(it.GUID)}, nil
+			gw, mio := winapi.InterfaceGateway(it.GUID)
+			return &winRadio{s: s, guid: it.GUID, gw: gw, mio: mio}, nil
 		}
 	}
 	s.Close()
@@ -112,5 +114,5 @@ func Sample(ctx context.Context, opt Options) (*scan.SurveySample, error) {
 		return nil, err
 	}
 	defer r.Close()
-	return Run(ctx, r, winapi.NewPinger, opt)
+	return Run(ctx, r, func() (winapi.Pinger, error) { return winapi.NewPingerDa(r.mio) }, opt)
 }

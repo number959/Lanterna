@@ -484,7 +484,7 @@ function analyzeWifi(scan: Scan, c: Collector, primary?: Adapter) {
 // ---------------------------------------------------------------- Rete con più access point
 
 /** Sotto questa soglia una radio non sente più le trasmissioni altrui e non rimanda le proprie. */
-const OWN_OVERLAP_DBM = -80;
+export const OWN_OVERLAP_DBM = -80;
 const ROAM_NAMES: [keyof Pick<Roaming, 'k' | 'v' | 'r'>, string][] = [
   ['k', '802.11k'],
   ['v', '802.11v'],

@@ -112,6 +112,7 @@ func (s *Server) startSurvey(opt survey.Options) error {
 					err = errors.New("errore interno durante la misura del Wi-Fi")
 				}
 			}()
+			s.lasciaLaScheda(ctx)
 			res, err = s.Survey(ctx, opt)
 		}()
 		j.mu.Lock()

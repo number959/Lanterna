@@ -16,8 +16,9 @@ import (
 // scheda è la Radio vera: la scheda collegata, altrimenti la prima.
 type scheda struct {
 	s    *winapi.WlanSession
-	mu   sync.Mutex // guid: la ricerca lavora accanto alle letture
+	mu   sync.Mutex // guid e mio: ricerca e ping lavorano accanto alle letture
 	guid [16]byte
+	mio  string // l'indirizzo della scheda, letto con il gateway
 }
 
 // Apri apre il servizio Wi-Fi e sceglie la scheda. Un errore vuol dire che da
@@ -83,7 +84,19 @@ func (r *scheda) Scan(ctx context.Context) error { return r.radio().Scan(ctx) }
 func (r *scheda) Networks() ([]survey.Seen, error) { return r.radio().Networks() }
 
 // Gateway si rilegge a ogni chiamata: collegandosi a un'altra rete cambia.
-func (r *scheda) Gateway() string { return winapi.InterfaceGateway(r.questa()) }
+func (r *scheda) Gateway() string {
+	gw, mio := winapi.InterfaceGateway(r.questa())
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.mio = mio
+	return gw
+}
+
+func (r *scheda) Pinger() (winapi.Pinger, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return winapi.NewPingerDa(r.mio)
+}
 
 func (r *scheda) Contatori() (wlan.Contatori, error) { return r.s.Contatori(r.questa()) }
 

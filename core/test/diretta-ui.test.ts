@@ -7,7 +7,7 @@ import type { StatoDiretta } from '../src/ui/api';
 import { accogli, cambiata, segui, SPENTA, type Agente, type Sessione } from '../src/ui/diretta';
 import { film, MIA, rete, T0, volte } from './wififinto';
 
-const stato = (letture: LetturaWifi[], x: Partial<StatoDiretta> = {}): StatoDiretta => ({ attiva: true, letture, reti: [MIA], cercato: T0, ...x });
+const stato = (letture: LetturaWifi[], x: Partial<StatoDiretta> = {}): StatoDiretta => ({ attiva: true, inizio: 1, letture, reti: [MIA], cercato: T0, ...x });
 /** Le stesse letture `ms` più tardi, numerate da `n`: un lavoro nuovo dell'agente. */
 const dopo = (v: LetturaWifi[], ms: number, n = 1) => v.map((l, i) => ({ ...l, n: n + i, quando: l.quando + ms }));
 
@@ -24,7 +24,7 @@ describe('quello che arriva dall’agente', () => {
   it('riaccesa, l’agente ricomincia da uno: le letture già viste non si ripetono, i numeri salgono sempre', () => {
     const v = film(volte(20, {})), s = accogli(SPENTA, stato(v)), uguale = accogli(s, stato(v));
     expect(uguale.momenti).toBe(s.momenti);
-    const t = accogli(s, stato(dopo(film(volte(3, {})), 20_000)));
+    const t = accogli(s, stato(dopo(film(volte(3, {})), 20_000), { inizio: 2 }));
     expect(t.letture.map((l) => l.n)).toEqual(Array.from({ length: 23 }, (_, i) => i + 1));
     expect(t.momenti).toHaveLength(23);
     // Le perdite si contano su letture di seguito, anche a cavallo dei due lavori.
@@ -32,9 +32,40 @@ describe('quello che arriva dall’agente', () => {
   });
 
   it('se l’orologio del PC torna indietro si ricomincia', () => {
-    const s = accogli(SPENTA, stato(film(volte(20, {})))), t = accogli(s, stato(dopo(film(volte(2, {})), -3_600_000)));
+    const s = accogli(SPENTA, stato(film(volte(20, {})))), t = accogli(s, stato(dopo(film(volte(2, {})), -3_600_000), { inizio: 2 }));
     expect(t.momenti.map((m) => m.quando)).toEqual([T0 - 3_600_000, T0 - 3_599_000]);
     expect(t.viva).toBe(true);
+  });
+
+  it('se l’orologio torna indietro di poco non cambia niente: la striscia resta, e il tempo non va mai al contrario', () => {
+    const v = film(volte(24, {})), s = accogli(SPENTA, stato(v.slice(0, 20))), t = accogli(s, stato(v.slice(20).map((l) => ({ ...l, quando: l.quando - 1500 }))));
+    expect(t.momenti).toHaveLength(24);
+    const ore = t.momenti.map((m) => m.quando);
+    expect(ore.every((x, i) => !i || x > ore[i - 1])).toBe(true);
+    expect(ore[23]).toBe(v[23].quando - 1500);
+    // E quelle già viste restano già viste.
+    expect(accogli(t, stato(v)).momenti).toBe(t.momenti);
+  });
+
+  it('riaccesa, finché non ha cercato le reti vale l’elenco di prima', () => {
+    const s = accogli(SPENTA, stato(film(volte(8, {})))), t = accogli(s, stato(dopo(film(volte(2, { cerca: true })), 8000), { inizio: 2, reti: [], cercato: undefined }));
+    expect([t.reti, t.cercato]).toEqual([[MIA], T0]);
+    expect(t.momenti[9].risposte[1]).toMatchObject({ tono: 'ok', titolo: 'Canale libero' });
+    // La prima volta non c'è niente da tenere.
+    expect(accogli(SPENTA, stato(film([{ cerca: true }]), { reti: [], cercato: undefined })).momenti[0].risposte[1].titolo).toBe('Cerco le reti');
+  });
+
+  it('se Windows non risponde più lo dice: una lettura di dieci secondi fa non è «in diretta»', () => {
+    const s = accogli(SPENTA, stato(film(volte(5, {}))), 1000);
+    expect(accogli(s, stato([]), 9000)).toMatchObject({ viva: true, perche: '' });
+    const ferma = accogli(s, stato([]), 12_000);
+    expect(ferma).toMatchObject({ viva: false, perche: 'Windows non risponde, e le letture si sono fermate' });
+    // Se riprende, si riparte.
+    expect(accogli(ferma, stato(film(volte(6, {})).slice(5)), 13_000)).toMatchObject({ viva: true, perche: '' });
+    // Fermata da un altro lavoro il motivo è quello, per quanto duri.
+    expect(accogli(s, stato([], { attiva: false, motivo: 'è partito un test del PC' }), 60_000)).toMatchObject({ viva: false, perche: 'è partito un test del PC' });
+    // Tornando sulla pagina dopo un po' un lavoro nuovo non è fermo: sta partendo.
+    expect(accogli(s, stato([], { inizio: 2 }), 60_000).viva).toBe(true);
   });
 
   it('tiene cinque minuti', () => {
@@ -59,7 +90,7 @@ describe('quello che arriva dall’agente', () => {
     // Riaccesa ma senza una lettura nuova: il perché resta, la pagina non finge di essere viva.
     const vuota = accogli(rifiuto, stato([]));
     expect(vuota).toMatchObject({ viva: false, perche: 'C’è un test del PC in corso' });
-    expect(accogli(vuota, stato(dopo(film([{}]), 30_000)))).toMatchObject({ viva: true, perche: '' });
+    expect(accogli(vuota, stato(dopo(film([{}]), 30_000), { inizio: 2 }))).toMatchObject({ viva: true, perche: '' });
   });
 
   it('una richiesta senza letture nuove non spegne la pagina, e lo stesso elenco di reti resta lo stesso', () => {
@@ -126,12 +157,25 @@ describe('il giro delle richieste', () => {
   });
 
   it('se si ferma la riaccende dopo tre secondi, da capo', async () => {
-    risposte = [() => stato(film(volte(3, {})), { attiva: false, motivo: 'è partito un test del PC' }), () => stato([])];
+    risposte = [() => stato(film(volte(3, {})), { attiva: false, motivo: 'è partito un test del PC' }), () => stato([], { inizio: 2 })];
     parti();
     await passano(2900);
     expect(fatte).toEqual(['avvia', 'stato 0']);
     await passano(200);
-    expect(fatte.slice(2)).toEqual(['avvia', 'stato 0']);
+    expect(fatte.slice(2)).toEqual(['avvia', 'stato 3', 'stato 0']);
+    // Appena riaccesa non ha ancora letto niente: si continua a chiedere da capo, non dal numero di prima.
+    await passano(1000);
+    expect(fatte.slice(5)).toEqual(['stato 0']);
+  });
+
+  it('se un’altra pagina la spegne e la riaccende, chiede da capo invece di aspettare i numeri che aveva', async () => {
+    risposte = [() => stato(film(volte(30, {}))), (n) => stato(film(volte(4, {})).slice(n), { inizio: 2 })];
+    parti();
+    await passano(1000);
+    expect(fatte).toEqual(['avvia', 'stato 0', 'stato 30', 'stato 0']);
+    expect((arrivati[1] as StatoDiretta).letture).toHaveLength(4);
+    await passano(1000);
+    expect(fatte.slice(4)).toEqual(['stato 4']);
   });
 
   it('se l’agente dice di no lo racconta e riprova', async () => {

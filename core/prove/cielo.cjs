@@ -91,7 +91,7 @@ function direttaFinta(scan, da) {
 /** Le risposte di /api/wifi/diretta: `stato.diretta` sono i secondi già letti, `stato.no` il motivo per cui è ferma. */
 async function wifi(q, u, stato) {
   const cosa = `${q.method} ${u.pathname.slice('/api/wifi/diretta'.length)}`;
-  if (cosa === 'GET ') return stato.lettura && !stato.no ? stato.lettura.stato(Number(u.searchParams.get('dopo'))) : { attiva: false, motivo: stato.no, letture: [], reti: [] };
+  if (cosa === 'GET ') return stato.lettura && !stato.no ? stato.lettura.stato(Number(u.searchParams.get('dopo'))) : { attiva: false, inizio: 0, motivo: stato.no, letture: [], reti: [] };
   if (cosa === 'DELETE ') return (stato.lettura = null), {};
   if (stato.diretta === undefined || stato.no) throw new Error(stato.no ?? 'non previsto nella prova');
   if (cosa === 'POST /cerca') return stato.lettura.cerca().then(() => ({}));
@@ -631,9 +631,14 @@ function agente(stato) {
       await p.keyboard.press('End');
       await quando(p, `${w} e poi ad adesso`, () => /, in diretta$/.test(document.querySelector('.dati').textContent));
       // La ricerca delle reti.
-      await premi(p, 'Cerca le reti');
-      vero(`${w} mentre cerca il comando aspetta`, await p.getByRole('button', { name: 'Cerco le reti…' }).isDisabled());
-      await quando(p, `${w} e poi torna`, () => [...document.querySelectorAll('.comandi button')].some((b) => b.textContent === 'Cerca le reti' && !b.disabled));
+      await p.getByRole('button', { name: 'Cerca le reti' }).focus();
+      await p.keyboard.press('Enter');
+      const sulComando = () => p.evaluate(() => [document.activeElement.textContent, document.activeElement.getAttribute('aria-disabled')].join(' '));
+      await quando(p, `${w} mentre cerca il comando aspetta`, () => [...document.querySelectorAll('.comandi button')].some((b) => b.textContent === 'Cerco le reti…' && b.getAttribute('aria-disabled') === 'true'));
+      vero(`${w} chi l'ha premuto dalla tastiera resta lì`, (await sulComando()) === 'Cerco le reti… true', await sulComando());
+      await p.keyboard.press('Enter'); // e premerlo di nuovo non chiede un'altra ricerca
+      await quando(p, `${w} e poi torna`, () => [...document.querySelectorAll('.comandi button')].some((b) => b.textContent === 'Cerca le reti' && !b.getAttribute('aria-disabled')));
+      vero(`${w} sempre lì`, (await sulComando()) === 'Cerca le reti ', await sulComando());
       vero(`${w} una ricerca chiesta`, chieste('POST api/wifi/diretta/cerca') === 1);
       // Spenta: le stelle dell'analisi, e niente richieste.
       await premi(p, 'In diretta');
@@ -913,7 +918,9 @@ function agente(stato) {
       await quando(p, `${w} il monitor ha i secondi della sessione`, () => +document.querySelector('.tempo canvas')?.getAttribute('aria-valuemax') >= 3);
       await p.locator('.tempo canvas').focus();
       await p.keyboard.press('ArrowLeft');
-      await quando(p, `${w} una misura passata resta lì mentre il tempo va avanti`, () => /^[3-9] secondi fa$/.test(document.querySelector('.tempo canvas').getAttribute('aria-valuetext')) && /misura delle/.test(document.querySelector('.dati').textContent));
+      const ascoltata = () => p.evaluate(() => document.querySelector('.tempo canvas').getAttribute('aria-valuetext')), prima = await ascoltata();
+      await quando(p, `${w} una misura passata resta lì mentre il tempo va avanti`, () => /^[3-9] secondi fa$/.test(document.querySelector('.tempo button').textContent) && /misura delle/.test(document.querySelector('.dati').textContent));
+      vero(`${w} e chi ascolta la sente una volta sola, con la sua ora`, /^alle \d+:\d\d:\d\d$/.test(prima) && (await ascoltata()) === prima, `${prima}, ${await ascoltata()}`);
       await p.context().close();
     }
     stato.storia = 0;

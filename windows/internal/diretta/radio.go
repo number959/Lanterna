@@ -11,6 +11,7 @@ import (
 	"errors"
 
 	"lanterna/internal/survey"
+	"lanterna/internal/winapi"
 	"lanterna/internal/wlan"
 )
 
@@ -24,4 +25,6 @@ type Radio interface {
 	Contatori() (wlan.Contatori, error)
 	// Cadute: le disconnessioni segnalate da Windows dall'ultima chiamata.
 	Cadute() int
+	// Pinger apre un ping che parte da questa scheda, non dal cavo se c'è anche quello.
+	Pinger() (winapi.Pinger, error)
 }

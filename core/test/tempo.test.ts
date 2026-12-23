@@ -63,6 +63,11 @@ describe('la striscia del tempo', () => {
     expect(prima).toMatch(/<button[^>]*aria-label="3 giorni fa, torna ad adesso"[^>]*>3 giorni fa</);
     expect(prima).not.toMatch(/disabled/);
   });
+  it('a chi ascolta dice l’ora di un secondo passato: «12 secondi fa» cambierebbe a ogni secondo', () => {
+    const prima = striscia([m(ORA - 12e3), m(ORA)], 0);
+    expect(prima).toMatch(/aria-valuetext="alle 14:29:48"/);
+    expect(prima).toMatch(/>12 secondi fa</);
+  });
 });
 
 describe('le analisi già fatte', () => {

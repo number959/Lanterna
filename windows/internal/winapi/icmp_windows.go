@@ -20,6 +20,7 @@ var (
 	procIcmpCreateFile  = iphlpapi.NewProc("IcmpCreateFile")
 	procIcmpCloseHandle = iphlpapi.NewProc("IcmpCloseHandle")
 	procIcmpSendEcho    = iphlpapi.NewProc("IcmpSendEcho")
+	procIcmpSendEcho2Ex = iphlpapi.NewProc("IcmpSendEcho2Ex")
 )
 
 type ipOptionInformation struct {
@@ -50,7 +51,10 @@ const (
 	ipFlagDF              = 0x2
 )
 
-type icmpPinger struct{ h windows.Handle }
+type icmpPinger struct {
+	h  windows.Handle
+	da uint32 // l'indirizzo da cui partire; 0 = lo sceglie Windows
+}
 
 // NewPinger apre un handle ICMP.
 func NewPinger() (Pinger, error) {
@@ -62,6 +66,17 @@ func NewPinger() (Pinger, error) {
 		return nil, fmt.Errorf("IcmpCreateFile: %v", err)
 	}
 	return &icmpPinger{h: windows.Handle(r)}, nil
+}
+
+// NewPingerDa è NewPinger, ma i ping partono dall'indirizzo IPv4 da, che è di
+// una scheda sola: con cavo e Wi-Fi nella stessa rete, Windows sceglierebbe il
+// cavo. Senza un indirizzo sceglie Windows.
+func NewPingerDa(da string) (Pinger, error) {
+	p, err := NewPinger()
+	if ip := net.ParseIP(da).To4(); err == nil && ip != nil {
+		p.(*icmpPinger).da = binary.LittleEndian.Uint32(ip)
+	}
+	return p, err
 }
 
 func (p *icmpPinger) Close() { procIcmpCloseHandle.Call(uintptr(p.h)) }
@@ -87,16 +102,33 @@ func (p *icmpPinger) Echo(dst net.IP, ttl, size int, df bool, timeout time.Durat
 		dataPtr = uintptr(unsafe.Pointer(&payload[0]))
 	}
 	start := time.Now()
-	n, _, callErr := procIcmpSendEcho.Call(
-		uintptr(p.h),
-		uintptr(binary.LittleEndian.Uint32(ip4)),
-		dataPtr,
-		uintptr(size),
-		uintptr(unsafe.Pointer(&opts)),
-		uintptr(unsafe.Pointer(&reply[0])),
-		uintptr(len(reply)*8),
-		uintptr(timeout.Milliseconds()),
-	)
+	var n uintptr
+	var callErr error
+	if p.da == 0 {
+		n, _, callErr = procIcmpSendEcho.Call(
+			uintptr(p.h),
+			uintptr(binary.LittleEndian.Uint32(ip4)),
+			dataPtr,
+			uintptr(size),
+			uintptr(unsafe.Pointer(&opts)),
+			uintptr(unsafe.Pointer(&reply[0])),
+			uintptr(len(reply)*8),
+			uintptr(timeout.Milliseconds()),
+		)
+	} else {
+		// Senza evento né APC aspetta la risposta, come IcmpSendEcho.
+		n, _, callErr = procIcmpSendEcho2Ex.Call(
+			uintptr(p.h), 0, 0, 0,
+			uintptr(p.da),
+			uintptr(binary.LittleEndian.Uint32(ip4)),
+			dataPtr,
+			uintptr(size),
+			uintptr(unsafe.Pointer(&opts)),
+			uintptr(unsafe.Pointer(&reply[0])),
+			uintptr(len(reply)*8),
+			uintptr(timeout.Milliseconds()),
+		)
+	}
 	elapsed := time.Since(start)
 	if n == 0 {
 		code := uint32(0)

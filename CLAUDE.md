@@ -78,7 +78,7 @@ Provati il 23/12/2026 su Linux, tutti riusciti:
 |---|---|
 | `cd core && npm ci` | 113 pacchetti |
 | `npm run typecheck` | ok |
-| `npm test` | 65 file, 1281 test |
+| `npm test` | 65 file, 1311 test |
 | `npm run build` | `dist/` e `dist-engine/engine.js` (Vite avvisa per il blocco da 2,5 MB) |
 | `cd windows && go mod verify` | all modules verified |
 | `go vet ./...`, poi con `GOOS=windows` e `GOARCH` amd64, arm64 e 386 | ok (le 4 varianti della CI) |
@@ -227,7 +227,8 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   `docs/VERIFICHE.md` §22). Con la pagina Wi-Fi aperta le quattro stelle seguono la scheda del PC. Motore in `core/src/engine/diretta.ts`, che non deve
   finire in `engine.js`; tipi gemelli `diretta.Lettura` in Go e `LetturaWifi` in TypeScript, da cambiare insieme. Le letture non vanno mai nello Scan, nei
   rapporti, in `storico.json` o in localStorage, e Polaris non trasmette niente di suo. Il progetto non è ancora stato letto da Giovanni; mai provato con una
-  scheda vera. Seconda consegna: il sensore XIAO ESP32-C5, che ordina lui, con un piano suo.
+  scheda vera. Revisione indipendente fatta: 25 difetti, corretti (punti segnati «[revisione, 23/12]» nel progetto). Seconda consegna: il sensore XIAO
+  ESP32-C5, che ordina lui, con un piano suo.
 - **Difetto trovato il 22/12/2026, non corretto:** nella finestra `localStorage` riparte vuoto a ogni avvio (la porta cambia): si perdono
   tema, spunte del piano, mappa del Wi-Fi. Da decidere con Giovanni (`docs/VERIFICHE.md` §20).
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la

@@ -95,6 +95,7 @@ func (s *Server) startSpeed() (int, error) {
 					err = errors.New("errore interno durante il test")
 				}
 			}()
+			s.lasciaLaScheda(ctx)
 			res, err = s.SpeedTest(ctx, func(p speedtest.Progress) {
 				s.speedMu.Lock()
 				s.speedProg = &p
