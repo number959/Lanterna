@@ -1,7 +1,8 @@
 import type { INDICE } from './audio/indice';
 
-// I suoni dell'interfaccia: quali pezzi registrati suona ogni segnale (come sono fatti: scripts/musica/genera.py). Le quattro
-// stelle di ogni pagina sono le quattro note di STARNET (La, Re, Mi, La): quella che sta male è stonata, così il guasto si sente.
+// I suoni dell'interfaccia: quali pezzi suona ogni segnale. Vengono da «Artemis», la musica dell'apertura: le sue sei note, la sua
+// eco, i suoi accordi (scripts/musica/genera.py). Le quattro stelle di ogni pagina sono La, Re, Fa diesis e La, il suo accordo:
+// quella che sta male è stonata, così il guasto si sente.
 
 export const CUE = ['tap', 'open', 'success', 'complete', 'warn', 'error', 'alert', 'stella', 'chiudi', 'gira', 'casa', 'raggio', 'tocco', 'guarita', 'tacca', 'scatto', 'risposta', 'misura'] as const;
 export type Cue = (typeof CUE)[number];
@@ -24,13 +25,13 @@ export interface Nota {
   passo?: number;
 }
 
-export const SEGNO = [440, 587.33, 659.26, 880];
+export const SEGNO = [440, 587.33, 739.99, 880];
 /** Una nota per elemento della rete (apertura/modelli.ts): le quattro punte della stella sono il segno di STARNET. */
-export const NOTE = [293.66, 392, 1174.66, 329.63, 783.99, 587.33, 440, 659.26, 880];
+export const NOTE = [293.66, 369.99, 1108.73, 554.37, 830.61, 587.33, 440, 739.99, 880];
 /** «risposta» e «misura» sono registrate in Re: le altre note si fanno cambiando velocità. */
 const RE = 587.33;
 /** Le note su cui cadono le risposte del Monitor: più pronta la risposta, più acuta la nota. */
-const SCALA = [220, 293.66, 329.63, 392, 440, 587.33, 659.26, 783.99, 880, 1174.66];
+const SCALA = [220, 293.66, 369.99, 440, 554.37, 587.33, 739.99, 830.61, 880, 1174.66];
 export const notaRisposta = (ms: number) => {
   const f = 1240 / (1 + ms / 22);
   return SCALA.reduce((a, b) => (Math.abs(Math.log(b / f)) < Math.abs(Math.log(a / f)) ? b : a));

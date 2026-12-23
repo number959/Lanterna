@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { branoA, misuratiTra, pienezza } from '../src/ui/apertura/colonna';
 import { ELEMENTI } from '../src/ui/apertura/modelli';
-import { APRE, BATTITO, CHIUSO, copioneFisso, copioneVero, INIZI, LARGO, prosegui, type Copione } from '../src/ui/apertura/regia';
+import { APRE, BATTITO, CHIUSO, copioneFisso, copioneVero, FIGURA, INIZI, LARGO, PRIMA_UNIONE, prosegui, RINCORSA, type Copione } from '../src/ui/apertura/regia';
 import { GIRO_ATTESA, INDICE } from '../src/ui/audio/indice';
 import { arrivano, DURATE, finto, scaricaFinta, type Sorgente } from './audiofinto';
 
@@ -10,6 +10,10 @@ import { arrivano, DURATE, finto, scaricaFinta, type Sorgente } from './audiofin
 // (docs/VERIFICHE.md §20).
 
 const TUTTE = ELEMENTI.flatMap((e) => e.sonde);
+const py = readFileSync(new URL('../../scripts/musica/genera.py', import.meta.url), 'utf8');
+/** Un secondo di «Artemis» scritto nel programma che la taglia. */
+const secondo = (nome: string) => +new RegExp(`^${nome}\\b.*?= ([\\d.]+)`, 'm').exec(py)![1];
+const intero = (x: number) => expect(x).toBeCloseTo(Math.round(x), 6);
 
 /** La durata di un file Ogg Opus: la posizione scritta nell'ultima pagina, a 48.000 campioni al secondo. */
 function durata(nome: string) {
@@ -19,22 +23,21 @@ function durata(nome: string) {
 
 describe('i file', () => {
   it('la musica è scritta sui tempi del film', () => {
-    const py = readFileSync(new URL('../../scripts/musica/genera.py', import.meta.url), 'utf8');
-    expect(py).toContain(`BATTITO, APRE = ${BATTITO}, ${APRE}\n`);
-    expect(py).toContain('LARGO, CHIUSO = UNO + 11 * BATTITO, 4 * BATTITO\n');
+    expect(py).toContain(`BATTITO, APRE, FIGURA, RINCORSA = ${BATTITO}, ${APRE}, ${FIGURA}, ${RINCORSA}\n`);
+    expect(py).toContain('LARGO = APRE + 0.25 + 11 * BATTITO\n');
     expect(LARGO).toBeCloseTo(INIZI[0] + 11 * BATTITO, 9);
-    expect(CHIUSO).toBeCloseTo(4 * BATTITO, 9);
     expect(INIZI[0]).toBeCloseTo(APRE + 0.25, 9);
   });
 
-  it('l’inizio copre il montaggio e il finale la chiusura, tutti e due con la loro coda', () => {
-    expect(durata('inizio')).toBeGreaterThan(LARGO + 3);
-    expect(durata('finale')).toBeGreaterThan(CHIUSO + 6);
+  it('l’inizio copre il montaggio, il finale la rincorsa, la chiusura e la coda', () => {
+    expect(durata('inizio')).toBeGreaterThan(LARGO + 0.3);
+    expect(durata('finale')).toBeGreaterThan(RINCORSA + CHIUSO + 5);
   });
 
-  it('l’attesa gira su un numero intero di battiti e i suoi due strati sono lunghi uguale', () => {
-    expect(GIRO_ATTESA.dura / BATTITO).toBeCloseTo(24, 6);
-    for (const f of ['attesa', 'piena']) expect(durata(f)).toBeCloseTo(GIRO_ATTESA.dura + 2 * GIRO_ATTESA.margine, 1);
+  it('le sei note non inciampano mai: l’attesa è fatta di figure intere e il finale riprende la figura dov’era', () => {
+    intero(GIRO_ATTESA.dura / FIGURA);
+    expect(durata('attesa')).toBeCloseTo(GIRO_ATTESA.dura + 2 * GIRO_ATTESA.margine, 1);
+    intero((secondo('UNIONE') - secondo('ZERO') - PRIMA_UNIONE) / FIGURA);
   });
 
   it('ogni suono sta dentro suoni.ogg e nessuno copre un altro', () => {
@@ -48,12 +51,14 @@ describe('i file', () => {
 });
 
 describe('che cosa suona', () => {
-  it('l’inizio col montaggio, l’attesa nel campo largo, il finale dall’unione', () => {
+  it('l’inizio col montaggio, l’attesa nel campo largo, il finale con l’onda che porta all’unione', () => {
     const c = copioneFisso();
-    expect([0, APRE, LARGO - 0.01].map((t) => branoA(c, t))).toEqual([['inizio', 0], ['inizio', 0], ['inizio', 0]]);
-    expect(branoA(c, LARGO)).toEqual(['attesa', LARGO]);
-    expect(branoA(c, c.unione - 0.01)).toEqual(['attesa', LARGO]);
-    expect(branoA(c, c.unione + 3)).toEqual(['finale', c.unione]);
+    expect([0, APRE, c.unione - RINCORSA - 0.01].map((t) => branoA(c, t))).toEqual([['inizio', 0], ['inizio', 0], ['inizio', 0]]);
+    expect(branoA(c, c.unione + 3)).toEqual(['finale', c.unione - RINCORSA]);
+    const lunga = { ...c, unione: LARGO + 20 };
+    expect(branoA(lunga, LARGO)).toEqual(['attesa', LARGO]);
+    expect(branoA(lunga, lunga.unione - RINCORSA - 0.01)).toEqual(['attesa', LARGO]);
+    expect(branoA(lunga, lunga.unione - RINCORSA)).toEqual(['finale', lunga.unione - RINCORSA]);
     expect(branoA(copioneVero(), 500)).toEqual(['attesa', LARGO]); // l'analisi può durare quanto vuole
   });
 
@@ -78,17 +83,18 @@ describe('che cosa suona', () => {
 });
 
 describe('a tempo di musica', () => {
-  it('gli stacchi cadono sui battiti', () => {
-    for (const t of [...INIZI, LARGO, copioneFisso().unione]) expect((t - INIZI[0]) / BATTITO).toBeCloseTo(Math.round((t - INIZI[0]) / BATTITO), 6);
+  it('gli stacchi cadono sui sedicesimi di «Artemis»', () => {
+    for (const t of [...INIZI, LARGO, PRIMA_UNIONE]) intero((t + secondo('ZERO')) / 0.125);
   });
 
-  it('finita l’analisi, l’unione aspetta il battito dopo', () => {
+  it('finita l’analisi, l’unione aspetta l’onda che cresce e cade dove comincia una figura', () => {
     for (let t = LARGO; t < LARGO + 9; t += 0.137) {
       const { unione } = prosegui(copioneVero(), t, [], true);
-      expect((unione - INIZI[0]) / BATTITO).toBeCloseTo(Math.round((unione - INIZI[0]) / BATTITO), 6);
-      expect(unione - t).toBeGreaterThanOrEqual(0.349);
-      expect(unione - t).toBeLessThan(0.35 + BATTITO + 0.001 + Math.max(0, LARGO + BATTITO - t));
+      intero((unione - PRIMA_UNIONE) / FIGURA);
+      expect(unione - t).toBeGreaterThanOrEqual(RINCORSA - 1e-6);
+      expect(unione - t).toBeLessThan(RINCORSA + FIGURA + 1e-6);
     }
+    expect(prosegui(copioneVero(), 0, [], true).unione).toBe(PRIMA_UNIONE);
   });
 });
 
@@ -97,7 +103,7 @@ describe('musica dentro l’app', () => {
   const brani = () => f.sorgenti.filter((s) => s.nome !== 'suoni');
   /** Che cosa suona adesso: partito, non fermato e non ancora finito. */
   const accesi = () => brani().filter((s) => s.a === undefined && (s.loop || s.da! + DURATE[s.nome] - s.dentro > orologio().currentTime)).map((s) => s.nome);
-  const secondo = (s: Sorgente, t: number) => t - s.da! + s.dentro;
+  const dentro = (s: Sorgente, t: number) => t - s.da! + s.dentro;
   const orologio = () => f.ctx as { currentTime: number };
   const carica = async () => ({ suoni: await import('../src/ui/sound'), ...(await import('../src/ui/apertura/musica')) });
   /** Il film da `da` a `a`, a fotogrammi irregolari, con l'orologio dell'audio che avanza a scatti di dieci millesimi. */
@@ -155,18 +161,15 @@ describe('musica dentro l’app', () => {
     const { musica } = await carica(), m = musica(), c = prosegui(copioneVero(), LARGO + 5, TUTTE, true), zero = orologio().currentTime;
     await arrivano();
     film(m, c, 0, c.unione + CHIUSO);
-    expect(brani().map((s) => s.nome)).toEqual(['inizio', 'attesa', 'piena', 'finale']);
-    const [inizio, attesa, piena, finale] = brani();
-    expect(secondo(inizio, zero)).toBeCloseTo(0, 1);
-    for (const [s, t] of [[attesa, LARGO], [piena, LARGO], [finale, c.unione]] as const) expect(Math.abs(s.da! - zero - t)).toBeLessThan(0.03);
-    expect(finale.dentro).toBeLessThan(0.02);
-    expect(attesa.dentro).toBeCloseTo(GIRO_ATTESA.margine, 1);
-    expect(piena.dentro).toBe(attesa.dentro);
-    for (const s of [attesa, piena]) {
-      expect([s.loop, s.loopStart, s.loopEnd]).toEqual([true, GIRO_ATTESA.margine, GIRO_ATTESA.margine + GIRO_ATTESA.dura]);
-      expect(s.a! - zero).toBeGreaterThan(c.unione); // si spegne sotto il finale, non prima
-      expect(s.a! - zero).toBeLessThan(c.unione + 1);
-    }
+    expect(brani().map((s) => s.nome)).toEqual(['inizio', 'attesa', 'finale']);
+    const [inizio, attesa, finale] = brani(), via = inizio.da! - inizio.dentro;
+    expect(Math.abs(via - zero)).toBeLessThan(0.03);
+    // Lo stesso orologio per tutti e tre: anche col film che balla, tra un brano e l'altro non si perde un millesimo.
+    expect(attesa.da! - (attesa.dentro - GIRO_ATTESA.margine) - via).toBeCloseTo(LARGO, 6);
+    expect(finale.da! - finale.dentro - via).toBeCloseTo(c.unione - RINCORSA, 6);
+    expect([attesa.loop, attesa.loopStart, attesa.loopEnd]).toEqual([true, GIRO_ATTESA.margine, GIRO_ATTESA.margine + GIRO_ATTESA.dura]);
+    expect(attesa.a! - zero).toBeGreaterThan(c.unione - RINCORSA); // si spegne sotto il finale, non prima
+    expect(attesa.a! - zero).toBeLessThan(c.unione);
     expect(inizio.a).toBeUndefined(); // la sua coda suona sopra l'attesa
   });
 
@@ -179,20 +182,34 @@ describe('musica dentro l’app', () => {
     f.ctx.state = 'running';
     film(m, copioneFisso(), 3, 3.1);
     expect(brani()).toHaveLength(1);
-    expect(secondo(brani()[0], orologio().currentTime)).toBeCloseTo(3.1, 1);
+    expect(dentro(brani()[0], orologio().currentTime)).toBeCloseTo(3.1, 1);
   });
 
-  it('a ogni elemento misurato suona la sua campana e l’attesa si riempie', async () => {
+  it('a ogni elemento misurato suona la sua nota e l’attesa si apre: più chiara e più forte', async () => {
     const { musica } = await carica(), m = musica();
     await arrivano();
     let c = copioneVero();
     film(m, c, LARGO, LARGO + 1);
-    const strato = f.guadagni.find((g) => g.gain.tempi.length && g.gain.verso === 0);
-    expect(strato).toBeDefined();
+    expect(f.filtri).toHaveLength(1);
+    const chiara = () => f.filtri[0].frequency.verso!, forti = () => f.guadagni.map((g) => g.gain.verso ?? 1), prima = chiara(), piano = forti();
+    expect(prima).toBeLessThan(1000);
     c = prosegui(c, LARGO + 1.01, ELEMENTI[0].sonde, false);
     film(m, c, LARGO + 1, LARGO + 1.2);
     expect(f.sorgenti.filter((s) => s.nome === 'suoni')).toHaveLength(1);
-    expect(strato!.gain.verso).toBeGreaterThan(0);
+    expect(chiara()).toBeGreaterThan(prima);
+    expect(forti().some((v, i) => v > (piano[i] ?? 1))).toBe(true);
+    c = prosegui(c, LARGO + 1.21, TUTTE, false);
+    film(m, c, LARGO + 1.2, LARGO + 1.4);
+    expect(chiara()).toBeGreaterThan(15000);
+  });
+
+  it('le misure finite insieme suonano una dopo l’altra, un sedicesimo l’una', async () => {
+    const { musica } = await carica(), m = musica();
+    await arrivano();
+    film(m, prosegui(copioneVero(), LARGO + 1, TUTTE, false), LARGO + 0.9, LARGO + 2.5);
+    const note = f.sorgenti.filter((s) => s.nome === 'suoni');
+    expect(new Set(note.map((s) => s.playbackRate.value)).size).toBe(ELEMENTI.length);
+    note.slice(1).forEach((s, i) => expect(s.da! - note[i].da!).toBeGreaterThanOrEqual(FIGURA / 6 - 1e-6));
   });
 
   it('se il film si ferma resta l’attesa, piano; quando riparte la musica torna dov’era', async () => {
@@ -201,7 +218,7 @@ describe('musica dentro l’app', () => {
     const c = copioneFisso();
     film(m, c, 0, 3);
     m.livello(0.25);
-    expect(accesi()).toEqual(['attesa', 'piena']);
+    expect(accesi()).toEqual(['attesa']);
     const generale = f.guadagni.find((g) => g.gain.verso !== undefined && Math.abs(g.gain.verso - g.gain.value * 0.25) < 1e-9)!;
     expect(generale).toBeDefined();
     orologio().currentTime += 30; // la scelta della struttura è rimasta aperta mezzo minuto
@@ -209,7 +226,7 @@ describe('musica dentro l’app', () => {
     expect(generale.gain.verso).toBeCloseTo(generale.gain.value);
     film(m, c, 3, 3.1);
     expect(accesi()).toEqual(['inizio']);
-    expect(secondo(brani().at(-1)!, orologio().currentTime)).toBeCloseTo(3.1, 1);
+    expect(dentro(brani().at(-1)!, orologio().currentTime)).toBeCloseTo(3.1, 1);
     for (const s of brani()) expect(s.da).toBeGreaterThanOrEqual(100);
   });
 
@@ -254,7 +271,7 @@ describe('musica dentro l’app', () => {
     await arrivano();
     film(m, c, 4, 4.1);
     expect(accesi()).toEqual(['inizio']);
-    expect(secondo(brani().at(-1)!, orologio().currentTime)).toBeCloseTo(4.1, 1);
+    expect(dentro(brani().at(-1)!, orologio().currentTime)).toBeCloseTo(4.1, 1);
   });
 
   it('i suoni riaccesi a film finito o saltato non fanno ripartire la musica', async () => {

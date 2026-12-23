@@ -67,9 +67,10 @@ Il movimento riprende il marchio:
 Se in Windows le animazioni sono disattivate restano solo brevi dissolvenze: niente spostamenti, rotazioni o scorrimenti.
 
 **Suoni**: segnali brevi e a volume basso per il cambio di sezione, le aperture, le operazioni riuscite, la fine di analisi e test,
-avvisi, errori, minacce trovate e, nel monitor, l'interruzione e il ritorno della connessione. Durante l'apertura una musica originale, con
-orchestra e coro veri, tamburi, macchine e radio, segue la ripresa: un colpo a ogni stacco, l'orchestra che si riempie a ogni elemento
-misurato, e le quattro note di STARNET quando la stella si accende. Si spengono con l'altoparlante, nella barra in alto o in basso a sinistra durante l'apertura, e la scelta resta salvata.
+avvisi, errori, minacce trovate e, nel monitor, l'interruzione e il ritorno della connessione. Durante l'apertura suona «Artemis» di Scott Buckley
+(CC BY 4.0, [www.scottbuckley.com.au](https://www.scottbuckley.com.au/library/artemis/)), adattata al film: si apre a ogni elemento misurato e fiorisce quando la
+stella si accende. Anche i suoni vengono da lì: le sue note, la sua eco, i suoi accordi. Si spengono con «Suoni» nel menu, o con l'altoparlante in
+basso a sinistra durante l'apertura, e la scelta resta salvata.
 
 - **Tastiera**: `1`…`9` e `0` per le sezioni, `/` per cercare nella guida, frecce nei selettori e nelle risposte dell'autovalutazione;
   ogni comando è raggiungibile con Tab.

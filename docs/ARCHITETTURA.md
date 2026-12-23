@@ -226,8 +226,9 @@ Organizzazione di `core/src/ui/`:
 - `anim.tsx`: icone animate in CSS (si disegnano, entrano con una spinta, girano, pulsano, scorrono), il caricamento a esagono
   (`HexLoader`, un tratto che percorre la cornice del marchio) e i segnaposto con riflesso (`Skeleton`). Tutto sotto
   `prefers-reduced-motion: no-preference`; il marchio non viene mai animato con effetti.
-- `audio/`: la musica dell'apertura (`inizio`, `attesa`, `piena`, `finale`) e i suoni (`suoni`), cinque file Ogg Opus da 1,5 MB in tutto.
-  Li scrive `scripts/musica/genera.py` insieme a `indice.ts`, che dice dove sta ogni suono; `file.ts` li prende dall'agente e li decodifica.
+- `audio/`: la musica dell'apertura (`inizio`, `attesa`, `finale`) e i suoni (`suoni`), quattro file Ogg Opus da 1,3 MB in tutto, ricavati da
+  «Artemis» di Scott Buckley (CC BY 4.0). Li scrive `scripts/musica/genera.py` insieme a `indice.ts`, che dice dove sta ogni suono; `file.ts` li
+  prende dall'agente e li decodifica.
   `suoni.ts`: di quali pezzi è fatto ogni suono dell'interfaccia. `sound.ts`: quando suona. Stato fuori da React
   (`useSyncExternalStore`) così che messaggi e monitor possano suonare; preferenza in `localStorage` e in un cookie, perché la
   finestra usa una porta diversa a ogni avvio e `localStorage` è diviso per porta. In un browser il contesto audio si sblocca al

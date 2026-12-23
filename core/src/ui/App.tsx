@@ -846,6 +846,7 @@ function Shell() {
               <p>
                 <kbd>1</kbd>–<kbd>0</kbd> pagine, <kbd>/</kbd> cerca, <kbd>Esc</kbd> indietro
               </p>
+              <p>Musica e suoni da «Artemis» di Scott Buckley, CC BY 4.0, scottbuckley.com.au</p>
             </div>
           </Tendina>
         </Menu>

@@ -2053,15 +2053,15 @@ alla volta gli elementi della rete e li unisce nella stella (22/12/2026).
   Natural Earth (pubblico dominio), ridotte a una griglia di 2 gradi.
 - `rete.ts`: la ripresa in WebGL. `facciata.ts`: le due metà col marchio, nelle versioni della guida per il tema chiaro e scuro.
 - `apertura.tsx`: quando parte, quando finisce, didascalie con la misura in corso, «Salta», altoparlante.
-- `colonna.ts` e `musica.ts`: la musica. Dalla sera del 22/12/2026 è la terza, «Stella polare»: Giovanni l'ha chiesta più epica, misteriosa,
-  spaziale e tecnologica, nello stile di Starfield. Le note sono originali. Il tema sono le quattro note di STARNET (La, Re, Mi, La): restano
-  ferme mentre sotto cambiano gli accordi, come il cielo attorno alla Polare. Il battito è 0,62 secondi: un colpo a ogni stacco del montaggio,
-  una base misteriosa che gira finché dura l'analisi, l'orchestra che si riempie a ogni elemento misurato, la corsa, un respiro, e le quattro
-  note, una per punta, quando la stella si accende.
-- `core/src/ui/audio/`: quattro brani e un file con trenta suoni, 1,5 MB in tutto, generati una volta da `scripts/musica/genera.py`. Ottoni,
-  archi, tam-tam e piatti sono registrazioni dell'Università dell'Iowa, il coro sono i cantanti di VocalSet (CC BY 4.0): crediti in
-  `THIRD_PARTY_NOTICES.md`. Tamburi, colpi, macchine, campane e radio sono calcolati.
-- `suoni.ts`: i suoni dell'interfaccia, fatti con la stessa orchestra e nella stessa tonalità.
+- `colonna.ts` e `musica.ts`: la musica. Dal 23/12/2026 è «Artemis» di Scott Buckley (CC BY 4.0), scelta da Giovanni tra trenta. Va a 120 battiti
+  e ripete per tutto il brano una figura di sei note che scende (La, Sol diesis, Fa diesis, Re, Do diesis, La), un sedicesimo l'una. Il film ne usa i
+  secondi dal 24 al 49: l'inizio sotto il montaggio, con ogni stacco su una nota; un'onda in Re di 12 secondi che gira finché dura l'analisi e, da cupa
+  e piano, si apre a ogni elemento misurato; il finale, che cresce per un secondo e mezzo e fiorisce quando gli elementi si uniscono.
+- `core/src/ui/audio/`: tre brani e un file con trenta suoni, 1,3 MB in tutto, scritti da `scripts/musica/genera.py` a partire dal brano, che non sta
+  nel repository. Crediti in `THIRD_PARTY_NOTICES.md` e nell'app, in fondo ad «Altro».
+- `suoni.ts`: i suoni dell'interfaccia. Le note dell'ostinato sono rifatte come si misurano nel brano: armoniche dispari (la terza a −24 dB, la quinta a
+  −37), 30 millesimi di tenuta, 60 dB di caduta in 150, le stesse due ripetizioni a tre e a quattro sedicesimi. Sotto ci sono i suoi accordi: Re maggiore
+  per quello che va, il Do diesis minore con cui il brano si spegne per quello che non va. Le quattro stelle sono La, Re, Fa diesis e La.
 
 **Regole.**
 - Copre solo l'analisi dell'avvio, una volta per finestra: non quando la pagina si ricarica né quando Polaris si riapre come
@@ -2070,8 +2070,8 @@ alla volta gli elementi della rete e li unisce nella stella (22/12/2026).
 - Con «riduci movimento», grafica leggera o senza WebGL accelerato dalla scheda grafica si va dritti all'interfaccia: il disegno fatto dal
   processore falserebbe la misura del carico. Se i fotogrammi rallentano, prima diminuiscono puntini e risoluzione, poi l'apertura si chiude.
 - La scelta della struttura dell'inventario si apre sul campo largo e tiene ferma la ripresa finché non si è scelto.
-- La musica segue il film, non un orologio suo: se il film rallenta, aspetta o si ferma, aspetta anche lei. L'unione aspetta il battito dopo la
-  fine dell'analisi (al massimo 0,62 secondi). Con la scelta della struttura
+- La musica segue il film, non un orologio suo: se il film rallenta, aspetta o si ferma, aspetta anche lei. L'unione arriva da 1,5 a 2,25 secondi
+  dopo la fine dell'analisi: il tempo dell'onda che cresce, fino all'inizio di una figura. Con la scelta della struttura
   aperta si abbassa, a finestra nascosta tace, con «Salta» sfuma. Rispetta l'interruttore dei suoni, che resta com'è all'avvio dopo.
 - Nella finestra parte senza clic. I dati di WebView2 stanno in `STARNET Polaris\Finestra`: due finestre sulla stessa cartella devono avere
   gli stessi argomenti, e con la vecchia cartella Polaris non si aprirebbe se è già aperta una versione fino alla 0.13.1.
@@ -2083,13 +2083,13 @@ alla volta gli elementi della rete e li unisce nella stella (22/12/2026).
   messi apposta nel codice: le prove li vedono tutti.
 - In Chromium con un agente finto (WebGL calcolato dal processore), a 1360 e a 390 pixel, nei due temi: percorso intero, «Salta»,
   analisi non riuscita, niente WebGL, movimento ridotto, pagina ricaricata, scelta della struttura.
-- Musica: `core/test/colonna.test.ts` (21 prove: quale brano suona in ogni momento, attesa che si riempie, partenze sul battito, ripresa dal
-  punto giusto dopo una pausa, spegnimento a metà, tempi di `genera.py` uguali a quelli del film, durata vera dei file) e `sound.test.ts` (15).
-  L'intonazione di ogni registrazione è misurata due volte e le note dubbie sono scartate. Livelli dei file: inizio −14 LUFS, attesa da −21 a
-  −15 man mano che si riempie, finale −13 con il momento più forte a −7; nell'app 3 dB meno. Registrato quello che esce da Chromium durante il
-  film: attesa e finale partono sul battito, nessun vuoto, picco 0,66. Con la prima musica, nello stesso Chromium:
-  provati «Salta», analisi non riuscita, suoni spenti e riaccesi a metà, Invio sull'altoparlante, browser che aspetta un clic. Diciassette
-  errori messi apposta nel codice: le prove li prendono tutti.
+- Musica: `core/test/colonna.test.ts` (22 prove: quale brano suona in ogni momento, tempi di `genera.py` uguali a quelli del film, stacchi sui sedicesimi,
+  brani attaccati al millesimo sullo stesso orologio, attesa che si apre, note in fila, ripresa dal punto giusto dopo una pausa, spegnimento a metà,
+  durata vera dei file) e `sound.test.ts` (16). Sui file, montati come nel film con tre giri d'attesa: in tutte le giunte la nota giusta dell'ostinato cade
+  sul suo sedicesimo; l'ostinato rifatto somiglia al vero (correlazione tra gli spettri 0,90). Volume come nella pagina d'ascolto scelta da Giovanni,
+  −18 LUFS nell'app. In Chromium, col film vero e l'analisi finta: partenze a 0, 8,025 e unione −1,5 secondi, picco 0,73, nessun errore. Con la prima
+  musica, nello stesso Chromium: provati «Salta», analisi non riuscita, suoni spenti e riaccesi a metà, Invio sull'altoparlante, browser che aspetta un
+  clic.
 - Sul PC di Giovanni (22/12/2026), nella finestra vera con la scheda grafica Intel, a 1304×841 e con l'analisi vera: circa 60 fotogrammi al
   secondo, attesa più lunga 50 millesimi, 13 secondi in tutto. Riviste 23 immagini in fila: apertura del logo, i nove elementi, unione nella
   stella, logo che va al suo posto.

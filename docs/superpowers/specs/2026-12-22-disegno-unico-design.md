@@ -174,10 +174,12 @@ unità e poche parole fisse («spento», «non cifrato»; ogni altra si perde) e
 
 ## 9. L'apertura e i suoni
 
-- Il film di oggi. La musica è da scegliere: «Stella polare», epica, rifatta il 22/12 sera, è bocciata («Orribile questa traccia», «Andava meglio quella di prima»). Giovanni ha chiesto trenta musiche
-  «soavi» come la stella: sono in una pagina da ascoltare e lui scrive il numero. Fino ad allora l'anteprima suona «Quella di prima» e Polaris ha ancora la musica bocciata. Alla fine la facciata non si richiude: la stella scende sulla stella della Panoramica (come nell'anteprima, `apertura.js`). Con un errore, con «Salta» o con Esc si va dritti all'interfaccia.
+- Musica: «Artemis» di Scott Buckley (CC BY 4.0), scelta da Giovanni il 22/12 tra trenta («Va bene artemis, basati su quella anche per gli effetti audio nel resto della app»). È in Polaris dal 23/12, al
+  posto di «Stella polare», bocciata («Orribile questa traccia»). Il video è da cambiare: trenta versioni, tutte di stelle, sono in `2026-12-22-video-apertura/` e lui scrive il numero. Fino ad allora resta il film
+  di oggi. Alla fine la facciata non si richiude: la stella scende sulla stella della Panoramica (come nell'anteprima, `apertura.js`). Con un errore, con «Salta» o con Esc si va dritti all'interfaccia.
 - Durante una nuova analisi il raggio della stella polare fa il giro e ogni stella si riscrive quando finiscono le sue sonde, non prima.
-- I suoni sono in `suoni.ts` e nel file `audio/suoni.ogg`: entrare in una stella, tornare, girare pagina, riscrivere, guarire, spostare il tempo.
+- I suoni sono in `suoni.ts` e nel file `audio/suoni.ogg`: entrare in una stella, tornare, girare pagina, riscrivere, guarire, spostare il tempo. Vengono da «Artemis»: le sei note che ripete, la sua eco, i suoi
+  accordi. Le quattro stelle sono La, Re, Fa diesis e La; quella che sta male è stonata; quello che non va ha sotto l'accordo scuro con cui il brano si spegne.
 
 ## 10. Temi, grafica leggera, movimento ridotto
 

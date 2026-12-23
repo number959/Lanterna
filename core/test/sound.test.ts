@@ -52,6 +52,16 @@ describe('suoni dell’interfaccia', () => {
     expect(note('risposta').map((n) => n.pezzo)).toEqual(['manca']);
   });
 
+  it('tutte le note sono di «Artemis»: Re lidio', () => {
+    const lidio = 'Re Mi Fa# Sol# La Si Do#'.split(' '), nomi = 'La La# Si Do Do# Re Re# Mi Fa Fa# Sol Sol#'.split(' ');
+    const risposte = Array.from({ length: 400 }, (_, i) => notaRisposta(i));
+    for (const f of [...SEGNO, ...NOTE, ...new Set(risposte)]) {
+      const mezziToni = 12 * Math.log2(f / 440);
+      expect(Math.abs(mezziToni - Math.round(mezziToni)), `${f}`).toBeLessThan(0.01);
+      expect(lidio, `${f}`).toContain(nomi[((Math.round(mezziToni) % 12) + 12) % 12]);
+    }
+  });
+
   it('gli elementi della rete hanno note diverse, e le quattro punte fanno il segno di STARNET', () => {
     expect(new Set(NOTE).size).toBe(ELEMENTI.length);
     expect([6, 5, 7, 8].map((n) => NOTE[n])).toEqual(SEGNO);

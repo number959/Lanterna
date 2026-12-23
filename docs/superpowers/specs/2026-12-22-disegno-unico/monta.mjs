@@ -1,19 +1,16 @@
-// Mette insieme la pagina: `node monta.mjs <cartella> [brano]` ci scrive polaris-unico.html e anteprima.html, la copia per le prove.
-// Con un brano (un file audio di 34,5 secondi con la stella a 15,41) il film suona quello, senza la colonna sonora di Polaris.
+// Mette insieme la pagina: `node monta.mjs <cartella>` ci scrive polaris-unico.html e anteprima.html, la copia per le prove.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const qui = new URL('.', import.meta.url).pathname, dove = `${process.argv[2]}/`, core = new URL('../../../../core/', import.meta.url).pathname;
 // La colonna sonora sta dentro la pagina, in MP3: i telefoni più vecchi non aprono gli Ogg di Polaris.
-const brano = process.argv[3];
-const mp3 = (n) => execFileSync('ffmpeg', ['-v', 'error', '-i', n === 'brano' ? brano : `${core}src/ui/audio/${n}.ogg`, '-c:a', 'libmp3lame', '-b:a', '160k', '-f', 'mp3', '-'], { maxBuffer: 1e8 }).toString('base64');
+const mp3 = (n) => execFileSync('ffmpeg', ['-v', 'error', '-i', `${core}src/ui/audio/${n}.ogg`, '-c:a', 'libmp3lame', '-b:a', '160k', '-f', 'mp3', '-'], { maxBuffer: 1e8 }).toString('base64');
 const nastri = {
   name: 'nastri',
   setup(b) {
     b.onResolve({ filter: /audio\/file$/ }, () => ({ path: 'nastri', namespace: 'pagina' }));
-    if (brano) b.onResolve({ filter: /apertura\/musica$/ }, () => ({ path: qui + 'brano.js' }));
     b.onLoad({ filter: /./, namespace: 'pagina' }, () => ({
-      contents: `const FILE = ${JSON.stringify(Object.fromEntries((brano ? ['brano', 'suoni'] : ['inizio', 'attesa', 'piena', 'finale', 'suoni']).map((n) => [n, mp3(n)])))}, pronti = {};
+      contents: `const FILE = ${JSON.stringify(Object.fromEntries(['inizio', 'attesa', 'finale', 'suoni'].map((n) => [n, mp3(n)])))}, pronti = {};
 export const carica = async (ctx, n) => FILE[n] && (pronti[n] ??= ctx.decodeAudioData(Uint8Array.from(atob(FILE[n]), (c) => c.charCodeAt(0)).buffer));`,
     }));
   },
@@ -89,7 +86,7 @@ ${[0, 1, 2, 3].map(riga).join('\n')}
 <h2>Dove sono finite le 32 idee</h2>
 <p>Tocca un’idea: ti porta nel punto della pagina dove si trova adesso.</p>
 <ol></ol>
-<p>Musica e suoni sono scritti per Polaris. Le voci del coro vengono da <a href="https://zenodo.org/records/1193957">VocalSet</a> di Wilkins, Seetharaman, Wahl e Pardo (<a href="https://creativecommons.org/licenses/by/4.0/deed.it">CC BY 4.0</a>), tagliate, accordate e mescolate; archi, ottoni e metalli dalle <a href="https://theremin.music.uiowa.edu/MIS.html">registrazioni dell’Università dell’Iowa</a>.</p>
+<p>Musica: <a href="https://www.scottbuckley.com.au/library/artemis/">«Artemis» di Scott Buckley</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.it">CC BY 4.0</a>), www.scottbuckley.com.au. È tagliata e adattata al film, e i suoni sono ricavati da lì: le sue note, la sua eco, i suoi accordi.</p>
 </section>
 <script>
 ${js.replace(/<\/script/g, '<\\/script')}</script>

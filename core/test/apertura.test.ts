@@ -49,7 +49,7 @@ describe('copione', () => {
     expect(discesa(c, 60)).toBe(0);
     c = prosegui(c, 30, tutte, true);
     expect(c.unione).toBeGreaterThan(30);
-    expect(c.unione).toBeLessThan(31);
+    expect(c.unione).toBeLessThan(33);
     expect(prosegui(c, 40, tutte, true)).toBe(c); // una volta partita non si sposta
   });
 

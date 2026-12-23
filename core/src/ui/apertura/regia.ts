@@ -15,12 +15,14 @@ export const RAGGIO = 11;
 export const CENTRO: [number, number] = [627.2, 513.5];
 export const PUNTA = 215;
 
-/**
- * Un battito della musica: gli stacchi cadono sui battiti, come al montaggio di un film. Ogni battito ha tre passi; in tre
- * battiti il giro della stella è completo, un passo per elemento.
- */
-export const BATTITO = 0.62;
-export const PASSO = BATTITO / 3;
+/** Uno stacco del montaggio: cinque sedicesimi di «Artemis», che va a 120 battiti al minuto. Così cade sempre su una nota. */
+export const BATTITO = 0.625;
+/** Le sei note che «Artemis» ripete per tutto il brano, un sedicesimo l'una. */
+export const FIGURA = 0.75;
+/** Quanto prima dell'unione comincia il finale: è l'onda che cresce. */
+export const RINCORSA = 1.5;
+/** La luce che gira attorno alla stella: in tre figure il giro è completo, un passo per elemento. */
+const PASSO = FIGURA / 3;
 /** Il giro: dal centro, poi in senso orario fino alla punta in alto (indici di ELEMENTI). */
 export const GIRO = [0, 3, 6, 1, 5, 2, 7, 4, 8];
 
@@ -72,16 +74,8 @@ export const CHIUSO = 4 * BATTITO;
 /** Il primo momento in cui gli elementi si possono unire, se l'analisi è già finita. */
 export const PRIMA_UNIONE = LARGO + BATTITO;
 
-/** Il primo battito della musica da `t` in poi. */
-const aTempo = (t: number) => INIZI[0] + Math.ceil((t - INIZI[0]) / BATTITO - 1e-6) * BATTITO;
-
-/** I passi della musica dopo `da` e fino ad `a` compreso. Dall'unione in poi non ce ne sono più. */
-export function passi(c: Copione, da: number, a: number): number[] {
-  const v: number[] = [];
-  for (let k = Math.max(0, Math.floor((da - INIZI[0]) / PASSO)); quandoPasso(k) <= a && quandoPasso(k) < c.unione - 1e-6; k++) if (quandoPasso(k) > da) v.push(k);
-  return v;
-}
-export const quandoPasso = (k: number) => INIZI[0] + k * PASSO;
+/** Il primo momento per unirsi da `t` in poi: dove comincia una figura, così il finale riprende le note senza inciampare. */
+const aTempo = (t: number) => PRIMA_UNIONE + Math.max(0, Math.ceil((t - PRIMA_UNIONE) / FIGURA - 1e-6)) * FIGURA;
 
 const chiudi = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const tra = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -107,7 +101,7 @@ export const copioneVero = (): Copione => ({ unione: Infinity, misurati: ELEMENT
 export function prosegui(c: Copione, t: number, sondeFinite: string[], finita: boolean): Copione {
   if (c.unione < Infinity || !c.misurati) return c;
   const misurati = c.misurati.map((q, i) => (q < Infinity ? q : finita || ELEMENTI[i].sonde.every((s) => sondeFinite.indexOf(s) >= 0) ? t : q));
-  return { misurati, unione: finita ? Math.max(PRIMA_UNIONE, aTempo(t + 0.35)) : Infinity };
+  return { misurati, unione: finita ? aTempo(t + RINCORSA) : Infinity };
 }
 
 /** Elemento inquadrato durante il montaggio, -1 fuori. */

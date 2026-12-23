@@ -75,7 +75,7 @@ export function apertura(el, { dove, arrivata }) {
     clearTimeout(attesa);
     // La musica si prepara adesso: al tocco deve già esserci.
     const suoni = soundOn() && audio();
-    if (suoni) for (const n of ['brano', 'inizio', 'attesa', 'piena', 'finale']) carica(suoni, n).catch((e) => console.error(e));
+    if (suoni) for (const n of ['inizio', 'attesa', 'finale']) carica(suoni, n).catch((e) => console.error(e));
     Object.assign(cv.style, { transform: '', opacity: 0 });
     el.style.opacity = '';
     el.classList.remove('via-tutto');
