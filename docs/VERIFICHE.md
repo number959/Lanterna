@@ -2285,7 +2285,7 @@ privilegi elevati, rete via cavo a 2,5 Gbit/s, posizione spenta e Wi-Fi scollega
 - *Monitor dove i ping sono bloccati*: ogni misura lasciava aperto un handle, 3.600 l'ora per ogni punto misurato, fino alla chiusura di Polaris.
 - In Rete locale, sotto «Visti da poco: 20» c'era di nuovo «20».
 
-**Revisione indipendente**, in due giri, di chi non aveva scritto il codice.
+**Revisione indipendente**, in tre giri, di chi non aveva scritto il codice.
 - Il primo, sulle prime tre correzioni: sulla finestra nessun difetto, sul resto cinque, tutti confermati e corretti (i servizi, il Monitor, `wifi-survey` e due sui testi
   della posizione). Un dubbio provato e tolto: anche la versione di WebView2 si legge con lo stesso modo di go-webview2, ma in 68.000 letture sotto pressione non si è
   perso niente.
@@ -2294,6 +2294,9 @@ privilegi elevati, rete via cavo a 2,5 Gbit/s, posizione spenta e Wi-Fi scollega
   prima); con una stella aperta non si leggeva che la diretta si era fermata; senza WebGL le istruzioni erano scritte due volte; un doppio punto nel giudizio; gli errori di
   `wifi-survey` in inglese. Rifatte sul codice corretto anche le prove scritte dal revisore. Nel resto dell'agente (53 file che chiamano Windows) nessun altro indirizzo a
   rischio.
+- Il terzo, sull'ultima correzione: tre difetti, due nati da lì. Corretti: la regola che nelle finestre basse toglie i testi lunghi valeva per ogni pagina, e nascondeva
+  il motivo di un caricamento su MEGA che si è fermato (ora vale solo per il Wi-Fi, e chi si ferma porta il motivo anche nella sua stella); con un'analisi fatta a posizione
+  spenta, una diretta fermata da altro chiedeva di nuovo la posizione; «Misura qui» su un PC via cavo non diceva di collegarlo al Wi-Fi.
 - Un limite del passo nuovo della CI: rende illeggibili gli stack restituiti e gli oggetti grandi, non quelli piccoli.
 
 **Da provare.** Il Wi-Fi in diretta con la scheda collegata e la posizione accesa (§22): Giovanni l'ha rimandato. «Riavvia come amministratore» con la domanda di Windows. Un PC

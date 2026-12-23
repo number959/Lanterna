@@ -252,9 +252,6 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   versioni di sviluppo; una versione corretta da pubblicare la decide Giovanni.
 - **Difetto trovato il 22/12/2026, non corretto:** nella finestra `localStorage` riparte vuoto a ogni avvio (la porta cambia): si perdono
   tema, spunte del piano, mappa del Wi-Fi. Da decidere con Giovanni (`docs/VERIFICHE.md` §20).
-- **Difetti trovati il 23/12/2026, non corretti** (aspettano il sì di Giovanni): nelle finestre basse il motivo di un caricamento su MEGA che si è fermato può
-  restare nascosto (`cielo/pagina.tsx`, classe `lungo`); con una stella aperta la pagina Wi-Fi può chiedere la posizione anche se è già accesa (`App.tsx`,
-  `nuova`); su un PC via cavo «Misura qui» dice di rifare l'analisi, non di collegare il Wi-Fi (`wifimap.tsx`).
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la
   funzione non c'è. In che versione: da decidere con lui (`docs/PIANO.md:18` dà alla 0.14.0 altro).
 - **Mai provato** (`docs/VERIFICHE.md` §5, «Da sapere» delle note): hardware e reti vere, un Windows in
