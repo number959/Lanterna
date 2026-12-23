@@ -114,10 +114,6 @@ func (s *Server) startSurvey(opt survey.Options) error {
 		defer j.mu.Unlock()
 		j.running, j.cancel = false, nil
 		switch {
-		case errors.Is(err, context.Canceled):
-			j.err = "misura interrotta"
-		case errors.Is(err, context.DeadlineExceeded):
-			j.err = "misura interrotta: tempo massimo superato"
 		case err != nil:
 			j.err = err.Error()
 		case res != nil:

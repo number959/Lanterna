@@ -3,6 +3,7 @@ package survey
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"strings"
 	"sync"
@@ -355,8 +356,11 @@ func TestProtetta(t *testing.T) {
 	if _, err := Protetta(ctx, 20*time.Millisecond, func() (*scan.SurveySample, error) { <-torna; return nil, nil }); err == nil || !strings.Contains(err.Error(), "Windows non ha risposto") {
 		t.Errorf("bloccata: %v", err)
 	}
-	if _, err := Protetta(ctx, 5*time.Second, func() (*scan.SurveySample, error) { return nil, ctx.Err() }); !errors.Is(err, context.Canceled) {
-		t.Errorf("annullata: %v", err)
+	// Si legge nella finestra e nel terminale: mai «context canceled».
+	for err, detto := range map[error]string{context.Canceled: "misura interrotta", fmt.Errorf("lettura: %w", context.DeadlineExceeded): "misura interrotta: tempo massimo superato"} {
+		if _, e := Protetta(ctx, 5*time.Second, func() (*scan.SurveySample, error) { return nil, err }); e == nil || e.Error() != detto {
+			t.Errorf("%v: %v", err, e)
+		}
 	}
 	if _, err := Protetta(context.Background(), 0, func() (*scan.SurveySample, error) { panic("rotta") }); err == nil {
 		t.Error("un errore interno non si vede")

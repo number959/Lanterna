@@ -43,6 +43,7 @@ var (
 // Protetta esegue una misura e torna comunque: le funzioni Wi-Fi di Windows non
 // si interrompono, e quando chiedono il permesso per la posizione possono non
 // tornare. Finito ctx, alla misura resta il tempo attesa; poi la si abbandona.
+// L'errore è già quello da mostrare.
 func Protetta(ctx context.Context, attesa time.Duration, misura func() (*scan.SurveySample, error)) (*scan.SurveySample, error) {
 	type esito struct {
 		res *scan.SurveySample
@@ -59,17 +60,23 @@ func Protetta(ctx context.Context, attesa time.Duration, misura func() (*scan.Su
 		}()
 		e.res, e.err = misura()
 	}()
+	var e esito
 	select {
-	case e := <-ch:
-		return e.res, e.err
+	case e = <-ch:
 	case <-ctx.Done():
+		select {
+		case e = <-ch:
+		case <-time.After(attesa):
+			e.err = errMuto
+		}
 	}
-	select {
-	case e := <-ch:
-		return e.res, e.err
-	case <-time.After(attesa):
-		return nil, errMuto
+	switch {
+	case errors.Is(e.err, context.Canceled):
+		e.err = errors.New("misura interrotta")
+	case errors.Is(e.err, context.DeadlineExceeded):
+		e.err = errors.New("misura interrotta: tempo massimo superato")
 	}
+	return e.res, e.err
 }
 
 // Link è una lettura della connessione Wi-Fi.
