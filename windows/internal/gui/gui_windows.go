@@ -13,6 +13,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	"lanterna/internal/trasferimento/sistema"
+	"lanterna/internal/winapi"
 )
 
 // RuntimeVersion restituisce la versione di WebView2 installata ("" se manca).
@@ -42,8 +43,14 @@ func Run(url string, domanda func() string) error {
 		local = filepath.Join(p, "AppData", "Local")
 	}
 	// Due finestre sulla stessa cartella devono avere gli stessi argomenti, altrimenti la seconda non si apre: chi li
-	// cambia cambia anche il nome. "WebView2" era quella delle versioni senza argomenti, fino alla 0.13.1.
-	data := filepath.Join(local, "STARNET Polaris", "Finestra")
+	// cambia cambia anche il nome. "WebView2" era quella delle versioni senza argomenti, fino alla 0.13.1. Da
+	// amministratore WebView2 non legge la variabile qui sotto: quella finestra ha una cartella sua, così si apre anche
+	// mentre l'altra si chiude, e la sua musica aspetta il primo clic.
+	cartella := "Finestra"
+	if winapi.Elevated() {
+		cartella = "Finestra amministratore"
+	}
+	data := filepath.Join(local, "STARNET Polaris", cartella)
 	// La musica dell'apertura parte con la finestra, senza aspettare un clic. go-webview2 non passa argomenti al motore:
 	// si usa la variabile documentata da Microsoft, solo mentre la finestra si crea, così non la ereditano i programmi
 	// avviati da Polaris.
