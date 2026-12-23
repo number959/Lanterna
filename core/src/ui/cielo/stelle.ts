@@ -59,7 +59,7 @@ export interface Quadro {
 export const DI_TONO: Partial<Record<Finding['severity'], Tono>> = { crit: 'problema', warn: 'attenzione' };
 export const male = (t: Tono | undefined) => t === 'problema' || t === 'attenzione';
 const grande = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-const elenco = (v: string[]) => (v.length > 1 ? `${v.slice(0, -1).join(', ')} e ${v[v.length - 1]}` : v[0] ?? '');
+export const elenco = (v: string[]) => (v.length > 1 ? `${v.slice(0, -1).join(', ')} e ${v[v.length - 1]}` : v[0] ?? '');
 export const conta = (n: number, uno: string, tanti: string) => `${n} ${n === 1 ? uno : tanti}`;
 const cl = (v: number) => Math.min(1, Math.max(0, v));
 /** Le parole del motore come le scrive la pagina: apostrofo tipografico e segno meno vero. */

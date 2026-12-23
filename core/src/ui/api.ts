@@ -1,6 +1,7 @@
 import type { CertData, CertTarget, CpuBench, DefenderInfo, DiskBench, Inventory, RamTest, ReachData, ReachTarget, Scan, SpaceReport, SpeedServer, SpeedTest, SurveySample, Threat } from '../engine';
 import type { ADSubnets, CrashData, L2Discovery, OpzioniMappa, ProcessesData, SnmpResult, Win11CPUCheck } from '../engine';
 import type { Anteprima, VistoInRete } from '../engine/inventario';
+import type { Tono } from './cielo/figure';
 import type { AccessoMega, Albero, Conteggio, Elenco, Impostazioni, InfoMega, InfoRitorno, InfoTrasferimento, LetturaCopia, PianoRitorno, RichiestaCopia, RichiestaRitorno, RispostaMega, UnitaECopie } from './trasferimento/tipi';
 
 // Comunicazione con l'agente locale (Polaris.exe serve / finestra).
@@ -799,6 +800,14 @@ async function chiedi<T>(url: string, method = 'GET', body?: unknown, signal?: A
   if (!r.ok) throw await errorOf(r);
   return (r.status === 204 ? undefined : await r.json()) as T;
 }
+
+/** Un'analisi già fatta su questo PC e su questa rete: di ogni pagina, giudizio e valore breve delle quattro stelle. */
+export interface VoceStorico {
+  quando: string;
+  stelle: Record<string, [tono: Tono, breve: string][]>;
+}
+/** Ricorda le stelle dell'ultima analisi. Dà tutte quelle della stessa rete, dalla più vecchia. */
+export const ricordaAnalisi = (analisi: string, stelle: VoceStorico['stelle']) => chiedi<VoceStorico[]>('api/storico', 'POST', { analisi, stelle });
 
 export const inventarioStato = () => chiedi<StatoInventario>('api/inventario');
 /** Sceglie la struttura su cui lavorare (o nessuna) fino alla chiusura di Polaris; nuova la crea. */

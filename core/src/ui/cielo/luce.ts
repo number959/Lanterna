@@ -336,6 +336,8 @@ export class Scena {
   h = 1;
   /** Fin dove si vede: più a destra c'è la barra di scorrimento. */
   bordo = 1;
+  /** Pixel in basso lasciati alla striscia del tempo. */
+  sotto = 0;
   t = 0;
   /** Finestra larga: le parole stanno di fianco alla scena. */
   lato = false;
@@ -368,11 +370,15 @@ export class Scena {
   }
   /** Inquadratura. giro e alza in gradi. */
   cam(o: Ripresa) {
-    const { w, h } = this, g = (o.giro * Math.PI) / 180, a = (o.alza * Math.PI) / 180, c = o.guarda;
-    const d = o.alto * o.fuoco;
+    // Con le parole sotto, la figura si fa piccola e sale quanto serve; con le parole di fianco il posto in basso c'è già.
+    const { w, h } = this, sotto = this.lato ? 0 : this.sotto, g = (o.giro * Math.PI) / 180, a = (o.alza * Math.PI) / 180, c = o.guarda;
+    const d = (o.alto * o.fuoco * h) / (h - sotto);
     const occhio: P3 = [c[0] + d * Math.cos(a) * Math.sin(g), c[1] + d * Math.sin(a), c[2] + d * Math.cos(a) * Math.cos(g)];
     const m = vista({ occhio, guarda: c, su: [0, 1, 0], fuoco: o.fuoco, quadro: 1 }, w / h), sx = (this.lato ? 0.36 : 0) + o.dx;
-    for (let j = 0; j < 4; j++) m[j * 4] += sx * m[j * 4 + 3];
+    for (let j = 0; j < 4; j++) {
+      m[j * 4] += sx * m[j * 4 + 3];
+      m[j * 4 + 1] += (sotto / h) * m[j * 4 + 3];
+    }
     this.vp = m;
     this.distanza = this.nitido = d;
     this.apertura = o.apertura;
@@ -439,7 +445,7 @@ export function nomi(F: Scena, da: number) {
     const w = larga(righe), alto = righe.length * riga + 3;
     let x = p[0] - (al === 'center' ? w / 2 : al === 'right' ? w : 0), y = p[1];
     x = Math.min(F.bordo - 12 - w, Math.max(da, x));
-    const min = corpo + 6, max = F.h - 8 - (righe.length - 1) * riga, sopra = (v: number) => scritti.find((q) => x < q.x1 && x + w > q.x && v < q.y + q.alto && v + alto > q.y);
+    const min = corpo + 6, max = F.h - F.sotto - 8 - (righe.length - 1) * riga, sopra = (v: number) => scritti.find((q) => x < q.x1 && x + w > q.x && v < q.y + q.alto && v + alto > q.y);
     y = Math.min(max, Math.max(min, y));
     // Il primo posto libero verso l'alto e il primo verso il basso: vince il più vicino.
     let su = y, giu = y;

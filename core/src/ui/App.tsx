@@ -18,6 +18,7 @@ import { haLuce, luceLenta } from './cielo/luce';
 import { Leva, Menu, Tendina } from './cielo/menu';
 import { Prima, stonata, type Comando } from './cielo/pagina';
 import { puntaDi, quadro, quadroAttesa, quadroVuoto, stellaDi, type Quadro } from './cielo/stelle';
+import { Tempo } from './cielo/tempo';
 import { gruppoDelPiano, quadroGuida, quadroInventario, quadroMonitor, quadroPiano, quadroTrasferimento } from './cielo/stelle-altre';
 import { DocumentPreview } from './document';
 import { GuideLinkContext, ToastProvider, useToast } from './components';
@@ -26,7 +27,7 @@ import { setFxPref, useFx } from './fx';
 import { useLocalState } from './hooks';
 import { InventarioBarra, InventarioView, righeCambiate, useExcel, useInventario, useIstantanea, useScansione } from './inventario';
 import { DialogoSalva, DialogoScelta } from './inventario-dialoghi';
-import { dataOra, monitorCsv, SERIE, useMonitor } from './monitor';
+import { dataOra, monitorCsv, riepiloga, SERIE, useMonitor } from './monitor';
 import { installAudioUnlock, play, useSound } from './sound';
 import { sameSpaceTarget } from './space';
 import { sameCertTarget } from './certs';
@@ -41,6 +42,7 @@ import type { SurveyTargetRef } from './wifimap';
 import { sameSpeedTarget } from './speedtest';
 import type { SpeedTargetRef } from './speedtest';
 import type { SpaceTarget } from './space';
+import { allora, momentiDi, useMisure, useStorico } from './storico';
 import { apply, effective as temaVero, useTheme } from './theme';
 import type { ThemePref } from './theme';
 import { LOCATION_MARK } from '../tools';
@@ -485,7 +487,7 @@ function Shell() {
     if (view === 'monitor' && monitorDa === undefined) avviaMonitor();
   }, [view, monitorDa, avviaMonitor]);
   // «Ascolta le risposte»: a ogni giro quattro note, dal router al sito. Più pronta la risposta, più acuta la nota; se si perde, un tonfo.
-  const [ascolta, setAscolta] = useState(false);
+  const [ascolta, setAscolta] = useState(false), [momento, setMomento] = useState<number | null>(null);
   useEffect(() => {
     const s = misure[misure.length - 1];
     if (!ascolta || !s) return;
@@ -522,6 +524,8 @@ function Shell() {
       else if (v === 'overview') play('casa');
       else play('gira', { verso: PAGINE.indexOf(v) > PAGINE.indexOf(prima) ? 1 : -1 });
       setPunta(p < 0 ? undefined : p);
+      // Entrando in una stella della Panoramica si resta nel giorno che si guarda; ogni altra strada porta ad adesso.
+      if (da === undefined) setMomento(null);
     }
     viewRef.current = v;
     setConMenu(false);
@@ -545,7 +549,7 @@ function Shell() {
   const cerca = () => (go('guide', 'cerca'), focusSearch());
   /** Tocca una stella: nella Panoramica porta alla sua pagina, altrove la apre o la chiude. */
   const apri = (i: number) => {
-    const q = quadri[view].stelle[i];
+    const q = visti[view].stelle[i];
     if (view === 'overview') return void (q?.va && go(q.va, undefined, i));
     if (q?.vuota) return;
     if (i >= 0 && i !== aperta) play('stella', { i, male: stonata(q.tono) });
@@ -668,7 +672,26 @@ function Shell() {
   );
   const stelleTrasferimento = useMemo(() => quadroTrasferimento(infoTrasf, erroreTrasf), [infoTrasf, erroreTrasf]);
   const quadri = useMemo(() => ({ ...quadriAnalisi, monitor: stelleMonitor, inventario: stelleInventario, trasferimento: stelleTrasferimento }), [quadriAnalisi, stelleMonitor, stelleInventario, stelleTrasferimento]);
-  quadriRef.current = quadri;
+  // La striscia del tempo: le analisi già fatte qui, o le misure del monitor. Senza un momento scelto si guarda adesso.
+  const storico = useStorico(source === 'agent' && agent ? effective : null, analysis), giaMisurate = useMisure(misure, stelleMonitor);
+  const momenti = useMemo(() => (view === 'monitor' ? giaMisurate : momentiDi(storico, view)), [view, giaMisurate, storico]);
+  const ultimo = momenti.length - 1, qui = momento === null ? -1 : momenti.findIndex((m) => m.quando === momento), scelto = qui < 0 ? ultimo : qui;
+  useEffect(() => setMomento(null), [source, scan?.agent.startedAt, scanning]);
+  const quadroDiAllora = useMemo(() => {
+    if (momento === null || scelto === ultimo) return null;
+    if (view !== 'monitor') return allora(storico.find((v) => Date.parse(v.quando) === momento)!.stelle[view], momento, quadri[view]);
+    const v = misure.filter((s) => s.t <= momento);
+    return quadroMonitor({ live: monitor.live, running: true, samples: v, riepilogo: riepiloga(v) });
+    // Le misure passate non cambiano: non si rifà il conto a ogni secondo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [momento, scelto === ultimo, view, storico, view === 'monitor' ? null : quadri]);
+  const visti = useMemo(() => (quadroDiAllora ? { ...quadri, [view]: quadroDiAllora } : quadri), [quadri, quadroDiAllora, view]);
+  const sposta = (i: number) => {
+    if (i === scelto) return;
+    play('tacca');
+    setMomento(i === ultimo ? null : momenti[i].quando);
+  };
+  quadriRef.current = visti;
 
   // Nel piano ogni stella ha «Fatto» di fianco e i passi dentro.
   const azioneDi = (i: number) => analysis?.plan.find((p) => p.action.id === quadri.plan.stelle[i]?.id)?.action;
@@ -770,9 +793,9 @@ function Shell() {
       </div>
     ) : agent && (view === 'monitor' || view === 'inventario' || view === 'trasferimento') ? (
       // Queste pagine raccontano il PC di adesso, non l'analisi.
-      infoTrasf?.pc ?? null
+      [infoTrasf?.pc, quadroDiAllora && `misura delle ${new Date(momento!).toLocaleTimeString('it-IT')}`].filter((x) => !!x).join(', ') || null
     ) : scan && !scanning ? (
-      `${source === 'file' ? 'Rapporto aperto da file: ' : ''}${scan.agent.host ?? 'questo PC'}, ${quando(scan.agent.startedAt)}`
+      `${source === 'file' ? 'Rapporto aperto da file: ' : ''}${scan.agent.host ?? 'questo PC'}, ${quando(quadroDiAllora ? new Date(momento!).toISOString() : scan.agent.startedAt)}`
     ) : null;
 
   return (
@@ -784,7 +807,7 @@ function Shell() {
         </filter>
       </svg>
       <div className={`app${conMenu ? ' col-menu' : ''}`} {...(coperta ? { inert: '' } : {})}>
-        <Menu pagina={view} quadri={quadri} vai={go} inCorso={[...(monitor.running ? ['monitor' as const] : []), ...(infoTrasf?.lavoro?.inCorso ? ['trasferimento' as const] : [])]} aperto={conMenu} onAperto={setConMenu}>
+        <Menu pagina={view} quadri={visti} vai={go} inCorso={[...(monitor.running ? ['monitor' as const] : []), ...(infoTrasf?.lavoro?.inCorso ? ['trasferimento' as const] : [])]} aperto={conMenu} onAperto={setConMenu}>
           <Leva su={soundOn} onSu={setSoundOn}>Suoni</Leva>
           <Leva
             su={rossa}
@@ -840,8 +863,9 @@ function Shell() {
 
         <main id="main" className="main" tabIndex={-1}>
           <Prima
-            pagina={view} punta={punta} quadri={quadri} aperta={aperta} apri={apri} vai={go} comandi={comandi} dati={dati} errore={error} tecnico={tecnico} onTecnico={setTecnico}
-            giro={scan ? `${source}${scan.agent.startedAt}${view === 'plan' ? gruppo : ''}` : ''} attesa={scanning} fermo={fermo} chiaro={temaVero(theme) === 'light'} spento={sipario} cielo={cielo} apriGiudizio={apriGiudizio} {...(view === 'plan' ? azioni : view === 'inventario' ? scomparti : view === 'trasferimento' && tappe)}
+            pagina={view} punta={punta} quadri={visti} aperta={aperta} apri={apri} vai={go} comandi={comandi} dati={dati} errore={error} tecnico={tecnico} onTecnico={setTecnico}
+            giro={scan ? `${source}${scan.agent.startedAt}${view === 'plan' ? gruppo : ''}` : ''} attesa={scanning} fermo={fermo} chiaro={temaVero(theme) === 'light'} spento={sipario} cielo={cielo} apriGiudizio={apriGiudizio}
+            tempo={ultimo > 0 && <Tempo momenti={momenti} scelto={scelto} onScelto={sposta} aperta={aperta} />} {...(view === 'plan' ? azioni : view === 'inventario' ? scomparti : view === 'trasferimento' && tappe)}
           />
           {schede && (
             <div className="fogli" id="fogli" tabIndex={-1}>

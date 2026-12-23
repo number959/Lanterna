@@ -161,13 +161,16 @@ Il come è **[scelta di Claude]**.
 
 La striscia c'è solo dove c'è una storia vera:
 
-- **Monitor**: i minuti della sessione. **Inventario**: i giorni in cui è stato salvato qualcosa.
+- **Monitor**: le misure della sessione, un puntino ogni pochi secondi; un guasto di tre secondi si vede anche in dodici ore. Una misura passata resta lì mentre il tempo va avanti.
+- **Inventario**: niente striscia **[scelta di Claude]**. Dei PC salvati Polaris tiene solo l'ultima versione: un giorno passato avrebbe numeri sbagliati. Le date sono nella tabella.
 - **Panoramica e pagine dell'analisi**: le analisi già fatte su questo PC e su questa rete, fino a 60 giorni. Un punto pieno per ogni analisi; in mezzo puntini spenti, perché tra un'analisi e l'altra Polaris non sa. Trascinare
-  salta da un'analisi all'altra: le stelle tornano com'erano quel giorno e la colonna lo dice.
+  salta da un'analisi all'altra: le stelle tornano com'erano quel giorno e la colonna lo dice. Dentro una stella si legge anche come sta adesso. Entrando in una stella della Panoramica si resta in quel giorno;
+  cambiando pagina dal menu, o con un'analisi nuova, si torna ad adesso. Le tabelle sotto restano quelle di adesso, ed è scritto.
 - Con una sola analisi la striscia non c'è.
 
 **Dove si tiene [scelta di Claude].** L'agente scrive `storico.json` in `%LOCALAPPDATA%\STARNET Polaris`: per ogni analisi la data, una sigla della rete e, per ogni stella, giudizio e valore breve. Niente nomi, percorsi, indirizzi o seriali. Al
-massimo 400 analisi e 60 giorni. Le stelle le calcola l'interfaccia e le manda all'agente, che aggiunge data e sigla dal suo rapporto. Rapporti importati e dimostrazioni non si registrano. Dalla penna, sul PC di un cliente, la storia resta su quel PC.
+massimo 400 analisi e 60 giorni. Le stelle le calcola l'interfaccia e le manda all'agente (`POST /api/storico`, con la chiave della finestra), che aggiunge data e sigla dal suo rapporto, tiene solo numeri con la loro
+unità e poche parole fisse («spento», «non cifrato»; ogni altra si perde) e risponde con le analisi della stessa rete. Se il MAC del router non si sa, la rete non si riconosce: non si scrive niente. Rapporti importati e dimostrazioni non si registrano. Dalla penna, sul PC di un cliente, la storia resta su quel PC.
 
 ## 9. L'apertura e i suoni
 
@@ -195,7 +198,7 @@ Cartella nuova `core/src/ui/cielo/`:
 | `fogli.tsx` | quali schede stanno in quale stella |
 | `palco.tsx`, `tempo.tsx`, `scala.tsx`, `segno.tsx`, `menu.tsx`, `pagina.tsx`, `cielo.css` | la pagina |
 
-`App.tsx` tiene lo stato di oggi e perde barra laterale, barra in alto e fondale. `Overview`, `ScanOrbit` e le icone del menu vanno via. Agente: `GET /api/ping` accetta anche `operatore` e `nomi`; `GET` e `POST /api/storico`.
+`App.tsx` tiene lo stato di oggi e perde barra laterale, barra in alto e fondale. `Overview`, `ScanOrbit` e le icone del menu vanno via. Agente: `GET /api/ping` accetta anche `operatore` e `nomi`; `POST /api/storico`.
 Nessuna dipendenza nuova.
 
 ## 12. Prove

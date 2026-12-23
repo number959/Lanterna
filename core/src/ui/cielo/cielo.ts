@@ -173,6 +173,8 @@ export class Cielo {
   pag: PaginaId | null = null;
   /** Dove finiscono le parole, in pixel: la scena e i suoi nomi stanno a destra. */
   testo = 0;
+  /** Pixel in basso per la striscia del tempo: il cielo ci arriva piano. */
+  sotto = 0;
   /** Il raggio gira finché l'analisi non è finita. */
   cerca = false;
   onRiscritta: (i: number) => void = () => {};
@@ -274,7 +276,7 @@ export class Cielo {
   private inquadra(o: number) {
     // Di fianco alle parole la figura (larga al più 2,4, e respira) sta tutta tra loro e il bordo; 16 è il posto della barra di scorrimento,
     // che ci sia o no, così il cielo non si sposta quando compare.
-    const F = this.F, lato = F.lato, posto = lato ? F.w - 16 - this.testo : F.w, largo = lato ? 2.62 : 2.9, alto = Math.max(lato ? 3.3 : 2.72, (largo * F.h) / posto), mezza = (largo * F.h) / alto / 2;
+    const F = this.F, lato = F.lato, posto = lato ? F.w - 16 - this.testo : F.w, largo = lato ? 2.62 : 2.9, alto = Math.max(lato ? 3.3 : 2.72, (largo * (lato ? F.h : F.h - F.sotto)) / posto), mezza = (largo * F.h) / alto / 2;
     const centro = lato ? Math.max(this.testo + mezza, Math.min(F.w - 16 - Math.max(mezza, 0.4 * F.h), Math.max(0.7 * F.w, this.testo + 24 + 0.36 * F.h))) : F.w / 2;
     this.quale = lato ? [0, 0.14, 0] : [0, 0.17, 0];
     this.centro = lato ? [0, 0, 0] : [0, -0.02, 0];
@@ -303,6 +305,7 @@ export class Cielo {
     const { F, mondi, passaggio: P } = this, o = this.aperta, va = (s: number) => Math.min(1, dt * s);
     F.n.n = 0;
     F.t += dt;
+    F.sotto = vivo.fermo ? this.sotto : mix(F.sotto, this.sotto, va(5));
     this.scritte.length = 0;
     this.inquadra(vivo.fermo ? 0 : 1);
     let e = 1;
@@ -460,6 +463,8 @@ export class Cielo {
       q.grosso = 1;
       if (c.disegno.tipo === 'catena' && q.male > 0.02) this.stella(q.mondo(0, 0.16, 0), 0.9 * k, q.male * (MALE[c.tono] || 0.6), t, k, q.i);
     }
+    // Di un'analisi passata resta solo com'era: si vede lei, da vicino.
+    else if (LUCE[c.tono] === 1) this.stella(q.mondo(0, 0.12, 0), 2.9 * k, MALE[c.tono], t, k, q.i);
     if (c.breve) numero(F.n, [0, this.alto, 0], c.breve, PESO[c.tono], q.k ** 3 * 0.95, t, lato ? 1.9 : 1.7);
   }
   /** Il raggio parte dalla stella polare e fa il giro. Mentre si cerca gira e basta; alla fine riscrive ogni stella che incontra. */

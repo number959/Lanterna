@@ -19,6 +19,8 @@ export interface Vista {
   chiaro: boolean;
   /** Coperto dall'apertura: non si disegna. */
   spento: boolean;
+  /** Pixel in basso lasciati alla striscia del tempo. */
+  sotto: number;
 }
 
 export function Palco({ vista, parole, cielo, onRiscritta, onTocca, onBuio }: { vista: Vista; parole: RefObject<HTMLElement>; cielo: MutableRefObject<Cielo | null>; onRiscritta: (i: number) => void; onTocca: (i: number) => void; onBuio: () => void }) {
@@ -43,6 +45,8 @@ export function Palco({ vista, parole, cielo, onRiscritta, onTocca, onBuio }: { 
       C.testo = p ? p.offsetLeft + p.offsetWidth : 0;
       C.vai(o.pag, o.punta);
       C.cerca = o.cerca && !o.fermo;
+      C.sotto = o.sotto;
+      if (o.spento) F.sotto = o.sotto; // sotto l'apertura nessuno lo vede spostarsi
       // Una stella chiesta insieme alla pagina si apre quando il cielo è arrivato.
       C.aperta = C.inViaggio ? -1 : o.aperta;
       if (o.fermo) {

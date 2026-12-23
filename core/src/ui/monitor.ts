@@ -96,7 +96,7 @@ export function useMonitor(live: boolean): MonitorSession {
     setStartedAt((s) => (s === undefined ? s : Date.now()));
   }, []);
 
-  const riepilogo = useMemo(() => Object.fromEntries(SERIE.map((k) => [k, summarize(samples, k)])) as Riepilogo, [samples]);
+  const riepilogo = useMemo(() => riepiloga(samples), [samples]);
   return { live, running, startedAt, samples, riepilogo, tick, start, pause, reset };
 }
 
@@ -203,6 +203,8 @@ export function summarize(all: MonitorSample[], key: Serie): { stats: SeriesSumm
     events,
   };
 }
+
+export const riepiloga = (samples: MonitorSample[]) => Object.fromEntries(SERIE.map((k) => [k, summarize(samples, k)])) as Riepilogo;
 
 /** CSV per fogli di calcolo italiani: separatore ";" e virgola decimale, con BOM per Excel. */
 export function toCsv(rows: (string | number | null | undefined)[][]): string {

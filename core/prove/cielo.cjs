@@ -41,11 +41,26 @@ const GUAI = {
   muto: (chi, n) => (chi === 'operatore' || chi === 'nomi' ? undefined : vicino(chi, n)),
 };
 
-/** Le risposte di /api/trasferimento, coi dati dimostrativi: non legge e non scrive niente. */
-async function trasferimento(q, u, stato) {
+/** Le analisi già fatte sul PC di prova: quanti giorni fa, e le stelle che non stavano bene. */
+const STORIA = [
+  [47, { pc: [['ok', '31 s'], ['ok', '52 %'], ['ok', '22 %'], ['ok', '']] }],
+  [33, { pc: [['ok', '36 s'], ['ok', '61 %'], ['attenzione', '13 %'], ['ok', '']], overview: [['ok', ''], ['ok', ''], ['ok', ''], ['attenzione', '1 avviso']] }],
+  [21, { pc: [['attenzione', '1 min 12 s'], ['ok', '66 %'], ['attenzione', '11 %'], ['niente', '']], overview: [['ok', ''], ['ok', ''], ['problema', '1 problema'], ['attenzione', '2 avvisi']], wifi: [['problema', '−84 dBm'], ['attenzione', '4 reti'], ['ok', ''], ['ok', '']] }],
+  [12, { pc: [['attenzione', '1 min 24 s'], ['attenzione', '83 %'], ['attenzione', '9 %'], ['problema', '6 volte']], overview: [['attenzione', '1 avviso'], ['ok', ''], ['ok', ''], ['problema', '1 problema']] }],
+  [5, { pc: [['attenzione', '1 min 30 s'], ['attenzione', '84 %'], ['problema', '6 %'], ['problema', '9 volte']], overview: [['ok', ''], ['problema', '1 problema'], ['ok', ''], ['problema', '2 problemi']] }],
+  [1, { pc: [['attenzione', '1 min 38 s'], ['attenzione', '86 %'], ['problema', '5 %'], ['problema', '11 volte']], overview: [['ok', ''], ['problema', '1 problema'], ['problema', '1 problema'], ['problema', '2 problemi']] }],
+].map(([giorni, male]) => [giorni, { ...Object.fromEntries(PAGINE.slice(0, 7).map((p) => [p, [0, 1, 2, 3].map(() => ['ok', ''])])), ...male }]);
+
+/** La stessa scansione, fatta adesso. */
+const fresca = (s) => ({ ...s, agent: { ...s.agent, startedAt: new Date().toISOString() } });
+const corpo = async (q) => {
   let s = '';
   for await (const d of q) s += d;
-  const c = s ? JSON.parse(s) : {}, a = TRASF.agenteDemo, percorso = u.searchParams.get('percorso');
+  return s ? JSON.parse(s) : {};
+};
+/** Le risposte di /api/trasferimento, coi dati dimostrativi: non legge e non scrive niente. */
+async function trasferimento(q, u, stato) {
+  const c = await corpo(q), a = TRASF.agenteDemo, percorso = u.searchParams.get('percorso');
   switch (`${q.method} ${u.pathname.slice('/api/trasferimento'.length)}`) {
     case 'GET ': return { ...TRASF.infoDemo, lavoro: stato.lavoro ?? null };
     case 'GET /unita': return a.unita();
@@ -74,13 +89,14 @@ function agente(stato) {
       if (p === 'api/progress') {
         if (stato.errore) return json({ running: false, steps: [], error: stato.errore });
         const n = stato.fermo ?? Math.min(PASSI.length, stato.passo++);
-        if (n >= PASSI.length) stato.scan = { ...(stato.dopo ?? demo.casa), agent: { ...(stato.dopo ?? demo.casa).agent, startedAt: new Date().toISOString() } };
+        if (n >= PASSI.length) stato.scan = fresca(stato.dopo ?? demo.casa);
         return json({ running: n < PASSI.length, steps: PASSI.map(([id, label], i) => ({ id, label, state: i < n ? 'done' : i === n ? 'running' : 'pending' })) });
       }
       if (p === 'api/ping') {
         const chi = u.searchParams.get('target'), ms = stato.ping ? stato.ping(chi, chi === 'gateway' ? (stato.giri = (stato.giri ?? 0) + 1) : stato.giri) : PING[chi] + 2 * Math.random();
         return ms === undefined ? json({ error: 'non si conosce' }, 404) : json({ ms });
       }
+      if (p === 'api/storico') return corpo(q).then((o) => json([...STORIA.map(([g, stelle]) => ({ quando: new Date(Date.parse(o.analisi) - g * 864e5).toISOString(), stelle })).slice(0, stato.storia ?? 0), { quando: o.analisi, stelle: o.stelle }]));
       if (p === 'api/inventario') return json(inventario(!!stato.inventario, stato.dialogo));
       if (p === 'api/inventario/rete') return json(RETE);
       if (p === 'api/inventario/controllo') return json(CONTROLLO);
@@ -144,7 +160,8 @@ function agente(stato) {
     if (cartella) fs.mkdirSync(cartella, { recursive: true });
     for (const [w, h, chiaro] of [[1320, 880], [390, 760], [1320, 880, true]]) {
       const qui = `${w}${chiaro ? ' chiaro' : ''}`;
-      Object.assign(stato, { agente: true, scan: null, dopo: demo.casa, errore: undefined, fermo: undefined });
+      // Nella finestra stretta c'è anche la striscia del tempo: la stella arriva dove poi resta.
+      Object.assign(stato, { agente: true, scan: null, dopo: demo.casa, errore: undefined, fermo: undefined, storia: w < 1000 ? STORIA.length : 0 });
       const p = await apri(w, h, { film: true, chiaro });
       await aspetta(p, `${qui} il film copre tutto`, () => document.querySelector('.apertura') && document.querySelector('.app').inert && !document.querySelector('#fogli'));
       await aspetta(p, `${qui} dopo l'unione la stella scende`, () => document.querySelector('.apertura canvas').style.transform);
@@ -157,6 +174,7 @@ function agente(stato) {
       await aspetta(p, `${qui} le schede ci sono`, () => document.querySelector('#fogli section'));
       await aspetta(p, `${qui} le punte dicono come stanno`, () => document.querySelector('.scena').cielo.velo === null && document.querySelectorAll('.riga[data-tono="problema"]').length === 3);
       const dopo = await p.evaluate(() => { const e = document.documentElement; return { ...document.querySelector('.scena').cielo.posto(), barra: innerWidth - e.clientWidth, largo: e.scrollWidth - e.clientWidth }; });
+      if (stato.storia) vero(`${qui} la striscia del tempo c'è già`, await p.evaluate(() => document.querySelector('.tempo canvas').getAttribute('aria-valuemax') === '6'));
       vero(`${qui} con la barra di scorrimento la stella non si sposta`, Math.hypot(dopo.x - q.x, dopo.y - q.y) < 0.6 && dopo.barra > 0 && dopo.largo <= 0, JSON.stringify([q, dopo]));
       await foto(p, `${qui} dopo`);
       if (w > 1000 && !chiaro) {
@@ -186,11 +204,14 @@ function agente(stato) {
     fs.mkdirSync(dove, { recursive: true });
     for (const q of quali) {
       const [chi, ...op] = q.split('+'), [id, stella] = chi.split(':'), con = (x) => op.includes(x);
-      Object.assign(stato, { agente: !(con('demo') || con('clinica')), scan: con('vuoto') || con('attesa') || con('errore') ? null : demo.casa, fermo: con('attesa') ? 3 : undefined, errore: con('errore') ? 'PowerShell non risponde.' : undefined, inventario: con('inventario'), dialogo: con('dialogo'), lavoro: LAVORI[op.find((x) => LAVORI[x])], ping: GUAI[op.find((x) => GUAI[x])], giri: 0 });
+      Object.assign(stato, { agente: !(con('demo') || con('clinica')), scan: con('vuoto') || con('attesa') || con('errore') ? null : con('storia') ? fresca(demo.casa) : demo.casa, fermo: con('attesa') ? 3 : undefined, errore: con('errore') ? 'PowerShell non risponde.' : undefined, inventario: con('inventario'), dialogo: con('dialogo'), lavoro: LAVORI[op.find((x) => LAVORI[x])], ping: GUAI[op.find((x) => GUAI[x])], giri: 0, storia: con('storia') ? STORIA.length : 0 });
       const secondi = +(op.find((x) => x.startsWith('secondi='))?.slice(8) ?? 0), p = await apri(+w, +h, { secondi, mosso: con('mosso'), senza: con('buio'), chiaro: con('chiaro'), preferenze: { ...(con('clinica') && { 'polaris.demo': 'clinic' }), ...(con('cliente') && { 'polaris.tecnico': false }) } });
       await vai(p, id);
       if (stella !== undefined) await p.evaluate((i) => document.querySelectorAll('.capo')[i].click(), +stella);
       for (let i = 0; i < secondi; i++) await p.clock.runFor(1000), await sleep(12); // le risposte arrivano dalla rete vera
+      const indietro = +(op.find((x) => x.startsWith('prima='))?.slice(6) ?? 0);
+      if (indietro) await p.locator('.tempo canvas').focus();
+      for (let i = 0; i < indietro; i++) await p.keyboard.press('ArrowLeft');
       await sleep(con('mosso') ? 6000 : 700);
       if (con('fogli')) await p.evaluate(() => document.querySelector('#fogli').scrollIntoView()), await sleep(500);
       for (const x of op.filter((x) => x.startsWith('clic='))) await p.getByText(x.slice(5), { exact: true }).last().click(), await sleep(900);
@@ -207,11 +228,12 @@ function agente(stato) {
     const quali = resto[0] ? [resto[0].split('x').map(Number)] : [[360, 640], [390, 844], [768, 1024], [1000, 640], [1240, 720], [1284, 690], [1320, 880], [1920, 1000]];
     // La clinica ha anche la barra dell'inventario in fondo, che toglie altezza alla pagina.
     for (const [w, h] of quali) for (const [quale, scan] of Object.entries(demo)) {
-      Object.assign(stato, { scan, inventario: quale === 'clinica' });
+      // La casa ha già altre analisi: in fondo al cielo c'è la striscia del tempo.
+      Object.assign(stato, { scan, inventario: quale === 'clinica', storia: quale === 'casa' ? STORIA.length : 0 });
       const p = await apri(w, h);
       for (const id of PAGINE) {
         await vai(p, id);
-        const r = await p.evaluate(async (id) => {
+        const r = await p.evaluate(async ([id, storia]) => {
           const R = (e) => e.getBoundingClientRect(), attimo = () => new Promise((f) => setTimeout(f, 60)), grande = innerWidth >= 1000, out = [], $ = (q) => [...document.querySelectorAll(q)], tutto = document.documentElement;
           const guarda = (dove) => {
             if (tutto.scrollWidth > tutto.clientWidth) out.push(`${dove}: sborda di ${tutto.scrollWidth - tutto.clientWidth}`);
@@ -226,6 +248,15 @@ function agente(stato) {
               P.forEach((q, j) => j !== C.aperta && q[0] > a.x + 1 && q[0] < a.x1 - 7 && q[1] > a.y - 13 && q[1] < a.y + a.alto - 16 && out.push(`${dove}: nome ${i + 1} sulla stella ${j + 1}`));
             });
             C.detti.forEach((a, i) => (a.x < 4 || a.x1 > tutto.clientWidth + 2 || a.y < 12 || a.y + a.alto - 16 > F.h) && out.push(`${dove}: scritta ${i + 1} fuori (${[a.x, a.x1, a.y].map(Math.round)})`));
+            // La striscia del tempo: tutta nella finestra, e né stelle né nomi le stanno sopra.
+            const striscia = document.querySelector('.tempo');
+            if (!!striscia !== (storia && !['plan', 'guide', 'inventario', 'trasferimento', 'monitor'].includes(id)) && id !== 'monitor') out.push(`${dove}: la striscia ${striscia ? 'non ci va' : 'manca'}`);
+            if (striscia) {
+              const s = R(striscia), cima = s.top - R(document.querySelector('.scena')).top;
+              if (s.right > tutto.clientWidth || s.left < (grande ? C.testo : 0) || R(striscia.querySelector('canvas')).width < 150) out.push(`${dove}: striscia fuori o stretta (${[s.left, s.right].map(Math.round)})`);
+              n.forEach((a, i) => a.y + a.alto - 16 > cima && out.push(`${dove}: nome ${i + 1} sulla striscia`));
+              P.forEach((q, i) => i !== C.aperta && q[1] > cima - 6 && out.push(`${dove}: stella ${i + 1} sulla striscia`));
+            }
             if (!grande) return;
             const c = R(document.querySelector('.comandi')), b = document.querySelector('.righe'), u = R(b), fine = R(document.querySelector('.prima')).bottom;
             if (u.bottom > c.top + 1) out.push(`${dove}: righe sui comandi di ${Math.round(u.bottom - c.top)}`);
@@ -248,7 +279,7 @@ function agente(stato) {
             await attimo();
           }
           return out;
-        }, id);
+        }, [id, !!stato.storia]);
         vero(`${w}x${h} ${quale} ${id}`, !r.length, r.slice(0, 6).join('; '));
       }
       if (w < 1000) {
@@ -466,6 +497,68 @@ function agente(stato) {
       await quando(p, `${w} spenta, torna il tema chiaro`, () => document.documentElement.classList.contains('light') && !document.documentElement.classList.contains('di-notte'));
       await p.context().close();
     }
+    // La striscia del tempo: si torna a un'analisi passata, si entra in una stella restando in quel giorno, e si torna ad adesso.
+    for (const [w, h] of [[390, 760], [1320, 880]]) {
+      Object.assign(stato, { agente: true, scan: fresca(demo.casa), storia: STORIA.length, dopo: demo.casa, errore: undefined, fermo: undefined });
+      const p = await apri(w, h, { mosso: true }), detto = (q) => document.querySelector('.tempo canvas')?.getAttribute('aria-valuetext') === q[0] && (!q[1] || document.querySelector('.frase').textContent === q[1]);
+      await quando(p, `${w} la striscia parte da adesso`, detto, ['adesso', 'Il Wi-Fi va molto male in una stanza.']);
+      vero(`${w} l’agente ha ricordato quest’analisi`, stato.chiamate.includes('POST api/storico'));
+      await p.locator('.tempo canvas').focus();
+      await p.keyboard.press('ArrowLeft');
+      await quando(p, `${w} una freccia e le stelle sono quelle di ieri`, detto, ['ieri', 'Ieri c’erano 3 cose da controllare: Sicurezza, Rete e Computer.']);
+      vero(`${w} anche la data dei dati`, new RegExp(`, ${new Date(Date.now() - 864e5).getDate()} `).test(await p.textContent('.dati')), await p.textContent('.dati'));
+      await p.click(`${riga}4) .capo`);
+      await quando(p, `${w} entrando in una stella si resta in quel giorno`, detto, ['ieri', 'Ieri c’erano 4 cose da controllare: Disco, Stabilità, Avvio e Memoria.']);
+      await p.click(`${riga}3) .capo`);
+      await quando(p, `${w} dentro dice com’era e com’è`, () => /^Adesso: È quasi pieno, /.test(document.querySelector('.riga.su .perche').textContent) && document.querySelector('.riga.su .detto b').textContent === 'C’era un problema');
+      if (w < 1000) {
+        // Col dito sulla striscia le parole cambiano, ma la riga aperta resta subito sotto il cielo.
+        const sotto = () => { const r = document.querySelector('.riga.su').getBoundingClientRect().top - document.querySelector('.palco').getBoundingClientRect().bottom; return r > -4 && r < 40; };
+        await quando(p, `${w} la riga aperta sta sotto il cielo`, sotto);
+        await sleep(700);
+        const q = await p.locator('.tempo canvas').boundingBox();
+        for (const x of [0.5, 0.02, 0.985]) {
+          await p.mouse.click(q.x + q.width * x, q.y + 24);
+          await sleep(500);
+          vero(`${w} e ci resta anche spostando il tempo (${x})`, await p.evaluate(sotto), await p.evaluate(() => `${document.querySelector('.riga.su').getBoundingClientRect().top} ${document.querySelector('.palco').getBoundingClientRect().bottom} ${document.querySelector('.tempo canvas').getAttribute('aria-valuetext')}`));
+        }
+      }
+      await p.keyboard.press('Escape');
+      await sleep(900);
+      const q = await p.locator('.tempo canvas').boundingBox();
+      await p.mouse.move(q.x + q.width - 8, q.y + 24);
+      await p.mouse.down();
+      await p.mouse.move(q.x + q.width / 2, q.y + 24, { steps: 6 });
+      await p.mouse.move(q.x + 4, q.y + 24, { steps: 6 });
+      await p.mouse.up();
+      await quando(p, `${w} trascinando si arriva alla prima analisi`, detto, ['47 giorni fa', '47 giorni fa andava tutto bene.']);
+      await p.click('.tempo .tasto');
+      await quando(p, `${w} e il pulsante riporta ad adesso`, detto, ['adesso', 'Il disco è quasi pieno.']);
+      await p.locator('.tempo canvas').focus();
+      await p.keyboard.press('Home');
+      await p.keyboard.press('PageUp');
+      await quando(p, `${w} i tasti saltano`, detto, ['33 giorni fa']);
+      await vai(p, 'router');
+      await quando(p, `${w} cambiando pagina dal menu si torna ad adesso`, detto, ['adesso']);
+      await p.locator('.tempo canvas').focus();
+      await p.keyboard.press('ArrowLeft');
+      await quando(p, `${w} si torna indietro anche qui`, detto, ['ieri', 'Ieri andava tutto bene.']);
+      stato.fermo = 3;
+      await premi(p, 'Rifai l’analisi');
+      await quando(p, `${w} una nuova analisi è adesso`, () => document.querySelector('.frase').textContent === 'Sto analizzando PC e rete.' && document.querySelector('.tempo canvas').getAttribute('aria-valuetext') === 'adesso');
+      stato.fermo = undefined;
+      stato.passo = 3;
+      await quando(p, `${w} e quando finisce entra nella striscia`, () => /porta/.test(document.querySelector('.frase').textContent) && document.querySelector('.tempo canvas').getAttribute('aria-valuemax') === '6');
+      await vai(p, 'plan');
+      await quando(p, `${w} il piano non ha una storia`, () => !document.querySelector('.tempo'));
+      await vai(p, 'monitor');
+      await quando(p, `${w} il monitor ha i secondi della sessione`, () => +document.querySelector('.tempo canvas')?.getAttribute('aria-valuemax') >= 3);
+      await p.locator('.tempo canvas').focus();
+      await p.keyboard.press('ArrowLeft');
+      await quando(p, `${w} una misura passata resta lì mentre il tempo va avanti`, () => /^[3-9] secondi fa$/.test(document.querySelector('.tempo canvas').getAttribute('aria-valuetext')) && /misura delle/.test(document.querySelector('.dati').textContent));
+      await p.context().close();
+    }
+    stato.storia = 0;
     // Senza agente: rete dimostrativa, dichiarata, con le sue due versioni.
     stato.agente = false;
     let p = await apri(1320, 880);

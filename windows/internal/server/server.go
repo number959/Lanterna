@@ -1517,6 +1517,7 @@ func (s *Server) Handler() http.Handler {
 	s.win11Routes(mux)
 	s.inventarioRoutes(mux)
 	s.trasferimentoRoutes(mux)
+	s.storicoRoutes(mux)
 	return guard(mux)
 }
 

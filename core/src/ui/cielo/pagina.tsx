@@ -23,6 +23,8 @@ export interface Comando {
   scelte?: Comando[];
 }
 
+/** L'altezza che il cielo lascia alla striscia del tempo. */
+const SOTTO = 52;
 /** Quanto è stonata la nota di una stella. */
 export const stonata = (t: Tono | undefined) => ({ attenzione: 0.6, problema: 1 } as Partial<Record<Tono, number>>)[t ?? 'ok'] ?? 0;
 const bottone = (c: Comando) => (
@@ -57,9 +59,11 @@ interface Props {
   /** Quello che una pagina aggiunge alle sue stelle: un comando di fianco alla riga, e altro dentro quando è aperta. */
   lato?: (i: number) => ReactNode;
   dentro?: (i: number) => ReactNode;
+  /** La striscia del tempo, dove c'è una storia. */
+  tempo?: ReactNode;
 }
 
-export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati, errore, tecnico, onTecnico, giro, attesa, fermo, chiaro, spento, cielo, apriGiudizio, lato, dentro }: Props) {
+export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati, errore, tecnico, onTecnico, giro, attesa, fermo, chiaro, spento, cielo, apriGiudizio, lato, dentro, tempo }: Props) {
   const quadro = quadri[pagina], parole = useRef<HTMLDivElement>(null), casa = pagina === 'overview';
   const [buio, setBuio] = useState(false), [toccata, setToccata] = useState(false);
   // Arrivata un'analisi, le stelle che il raggio non ha ancora raggiunto restano com'erano; `colpi` fa riscrivere la riga.
@@ -107,8 +111,9 @@ export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati,
   return (
     <section className={`prima${aperta >= 0 ? ' aperta' : ''}${buio ? ' buio' : ''}`} data-pag={pagina}>
       <div className="palco">
-        {!buio && <Palco vista={{ pag: pagina, punta, aperta, chiedi, cliente: !tecnico, cerca: attesa, fermo, chiaro, spento }} parole={parole} cielo={cielo} onRiscritta={riscritta} onTocca={tocca} onBuio={() => setBuio(true)} />}
+        {!buio && <Palco vista={{ pag: pagina, punta, aperta, chiedi, cliente: !tecnico, cerca: attesa, fermo, chiaro, spento, sotto: tempo ? SOTTO : 0 }} parole={parole} cielo={cielo} onRiscritta={riscritta} onTocca={tocca} onBuio={() => setBuio(true)} />}
         {casa && !toccata && !attesa && <p className="aiuto">Tocca una stella</p>}
+        {!buio && tempo}
       </div>
       {aperta >= 0 && (
         <button type="button" className="indietro" onClick={() => apri(-1)}>
@@ -144,6 +149,7 @@ export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati,
           {quadro.azione && bottone({ id: 'piano', nome: 'Apri il piano d’azione', fai: () => vai('plan', quadro.azione) })}
           <p className="sr-only" role="status">{`${NOMI[pagina]}. ${quadro.frase}`}</p>
         </section>
+        {buio && tempo}
         <section className="righe" aria-label="Le quattro stelle">
           {stelle.map((s, i) => (
             <Riga key={i} s={s} su={i === aperta} colpo={`${pagina}${colpi[i]}`} casa={casa} tecnico={tecnico} apri={() => tocca(i)} sopra={(si) => cielo.current && (cielo.current.sopra = si ? i : -1)} vai={vai} apriGiudizio={apriGiudizio} lato={!s.vuota && lato?.(i)} dentro={i === aperta && dentro?.(i)} />

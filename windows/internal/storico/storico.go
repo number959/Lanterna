@@ -1,0 +1,151 @@
+// Package storico ricorda le analisi già fatte su questo PC: di ogni pagina, come stavano le quattro stelle. Lo legge la
+// striscia del tempo (docs/superpowers/specs/2026-12-22-disegno-unico-design.md, §8). Nel file ci sono solo giudizi,
+// numeri con la loro unità e poche parole fisse: niente nomi, percorsi, indirizzi o numeri di serie.
+package storico
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"lanterna/internal/trasferimento/formato"
+)
+
+const (
+	nomeFile = "storico.json"
+	massimo  = 400
+	durata   = 60 * 24 * time.Hour
+)
+
+// Voce è un'analisi: per ogni pagina le quattro stelle, ognuna con il giudizio e il valore breve.
+type Voce struct {
+	Quando time.Time              `json:"quando"`
+	Rete   string                 `json:"rete"` // da Sigla
+	Stelle map[string][][2]string `json:"stelle"`
+}
+
+type archivio struct {
+	Voci []Voce `json:"voci"`
+}
+
+var (
+	// ErrNonValida è l'errore di chi manda stelle che non sono quelle di Polaris.
+	ErrNonValida = errors.New("queste stelle non si possono ricordare")
+
+	mu sync.Mutex // una scrittura alla volta: la pagina può essere aperta due volte
+
+	pagina   = regexp.MustCompile(`^[a-z]{2,12}$`)
+	giudizi  = []string{"ok", "attenzione", "problema", "niente"}
+	soloDati = regexp.MustCompile(`^(porta \d{1,5}|Wi-Fi \dE?|\d\dH\d|bene|acceso|spento|attivo|disattivato|assente|libero|nessuno|oggi|scaduto|` +
+		`in sospeso|non apre|cifrato|non cifrato|non protetto|[−<]?\d{1,6}([.,]\d{1,2})?` +
+		`( (\d{1,6}([.,]\d{1,2})?|%|dBm|dB|ms|s|min|h|GB|TB|MB|Mbit/s|byte|su|fa|con|reti|rete|salti|salto|giorni|giorno|volte|` +
+		`eventi|problemi|problema|avvisi|avviso|dispositivi|dispositivo|programmi|programma)){0,4})?$`)
+)
+
+// pulisci tiene un valore breve solo se è fatto di numeri con la loro unità o di una delle parole di Polaris; ogni altra si perde.
+func pulisci(valore string) string {
+	if len([]rune(valore)) <= 16 && soloDati.MatchString(valore) {
+		return valore
+	}
+	return ""
+}
+
+// Sigla distingue le reti senza scriverne l'indirizzo: otto cifre dell'impronta del MAC del router, "" se non si sa.
+func Sigla(mac string) string {
+	mac = strings.Map(func(r rune) rune {
+		if strings.ContainsRune("0123456789abcdef", r) {
+			return r
+		}
+		return -1
+	}, strings.ToLower(mac))
+	if mac == "" {
+		return ""
+	}
+	h := sha256.Sum256([]byte("polaris " + mac))
+	return hex.EncodeToString(h[:4])
+}
+
+func valide(stelle map[string][][2]string) (map[string][][2]string, error) {
+	if len(stelle) == 0 || len(stelle) > 12 {
+		return nil, ErrNonValida
+	}
+	out := map[string][][2]string{}
+	for p, quattro := range stelle {
+		if !pagina.MatchString(p) || len(quattro) != 4 {
+			return nil, ErrNonValida
+		}
+		for _, s := range quattro {
+			if !slices.Contains(giudizi, s[0]) {
+				return nil, ErrNonValida
+			}
+			out[p] = append(out[p], [2]string{s[0], pulisci(s[1])})
+		}
+	}
+	return out, nil
+}
+
+// leggi dà le voci del file. Se è rovinato lo lascia di fianco, con «.rotto», e riparte da vuoto.
+func leggi(file string) ([]Voce, error) {
+	b, err := os.ReadFile(file)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var a archivio
+	if json.Unmarshal(b, &a) != nil {
+		return nil, os.Rename(file, file+".rotto")
+	}
+	return a.Voci, nil
+}
+
+// Aggiungi scrive v in dir, al posto della voce della stessa analisi se c'è già, e toglie quelle vecchie. Dà le analisi
+// della stessa rete, dalla più vecchia.
+//
+// shortcut: due Polaris che finiscono un'analisi nello stesso istante possono perdere una voce; se conta, serve un lucchetto sul file.
+func Aggiungi(dir string, v Voce, adesso time.Time) ([]Voce, error) {
+	if dir == "" {
+		return nil, errors.New("non trovo la cartella dei dati di Polaris")
+	}
+	stelle, err := valide(v.Stelle)
+	if err != nil {
+		return nil, err
+	}
+	v.Stelle = stelle
+	mu.Lock()
+	defer mu.Unlock()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	file := filepath.Join(dir, nomeFile)
+	voci, err := leggi(file)
+	if err != nil {
+		return nil, err
+	}
+	voci = slices.DeleteFunc(voci, func(x Voce) bool { return x.Rete == v.Rete && x.Quando.Equal(v.Quando) })
+	voci = append(voci, v)
+	voci = slices.DeleteFunc(voci, func(x Voce) bool {
+		eta := adesso.Sub(x.Quando)
+		return eta > durata || eta < -24*time.Hour // nel futuro solo se l'orologio era sbagliato
+	})
+	slices.SortStableFunc(voci, func(a, b Voce) int { return a.Quando.Compare(b.Quando) })
+	voci = voci[max(0, len(voci)-massimo):]
+	b, err := json.Marshal(archivio{voci})
+	if err != nil {
+		return nil, err
+	}
+	if err := formato.ScriviAtomico(file, b); err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(voci, func(x Voce) bool { return x.Rete != v.Rete }), nil
+}
