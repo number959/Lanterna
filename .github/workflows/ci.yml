@@ -1098,11 +1098,17 @@ jobs:
           $gui.Refresh()
           "Processo attivo: $(-not $gui.HasExited); titolo finestra: '$($gui.MainWindowTitle)'"
           "Processi WebView2: $((Get-Process msedgewebview2 -ErrorAction SilentlyContinue).Count)"
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-          $bmp.Save("$PWD\finestra.png")
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing, Microsoft.VisualBasic
+          function Foto($nome) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$PWD\finestra$nome.png")
+          }
+          Foto ''
+          # I tasti dei numeri aprono le pagine: una foto per pagina. Si guardano a mano, nell'artefatto.
+          [Microsoft.VisualBasic.Interaction]::AppActivate($gui.Id)
+          foreach ($tasto in '2', '3', '4', '5', '6', '7', '8', '9', '0') { [System.Windows.Forms.SendKeys]::SendWait($tasto); Start-Sleep 3; Foto "-$tasto" }
           Stop-Process $gui -ErrorAction SilentlyContinue
       - name: Narrazione delle videoguide in Microsoft Edge (prova non bloccante)
         continue-on-error: true
@@ -1487,5 +1493,5 @@ jobs:
           path: |
             STARNET-Polaris/scan.json
             STARNET-Polaris/stato-pc.html
-            STARNET-Polaris/finestra.png
+            STARNET-Polaris/finestra*.png
           if-no-files-found: ignore
