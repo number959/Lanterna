@@ -223,7 +223,8 @@ le cartelle degli utenti di Windows, anche con BitLocker.
 - **Interfaccia nuova:** un solo disegno per tutta Polaris, la stella STARNET ferma e una costellazione per pagina, sempre con quattro stelle.
   Approvato da Giovanni il 22/12/2026; dal 23/12/2026 è dentro Polaris (`core/src/ui/cielo/`, `docs/VERIFICHE.md` §21, piano
   `2026-12-22-disegno-unico`). Le differenze dall'anteprima sono segnate «[scelta di Claude]» nel progetto e Giovanni non le ha ancora lette. Tutto
-  quello che si aggiunge segue quel disegno: polvere di stelle, niente riquadri, ombre, esagoni o coni. Non ancora provata nella finestra vera.
+  quello che si aggiunge segue quel disegno: polvere di stelle, niente riquadri, ombre, esagoni o coni. Nella finestra vera si è vista solo su
+  Windows Server, nelle foto della CI: mai su un PC.
 - **Wi-Fi in diretta** (quello che Giovanni chiama «modalità monitor»): prima consegna fatta il 23/12/2026 (piano `2026-12-23-wifi-in-diretta`,
   `docs/VERIFICHE.md` §22). Con la pagina Wi-Fi aperta le quattro stelle seguono la scheda del PC. Motore in `core/src/engine/diretta.ts`, che non deve
   finire in `engine.js`; tipi gemelli `diretta.Lettura` in Go e `LetturaWifi` in TypeScript, da cambiare insieme. Le letture non vanno mai nello Scan, nei

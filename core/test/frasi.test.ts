@@ -92,6 +92,14 @@ describe('frasi', () => {
     expect(valoreBreve(f('wifi.cochannel', 'warn', '3 forti · 7 totali', 3))).toBe('3 reti');
     // Acceso sulla rete in uso e spento solo altrove: «spento» sarebbe falso.
     expect(['ok', 'warn', 'crit', 'unknown'].map((g) => valoreBreve(f('sec.firewall', g as Finding['severity'], 'Dominio: off · Privata: on · Pubblica: on')))).toEqual(['acceso', '', 'spento', '']);
+    // «Protezione: assente» o «Difese: disattivato» direbbero di tutta la stella quello che vale per una cosa sola.
+    for (const [id, valore] of [
+      ['wifi.pmf', 'assente'], ['wifi.wps', 'attivo'], ['pc.updates.service', 'disattivato'], ['pc.secureboot', 'disattivato'], ['pc.uac', 'disattivato'], ['pc.uac', 'attivo, senza conferme'],
+      ['pc.autologon', 'attivo, password nel registro'], ['pc.rdp', 'attivo, SENZA autenticazione di rete'], ['pc.restore', 'nessuno'], ['pc.crash.settings', 'disattivato'], ['lan.address', 'nessuna'],
+      ['net.http', 'fallita'], ['pc.av', 'nessuno'], ['pc.av', 'Avast Antivirus: disattivato'], ['pc.av', 'Avast Antivirus'],
+    ]) expect(valoreBreve(f(id, 'crit', valore)), `${id} ${valore}`).toBe('');
+    // Un router che ignora i ping è sano: «nessuna risposta» con la luce di quello che va bene sembrerebbe un errore.
+    for (const id of ['lan.gwloss', 'net.latency']) expect((['info', 'crit'] as const).map((g) => valoreBreve(f(id, g, 'nessuna risposta'))), id).toEqual(['ignora i ping', 'nessuna risposta']);
     // Con uno solo il nome è al singolare.
     for (const [id, uno, tanti] of [['pc.apps', '1 volta', '2 volte'], ['pc.events.disk', '1 evento', '2 eventi'], ['pc.updates', '1 giorno fa', '2 giorni fa'], ['infra.cert.nas:5001', '1 giorno', '2 giorni']])
       for (const [n, atteso] of [[1, uno], [2, tanti]] as const) expect(valoreBreve(f(id, 'warn', 'valore del motore', n))).toBe(atteso);

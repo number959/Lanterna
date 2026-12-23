@@ -130,6 +130,8 @@ describe('Monitor', () => {
     const primi = guarda(sessione(4));
     expect(primi.stelle[0]).toMatchObject({ tono: 'ok', titolo: 'Risponde', sotto: '30 millesimi', breve: '30 ms' });
     expect(primi.stelle[0].disegno).toMatchObject({ tipo: 'andamento', valori: [30, 30, 30, 30], base: undefined });
+    // Com'è di solito non lo sa ancora: non può dire che risponde come al solito.
+    expect(primi).toMatchObject({ frase: 'Tutto risponde.', perche: 'Sto imparando come va di solito.' });
   });
 
   it('quando va tutto come al solito lo dice, con i numeri per il tecnico', () => {

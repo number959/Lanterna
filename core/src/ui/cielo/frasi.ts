@@ -235,7 +235,12 @@ const BREVI: Record<string, (f: Finding) => string> = {
   'pc.space.*': cento,
   'pc.ramuse': cento,
   'pc.battery': cento,
-  'pc.disk.*': (f) => /: (\S+(?: \d+ %)?)/.exec(f.value)?.[1] ?? '',
+  // «Attenzione 100 %» direbbe la vita che resta: di un disco troppo caldo si scrivono i gradi.
+  'pc.disk.*'(f) {
+    const [, stato, vita] = /: (\S+)(?: (\d+ %))?/.exec(f.value) ?? ['', ''], perche = parole(f);
+    return perche === 'è troppo caldo' ? /\d+ °C/.exec(f.value)![0] : perche === 'è quasi consumato' ? `vita ${vita}` : f.severity === 'ok' && vita ? `${stato} ${vita}` : stato;
+  },
+  'pc.av': () => '',
   'pc.fs': (f) => (/^[A-Z]:/.exec(f.value) ?? [''])[0],
   'pc.reboot': (f) => (f.severity === 'ok' ? 'nessuno' : 'in sospeso'),
   'pc.apps': (f) => (f.numeric ? num(f.numeric, 'volta', 'volte') : f.value),
@@ -257,7 +262,12 @@ const BREVI: Record<string, (f: Finding) => string> = {
 };
 /** Il valore in poche lettere, da scrivere sotto la stella e con la sua luce; vuoto se non ci sta. */
 export function valoreBreve(f: Finding): string {
+  // Un router che ignora i ping va bene: il «nessuna risposta» del motore sembrerebbe un guasto.
+  if (f.severity === 'info' && f.value === 'nessuna risposta') return 'ignora i ping';
   const chiave = FRASI[f.id] ? f.id : `${PREFISSI.find((p) => f.id.startsWith(p))}*`, vedi = /^(\d+) .*da controllare/.exec(f.value);
-  const v = (BREVI[chiave] ? BREVI[chiave](f) : vedi ? `${vedi[1]} da vedere` : f.value.split(/ · |, | \(| \/ |: /)[0]).trim().replace(/^-(?=\d)/, '−');
-  return v.length <= 16 ? v : '';
+  if (BREVI[chiave]) return stretto(BREVI[chiave](f));
+  const v = vedi ? `${vedi[1]} da vedere` : f.value.split(/ · |, | \(| \/ |: /)[0];
+  // Uno stato da solo sembrerebbe quello di tutta la stella: «Protezione: assente», quando manca solo un pezzo.
+  return /^(attivo|disattivato|assente|nessun[oa]|fallita)$/.test(v) ? '' : stretto(v);
 }
+const stretto = (t: string) => ((v) => (v.length <= 16 ? v : ''))(t.trim().replace(/^-(?=\d)/, '−'));

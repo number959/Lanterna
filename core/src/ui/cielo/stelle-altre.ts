@@ -164,7 +164,7 @@ export function quadroMonitor({ live, running, samples, riepilogo }: Pick<Monito
   for (const k of SERIE) for (const e of buchi(k)) if (!tutti.some((x) => insieme(x, e))) tutti.push({ ...e, verso: LINEE[k].verso });
   const ultimo = tutti.sort((a, b) => a.start - b.start)[tutti.length - 1], buco = ultimo && `alle ${ora(ultimo.start)}, di ${tempo(dura(ultimo))}, verso ${ultimo.verso}`;
   const da = (samples[samples.length - 1].t - samples[0].t) / 1000 + 1;
-  return di('Tutto risponde come al solito.', !ultimo ? (da < 10 ? 'Sto imparando come va di solito.' : `In ${tempo(da)} nessun buco.`) : tutti.length > 1 ? `Ci sono stati ${tutti.length} buchi: l’ultimo ${buco}.` : `C’è stato solo un buco ${buco}.`, conti);
+  return di(da < 10 ? 'Tutto risponde.' : 'Tutto risponde come al solito.', !ultimo ? (da < 10 ? 'Sto imparando come va di solito.' : `In ${tempo(da)} nessun buco.`) : tutti.length > 1 ? `Ci sono stati ${tutti.length} buchi: l’ultimo ${buco}.` : `C’è stato solo un buco ${buco}.`, conti);
 }
 
 // ---- Guida -----------------------------------------------------------------------------------------------------------------------

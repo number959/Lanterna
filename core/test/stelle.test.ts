@@ -115,13 +115,13 @@ describe('le quattro stelle di ogni pagina', () => {
 
   it('un disco caldo o consumato non è un disco che cede', () => {
     const disco = (p: object) => cambia(clinicScan, (s) => { s.pc!.disks = [{ id: '0', name: 'Acme', media: 'ssd', bus: 'NVMe', sizeGB: 500, system: true, health: 'healthy', ...p }]; }), x = (s: Scan) => stella(s, 'pc', 'disco');
-    expect(x(disco({ reliability: { temperatureC: 82 } }))).toMatchObject({ tono: 'problema', titolo: 'È troppo caldo', perche: 'Temperatura alta (82 °C): oltre i 70 °C molti SSD rallentano per proteggersi.' });
+    expect(x(disco({ reliability: { temperatureC: 82 } }))).toMatchObject({ tono: 'problema', titolo: 'È troppo caldo', breve: '82 °C', perche: 'Temperatura alta (82 °C): oltre i 70 °C molti SSD rallentano per proteggersi.' });
     expect(x(disco({ media: 'hdd', reliability: { temperatureC: 57 } })).titolo).toBe('È troppo caldo');
-    expect(x(disco({ reliability: { wearPct: 92 } }))).toMatchObject({ tono: 'problema', titolo: 'È quasi consumato', perche: 'Ha consumato il 92 % della durata di scrittura dichiarata dal produttore.' });
+    expect(x(disco({ reliability: { wearPct: 92 } }))).toMatchObject({ tono: 'problema', titolo: 'È quasi consumato', breve: 'vita 8 %', perche: 'Ha consumato il 92 % della durata di scrittura dichiarata dal produttore.' });
     expect(x(disco({ reliability: { wearPct: 75 } })).titolo).toBe('È quasi consumato');
     // Se c'è anche un guasto parla lui, e il perché è il guasto.
     const guasto = disco({ reliability: { temperatureC: 82 }, nvme: { criticalWarning: 4, availableSparePct: 100, spareThresholdPct: 10, percentageUsed: 3, mediaErrors: 0, unsafeShutdowns: 0, dataWrittenGB: 10 } });
-    expect(x(guasto).titolo).toBe('Sta cedendo');
+    expect(x(guasto)).toMatchObject({ titolo: 'Sta cedendo', breve: 'Critico' });
     expect(x(guasto).perche).toContain('affidabilità degradata');
     expect(x(disco({ health: 'unhealthy' }))).toMatchObject({ titolo: 'Sta cedendo', perche: expect.stringContaining('Windows segnala il disco come guasto') });
     expect(di(disco({ reliability: { temperatureC: 82 } }), 'overview')).toMatchObject({ frase: 'Il disco è troppo caldo.', perche: expect.stringContaining('82 °C') });

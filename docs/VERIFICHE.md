@@ -2168,7 +2168,16 @@ accessibilità. Corretti, ognuno con una prova che prima falliva:
   da un pannello all'altro restava a metà; ora il pannello nuovo prende subito il posto del vecchio.
 - I difetti minori lasciati sono nel registro del piano e nel rapporto a Giovanni.
 
-**Da provare.** La finestra vera su un PC, con WebView2 e la scheda grafica, anche ridotta a icona; un telefono vero; un PC lento; lo storico dopo più giorni
+**Nella finestra vera** (23/12/2026). La CI apre Polaris con WebView2 su Windows Server, cambia pagina con i tasti da `2` a `0` e fotografa le dieci pagine che
+hanno un tasto (tutte tranne Inventario tecnico e Trasferimento dati), con i dati veri di quella macchina: si aprono e si leggono. Guardandole sono uscite
+scritte sbagliate, che nelle dimostrazioni non si vedevano; sono corrette, con una prova che prima falliva:
+- di un disco a 72 °C la stella diceva «Attenzione 100 %», che è la vita rimasta: ora dice i gradi, e di un disco consumato «vita 8 %»;
+- un router che ignora i ping va bene, ma accanto alla stella sana si leggeva «nessuna risposta»: ora «ignora i ping»;
+- una parola di stato da sola sembrava quella di tutta la stella, come «Protezione: assente» quando manca solo la protezione dei comandi di gestione, o «Dati e
+  accessi: attivo» per l'accesso automatico: accanto alla stella non si scrive più, e dentro la stella si legge per intero;
+- nei primi dieci secondi il Monitor diceva insieme «Tutto risponde come al solito» e «Sto imparando come va di solito»: ora dice solo «Tutto risponde».
+
+**Da provare.** La finestra vera su un PC, con la scheda grafica, anche ridotta a icona; un telefono vero; un PC lento; lo storico dopo più giorni
 d'uso; un lettore di schermo; una stampa vera.
 
 ## 22. Il Wi-Fi in diretta
