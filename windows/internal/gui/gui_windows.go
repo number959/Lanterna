@@ -58,7 +58,7 @@ func Run(url string, domanda func() string) error {
 	prima, cera := os.LookupEnv(argomenti)
 	os.Setenv(argomenti, strings.TrimSpace(prima+" --autoplay-policy=no-user-gesture-required"))
 	width, height := windowSize()
-	w := webview2.NewWithOptions(webview2.WebViewOptions{
+	w := crea(webview2.WebViewOptions{
 		AutoFocus: true,
 		DataPath:  data,
 		WindowOptions: webview2.WindowOptions{
@@ -83,6 +83,17 @@ func Run(url string, domanda func() string) error {
 	w.Navigate(url)
 	w.Run()
 	return nil
+}
+
+// crea apre la finestra; nil se non si riesce. go-webview2 non riconosce gli errori di WebView2 e va in panico: Polaris si
+// chiuderebbe senza dire niente.
+func crea(o webview2.WebViewOptions) (w webview2.WebView) {
+	defer func() {
+		if recover() != nil {
+			w = nil
+		}
+	}()
+	return webview2.NewWithOptions(o)
 }
 
 // chiediPrima fa passare da domanda la chiusura della finestra: se dà un testo lo mostra con chiedi, e se la risposta è
@@ -132,14 +143,14 @@ func messaggio(hwnd uintptr, testo string, tipo uint32) int32 {
 	return r
 }
 
-// Fallback avvisa che manca WebView2, apre l'interfaccia nel browser
+// Fallback avvisa che WebView2 manca o non parte, apre l'interfaccia nel browser
 // predefinito e tiene vivo il programma finché l'utente non lo chiude. La
 // domanda è quella di Run: con Sì la pagina si riapre nel browser.
 func Fallback(indirizzo, domanda func() string) {
 	for {
 		url := indirizzo()
 		Apri(url)
-		messaggio(0, "Su questo PC manca il componente Microsoft Edge WebView2, quindi STARNET Polaris si è aperto nel browser:\n\n"+url+
+		messaggio(0, "Su questo PC il componente Microsoft Edge WebView2 manca o non parte, quindi STARNET Polaris si è aperto nel browser:\n\n"+url+
 			"\n\nPer la finestra integrata installa \"WebView2 Runtime\" dal sito Microsoft (gratuito).\n\nPremi OK per chiudere STARNET Polaris.",
 			windows.MB_OK|windows.MB_ICONINFORMATION|windows.MB_SETFOREGROUND)
 		if testo := domanda(); testo == "" || !chiedi(0, testo) {

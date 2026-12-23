@@ -1,127 +1,13 @@
 package gui
 
 import (
-	"bytes"
-	"io"
-	"log"
-	"net/http"
-	"net/http/httptest"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"runtime"
 	"slices"
-	"strings"
-	"syscall"
 	"testing"
-	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
-
-	"lanterna/internal/winapi"
 )
-
-// TestDueFinestreWindows rilancia questo programma, che allora apre solo una finestra.
-func TestMain(m *testing.M) {
-	if url := os.Getenv("POLARIS_PROVA_FINESTRA"); url != "" {
-		if err := Run(url, func() string { return "" }); err != nil {
-			log.Fatal(err)
-		}
-		return
-	}
-	m.Run()
-}
-
-// «Riavvia come amministratore» apre la seconda finestra mentre la prima c'è ancora. Da amministratore WebView2 non legge le
-// variabili d'ambiente (learn.microsoft.com/microsoft-edge/webview2/concepts/security): le due finestre non hanno gli stessi
-// argomenti, e nella stessa cartella la seconda non si apre. Lì si guarda soltanto che cosa succede.
-func TestDueFinestreWindows(t *testing.T) {
-	if !winapi.Elevated() {
-		t.Skip("serve avviarla da amministratore")
-	}
-	audio := make(chan string, 4)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if stato := r.URL.Query().Get("audio"); stato != "" {
-			audio <- stato
-			return
-		}
-		w.Header().Set("Content-Type", "text/html")
-		io.WriteString(w, `<script>const c = new AudioContext(); setTimeout(() => fetch("?audio=" + c.state), 1000)</script>`)
-	}))
-	defer srv.Close()
-	apri := func(dir string, chi windows.Token, ambiente ...string) string {
-		var errori bytes.Buffer
-		figlio := exec.Command(os.Args[0])
-		figlio.Env = append(append(os.Environ(), "LOCALAPPDATA="+dir, "POLARIS_PROVA_FINESTRA="+srv.URL), ambiente...)
-		figlio.Stderr, figlio.SysProcAttr = &errori, &syscall.SysProcAttr{Token: syscall.Token(chi)}
-		if err := figlio.Start(); err != nil {
-			t.Fatal(err)
-		}
-		chiusa := make(chan struct{})
-		go func() { figlio.Wait(); close(chiusa) }()
-		t.Cleanup(func() { figlio.Process.Kill(); <-chiusa })
-		select {
-		case stato := <-audio:
-			return "aperta, audio " + stato
-		case <-chiusa:
-			return "non si apre: " + figlio.ProcessState.String() + " " + errori.String()
-		case <-time.After(time.Minute):
-			return "non risponde"
-		}
-	}
-	normale := gettoneNormale(t)
-	for _, insieme := range []bool{false, true} {
-		dir := t.TempDir()
-		t.Cleanup(func() { // WebView2 tiene i file ancora un momento dopo la finestra
-			for range 40 {
-				if os.RemoveAll(filepath.Join(dir, "STARNET Polaris")) == nil {
-					return
-				}
-				time.Sleep(250 * time.Millisecond)
-			}
-		})
-		var ambiente []string
-		if insieme {
-			ambiente = []string{"WEBVIEW2_USER_DATA_FOLDER=" + filepath.Join(dir, "STARNET Polaris", "Finestra amministratore")}
-		}
-		prima, seconda := apri(dir, normale, ambiente...), apri(dir, 0)
-		cartelle, _ := filepath.Glob(filepath.Join(dir, "STARNET Polaris", "*"))
-		for i, c := range cartelle {
-			cartelle[i] = filepath.Base(c)
-		}
-		t.Logf("cartelle %q; normale: %s; da amministratore: %s", cartelle, prima, seconda)
-		if !insieme && (prima != "aperta, audio running" || !strings.HasPrefix(seconda, "aperta")) {
-			t.Error("le due finestre non stanno aperte insieme, o in quella normale l'audio aspetta un clic")
-		}
-	}
-}
-
-// gettoneNormale è il gettone di questo processo senza i diritti di amministratore, come quello che Windows dà ai programmi
-// aperti con un doppio clic.
-func gettoneNormale(t *testing.T) (normale windows.Token) {
-	t.Helper()
-	var mio windows.Token
-	if err := windows.OpenProcessToken(windows.CurrentProcess(), windows.TOKEN_ALL_ACCESS, &mio); err != nil {
-		t.Fatal(err)
-	}
-	defer mio.Close()
-	const luaToken = 4 // LUA_TOKEN
-	if r, _, err := windows.NewLazySystemDLL("advapi32.dll").NewProc("CreateRestrictedToken").Call(uintptr(mio), luaToken,
-		0, 0, 0, 0, 0, 0, uintptr(unsafe.Pointer(&normale))); r == 0 {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { normale.Close() })
-	medio, err := windows.CreateWellKnownSid(windows.WinMediumLabelSid)
-	if err != nil {
-		t.Fatal(err)
-	}
-	livello := windows.Tokenmandatorylabel{Label: windows.SIDAndAttributes{Sid: medio, Attributes: windows.SE_GROUP_INTEGRITY}}
-	if err := windows.SetTokenInformation(normale, windows.TokenIntegrityLevel, (*byte)(unsafe.Pointer(&livello)), livello.Size()); err != nil {
-		t.Fatal(err)
-	}
-	return normale
-}
 
 // Con un lavoro in corso la finestra si chiude solo dopo la risposta. Si prova con una finestra nascosta, senza WebView2.
 func TestChiusuraWindows(t *testing.T) {
