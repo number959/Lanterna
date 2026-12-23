@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"lanterna/internal/cronometro"
 	"lanterna/internal/scan"
 )
 
@@ -77,7 +78,7 @@ func QueryOnce(ctx context.Context, server, name string, timeout time.Duration) 
 		deadline = dl
 	}
 	_ = conn.SetDeadline(deadline)
-	start := time.Now()
+	passato := cronometro.Parte()
 	if _, err := conn.Write(q); err != nil {
 		return 0, err
 	}
@@ -97,7 +98,7 @@ func QueryOnce(ctx context.Context, server, name string, timeout time.Duration) 
 		if err := CheckResponse(buf[:n], id); err != nil {
 			return 0, err
 		}
-		return time.Since(start), nil
+		return passato(), nil
 	}
 }
 

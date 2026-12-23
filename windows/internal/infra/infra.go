@@ -21,6 +21,7 @@ import (
 	"syscall"
 	"time"
 
+	"lanterna/internal/cronometro"
 	"lanterna/internal/scan"
 	"lanterna/internal/winapi"
 )
@@ -63,12 +64,12 @@ func Native() Prims {
 		Multicast:  listenMulticast,
 		Dial: func(ctx context.Context, addr string, timeout time.Duration) (time.Duration, error) {
 			d := net.Dialer{Timeout: timeout}
-			start := time.Now()
+			passato := cronometro.Parte()
 			c, err := d.DialContext(ctx, "tcp", addr)
 			if err != nil {
 				return 0, err
 			}
-			el := time.Since(start)
+			el := passato()
 			c.Close()
 			return el, nil
 		},

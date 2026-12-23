@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"lanterna/internal/autoruns"
+	"lanterna/internal/cronometro"
 	"lanterna/internal/netdisc"
 	"lanterna/internal/pcinfo"
 	"lanterna/internal/probe"
@@ -99,12 +100,12 @@ var RealNetwork = Network{
 	HTTPCheck:    probe.HTTPCheck,
 	TCPConnect: func(ctx context.Context, addr string, timeout time.Duration) (time.Duration, error) {
 		d := net.Dialer{Timeout: timeout}
-		start := time.Now()
+		passato := cronometro.Parte()
 		c, err := d.DialContext(ctx, "tcp", addr)
 		if err != nil {
 			return 0, err
 		}
-		el := time.Since(start)
+		el := passato()
 		c.Close()
 		return el, nil
 	},

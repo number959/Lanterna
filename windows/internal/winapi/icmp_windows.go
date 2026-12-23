@@ -10,6 +10,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"lanterna/internal/cronometro"
 )
 
 // ICMP tramite IcmpSendEcho (iphlpapi.dll): funziona senza privilegi di
@@ -101,7 +103,7 @@ func (p *icmpPinger) Echo(dst net.IP, ttl, size int, df bool, timeout time.Durat
 	if size > 0 {
 		dataPtr = uintptr(unsafe.Pointer(&payload[0]))
 	}
-	start := time.Now()
+	passato := cronometro.Parte()
 	var n uintptr
 	var callErr error
 	if p.da == 0 {
@@ -129,7 +131,7 @@ func (p *icmpPinger) Echo(dst net.IP, ttl, size int, df bool, timeout time.Durat
 			uintptr(timeout.Milliseconds()),
 		)
 	}
-	elapsed := time.Since(start)
+	elapsed := passato()
 	if n == 0 {
 		code := uint32(0)
 		if e, ok := callErr.(windows.Errno); ok {

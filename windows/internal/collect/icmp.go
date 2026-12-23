@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"lanterna/internal/cronometro"
 	"lanterna/internal/probe"
 	"lanterna/internal/scan"
 	"lanterna/internal/winapi"
@@ -68,11 +69,11 @@ func (c *Collector) pingSeries(ctx context.Context, target, label string, tcpPor
 		addr := net.JoinHostPort(target, strconv.Itoa(port))
 		var tcp []*float64
 		for i := 0; i < c.Opt.PingCount && ctx.Err() == nil; i++ {
-			t0 := time.Now()
+			passato := cronometro.Parte()
 			d, err := c.Net.TCPConnect(ctx, addr, c.Opt.PingTimeout)
 			if err == nil || refused(err) {
 				if err != nil {
-					d = time.Since(t0)
+					d = passato()
 				}
 				v := ms(d)
 				tcp = append(tcp, &v)
@@ -82,7 +83,7 @@ func (c *Collector) pingSeries(ctx context.Context, target, label string, tcpPor
 					break // porta filtrata: si prova la successiva
 				}
 			}
-			sleepCtx(ctx, c.Opt.TCPInterval-time.Since(t0))
+			sleepCtx(ctx, c.Opt.TCPInterval-passato())
 		}
 		if countOK(tcp) > 0 {
 			return probe.PingStats(target, label, "tcp", tcp)
@@ -251,10 +252,10 @@ func (c *Collector) QuickPing(ctx context.Context, target string, tcpPorts []int
 		}
 	}
 	for _, port := range tcpPorts {
-		t0 := time.Now()
+		passato := cronometro.Parte()
 		_, err := c.Net.TCPConnect(ctx, net.JoinHostPort(target, strconv.Itoa(port)), time.Second)
 		if err == nil || refused(err) {
-			v := ms(time.Since(t0))
+			v := ms(passato())
 			return &v
 		}
 	}

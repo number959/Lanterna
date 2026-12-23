@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"lanterna/internal/cronometro"
 	"lanterna/internal/scan"
 	"lanterna/internal/winapi"
 )
@@ -119,11 +120,11 @@ func check(ctx context.Context, t scan.ReachTarget, p Prims, opt Options) scan.R
 		return r
 	}
 	if t.Port > 0 {
-		start := time.Now()
+		passato := cronometro.Parte()
 		_, err := p.Dial(ctx, net.JoinHostPort(ip.String(), strconv.Itoa(t.Port)), opt.DialTimeout)
 		r.Status = classifyDial(err)
 		if r.Status != "filtered" {
-			v := ms(time.Since(start))
+			v := ms(passato())
 			r.RttMs = &v
 		}
 	} else {

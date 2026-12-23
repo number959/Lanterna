@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"lanterna/internal/cronometro"
 	"lanterna/internal/scan"
 )
 
@@ -85,7 +86,7 @@ func HTTPCheck(ctx context.Context, url string) scan.HTTPCheck {
 	c := &http.Client{Timeout: 6 * time.Second, Transport: &http.Transport{Proxy: HTTPProxy}}
 	req, _ := http.NewRequestWithContext(ctx, "GET", url, nil)
 	req.Header.Set("User-Agent", "STARNET Polaris (diagnostica di rete)")
-	start := time.Now()
+	passato := cronometro.Parte()
 	resp, err := c.Do(req)
 	if err != nil {
 		r.Error = shortErr(err)
@@ -95,7 +96,7 @@ func HTTPCheck(ctx context.Context, url string) scan.HTTPCheck {
 	resp.Body.Close()
 	r.Status = resp.StatusCode
 	r.OK = resp.StatusCode < 400
-	r.TimeMs = scan.Ptr(round1(float64(time.Since(start).Microseconds()) / 1000))
+	r.TimeMs = scan.Ptr(round1(float64(passato().Microseconds()) / 1000))
 	if !r.OK {
 		r.Error = resp.Status
 	}
