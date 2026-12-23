@@ -39,7 +39,8 @@ processore mentre si misura il processore.
 ## 4. Com'è fatta una pagina
 
 **La prima schermata.** A sinistra il menu delle dodici costellazioni; accanto la colonna delle parole; il cielo dietro a tutto; in basso a destra la striscia del tempo.
-Sotto i 1000 pixel: cielo in alto, parole sotto, barra in fondo che apre il menu.
+Sotto i 1000 pixel: cielo in alto, parole sotto, barra in fondo che apre il menu. **[revisione, 23/12]** Il cielo resta fermo in alto mentre le parole scorrono; se però la finestra è alta meno di 640 pixel (testo
+ingrandito, telefono di traverso) si accorcia e scorre via con la pagina, altrimenti per leggere non resterebbe posto.
 
 **La colonna delle parole.**
 - Nome della pagina, di che PC e di quando sono i dati («DESKTOP-SALOTTO, 12 ottobre 14:20» o «rete dimostrativa»), interruttore Cliente e Tecnico.
@@ -111,7 +112,7 @@ Il resto delle pagine non viene dai giudizi:
 - *Router e sicurezza*: «Firewall» diventa «Difese» (dentro ci sono anche antivirus e aggiornamenti) e «Cifratura» diventa «Dati e accessi».
 - *Panoramica*: «Rete di casa» diventa «Rete», perché Polaris va anche nelle cliniche; «Router» diventa «Sicurezza», perché quella punta riassume la pagina «Router e sicurezza» e può parlare di Windows. Sotto le stelle si legge «3 problemi, 17 avvisi», gli stessi numeri del rapporto.
 - *Inventario*: il foglio ha le stanze, non i piani. Le stelle sono le quattro cose che Polaris sa: questo PC, i PC salvati, la rete, il foglio Excel.
-- *Piano*: le stelle sono numerate e quattro per volta; i consigli sono stelle sane, e «Fatto» si può togliere.
+- *Piano*: le stelle sono numerate e quattro per volta; i consigli sono stelle sane, e «Fatto» si può togliere. **[revisione, 23/12]** Si contano come cose da sistemare solo i guasti, non i consigli; «Fatto» vale per l'analisi in cui è stato segnato: se dopo quella nuova la cosa c'è ancora, torna da fare.
 - Il punteggio da 0 a 100 non apre più la pagina: resta nella misura del Tecnico, nel rapporto e nel documento.
 
 ## 6. Le parole
@@ -149,7 +150,7 @@ Il come è **[scelta di Claude]**.
 | segnale, canale, corsie, scudo (Wi-Fi) | RSSI, reti vicine con canale e forza, velocità negoziata, protezione |
 | corde (Risposta) | tempi veri di router e apparecchi (dall'inventario, se c'è) |
 | coppie (Cavi) | velocità della scheda: a 100 Mbit/s lavorano due coppie su quattro |
-| interruttore (Porte) | switch e porta letti con LLDP o CDP |
+| interruttore (Porte) | switch e porta letti con LLDP o CDP. **[revisione, 23/12]** Quante porte ha lo switch non si sa: si accende solo quella del PC, il resto è polvere |
 | stelle (Apparecchi) | un'orbita per apparecchio: piena se risponde, tratteggiata se visto solo di passaggio |
 | sito, salti, domande, corsie (Internet) | latenza e perdite, traceroute, tempi del DNS, test di velocità |
 | porte, scudo, muro, combinazione (Router) | porte aperte, UPnP, profili del firewall, stato della cifratura |
@@ -171,7 +172,8 @@ La striscia c'è solo dove c'è una storia vera:
 - Con una sola analisi la striscia non c'è.
 
 **Dove si tiene [scelta di Claude].** L'agente scrive `storico.json` in `%LOCALAPPDATA%\STARNET Polaris`: per ogni analisi la data, una sigla della rete e, per ogni stella, giudizio e valore breve. Niente nomi, percorsi, indirizzi o seriali. Al
-massimo 400 analisi e 60 giorni. Le stelle le calcola l'interfaccia e le manda all'agente (`POST /api/storico`, con la chiave della finestra), che aggiunge data e sigla dal suo rapporto, tiene solo numeri con la loro
+massimo 400 analisi e 60 giorni; **[revisione, 23/12]** se però quasi tutte risultano fuori dai 60 giorni, a sbagliare è l'orologio del PC (o il PC è rimasto fermo due mesi) e non se ne cancella nessuna. La striscia
+finisce sempre con l'analisi che si sta guardando: le date più avanti le ha scritte un orologio sbagliato. Le stelle le calcola l'interfaccia e le manda all'agente (`POST /api/storico`, con la chiave della finestra), che aggiunge data e sigla dal suo rapporto, tiene solo numeri con la loro
 unità e poche parole fisse («spento», «non cifrato»; ogni altra si perde) e risponde con le analisi della stessa rete. Se il MAC del router non si sa, la rete non si riconosce: non si scrive niente. Rapporti importati e dimostrazioni non si registrano. Dalla penna, sul PC di un cliente, la storia resta su quel PC.
 
 ## 9. L'apertura e i suoni
@@ -194,7 +196,9 @@ unità e poche parole fisse («spento», «non cifrato»; ogni altra si perde) e
 - **Chiaro**: il cielo diventa una carta stellare stampata. È la stessa scena con i colori rovesciati (`invert(1) hue-rotate(180deg)` sulla tela); le parole usano i colori chiari di oggi. Provato il 22/12/2026 sull'anteprima.
 - **Luce rossa**: filtro su tutta la pagina, vale fino alla chiusura.
 - **Grafica leggera** e **movimento ridotto**: il cielo è fermo e si ridisegna solo quando cambia qualcosa. **Senza WebGL**: niente scena, le righe prendono tutto il posto.
-- Il cielo non si disegna quando la prima schermata non si vede, quando la finestra è nascosta e durante i test del processore e del disco. Limite: 2 millesimi di processore a fotogramma.
+  **[revisione, 23/12]** Lo stesso se la scheda grafica si perde (driver che riparte, desktop remoto) e dopo otto secondi non è tornata.
+- Il cielo non si disegna quando la prima schermata non si vede e quando la finestra è nascosta. **[revisione, 23/12]** Durante i test del processore, del disco e della memoria resta fermo, come con la grafica
+  leggera. Limite: 2 millesimi di processore a fotogramma.
 
 ## 11. Codice
 

@@ -12,20 +12,6 @@ const peggiore = (v: (Tono | undefined)[]): Tono | undefined => (v.indexOf('prob
 export function Menu({ pagina, quadri, vai, inCorso, aperto, onAperto, children }: { pagina: PaginaId; quadri: Record<PaginaId, Quadro>; vai: (p: PaginaId) => void; inCorso: readonly PaginaId[]; aperto: boolean; onAperto: (si: boolean) => void; children: ReactNode }) {
   return (
     <>
-      <nav className="menu" id="menu" aria-label="Pagine">
-        <div className="voci">
-          {PAGINE.map((id, i) => {
-            const t = toni(id, quadri[id]), p = peggiore(t), tasto = i < 9 ? i + 1 : i === 9 ? 0 : undefined, vive = inCorso.indexOf(id) >= 0, poi = [p && PAROLA[p], vive && 'in corso'].filter(Boolean).join(', ');
-            return (
-              <button key={id} type="button" data-pag={id} aria-current={id === pagina ? 'page' : undefined} aria-label={poi ? `${NOMI[id]}, ${poi}` : undefined} title={tasto === undefined ? NOMI[id] : `${NOMI[id]} (tasto ${tasto})`} onClick={() => vai(id)}>
-                <i className={vive ? 'batte' : undefined} dangerouslySetInnerHTML={{ __html: icona(id, t) }} />
-                <span>{NOMI[id]}</span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="leve">{children}</div>
-      </nav>
       <button type="button" className="barra" aria-expanded={aperto} aria-controls="menu" onClick={() => onAperto(!aperto)}>
         <span className="linee" aria-hidden="true">
           {PAGINE.map((id) => (
@@ -42,6 +28,20 @@ export function Menu({ pagina, quadri, vai, inCorso, aperto, onAperto, children 
           </svg>
         </span>
       </button>
+      <nav className="menu" id="menu" aria-label="Pagine">
+        <div className="voci">
+          {PAGINE.map((id, i) => {
+            const t = toni(id, quadri[id]), p = peggiore(t), tasto = i < 9 ? i + 1 : i === 9 ? 0 : undefined, vive = inCorso.indexOf(id) >= 0, poi = [p && PAROLA[p], vive && 'in corso'].filter(Boolean).join(', ');
+            return (
+              <button key={id} type="button" data-pag={id} aria-current={id === pagina ? 'page' : undefined} aria-label={poi ? `${NOMI[id]}, ${poi}` : undefined} title={tasto === undefined ? NOMI[id] : `${NOMI[id]} (tasto ${tasto})`} onClick={() => vai(id)}>
+                <i className={vive ? 'batte' : undefined} dangerouslySetInnerHTML={{ __html: icona(id, t) }} />
+                <span>{NOMI[id]}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="leve">{children}</div>
+      </nav>
     </>
   );
 }
@@ -53,13 +53,14 @@ export const Leva = ({ su, onSu, title, children }: { su: boolean; onSu: (su: bo
   </button>
 );
 
-/** Un comando che apre altre scelte. Si chiude scegliendo, con Esc o toccando altrove. */
+/** Un comando che apre altre scelte. Si chiude scegliendo, con Esc, toccando altrove o passando oltre con Tab. */
 export function Tendina({ nome, children, resta }: { nome: string; children: ReactNode; resta?: boolean }) {
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const d = ref.current!;
     // Al clic finito, non quando il dito scende: chiudendosi sposterebbe il pulsante che si sta toccando.
-    const fuori = (e: MouseEvent) => void (d.open && !d.contains(e.target as Node) && (d.open = false));
+    const fuori = (e: Event) => void (d.open && !d.contains(e.target as Node) && (d.open = false));
+    const conTab = (e: FocusEvent) => (e.target as Element).matches(':focus-visible') && fuori(e);
     const tasto = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || !d.open) return;
       e.preventDefault();
@@ -67,9 +68,11 @@ export function Tendina({ nome, children, resta }: { nome: string; children: Rea
       d.querySelector('summary')!.focus();
     };
     document.addEventListener('click', fuori);
+    document.addEventListener('focusin', conTab);
     document.addEventListener('keydown', tasto);
     return () => {
       document.removeEventListener('click', fuori);
+      document.removeEventListener('focusin', conTab);
       document.removeEventListener('keydown', tasto);
     };
   }, []);

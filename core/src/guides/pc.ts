@@ -440,7 +440,7 @@ export const pc: Guide[] = [
     actions: [],
     tags: ['hwinfo', 'sensori', 'monitor', 'temperatura', 'temperature', 'surriscaldamento', 'throttling', 'limitazione termica', 'limite di prestazioni', 'consumo', 'potenza', 'watt', 'rapl', 'energy meter', 'zona termica', 'acpi', 'gpu', 'scheda video', 'ventola', 'giri', 'tensione', 'wddm', 'memoria impegnata', 'file di paging', 'attività del disco', 'tempo di risposta', 'latenza del disco', 'rete', 'mbit/s', 'batteria', 'usura', 'csv', 'registro', 'log', 'minimo', 'massimo', 'media', 'stati c', 'c-state', 'dpc', 'interrupt', 'gestione attività'],
     blocks: [
-      { t: 'p', text: 'Nella sezione Computer, dentro la stella Stabilità, la scheda **Sensori** fa ciò che fa la finestra dei sensori di HWiNFO: una lettura al secondo di tutto ciò che il PC espone, con il valore attuale, il minimo, il massimo e la media. Polaris legge solo ciò che Windows mette a disposizione senza driver: i contatori delle prestazioni (gli stessi di Gestione attività), i dati che il driver video fornisce a Windows, lo stato della batteria e, ogni 30 secondi, la temperatura dei dischi (da Windows o dai dati SMART).' },
+      { t: 'p', text: 'Nella sezione Computer, dentro la stella Stabilità (e dentro Memoria, sotto al test del processore), la scheda **Sensori** fa ciò che fa la finestra dei sensori di HWiNFO: una lettura al secondo di tutto ciò che il PC espone, con il valore attuale, il minimo, il massimo e la media. Polaris legge solo ciò che Windows mette a disposizione senza driver: i contatori delle prestazioni (gli stessi di Gestione attività), i dati che il driver video fornisce a Windows, lo stato della batteria e, ogni 30 secondi, la temperatura dei dischi (da Windows o dai dati SMART).' },
       { t: 'p', text: 'La lettura procede mentre la scheda è nella pagina e la finestra di Polaris è visibile (non ridotta a icona); se apri un\'altra stella o un\'altra sezione e torni, i valori raccolti restano, e nel grafico il periodo senza letture compare come un\'interruzione. Nella demo i sensori sono simulati e lo dichiarano.' },
       { t: 'h', text: 'Come si legge la tabella' },
       { t: 'list', items: [
@@ -497,7 +497,7 @@ export const pc: Guide[] = [
       { t: 'h', text: 'Una prova sotto carico, passo per passo' },
       { t: 'list', ordered: true, items: [
         'Collega il portatile alla corrente e chiudi i programmi che non servono.',
-        'Premi **Azzera minimi e massimi**.',
+        'Apri la stella Memoria, dove il test del processore e i sensori stanno uno sotto l\'altro, e premi **Azzera minimi e massimi**.',
         'Avvia il carico: il test del processore della sezione [[test-velocita]] dura circa 25 secondi; per un carico di alcuni minuti usa un gioco o il programma che fa bloccare il PC, tenendo Polaris visibile accanto (il gioco in finestra), oppure registra con la riga di comando.',
         'Alla fine confronta il massimo della temperatura, il minimo del limite di prestazioni e il grafico della frequenza: se la frequenza scende mentre la temperatura sale e il limite cala, il PC si sta difendendo dal calore.',
         'Esporta il CSV se vuoi conservare la prova o confrontarla dopo una pulizia.',

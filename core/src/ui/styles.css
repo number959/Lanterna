@@ -195,7 +195,7 @@ section:first-child > .section-title { margin-top: 0; }
 :is(.meter, .progress, .minibar, .space-bar, .vg-progress) > i { display: block; height: 100%; background: var(--accent); transform-origin: left center; }
 
 /* ---------- Giudizi ---------- */
-.finding { border-top: 1px solid var(--line); }
+.finding { border-top: 1px solid var(--line); scroll-margin-top: 14px; }
 .finding:last-child { border-bottom: 1px solid var(--line); }
 .finding[data-sev='ok'] { --sev-c: var(--ok); }
 .finding[data-sev='info'] { --sev-c: var(--info); }
@@ -549,8 +549,6 @@ mark { background: none; color: inherit; font-weight: 700; text-decoration: unde
 .toast svg { flex: none; color: var(--ok); }
 .toast.error svg { color: var(--crit); }
 .toast.warn svg { color: var(--warn); }
-
-/* ---------- Grafica leggera (automatica o scelta) e trasparenze ridotte ---------- */
 
 /* ---------- Infrastruttura ---------- */
 .infra-intro p { margin: 6px 0 0; max-width: 84ch; }

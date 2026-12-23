@@ -80,7 +80,7 @@ function inventoriable(n: DiscoveredNet): boolean {
   return !!c && !n.local && !n.contains && c.prefix >= 22 && c.prefix <= 30 && privateIp(n.prefix!.split('/')[0]);
 }
 
-export function DiscoveryCard({ scan, live, source, mergeInfra }: ViewProps) {
+export function DiscoveryCard({ scan, live, source, mergeInfra, go }: ViewProps) {
   const toast = useToast();
   const j = useJobs();
   const disc = scan.infra?.discovery;
@@ -215,6 +215,7 @@ export function DiscoveryCard({ scan, live, source, mergeInfra }: ViewProps) {
       return;
     }
     proposeReach(t);
+    go('infra', 's:separazione/segmentazione');
   };
 
   const others = nets.filter((n) => !n.local);
@@ -498,6 +499,13 @@ function ADTool({
 
 const AUTHS = ['SHA256', 'SHA', 'SHA384', 'SHA512', 'SHA224', 'MD5'];
 
+/** Quello che si è scritto nel modulo SNMP resta mentre si guarda un'altra stella. Solo in memoria: chiusa la finestra non c'è più. */
+const scritto: Record<string, string> = {};
+function useScritto<T extends string>(campo: string, iniziale: T): [T, (v: T) => void] {
+  const [v, setV] = useState((scritto[campo] as T | undefined) ?? iniziale);
+  return [v, (x) => setV((scritto[campo] = x))];
+}
+
 function SnmpTool({
   scan,
   live,
@@ -530,14 +538,14 @@ function SnmpTool({
     for (const r of results) for (const n of r.lldpNeighbors) add(n.mgmtIp);
     return out.slice(0, 8);
   }, [scan, results]);
-  const [target, setTarget] = useState(suggestions[0] ?? '');
-  const [version, setVersion] = useState<'3' | '2c'>('3');
-  const [community, setCommunity] = useState('');
-  const [user, setUser] = useState('');
-  const [auth, setAuth] = useState('SHA256');
-  const [authPass, setAuthPass] = useState('');
-  const [priv, setPriv] = useState('AES');
-  const [privPass, setPrivPass] = useState('');
+  const [target, setTarget] = useScritto<string>('target', suggestions[0] ?? '');
+  const [version, setVersion] = useScritto<'3' | '2c'>('version', '3');
+  const [community, setCommunity] = useScritto<string>('community', '');
+  const [user, setUser] = useScritto<string>('user', '');
+  const [auth, setAuth] = useScritto<string>('auth', 'SHA256');
+  const [authPass, setAuthPass] = useScritto<string>('authPass', '');
+  const [priv, setPriv] = useScritto<string>('priv', 'AES');
+  const [privPass, setPrivPass] = useScritto<string>('privPass', '');
   const [open, setOpen] = useState<string | null>(null);
   const targetRef = useRef(target);
   targetRef.current = target;

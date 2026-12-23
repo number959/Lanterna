@@ -1,4 +1,4 @@
-import { AnimatePresence, m, useReducedMotion } from 'motion/react';
+import { m, useReducedMotion } from 'motion/react';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ACTIONS, CATEGORY_LABELS, METRIC_LIST, stepLine, stepsText } from '../engine';
@@ -54,7 +54,6 @@ const termAnchor = (t: string) => `gl-${fold(t).replace(/[^a-z0-9]+/g, '-')}`;
 const panel = {
   initial: { opacity: 0, y: 12 },
   animate: { opacity: 1, y: 0, transition: { duration: 0.42, ease: ease.out } },
-  exit: { opacity: 0, y: -6, transition: { duration: 0.14, ease: ease.inOut } },
 };
 
 // ------------------------------------------------------------------ testo
@@ -807,9 +806,7 @@ export function GuideView({ analysis, focus, go }: ViewProps) {
           ]}
         />
       </m.div>
-      <AnimatePresence mode="wait" initial={false}>
-        {body}
-      </AnimatePresence>
+      {body}
     </>
   );
 }

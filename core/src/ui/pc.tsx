@@ -32,6 +32,7 @@ import { guideById } from '../guides';
 import { benchStatus, defenderStatus, runBench, runDefender, stopBench, stopDefender } from './api';
 import type { BenchRequest, DefenderAction, DefenderResult } from './api';
 import { Segmented, SevIcon, Stat, TableWrap, fmtNum, sevColor, useOpenGuide, useToast } from './components';
+import { provaInCorso } from './fx';
 import { useWidth } from './hooks';
 import { CoreClock } from './clock';
 import { useSpaceRun } from './space';
@@ -501,6 +502,7 @@ let benchCancel: (() => void) | null = null;
 const benchListeners = new Set<(r: BenchRun | null) => void>();
 const publishBench = (r: BenchRun | null) => {
   benchLast = r;
+  provaInCorso('velocità', !!r);
   benchListeners.forEach((f) => f(r));
 };
 

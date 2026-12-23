@@ -4,7 +4,7 @@ import type { Action, CrashDump, Scan } from '../src/engine';
 import { clinicScan } from '../src/demo/clinic';
 import { demoScan } from '../src/demo/sample';
 import { readFileSync } from 'node:fs';
-import { ACTION_APPS, ACTION_TOOLS, LOCATION_MARK, ROUTER_PANEL, TOOLS, WINDOWS_TOOLS } from '../src/tools';
+import { ACTION_APPS, ACTION_TOOLS, LOCATION_MARK, NO_WIFI, ROUTER_PANEL, TOOLS, WINDOWS_TOOLS } from '../src/tools';
 import { via } from '../src/ui/cielo/fogli';
 import { CMD_HOW, CMD_HOW_ADMIN, planWinNote, privateIPv4, stepsKey, stepsSig, toolFor } from '../src/ui/plansteps';
 
@@ -202,6 +202,7 @@ describe('messaggio del permesso di posizione', () => {
     const go = readFileSync(new URL('../../windows/internal/winapi/hints.go', import.meta.url), 'utf8');
     const hint = /const LocationHint = "(.*)"\n/.exec(go)?.[1] ?? '';
     expect(hint).toContain(LOCATION_MARK);
+    expect(readFileSync(new URL('../../windows/internal/scan/scan.go', import.meta.url), 'utf8')).toContain(`const NoWifiAdapter = "${NO_WIFI}"`);
   });
 });
 

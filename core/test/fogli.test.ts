@@ -7,6 +7,7 @@ import { demoScan } from '../src/demo/sample';
 import { STELLE, type PaginaAnalisi, type StellaId } from '../src/ui/cielo/frasi';
 import { FOGLI, Fogli, fogliDi, titoloDi, type PaginaFogli } from '../src/ui/cielo/fogli';
 import { bello } from '../src/ui/cielo/stelle';
+import { NO_WIFI } from '../src/tools';
 import type { ViewProps } from '../src/ui/views';
 import { SERIE, summarize } from '../src/ui/monitor';
 
@@ -46,6 +47,8 @@ const PRIMA: [scritta: string, pagina: PaginaAnalisi, stella: StellaId | null][]
   ['Dispositivi e driver', 'pc', 'stabilita'],
   ['Dispositivi USB', 'pc', 'stabilita'],
   ['Azzera minimi e massimi', 'pc', 'stabilita'],
+  // Anche accanto al test del processore: la guida li fa guardare insieme.
+  ['Azzera minimi e massimi', 'pc', 'memoria'],
   ['Scheda tecnica', 'pc', null],
   ['Alimentazione e sicurezza', 'pc', null],
   ['Cassetta degli attrezzi', 'pc', null],
@@ -121,6 +124,14 @@ describe('i fogli', () => {
     const { procs: _, ...pc } = demoScan.pc!;
     expect(fogliDi(props({ ...demoScan, pc }, true), 'pc', 'memoria').map((f) => f.id)).toContain('processi');
     expect(fogliDi(props({ ...demoScan, pc }), 'pc', 'memoria').map((f) => f.id)).not.toContain('processi');
+  });
+
+  it('senza scheda Wi-Fi non propone di misurare le stanze', () => {
+    const wifi = (error?: string) => fogliDi(props({ ...demoScan, wifi: { source: 'wlanapi', networks: [], error } }, true), 'wifi').map((f) => f.id);
+    expect(wifi(NO_WIFI)).toEqual(['fermo']);
+    expect(wifi()).toEqual(['fermo', 'stanze']);
+    // Un giro delle stanze già fatto si vede lo stesso.
+    expect(fogliDi(props({ ...demoScan, wifi: { source: 'wlanapi', networks: [], error: NO_WIFI, survey: demoScan.wifi!.survey } }), 'wifi').map((f) => f.id)).toContain('stanze');
   });
 
   it('nella Panoramica ci sono tutti i giudizi, prima quelli da sistemare', () => {

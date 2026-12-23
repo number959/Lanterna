@@ -1,5 +1,5 @@
 // Prove della pagina vera in Chromium, con un agente finto. Prima `npm run build`, poi:
-//   NODE_PATH=$(npm root -g) node prove/cielo.cjs <misure [LxA]|fogli [LxA]|gesti|film [cartella delle foto]>
+//   NODE_PATH=$(npm root -g) node prove/cielo.cjs <misure [LxA]|fogli [LxA]|gesti|casi|film [cartella delle foto]>
 //   NODE_PATH=$(npm root -g) node prove/cielo.cjs foto <L> <A> <cartella> pagina[:stella][+opzione]…   opzioni: demo, clinica, chiaro, cliente, fogli, buio, vuoto, attesa, errore, inventario, dialogo, lavoro, esito, clic=<testo>, secondi=<N> (il tempo passa in fretta: per il monitor), buco, lento, muto
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), vm = require('vm');
 const CORE = path.join(__dirname, '..'), PAGINE = ['overview', 'pc', 'wifi', 'lan', 'internet', 'router', 'infra', 'plan', 'monitor', 'guide', 'inventario', 'trasferimento'];
@@ -96,7 +96,7 @@ function agente(stato) {
         const chi = u.searchParams.get('target'), ms = stato.ping ? stato.ping(chi, chi === 'gateway' ? (stato.giri = (stato.giri ?? 0) + 1) : stato.giri) : PING[chi] + 2 * Math.random();
         return ms === undefined ? json({ error: 'non si conosce' }, 404) : json({ ms });
       }
-      if (p === 'api/storico') return corpo(q).then((o) => json([...STORIA.map(([g, stelle]) => ({ quando: new Date(Date.parse(o.analisi) - g * 864e5).toISOString(), stelle })).slice(0, stato.storia ?? 0), { quando: o.analisi, stelle: o.stelle }]));
+      if (p === 'api/storico') return corpo(q).then(async (o) => (await sleep(300), json([...STORIA.map(([g, stelle]) => ({ quando: new Date(Date.parse(o.analisi) - g * 864e5).toISOString(), stelle })).slice(0, stato.storia ?? 0), { quando: o.analisi, stelle: o.stelle }])));
       if (p === 'api/inventario') return json(inventario(!!stato.inventario, stato.dialogo));
       if (p === 'api/inventario/rete') return json(RETE);
       if (p === 'api/inventario/controllo') return json(CONTROLLO);
@@ -113,7 +113,8 @@ function agente(stato) {
 
 (async () => {
   const [parte, ...resto] = process.argv.slice(2), stato = { agente: true, scan: demo.casa, chiamate: [] }, srv = await agente(stato), URLO = `http://127.0.0.1:${srv.address().port}/`;
-  const LUCE = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], SENZA = ['--disable-gpu', '--disable-3d-apis'], browser = {};
+  // Due schermi affiancati, il secondo fitto il doppio.
+  const LUCE = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--screen-info={0,0 2560x1440}{2560,0 2560x1440 devicePixelRatio=2.0}'], SENZA = ['--disable-gpu', '--disable-3d-apis'], browser = {};
   let guai = 0, prove = 0;
   const vero = (cosa, si, extra = '') => { prove++; if (!si) { guai++; console.log('NO ', cosa, extra); } };
   /** Apre l'interfaccia. mosso: il cielo si muove come con una scheda grafica vera; altrimenti è fermo, come con il movimento ridotto. */
@@ -125,6 +126,9 @@ function agente(stato) {
     p.on('console', (m) => m.type() === 'error' && !/404 \(Not Found\)/.test(m.text()) && (guai++, console.log('CONSOLE', m.text().slice(0, 400))));
     await p.addInitScript(({ film, preferenze }) => {
       // Chi guarda se il cielo si vede: la prova gli racconta due spostamenti insieme, come fa un PC lento.
+      // La prova può far cadere la scheda grafica.
+      const tela = HTMLCanvasElement.prototype, contesto = tela.getContext;
+      tela.getContext = function (tipo, ...o) { const c = contesto.call(this, tipo, ...o); if (tipo === 'webgl2' && c) window.perdi = c.getExtension('WEBGL_lose_context'); return c; };
       window.IntersectionObserver = class extends IntersectionObserver { constructor(f, o) { super(f, o); window.occhio ??= f; } };
       if (!film) sessionStorage.setItem('polaris.apertura', '1');
       else {
@@ -152,6 +156,12 @@ function agente(stato) {
     await p.waitForSelector(`.prima[data-pag="${id}"]`);
   };
   const quieto = (p) => p.waitForFunction(() => !document.querySelector('.scena')?.cielo?.inViaggio, null, { timeout: 60000, polling: 60 });
+  const riga = '.riga:nth-child(', ora = (p) => p.evaluate(() => ({ pag: document.querySelector('.prima').dataset.pag, aperta: [...document.querySelectorAll('.riga')].findIndex((e) => e.classList.contains('su')), y: Math.round(scrollY), fuoco: (document.activeElement?.textContent ?? '').slice(0, 40), frase: document.querySelector('.frase').textContent }));
+  const quando = async (p, cosa, f, arg) => vero(cosa, await p.waitForFunction(f, arg, { timeout: 45000, polling: 80 }).then(() => true, () => false), JSON.stringify(await ora(p)));
+  const premi = (p, testo, dove = '.prima') => p.locator(`${dove} :is(button, summary)`, { hasText: testo }).first().click();
+  const inVista = (q) => { const e = document.querySelector(q), r = e?.getBoundingClientRect(); return !!r && r.top < innerHeight && r.bottom > 0; };
+  /** Il cielo si sta muovendo? */
+  const passano = (p) => p.evaluate(async () => { const F = document.querySelector('.scena').cielo.F, t = F.t; await new Promise((f) => setTimeout(f, 600)); return F.t > t; });
 
   if (parte === 'film') {
     const cartella = resto[0], aspetta = (p, cosa, f, arg) => p.waitForFunction(f, arg, { timeout: 240000, polling: 30 }).then(() => vero(cosa, true), async () => vero(cosa, false, await p.evaluate(() => document.querySelector('.apertura')?.outerHTML.slice(0, 300) ?? 'niente film')));
@@ -187,6 +197,14 @@ function agente(stato) {
         await p.keyboard.press('Escape');
         await aspetta(p, 'Esc la salta', via);
         await aspetta(p, 'e le schede tornano', () => document.querySelector('#fogli section'));
+        await p.keyboard.press('2');
+        await aspetta(p, 'si va a Computer', () => document.querySelector('.prima').dataset.pag === 'pc');
+        await p.click('.leve summary');
+        await p.click('text=Rivedi l’apertura');
+        await aspetta(p, 'rivista da un’altra pagina, arriva', () => document.querySelector('.apertura.arrivata'));
+        const C = await p.evaluate(() => { const { inViaggio, h, pag } = document.querySelector('.scena').cielo; return { inViaggio, h, pag }; });
+        vero('e la stella sotto è già al suo posto', !C.inViaggio && C.h === 1 && C.pag === 'overview', JSON.stringify(C));
+        await aspetta(p, 'finita, il fuoco è sulla pagina', () => !document.querySelector('.apertura') && document.activeElement?.id === 'main');
       }
       await p.context().close();
     }
@@ -227,12 +245,13 @@ function agente(stato) {
     }
   }
   if (parte === 'misure') {
-    const quali = resto[0] ? [resto[0].split('x').map(Number)] : [[360, 640], [390, 844], [768, 1024], [1000, 640], [1240, 720], [1284, 690], [1320, 880], [1920, 1000]];
-    // La clinica ha anche la barra dell'inventario in fondo, che toglie altezza alla pagina.
+    const quali = resto[0] ? [resto[0].split('x').map(Number)] : [[360, 640], [390, 844], [768, 1024], [1000, 640], [1240, 720], [1284, 690], [1320, 880], [1920, 1000], [642, 345], [844, 390], [856, 460], [1027, 552], [1188, 593]];
+    // Le ultime cinque sono finestre basse: è quello che resta con lo zoom al 125, 150 e 200 %, o su un portatile Full HD al 150 %. La clinica ha anche la barra dell'inventario in fondo, che toglie altezza alla pagina.
     for (const [w, h] of quali) for (const [quale, scan] of Object.entries(demo)) {
       // La casa ha già altre analisi: in fondo al cielo c'è la striscia del tempo.
       Object.assign(stato, { scan, inventario: quale === 'clinica', storia: quale === 'casa' ? STORIA.length : 0 });
       const p = await apri(w, h);
+      if (stato.storia) await p.waitForSelector('[role="slider"]');
       for (const id of PAGINE) {
         await vai(p, id);
         const r = await p.evaluate(async ([id, storia]) => {
@@ -265,7 +284,16 @@ function agente(stato) {
               n.forEach((a, i) => a.y + a.alto - 16 > cima && out.push(`${dove}: nome ${i + 1} sulla striscia`));
               P.forEach((q, i) => i !== C.aperta && q[1] > cima - 6 && out.push(`${dove}: stella ${i + 1} sulla striscia`));
             }
-            if (!grande) return;
+            if (!grande) {
+              // Tra il cielo, se resta a vista, e la barra ci deve stare il testo; la riga aperta parte da lì, e «Chiudi» sta in cima al cielo.
+              const palco = document.querySelector('.palco'), cima = getComputedStyle(palco).position === 'sticky' ? R(palco).bottom : 0, posto = R(document.querySelector('.barra')).top - cima;
+              if (posto < 200) out.push(`${dove}: ${Math.round(posto)} px per leggere`);
+              if (dove === 'chiusa') return;
+              const su = R(document.querySelector('.riga.su')).top - cima, x = R(document.querySelector('.indietro')).top - R(palco).top;
+              if (su < -2 || su > 60) out.push(`${dove}: riga aperta a ${Math.round(su)} px`);
+              if (x < 0 || x > 6) out.push(`${dove}: «Chiudi» a ${Math.round(x)} px dalla cima del cielo`);
+              return;
+            }
             const c = R(document.querySelector('.comandi')), b = document.querySelector('.righe'), u = R(b), fine = R(document.querySelector('.prima')).bottom;
             if (u.bottom > c.top + 1) out.push(`${dove}: righe sui comandi di ${Math.round(u.bottom - c.top)}`);
             if (c.bottom > fine) out.push(`${dove}: comandi fuori di ${Math.round(c.bottom - fine)}`);
@@ -353,11 +381,187 @@ function agente(stato) {
       await p.context().close();
     }
   }
+  // I casi difficili: niente scheda grafica, o che si perde; movimento ridotto; un test in corso; la stampa; chi usa la tastiera.
+  if (parte === 'casi') {
+    const stella = (p, n) => p.click(`${riga}${n}) .capo`), acceso = (p, q) => p.evaluate((q) => document.activeElement?.matches(q), q);
+    Object.assign(stato, { agente: true, scan: demo.casa, storia: STORIA.length, inventario: true });
+    // Senza WebGL le parole prendono tutto il posto: niente sopra le schede, e la spiegazione c'è.
+    for (const [w, h] of [[390, 844], [1000, 640], [1284, 690]]) {
+      const p = await apri(w, h, { senza: true });
+      for (const id of PAGINE) {
+        await vai(p, id);
+        const r = await p.evaluate(async () => {
+          const R = (q) => document.querySelector(q)?.getBoundingClientRect(), attimo = () => new Promise((f) => setTimeout(f, 80)), out = [];
+          const guarda = (dove) => {
+            const sopra = R('.parole').bottom - (R('.fogli')?.top ?? Infinity), p = document.querySelector('.adesso .perche');
+            if (sopra > 1) out.push(`${dove}: parole sulle schede per ${Math.round(sopra)} px`);
+            if (p && !p.offsetHeight) out.push(`${dove}: manca la spiegazione`);
+          };
+          await attimo();
+          guarda('chiusa');
+          const capi = document.querySelectorAll('.capo');
+          if (document.querySelector('.prima').dataset.pag !== 'overview') for (let i = 0; i < 4; i++) if (!capi[i].disabled) { capi[i].click(); await attimo(); guarda(`stella ${i}`); capi[i].click(); await attimo(); }
+          return out;
+        });
+        vero(`senza WebGL ${w}x${h} ${id}`, !r.length, r.slice(0, 5).join('; '));
+      }
+      await p.context().close();
+    }
+    // La scheda grafica si perde (driver che riparte, desktop remoto): niente strascico, al ritorno il cielo si ridisegna da sé, e se non torna restano le parole.
+    const pieni = (p) => p.evaluate(() => { const c = document.querySelector('.scena'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 40) n += d[i] > 0; return n / (d.length / 40); });
+    for (const mosso of [true, false]) {
+      const come = mosso ? 'in movimento' : 'a cielo fermo', p = await apri(1284, 690, { mosso });
+      await vai(p, 'pc');
+      await quieto(p);
+      vero(`${come} il cielo è disegnato`, (await pieni(p)) > 0.99);
+      await p.evaluate(() => perdi.loseContext());
+      await stella(p, 3);
+      await sleep(1500);
+      const persa = await pieni(p);
+      vero(`${come} persa la luce restano solo i nomi`, persa < 0.1, persa);
+      await p.evaluate(() => perdi.restoreContext());
+      await sleep(1500);
+      vero(`${come} quando torna il cielo si ridisegna`, (await pieni(p)) > 0.99, await pieni(p));
+      await p.evaluate(() => perdi.loseContext());
+      await quando(p, `${come} se non torna restano le parole`, () => document.querySelector('.prima').classList.contains('buio') && document.querySelector('.riga:nth-child(3) .dentro'));
+      await p.context().close();
+    }
+    // Un test del processore, del disco o della memoria ha il PC tutto per sé: il cielo sta fermo, e poi riparte.
+    Object.assign(stato, { agente: false });
+    {
+      const p = await apri(1284, 690, { mosso: true });
+      await premi(p, 'Clinica'); // la Casa ha troppo poca memoria libera per il test della RAM
+      await vai(p, 'pc');
+      for (const [n, foglio, prima] of [[2, 'cpu'], [2, 'ram', '.consent'], [3, 'velocita-disco', '.consent']]) {
+        await stella(p, n);
+        const f = p.locator(`#foglio-${foglio}`);
+        if (prima) await f.locator(prima).click();
+        await f.locator('button', { hasText: /Simula il test|Ripeti il test|Avvia il test/ }).first().click();
+        await p.evaluate(() => scrollTo(0, 0));
+        await sleep(700);
+        vero(`durante il test «${foglio}» il cielo sta fermo`, !(await passano(p)));
+        await p.keyboard.press('Escape');
+        await sleep(300);
+        vero(`ma risponde («${foglio}»)`, await p.evaluate(() => document.querySelector('.scena').cielo.aperta === -1 && !document.querySelector('.riga.su')));
+        await quando(p, `finito il test «${foglio}» riparte`, () => { const F = document.querySelector('.scena').cielo.F, t = window.eraT; window.eraT = F.t; return t !== undefined && F.t > t; });
+      }
+      await stella(p, 2);
+      await p.locator('#foglio-ram .consent').click();
+      await p.keyboard.press('Escape');
+      await sleep(200);
+      vero('dopo una spunta Esc chiude lo stesso la stella', !(await p.locator('.riga.su').count()));
+      await p.context().close();
+    }
+    Object.assign(stato, { agente: true });
+    // Una stella aperta con l'elenco già scorso parte dal titolo; il clic destro non apre niente; chi chiude resta dov'era.
+    {
+      const p = await apri(1284, 690);
+      await vai(p, 'pc');
+      await stella(p, 1);
+      await p.evaluate(() => { const e = document.querySelector('.righe'); e.scrollTop = e.scrollHeight; });
+      const sceso = await p.evaluate(() => document.querySelector('.righe').scrollTop);
+      await stella(p, 4);
+      await sleep(200);
+      vero('la stella aperta parte dal titolo', sceso > 20 && (await p.evaluate(() => document.querySelector('.righe').scrollTop)) === 0, sceso);
+      await p.click('.indietro');
+      vero('«Chiudi» lascia il fuoco sulla riga', await acceso(p, '.riga:nth-child(4) .capo'));
+      const [x, y] = await p.evaluate(() => { const C = document.querySelector('.scena').cielo; return C.F.dove(...C.punti[1]); });
+      await p.mouse.click(x, y, { button: 'right' });
+      await sleep(200);
+      vero('il clic destro non apre', !(await p.locator('.riga.su').count()));
+      // A cielo fermo la stella sotto il mouse si accende lo stesso.
+      const luce = () => p.evaluate(([x, y]) => { const c = document.querySelector('.scena'), d = c.getContext('2d').getImageData(x - 40, y - 40, 80, 80).data; let n = 0; for (const v of d) n += v; return n; }, [Math.round(x), Math.round(y)]);
+      await p.mouse.move(700, 660);
+      await sleep(300);
+      const spenta = await luce();
+      await p.mouse.move(x, y, { steps: 3 });
+      await sleep(300);
+      vero('a cielo fermo la stella sotto il mouse si accende', (await luce()) > spenta * 1.02, `${spenta} ${await luce()}`);
+      // La luce rossa è per gli occhi: la stampa esce coi suoi colori.
+      await p.locator('.leva', { hasText: 'Luce rossa' }).click();
+      const filtro = () => p.evaluate(() => getComputedStyle(document.documentElement).filter);
+      vero('la luce rossa c’è', (await filtro()) !== 'none');
+      await p.emulateMedia({ media: 'print' });
+      vero('ma non sulla stampa', (await filtro()) === 'none', await filtro());
+      await p.context().close();
+    }
+    // Spostata su uno schermo più fitto, la tela si infittisce anche a cielo fermo.
+    {
+      const p = await apri(1284, 690, { viewport: null }), s = await p.context().newCDPSession(p), { windowId } = await s.send('Browser.getWindowForTarget');
+      await vai(p, 'pc');
+      await s.send('Browser.setWindowBounds', { windowId, bounds: { left: 2600 } });
+      await quando(p, 'su uno schermo più fitto la tela lo segue', () => { const c = document.querySelector('.scena'); return devicePixelRatio === 2 && c.width === 2 * c.clientWidth; });
+      await p.context().close();
+    }
+    // Toccando un giudizio si arriva al suo titolo, anche se la scheda è più alta della finestra e il movimento è ridotto.
+    for (const [w, h] of [[390, 844], [1284, 690]]) {
+      const p = await apri(w, h);
+      for (const [id, n] of [['pc', 3], ['pc', 4], ['router', 3]]) {
+        await vai(p, id);
+        await stella(p, n);
+        const quanti = await p.locator('.altri button').count(), male = [];
+        for (let i = 0; i < quanti; i++) {
+          await p.evaluate((i) => document.querySelectorAll('.altri button')[i].click(), i);
+          await sleep(150);
+          const r = await p.evaluate(() => { const e = document.activeElement, q = e.getBoundingClientRect(); return e.matches('.finding-head') ? [Math.round(q.top), Math.round(q.bottom)] : [e.className]; });
+          if (!(r[0] >= 0 && r[1] <= h - (w < 1000 ? 56 : 0))) male.push(`${i}: ${r}`);
+        }
+        vero(`${w} i ${quanti} giudizi di ${id} ${n} si vedono dal titolo`, quanti > 0 && !male.length, male.join('; '));
+      }
+      await p.context().close();
+    }
+    // Il telefono, o una finestra stretta: il menu, i suoi comandi, e dove resta chi usa la tastiera.
+    {
+      const p = await apri(390, 844);
+      await p.click('.barra');
+      await p.click('.leve summary');
+      const fuori = await p.evaluate(() => [...document.querySelectorAll('.leve .tendina > div, .leve .tendina > div *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).map((e) => `${e.className || e.tagName} ${Math.round(e.getBoundingClientRect().right)}`));
+      vero('«Altro» sta nella finestra', !fuori.length, fuori.slice(0, 5).join(', '));
+      await p.click('.voci [data-pag="lan"]');
+      vero('scelta una pagina il fuoco è sulla pagina', await acceso(p, '#main'), await p.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)));
+      await p.focus('.barra');
+      await p.keyboard.press('Enter');
+      await sleep(400);
+      await p.keyboard.press('Tab');
+      vero('aperto il menu, Tab ci entra', await acceso(p, '.menu *'), await p.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)));
+      await p.keyboard.press('Escape');
+      vero('Esc lo chiude e torna alla barra', (await acceso(p, '.barra')) && !(await p.locator('.col-menu').count()));
+      await p.context().close();
+    }
+    // «Altro» si chiude anche uscendo con Tab.
+    {
+      const p = await apri(1284, 690);
+      await p.focus('.leve summary');
+      await p.keyboard.press('Enter');
+      const aperto = () => p.evaluate(() => document.querySelector('.leve .tendina').open);
+      vero('«Altro» si apre', await aperto());
+      for (let i = 0; i < 12 && (await acceso(p, '.leve .tendina *')); i++) await p.keyboard.press('Tab');
+      vero('e uscendo con Tab si chiude', !(await aperto()));
+      await p.context().close();
+    }
+    // «Avvia la copia» resta sopra la barra del menu e sopra quella dell'inventario.
+    for (const [w, h] of [[880, 700], [1284, 690]]) {
+      const p = await apri(w, h);
+      await vai(p, 'trasferimento');
+      await p.waitForSelector('.trasf-avvia .btn');
+      const r = await p.evaluate(async () => {
+        let viste = 0, coperte = 0;
+        for (let y = 0; y < document.documentElement.scrollHeight - innerHeight; y += 60) {
+          scrollTo(0, y);
+          await new Promise((f) => requestAnimationFrame(f));
+          const b = document.querySelector('.trasf-avvia .btn'), q = b.getBoundingClientRect(), s = document.querySelector('.trasf-scelta').getBoundingClientRect();
+          if (s.top > innerHeight - 200 || s.bottom < 200 || q.top < 0) continue;
+          viste++;
+          const chi = document.elementFromPoint(q.x + q.width / 2, Math.min(q.bottom - 3, innerHeight - 1));
+          coperte += !chi?.closest('.trasf-avvia');
+        }
+        return [viste, coperte];
+      });
+      vero(`${w} «Avvia la copia» non è mai coperto`, r[0] > 3 && !r[1], r.join(' '));
+      await p.context().close();
+    }
+  }
   if (parte === 'gesti') {
-    const riga = '.riga:nth-child(', ora = (p) => p.evaluate(() => ({ pag: document.querySelector('.prima').dataset.pag, aperta: [...document.querySelectorAll('.riga')].findIndex((e) => e.classList.contains('su')), y: Math.round(scrollY), fuoco: (document.activeElement?.textContent ?? '').slice(0, 40), frase: document.querySelector('.frase').textContent }));
-    const quando = async (p, cosa, f, arg) => vero(cosa, await p.waitForFunction(f, arg, { timeout: 45000, polling: 80 }).then(() => true, () => false), JSON.stringify(await ora(p)));
-    const premi = (p, testo, dove = '.prima') => p.locator(`${dove} :is(button, summary)`, { hasText: testo }).first().click();
-    const inVista = (q) => { const e = document.querySelector(q), r = e?.getBoundingClientRect(); return !!r && r.top < innerHeight && r.bottom > 0; };
     for (const [w, h] of [[390, 760], [1320, 880]]) {
       Object.assign(stato, { agente: true, scan: demo.casa, inventario: false, fermo: undefined, errore: undefined, dopo: demo.casa });
       const p = await apri(w, h, { mosso: true, acceptDownloads: true }), menu = async (id) => { if (w < 1000) await p.click('.barra'); await p.click(`.voci [data-pag="${id}"]`); };
@@ -410,10 +614,9 @@ function agente(stato) {
       await quando(p, `${w} azzerato, le stelle si spengono`, () => document.querySelector('.frase').textContent === 'Il monitor è fermo.' && document.querySelectorAll('.riga[data-tono="niente"]').length === 4);
       await premi(p, 'Avvia');
       await quando(p, `${w} e riparte`, () => document.querySelectorAll('.riga[data-tono="ok"]').length === 4);
-      const passano = () => p.evaluate(async () => { const F = document.querySelector('.scena').cielo.F, t = F.t; await new Promise((f) => setTimeout(f, 600)); return F.t > t; });
-      vero(`${w} il cielo si muove`, await passano());
+      vero(`${w} il cielo si muove`, await passano(p));
       await p.evaluate(() => window.occhio([{ isIntersecting: false }, { isIntersecting: true }]));
-      vero(`${w} scesi e risaliti in fretta, il cielo si muove ancora`, await passano());
+      vero(`${w} scesi e risaliti in fretta, il cielo si muove ancora`, await passano(p));
       // La guida: una misura detta in quattro modi, la sua spiegazione, la ricerca.
       await menu('guide');
       await p.click(`${riga}2) .capo`);
@@ -488,6 +691,9 @@ function agente(stato) {
       stato.passo = 3;
       await quando(p, `${w} alla fine ogni stella dice come sta`, () => document.querySelectorAll('.riga[data-tono="attesa"]').length === 0 && document.querySelector('.riga:nth-child(3) .detto b').textContent === 'È quasi pieno' && document.querySelector('.prima').dataset.pag === 'pc');
       vero(`${w} e i dati sono di oggi`, new RegExp(`${new Date().getDate()} `).test(await p.textContent('.dati')), await p.textContent('.dati'));
+      await p.keyboard.press('8');
+      await quando(p, `${w} nel piano quello che c'è ancora torna da fare: «Fatto» valeva per l'analisi di prima`, () => /cose da sistemare/.test(document.querySelector('.frase').textContent) && document.querySelector('.fatto') && !document.querySelector('.fatto[aria-pressed="true"]') && !/Segnate come fatte/.test(document.querySelector('.prima').textContent));
+      await p.keyboard.press('2');
       stato.errore = 'PowerShell non risponde.';
       await quieto(p);
       await premi(p, 'Rifai l’analisi');
@@ -503,6 +709,30 @@ function agente(stato) {
       await quando(p, `${w} la luce rossa è al buio anche col tema chiaro`, () => document.documentElement.className.match(/di-notte|dark/g)?.length === 2);
       await rossa.click();
       await quando(p, `${w} spenta, torna il tema chiaro`, () => document.documentElement.classList.contains('light') && !document.documentElement.classList.contains('di-notte'));
+      await p.context().close();
+    }
+    // Infrastruttura: quello che si scrive non si perde aprendo un'altra stella, e le reti trovate arrivano al test.
+    for (const [w, h] of [[390, 760], [1320, 880]]) {
+      Object.assign(stato, { agente: true, scan: demo.clinica, storia: 0, errore: undefined, fermo: undefined });
+      const p = await apri(w, h, { mosso: true }), stella = (n) => p.click(`${riga}${n}) .capo`);
+      await vai(p, 'infra');
+      await stella(1);
+      await p.fill('#snmp-form input[list]', '10.20.0.7');
+      await p.locator('#snmp-form select').first().selectOption('2c');
+      await p.fill('#snmp-form input[type=password]', 'prova');
+      await stella(3);
+      await quando(p, `${w} si passa ai servizi`, () => document.querySelector('.riga:nth-child(3)').classList.contains('su') && !document.querySelector('#snmp-form'));
+      await stella(1);
+      await quando(p, `${w} il modulo SNMP è come lo si era lasciato`, () => [...document.querySelectorAll('#snmp-form :is(input, select)')].map((e) => e.value).join() === '10.20.0.7,2c,prova');
+      vero(`${w} ma la password non è scritta da nessuna parte`, !(await p.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).includes('prova'));
+      for (const volta of [1, 2]) {
+        await stella(1);
+        if (!(await p.locator('#snmp-form').count())) await stella(1);
+        await premi(p, 'Usa nel test di segmentazione', '#fogli');
+        await quando(p, `${w} le reti trovate arrivano al test di segmentazione (${volta})`, () => document.querySelector('.riga:nth-child(2)').classList.contains('su') && /destinazion/.test(document.querySelector('.toast')?.textContent) && document.querySelector('#reach-card').getBoundingClientRect().top < innerHeight);
+        const righe = await p.evaluate(() => [...document.querySelectorAll('#reach-card .reach-row')].map((e) => [...e.querySelectorAll('input')].slice(1, 3).map((x) => x.value).join(':')));
+        vero(`${w} senza doppioni (${volta})`, righe.length > 3 && new Set(righe).size === righe.length, righe.join(' '));
+      }
       await p.context().close();
     }
     // La striscia del tempo: si torna a un'analisi passata, si entra in una stella restando in quel giorno, e si torna ad adesso.

@@ -45,10 +45,12 @@ func TestAggiungi(t *testing.T) {
 // Al massimo 400 voci e 60 giorni; una data nel futuro (l'orologio era sbagliato) non resta per sempre.
 func TestLimiti(t *testing.T) {
 	dir := t.TempDir()
+	aggiungi(t, dir, voce(59, "aa", "3 s"))
+	aggiungi(t, dir, voce(1, "bb", "5 s")) // si contano anche le analisi delle altre reti
 	aggiungi(t, dir, voce(61, "aa", "1 s"))
 	aggiungi(t, dir, voce(-3, "aa", "2 s"))
-	vv := aggiungi(t, dir, voce(59, "aa", "3 s"))
-	if len(vv) != 1 || vv[0].Stelle["pc"][0][1] != "3 s" {
+	vv := aggiungi(t, dir, voce(2, "aa", "4 s"))
+	if len(vv) != 2 || vv[0].Stelle["pc"][0][1] != "3 s" || vv[1].Stelle["pc"][0][1] != "4 s" {
 		t.Fatalf("restano voci fuori dai 60 giorni: %+v", vv)
 	}
 	for i := range massimo + 5 {
@@ -58,6 +60,60 @@ func TestLimiti(t *testing.T) {
 	}
 	if len(vv) != massimo || !vv[massimo-1].Quando.Equal(adesso.Add(-time.Minute)) {
 		t.Fatalf("%d voci, l'ultima del %v", len(vv), vv[len(vv)-1].Quando)
+	}
+}
+
+// Un orologio sbagliato (la batteria della scheda madre è scarica) non cancella le analisi già fatte: se sono quasi tutte fuori
+// dai 60 giorni, a sbagliare è lui. Tornato giusto, se ne va la voce che ha scritto.
+func TestOrologio(t *testing.T) {
+	for nome, sbagliato := range map[string]time.Time{"indietro": time.Date(2020, 1, 1, 0, 3, 0, 0, time.UTC), "avanti": adesso.AddDate(1, 0, 0)} {
+		dir := t.TempDir()
+		for i := range 30 {
+			aggiungi(t, dir, voce(30-i, "aa", "38 s"))
+		}
+		v := voce(0, "aa", "9 s")
+		v.Quando = sbagliato
+		vv, err := Aggiungi(dir, v, sbagliato)
+		if err != nil || len(vv) != 31 {
+			t.Fatalf("orologio %s: restano %d voci su 31 (%v)", nome, len(vv), err)
+		}
+		vv = aggiungi(t, dir, voce(0, "aa", "38 s"))
+		if len(vv) != 31 || !vv[30].Quando.Equal(adesso) || vv[0].Quando.Year() == 2020 {
+			t.Fatalf("orologio %s, poi giusto: %d voci, dalla %v alla %v", nome, len(vv), vv[0].Quando, vv[len(vv)-1].Quando)
+		}
+	}
+}
+
+// Una voce che la pagina non saprebbe disegnare si perde da sola, le altre restano.
+func TestVoceRovinata(t *testing.T) {
+	dir := t.TempDir()
+	aggiungi(t, dir, voce(2, "aa", "38 s"))
+	file := filepath.Join(dir, nomeFile)
+	b, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	buone := `[["ok",""],["ok",""],["ok",""],["ok",""]]`
+	for _, rotta := range []string{
+		`{"quando":"2026-12-22T09:00:00Z","rete":"aa","stelle":null}`,
+		`{"quando":"2026-12-22T09:00:00Z","rete":"aa","stelle":{"pc":[["ok",""]]}}`,
+		`{"quando":"2026-12-22T09:00:00Z","rete":"aa","stelle":{"pc":null}}`,
+		`{"quando":"2026-12-22T09:00:00Z","rete":"aa","stelle":{"pc":[["mario",""],["ok",""],["ok",""],["ok",""]]}}`,
+		`{"rete":"aa","stelle":{"pc":` + buone + `}}`,
+	} {
+		if err := os.WriteFile(file, []byte(strings.Replace(string(b), `{"voci":[`, `{"voci":[`+rotta+`,`, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if vv := aggiungi(t, dir, voce(0, "aa", "40 s")); len(vv) != 2 || vv[0].Stelle["pc"][0][1] != "38 s" {
+			t.Errorf("con la voce %s: %+v", rotta, vv)
+		}
+	}
+	// E quello che è scritto nel file passa dallo stesso filtro di quello che arriva.
+	if err := os.WriteFile(file, []byte(strings.Replace(string(b), "38 s", "MARIO-PC", 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if vv := aggiungi(t, dir, voce(0, "aa", "40 s")); len(vv) != 2 || vv[0].Stelle["pc"][0][1] != "" {
+		t.Errorf("dal file esce un nome: %+v", vv)
 	}
 }
 
@@ -78,7 +134,7 @@ func TestFileRovinato(t *testing.T) {
 
 // Nel file finiscono solo giudizi e numeri con la loro unità: qualunque altra parola si perde.
 func TestSoloNumeri(t *testing.T) {
-	for _, buono := range []string{"", "38 s", "−79 dBm", "<1 ms", "5,0 %", "1 min 42 s", "3 su 5", "12 dispositivi", "172 Mbit/s", "4 avvisi", "porta 443", "non cifrato", "spento", "Wi-Fi 4", "22H2"} {
+	for _, buono := range []string{"", "38 s", "−79 dBm", "<1 ms", "5,0 %", "1 min 42 s", "3 su 5", "12 dispositivi", "172 Mbit/s", "4 avvisi", "1 volta", "1 evento", "1 giorno fa", "porta 443", "non cifrato", "spento", "Wi-Fi 4", "22H2"} {
 		if got := pulisci(buono); got != buono {
 			t.Errorf("%q è diventato %q", buono, got)
 		}
@@ -107,6 +163,9 @@ func TestVociNonValide(t *testing.T) {
 		"troppe pagine":    molte,
 		"tre stelle":       {"pc": quattro[:3]},
 		"pagina strana":    {"../pc": quattro},
+		"un nome":          {"mario": quattro},
+		"Trasferimento":    {"trasferimento": quattro},
+		"Inventario":       {"inventario": quattro},
 		"giudizio strano":  {"pc": {{"ok", ""}, {"mario", ""}, {"ok", ""}, {"ok", ""}}},
 		"giudizio mancato": {"pc": {{"attesa", ""}, {"ok", ""}, {"ok", ""}, {"ok", ""}}},
 	} {

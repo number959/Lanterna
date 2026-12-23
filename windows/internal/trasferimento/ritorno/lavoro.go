@@ -27,6 +27,7 @@ type RichiestaRitorno struct {
 type EsitoRitorno struct {
 	Testo    string           `json:"testo"`    // COMPLETATO, COMPLETATO CON ERRORI, INTERROTTO
 	Conteggi map[string]int64 `json:"conteggi"` // per azione: quelle di Fatto e "interrotto"
+	DaParte  int64            `json:"daParte"`  // di quelli rimessi o già presenti, quanti stanno in Dati dal PC vecchio
 	Rapporto string           `json:"rapporto"` // la pagina da aprire, "" se il rapporto non si è scritto
 	Dati     string           `json:"dati"`     // Dati dal PC vecchio, "" se non c'è
 	Avvisi   []string         `json:"avvisi"`   // della copia e del piano
@@ -357,8 +358,12 @@ func (l *LavoroRitorno) avanza(cambia func(*copia.Avanzamento)) {
 func (l *LavoroRitorno) riassumi(c *Contenuto, p *PianoRitorno, fatti []Fatto) (*EsitoRitorno, error) {
 	e := &EsitoRitorno{Testo: "COMPLETATO", Conteggi: map[string]int64{}, Problemi: []Fatto{}, Gruppi: gruppi(fatti, l.amb),
 		Avvisi: append(append([]string{}, c.Avvisi...), p.Avvisi...)}
-	for _, f := range fatti {
+	for i, f := range fatti {
 		e.Conteggi[f.Azione]++
+		if i < len(p.Azioni) && p.Azioni[i].Base == p.Dati && f.Nota != notaRovinato &&
+			(f.Azione == "creato" || f.Azione == "rinominato" || f.Azione == "presente") {
+			e.DaParte++
+		}
 		if gruppoDi(&f) != "" {
 			e.Testo = "COMPLETATO CON ERRORI"
 			if len(e.Problemi) < maxProblemi {

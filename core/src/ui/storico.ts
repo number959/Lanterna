@@ -28,9 +28,13 @@ export function useStorico(s: Scan | null, a: Analysis | null): VoceStorico[] {
     ricordaAnalisi(quale, JSON.parse(stelle)).then((v) => vivo && setVoci(v), () => undefined);
     return () => void (vivo = false);
   }, [quale, stelle]);
-  return quale ? voci : NESSUNA;
+  return useMemo(() => (quale && stelle ? finoA(voci, { quando: quale, stelle: JSON.parse(stelle) }) : NESSUNA), [voci, quale, stelle]);
 }
 const NESSUNA: VoceStorico[] = [];
+
+/** Le analisi fino a questa, che si sta guardando: è sempre l'ultima, anche mentre l'agente la scrive. Quelle con una data più avanti le
+    ha scritte un orologio sbagliato. */
+export const finoA = (voci: VoceStorico[], questa: VoceStorico): VoceStorico[] => [...voci.filter((x) => Date.parse(x.quando) < Date.parse(questa.quando)), questa];
 
 export const momentiDi = (voci: readonly VoceStorico[], p: string): Momento[] =>
   voci.filter((v) => v.stelle[p]).map((v) => ({ quando: Date.parse(v.quando), toni: v.stelle[p].map(([tono]) => tono) }));
@@ -63,6 +67,7 @@ export function allora(v: VoceStorico['stelle'][string], quando: number, oggi: Q
     brutte.length > 1 ? `${detto} c’erano ${brutte.length} cose da controllare: ${nomi}.`
     : brutte.length ? `${detto} c’era ${gravi.length ? 'un problema' : 'una cosa da controllare'}: ${nomi}.`
     : spente.length === 4 ? `${detto} qui non era stato misurato niente.`
+    : spente.length ? `${detto} quello che era stato misurato andava bene.`
     : `${detto} andava tutto bene.`;
   const manca = spente.length && spente.length < 4 ? `Non misurato: ${elenco(spente.map((s) => s.nome))}. ` : '';
   return { stelle, frase, perche: `${manca}Di allora restano giudizi e numeri; le tabelle qui sotto sono di adesso.`, misura: '', fare: '' };

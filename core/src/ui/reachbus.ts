@@ -13,7 +13,7 @@ let pending: ReachTarget[] | null = null;
 export function proposeReach(targets: ReachTarget[]) {
   if (!targets.length) return;
   if (listeners.size) listeners.forEach((f) => f(targets));
-  else pending = [...(pending ?? []), ...targets];
+  else pending = targets;
 }
 
 /** La scheda del test si iscrive: riceve subito le proposte in attesa. */

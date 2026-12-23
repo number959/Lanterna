@@ -9,7 +9,7 @@ import { quantita } from '../trasferimento/comuni';
 import type { Avanzamento, InfoTrasferimento, StatoCopia, StatoMega, StatoRitorno } from '../trasferimento/tipi';
 import { cl } from './lib';
 import { fraseIntera, valoreBreve } from './frasi';
-import { bello, conta, corto, DI_TONO, gradino, misura, paginaDi, passo, primo, quadro, quadroVuoto, scala, scalaDi, stellaDi, type Quadro, type Stella } from './stelle';
+import { bello, conta, corto, DI_TONO, elenco, gradino, misura, paginaDi, passo, primo, quadro, quadroVuoto, scala, scalaDi, stellaDi, type Quadro, type Stella } from './stelle';
 
 // Le quattro stelle delle pagine che non vengono dai giudizi: il piano, il monitor, la guida, l'inventario, il trasferimento.
 // Anche qui solo conti: niente che Polaris non sappia già.
@@ -27,28 +27,41 @@ export function gruppoDelPiano(plan: readonly PlanItem[], fatti: readonly string
   return Math.floor((i < 0 ? Math.max(0, plan.length - 1) : i) / 4);
 }
 
+/** Le spunte «Fatto», con l'analisi in cui sono state messe. In quella dopo non valgono più: se la cosa c'è ancora, non era fatta. */
+export interface Spunte {
+  analisi: string;
+  fatti: string[];
+}
+const NESSUNA: string[] = [];
+export const fattiDi = (s: Spunte | null, analisi: string): string[] => (s?.analisi === analisi ? s.fatti : NESSUNA);
+
 /** Le quattro azioni di un gruppo. `fatti`: quelle che il tecnico ha segnato come fatte; che lo siano davvero lo dice la prossima analisi. */
 export function quadroPiano(a: Analysis | null, fatti: readonly string[], gruppo: number, attesa = false): Quadro {
   if (!a) return attesa ? vuoto('Il piano arriva con l’analisi.', 'Prima finisco di misurare, poi ti dico da dove cominciare.') : vuoto('Non c’è ancora un piano.', 'Nasce dall’analisi: falla partire da qui sotto.');
   const stelle = quadroVuoto().stelle.map((posto, i): Stella => {
     const n = gruppo * 4 + i, p = a.plan[n];
     if (!p) return posto;
-    const suoi = a.findings.filter((f) => p.findings.indexOf(f.id) >= 0), q = primo(suoi) ?? suoi[0], altri = suoi.filter((f) => f !== q), fatto = fatti.indexOf(p.action.id) >= 0;
+    const suoi = a.findings.filter((f) => p.findings.indexOf(f.id) >= 0), q = primo(suoi) ?? suoi[0], altri = suoi.filter((f) => f !== q), fatto = fatti.indexOf(p.action.id) >= 0, guasto = !!DI_TONO[p.severity];
     return {
       id: p.action.id, nome: `${n + 1}. ${stellaDi(q)[2]}`, titolo: bello(p.action.title), perche: bello(p.action.why), giudizi: [q, ...altri],
-      tono: fatto ? 'ok' : DI_TONO[p.severity] ?? 'ok', breve: fatto ? 'fatto' : '', sotto: fatto ? 'Segnato da te: rifai l’analisi per la conferma.' : `${fraseIntera(q)}.`,
-      misura: `${misura(q)} Impatto ${p.action.impact}, difficoltà ${p.action.effort}.`,
-      che: altri.length ? 'Attorno al guasto ci sono le altre cose che si sistemano con la stessa azione.' : 'Al centro c’è il guasto: quando lo segni come fatto, la stella guarisce.',
+      tono: fatto ? 'ok' : DI_TONO[p.severity] ?? 'ok', breve: fatto ? 'fatto' : '', sotto: fatto ? 'Segnato da te: rifai l’analisi per la conferma.' : guasto ? `${fraseIntera(q)}.` : misura(q),
+      misura: `${guasto ? `${misura(q)} ` : ''}Impatto ${p.action.impact}, difficoltà ${p.action.effort}.`,
+      che: altri.length ? `Attorno al${guasto ? ' guasto' : ' consiglio'} ci sono le altre cose che si sistemano con la stessa azione.` : guasto ? 'Al centro c’è il guasto: quando lo segni come fatto, la stella guarisce.' : 'È un consiglio: la stella è già sana.',
       disegno: { tipo: 'catena', seguito: altri.map((f) => corto(f.title)) },
     };
   });
   const da = a.plan.filter((p) => fatti.indexOf(p.action.id) < 0), gia = a.plan.length - da.length, di = (s: string) => da.filter((p) => p.severity === s).length;
   if (!da.length) return { stelle, misura: '', fare: '', ...(gia ? { frase: 'Non c’è più niente da fare.', perche: 'Rifai l’analisi per esserne sicuro.' } : { frase: 'Non c’è niente da sistemare.', perche: 'L’analisi non ha trovato niente da correggere.' }) };
-  const pesi = [conta(di('crit'), 'grave', 'gravi'), conta(di('warn'), 'da migliorare', 'da migliorare'), conta(di('info'), 'consiglio', 'consigli')].filter((x) => x.charAt(0) !== '0');
+  const consigli = di('info'), male = da.length - consigli, segnate = gia ? `Segnate come fatte: ${gia}.` : '';
+  if (!male) {
+    const uno = consigli === 1;
+    return { stelle, fare: '', misura: segnate, frase: uno ? 'Resta un consiglio.' : `Restano ${consigli} consigli.`, perche: `Di guasto non c’è${gia ? ' più' : ''} niente: ${uno ? 'è una cosa' : 'sono cose'} che si ${uno ? 'può' : 'possono'} fare meglio, con calma.` };
+  }
+  const pesi = [conta(di('crit'), 'grave', 'gravi'), conta(di('warn'), 'da migliorare', 'da migliorare'), conta(consigli, 'consiglio', 'consigli')].filter((x) => x.charAt(0) !== '0');
   return {
-    stelle, fare: '', frase: `${PAROLE[da.length] ?? da.length} ${da.length === 1 ? 'cosa' : 'cose'} da sistemare.`,
+    stelle, fare: '', frase: `${PAROLE[male] ?? male} ${male === 1 ? 'cosa' : 'cose'} da sistemare.`,
     perche: `${da.length > 4 ? 'Queste sono le prime, in ordine' : da.length > 1 ? 'In quest’ordine' : 'È qui sotto'}: quando ne finisci una, la sua stella guarisce.`,
-    misura: `${pesi.join(', ')}.${gia ? ` Segnate come fatte: ${gia}.` : ''}`,
+    misura: `${pesi.join(', ')}.${segnate && ` ${segnate}`}`,
   };
 }
 
@@ -77,7 +90,9 @@ function recente(v: readonly (number | null)[]): number | undefined {
 
 export function quadroMonitor({ live, running, samples, riepilogo }: Pick<MonitorSession, 'live' | 'running' | 'samples' | 'riepilogo'>): Quadro {
   const valori = Object.fromEntries(SERIE.map((k) => [k, samples.map((s) => s[k]).filter((v) => v !== undefined)])) as Record<Serie, (number | null)[]>;
-  const adesso = Object.fromEntries(SERIE.map((k) => [k, recente(valori[k])])) as Record<Serie, number | undefined>;
+  // Da tre misure non c'è nemmeno una risposta persa: quella linea non si sta più misurando, e l'ultimo valore buono non vale.
+  const cieca = (k: Serie) => samples.length > 2 && samples.slice(-3).every((s) => s[k] === undefined), muto = SERIE.every(cieca);
+  const adesso = Object.fromEntries(SERIE.map((k) => [k, cieca(k) ? undefined : recente(valori[k])])) as Record<Serie, number | undefined>;
   const passa = valori.inet.slice(-3).some((v) => v !== null), nelMinuto = (k: Serie) => valori[k].slice(-60).filter((v) => v === null).length;
   const buchi = (k: Serie) => riepilogo[k].events.filter((e) => e.kind === 'outage' && (PER_STRADA.indexOf(k) < 0 || riepilogo.inet.events.some((s) => s.kind === 'outage' && insieme(s, e))));
   const guai: Partial<Record<Serie, Guaio>> = {};
@@ -85,7 +100,7 @@ export function quadroMonitor({ live, running, samples, riepilogo }: Pick<Monito
   const linea = (k: Serie): Stella => {
     const L = LINEE[k], v = valori[k], q = riepilogo[k].stats, n = v.length - q.lost, ms = adesso[k], strada = PER_STRADA.indexOf(k) >= 0;
     const s: Stella = { ...SPENTA, id: k, nome: L.nome, titolo: 'Fermo', perche: L.e };
-    if (!v.length) return samples.length && L.ignoto ? { ...s, titolo: 'Non so qual è', perche: L.ignoto } : running ? { ...s, tono: 'attesa', titolo: 'In ascolto' } : s;
+    if (!v.length || cieca(k)) return muto ? { ...s, titolo: 'Non si misura' } : samples.length && L.ignoto ? { ...s, titolo: 'Non so qual è', perche: L.ignoto } : running ? { ...s, tono: 'attesa', titolo: 'In ascolto' } : s;
     // Prima di dieci risposte non si sa ancora come va di solito.
     const base = n >= 10 ? q.median : undefined, vario = Math.max(1, q.vario ?? 0), t = samples[samples.length - 1].t;
     s.disegno = { tipo: 'andamento', valori: v, base, vario, get scorre() { return running ? cl((Date.now() - t) / 1000) : 0; } };
@@ -126,8 +141,9 @@ export function quadroMonitor({ live, running, samples, riepilogo }: Pick<Monito
   const stelle = NEL_CIELO.map(linea), tono = (k: Serie) => stelle[NEL_CIELO.indexOf(k)].tono;
   const finta = live ? '' : 'Sono valori simulati: senza l’agente non si misura niente. ', di = (frase: string, perche: string, conti = ''): Quadro => ({ stelle, frase, perche: finta + perche, misura: conti, fare: '' });
   if (!samples.length) return running ? di('Ascolto la rete.', 'Una misura al secondo verso il router, l’operatore, i nomi e un sito.') : di('Il monitor è fermo.', 'Avvialo: una misura al secondo verso il router, l’operatore, i nomi e un sito, e vedi subito chi rallenta.');
-  const letti = SERIE.filter((k) => adesso[k] !== undefined).map((k, i) => `${{ gw: 'router', op: 'operatore', dns: 'DNS', inet: 'sito' }[k]} ${cifra(adesso[k]!)}${i ? '' : ' ms'}`).join(', '), persi = riepilogo.inet.stats.lostPct;
+  const letti = SERIE.filter((k) => adesso[k] !== undefined && valori[k].slice(-3).some((v) => v !== null)).map((k, i) => `${{ gw: 'router', op: 'operatore', dns: 'DNS', inet: 'sito' }[k]} ${cifra(adesso[k]!)}${i ? '' : ' ms'}`).join(', '), persi = riepilogo.inet.stats.lostPct;
   const conti = `${letti && `${letti.charAt(0).toUpperCase()}${letti.slice(1)}. `}Verso il sito persi ${(persi > 0 && persi < 10 ? persi.toFixed(1) : `${Math.round(persi)}`).replace('.', ',')} %.`;
+  if (muto && running) return di('Polaris non risponde.', 'Da qui non arrivano più misure: controlla che il programma sia ancora aperto.', conti);
   if (!running) return di('Il monitor è in pausa.', `L’ultima misura è delle ${ora(samples[samples.length - 1].t, true)}.`, conti);
 
   // Si racconta quello che sta peggio; a pari merito il più vicino, perché tutto il resto passa da lui.
@@ -290,11 +306,15 @@ function laCopia({ fase, verifica, cartella, trovati, avanzamento: a, avvisi, es
     : rotti ? rovinati(rotti)
     : rotta ? { tono: 'attenzione', titolo: 'Da finire', sotto: 'si è fermato prima della fine', breve: 'a metà' }
     : { tono: 'ok', corre: true, ...(verifica === 'completa' ? { titolo: 'Tutti uguali', sotto: `${nFile(dentro)} riletti e confrontati`, breve: 'tutti uguali' } : { titolo: 'Ci sono tutti', sotto: 'presenza e dimensione controllate', breve: 'ci sono' }) };
+  // Quello che è rimasto fuori senza essere un errore, come lo scrive l'agente. Le cartelle stanno su un altro disco del PC: svuotandolo si perdono.
+  const fuoriCopia = e.note.map((x) => bello(x.titolo)).filter((x) => / non copiat[aeio]/.test(x)).map((x) => x.replace(/ non copiat[aeio]/, '')), cartelle = fuoriCopia.some((x) => /cartell/.test(x)), fuoriDetto = fuoriCopia.length ? `Fuori dalla copia: ${elenco(fuoriCopia)}.` : '';
+  if (cartelle && copia.tono === 'ok') Object.assign(copia, { tono: 'attenzione', titolo: 'Non c’è tutto', sotto: elenco(fuoriCopia) });
   copia.misura = `Copiati ${thousands(e.copiati)}, già presenti ${thousands(e.giaPresenti)}, esclusi ${thousands(e.esclusi)}, solo online ${thousands(e.soloOnline)}.`;
   const tappe = [lettura, copia, controllo, rotta ? { ...FERMO, titolo: 'Aspetta la copia', sotto: 'prima va finita' } : { tono: 'ok' as const, titolo: 'Pronto per il PC nuovo', sotto: 'niente viene sostituito', breve: 'pronto' }];
   if (e.stato !== 'ok' && e.stato !== 'note') return [`${bello(e.titolo)}.`, bello(e.sotto || e.testo.replace(/^[^:]*: /, '')), dove, ...tappe];
+  if (dentro && cartelle) return ['La copia è buona, ma non c’è tutto.', `${fuoriDetto} Prima di svuotare il PC vecchio guarda qui sotto.`, dove, ...tappe];
   return dentro
-    ? ['La copia è buona.', `${verifica === 'completa' ? `${nFile(dentro)} uguali agli originali.` : `${nFile(dentro)} copiati.`} Puoi portarli sul PC nuovo.${e.stato === 'note' ? ' Nel rapporto ci sono delle note.' : ''}`, dove, ...tappe]
+    ? ['La copia è buona.', `${verifica === 'completa' ? `${nFile(dentro)} uguali agli originali.` : `${nFile(dentro)} copiati.`}${fuoriDetto && ` ${fuoriDetto}`} Puoi portarli sul PC nuovo.${e.stato === 'note' && !fuoriDetto ? ' Nel rapporto ci sono delle note.' : ''}`, dove, ...tappe]
     : ['Non c’era niente da copiare.', bello(e.sotto), dove, lettura, {}, {}, DOPO];
 }
 
@@ -304,13 +324,15 @@ function ilRitorno({ fase, avanzamento: a, esito: e, errore }: StatoRitorno): Ra
   const letta: Tappa = { tono: 'ok', titolo: 'La copia si legge', sotto: 'i file si possono rimettere', corre: true };
   if (fase === 'scrittura') return ['Rimetto i file al loro posto.', `${manca(a)}Non staccare l’unità con la copia.`, '', ...prime, letta, va('Stanno tornando', a, 'preparo le cartelle')];
   if (!e) return ['Il ritorno non è partito.', bello(errore ?? ''), '', ...prime, {}, { tono: 'attenzione', titolo: 'Non è partito', sotto: 'il motivo è scritto in alto', breve: 'fermo' }];
-  const { creato = 0, rinominato = 0, presente = 0, rovinato = 0, errore: persi = 0, interrotto = 0 } = e.conteggi, messi = creato + rinominato, causa = e.gruppi.find((g) => g.file && g.causa.gravita === 'errore');
+  const { creato = 0, rinominato = 0, presente = 0, rovinato = 0, errore: persi = 0, interrotto = 0 } = e.conteggi, messi = creato + rinominato, parte = e.daParte, tutti = parte > 0 && parte === messi + presente, causa = e.gruppi.find((g) => g.file && g.causa.gravita === 'errore');
   const quanti = `${nFile(messi)} rimess${messi === 1 ? 'o' : 'i'}${presente ? `, ${thousands(presente)} c’era${presente === 1 ? '' : 'no'} già` : ''}`;
   const ritorno: Tappa =
     e.testo === 'INTERROTTO' ? { tono: 'problema', titolo: 'Si è fermato', sotto: interrotto === 1 ? 'manca 1 file' : `mancano ${nFile(interrotto)}`, breve: 'interrotto', parte: messi / (messi + interrotto || 1) }
     : persi ? { tono: 'attenzione', titolo: persi === 1 ? '1 file non è tornato' : `${nFile(persi)} non sono tornati`, sotto: bello(causa?.causa.titolo ?? quanti), breve: `${thousands(persi)} fuori`, parte: 1 }
-    : { tono: 'ok', titolo: 'Sono al loro posto', sotto: quanti, breve: nFile(messi), parte: 1 };
+    : { tono: 'ok', titolo: tutti ? 'Sono da parte' : parte ? 'Sono tornati' : 'Sono al loro posto', sotto: tutti ? 'in «Dati dal PC vecchio»' : `${quanti}${parte ? `, ${thousands(parte)} da parte` : ''}`, breve: nFile(messi), parte: 1 };
   const tappe = [...prime, rovinato ? rovinati(rovinato) : letta, ritorno];
+  if (e.testo === 'COMPLETATO' && tutti) return ['I file sono in «Dati dal PC vecchio».', 'Su questo PC non hanno un posto loro: li trovi tutti in quella cartella. I file del PC nuovo non sono stati toccati.', '', ...tappe];
+  if (e.testo === 'COMPLETATO' && parte) return ['I file sono tornati, ma non tutti al loro posto.', `${quanti}. ${nFile(parte)} su questo PC non ${parte === 1 ? 'ha un posto suo: è' : 'hanno un posto loro: sono'} in «Dati dal PC vecchio».`, '', ...tappe];
   if (e.testo === 'COMPLETATO') return ['I file sono tornati al loro posto.', `${quanti.charAt(0).toUpperCase() + quanti.slice(1)}. Quelli del PC nuovo non sono stati toccati.`, '', ...tappe];
   return e.testo === 'INTERROTTO'
     ? ['Il ritorno si è fermato.', bello(errore ?? 'I file già rimessi restano dove sono: rifacendo il ritorno si saltano.'), '', ...tappe]
@@ -331,7 +353,13 @@ function versoMega({ fase, dove, avanzamento: a, esito: e }: StatoMega): Raccont
     fermo ? { tono: e.testo === 'INTERROTTO' ? 'problema' : 'attenzione', titolo: e.testo === 'INTERROTTO' ? 'Si è fermata' : 'Non è partita', sotto: 'il motivo è scritto in alto', breve: 'ferma', parte: e.copia.byte ? (e.caricati.byte + e.giaPresenti.byte) / e.copia.byte : 0 }
     : fuori ? { ...su, tono: 'attenzione', titolo: fuori === 1 ? '1 file è rimasto fuori' : `${nFile(fuori)} sono rimasti fuori`, breve: `${thousands(fuori)} fuori` }
     : su;
-  const controllo: Tappa = fermo ? {} : male && !fuori ? { tono: 'attenzione', titolo: 'Non torna tutto', sotto: 'i motivi sono qui sotto', breve: 'da vedere', corre: true } : { tono: 'ok', titolo: 'Torna tutto', sotto: 'riletti da MEGA e confrontati', breve: 'torna', corre: true };
+  // I due controlli come li scrive l'agente; del file rovinato mette il nome, che qui non si dice.
+  const no = /^NON riuscita: (?:([\d.]+ file riletti .*)$)?/.exec(e.campione), spariti = / non risulta(no)? /.test(e.controllo), riletti = /^riuscita: (.*)$/.exec(e.campione)?.[1];
+  const controllo: Tappa =
+    fermo ? {}
+    : no || spariti ? { tono: 'attenzione', titolo: 'Non torna', sotto: bello(no ? no[1] ?? 'un file riletto da MEGA è diverso dall\'originale' : e.controllo), breve: 'da vedere', corre: true }
+    : !e.controllo || (male && !fuori) ? { tono: 'attenzione', titolo: 'C’è qualcosa da vedere', sotto: 'i motivi sono qui sotto', breve: 'da vedere', corre: true }
+    : { tono: 'ok', titolo: 'Torna tutto', sotto: bello(riletti ?? e.controllo), breve: 'torna', corre: true };
   return [`${bello(e.titolo)}.`, bello(e.sotto), qui, letta, copia, controllo, DOPO];
 }
 

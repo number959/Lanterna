@@ -24,6 +24,7 @@ import { cascade, rise, spring } from './motion';
 import { PlanApps, PlanSteps, planWinNote, toolFor } from './plansteps';
 import { DI, Forma, Segno } from './cielo/segno';
 import { bello, corto } from './cielo/stelle';
+import { fattiDi, type Spunte } from './cielo/stelle-altre';
 
 export type View = 'overview' | 'pc' | 'wifi' | 'lan' | 'internet' | 'router' | 'infra' | 'plan' | 'monitor' | 'guide' | 'inventario' | 'trasferimento';
 
@@ -724,8 +725,9 @@ export function DispositiviUpnp({ scan }: ViewProps) {
 
 /** Le azioni che il tecnico ha segnato come fatte su questo PC. Che lo siano davvero lo dice la prossima analisi. */
 export function useFatti(scan: Scan | null): [string[], (id: string) => void] {
-  const [fatti, setFatti] = useLocalState<string[]>(`polaris.done.${scan?.agent.host ?? 'demo'}`, []);
-  return [fatti, (id) => setFatti(fatti.includes(id) ? fatti.filter((x) => x !== id) : [...fatti, id])];
+  const [spunte, segna] = useLocalState<Spunte | null>(`polaris.done.${scan?.agent.host ?? 'demo'}`, null);
+  const analisi = scan?.agent.startedAt ?? '', fatti = fattiDi(spunte, analisi);
+  return [fatti, (id) => segna({ analisi, fatti: fatti.includes(id) ? fatti.filter((x) => x !== id) : [...fatti, id] })];
 }
 
 export const Fatto = ({ titolo, su, onSu }: { titolo: string; su: boolean; onSu: () => void }) => (

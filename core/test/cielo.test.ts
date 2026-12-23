@@ -161,6 +161,16 @@ describe('disegni', () => {
     }
   });
 
+  it('lo switch non inventa le porte: quella del PC sta nel mezzo, attorno c’è polvere e non una fila da contare', () => {
+    const n = new Nuvola(true);
+    disegna(n, stato(0, []), { tipo: 'interruttore', nome: 'SW-PIANO1', porta: 'Gi1/0/12' });
+    const punti = Array.from({ length: n.n }, (_, i) => Array.from(n.a.subarray(i * 6, i * 6 + 6))).filter(([, y, z]) => Math.abs(y - 0.14) < 0.06 && Math.abs(z + 0.09) < 0.06);
+    const viva = punti.reduce((a, b) => (b[3] * b[4] > a[3] * a[4] ? b : a));
+    expect(Math.abs(viva[0])).toBeLessThan(0.02);
+    const pieni = new Set(punti.map(([x]) => Math.floor(Math.abs(x) / 0.03)));
+    for (let i = 5; i < 21; i++) expect(pieni.has(i), `vuoto a ${(i * 0.03).toFixed(2)}`).toBe(true);
+  });
+
   it('ogni tipo di disegno è provato', () => {
     expect(new Set(DISEGNI.map((d) => d.tipo)).size).toBe(27);
   });
@@ -224,7 +234,7 @@ describe('cielo', () => {
   });
 
   it('di fianco alle parole le stelle stanno tutte tra le parole e il bordo, anche nella finestra più piccola', () => {
-    for (const [w, h, testo] of [[1000, 640, 560], [1284, 690, 601], [1320, 880, 617], [1240, 720, 582], [1920, 1000, 881], [1100, 1000, 560]]) {
+    for (const [w, h, testo] of [[1000, 640, 560], [1284, 690, 601], [1320, 880, 617], [1240, 720, 582], [1920, 1000, 881], [1100, 1000, 560], [1027, 560, 560], [1188, 593, 560]]) {
       const { F, c } = nuovo();
       Object.assign(F.cv, { getBoundingClientRect: () => ({ width: w, height: h }) });
       F.misura();
@@ -236,8 +246,10 @@ describe('cielo', () => {
           c.assesta(chiedi);
           c.passo(0, chiedi, VIVO);
           c.punti!.forEach((q, i) => {
-            const [x] = F.dove(...q)!;
+            const [x, y] = F.dove(...q)!;
             expect(x > testo + 12 && x < w - 28, `${w}x${h} ${id} ${aperta}: stella ${i + 1} a ${Math.round(x)}`).toBe(true);
+            // Le tre in fila hanno sotto il nome (44 pixel per una stella malata, e quello che scende della scrittura), poi la striscia del tempo (70).
+            if (aperta >= 0 && i !== aperta) expect(y + 44 + 8, `${w}x${h} ${id} ${aperta}: nome ${i + 1} sulla striscia`).toBeLessThanOrEqual(h - 70);
           });
         }
       }
@@ -303,6 +315,17 @@ describe('cielo', () => {
     passa(3 * BATTITO);
     expect(male()).toEqual([false, true, true, true]);
     expect(c.scintille).toHaveLength(0);
+  });
+
+  it('rivisto il film da un’altra pagina, la stella è già al suo posto: il viaggio non si rifà', () => {
+    const { c } = nuovo();
+    c.vai('pc');
+    gira(c, 2);
+    c.vai('overview');
+    c.passo(0, chiedi, VIVO); // il palco chiede dov'è la stella, sotto il film
+    expect(c.inViaggio).toBe(true);
+    c.svela();
+    expect([c.inViaggio, c['h']]).toEqual([false, 1]);
   });
 
   it('una stella che guarisce scoppia di scintille', () => {

@@ -153,6 +153,10 @@ func TestRitornoCompleto(t *testing.T) {
 	if s.Errore != "" || s.Esito.Dati != filepath.Join(x.d.Profilo, nomeDati) {
 		t.Errorf("errore %q, dati %q", s.Errore, s.Esito.Dati)
 	}
+	// Da parte solo c.txt: il file rovinato è un errore, non un file rimesso.
+	if s.Esito.DaParte != 1 {
+		t.Errorf("da parte %d file, voluto 1", s.Esito.DaParte)
+	}
 	if pp := s.Esito.Problemi; len(pp) != 1 || pp[0].Azione != "rovinato" || pp[0].Rel != "C/Users/mario/rotto.pst" {
 		t.Errorf("problemi %+v", pp)
 	}
@@ -216,6 +220,9 @@ func TestRitornoCompleto(t *testing.T) {
 	// Rifatto subito: niente di nuovo sul PC, e il rapporto di prima resta. Il file rovinato lo è ancora.
 	s = x.finito(x.avvia())
 	controllaConteggi(t, s, "COMPLETATO CON ERRORI", map[string]int64{"presente": 7, "escluso": 1})
+	if s.Esito.DaParte != 1 {
+		t.Errorf("al secondo ritorno da parte %d file, voluto 1", s.Esito.DaParte)
+	}
 	x.controllaPC(dopo)
 	if r := rapporti(t, x.c.Copia.Percorso); len(r) != 6 || !slices.Contains(r, "Rapporto_ritorno_PC-NUOVO_2026-12-21_1531.txt") {
 		t.Errorf("rapporti dopo il secondo ritorno: %q", r)
@@ -238,7 +245,7 @@ func TestRitornoCompleto(t *testing.T) {
 	x = lavoroProva(t, map[string]string{formato.NomeRapporto: finitaVega, doc + "a.txt": "a"})
 	s = x.finito(x.avvia())
 	controllaConteggi(t, s, "COMPLETATO", map[string]int64{"creato": 1})
-	if s.Esito.Dati != "" || len(s.Esito.Problemi) != 0 || len(s.Esito.Gruppi) != 0 {
+	if s.Esito.Dati != "" || s.Esito.DaParte != 0 || len(s.Esito.Problemi) != 0 || len(s.Esito.Gruppi) != 0 {
 		t.Errorf("esito %+v", s.Esito)
 	}
 	if j, err := json.Marshal(s); err != nil || strings.Contains(string(j), "null") {

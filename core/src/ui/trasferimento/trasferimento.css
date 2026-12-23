@@ -57,7 +57,7 @@ p.trasf-totale { display: flex; align-items: center; gap: 8px; color: var(--text
 .trasf-avanzate label { display: block; margin: 8px 0 5px; }
 .trasf-avanzate p { margin: 8px 0 0; font-size: 14px; }
 /* Sempre a portata di mano, come nel vecchio Vega, mentre si scorrono le cartelle. */
-.trasf-avvia { position: sticky; bottom: 0; z-index: 5; display: grid; gap: 10px; padding: 12px 0 14px; background: var(--bg); }
+.trasf-avvia { position: sticky; bottom: var(--invt-bar-h, 0px); z-index: 5; display: grid; gap: 10px; padding: 12px 0 14px; background: var(--bg); }
 .trasf-avvia .btn { min-height: 52px; font: 400 22px/1.3 var(--display); }
 /* Con Tab la pagina scorre: il fuoco non resta nascosto sotto il pulsante. */
 .trasf-scelta :is(button, input, select, summary) { scroll-margin-bottom: 104px; }
@@ -147,10 +147,12 @@ p.trasf-totale { display: flex; align-items: center; gap: 8px; color: var(--text
   .trasf-scelta { display: flex; flex-direction: column; align-items: stretch; }
   .trasf-destra { display: contents; }
 }
-@media (max-width: 860px) {
-  /* Sopra la barra del menu, che sui telefoni è in basso. */
+@media (max-width: 999px) {
+  /* Sopra la barra del menu, che nelle finestre strette è in basso. */
   .trasf-avvia { bottom: var(--barra); }
   .trasf-scelta :is(button, input, select, summary) { scroll-margin-bottom: 160px; }
+}
+@media (max-width: 860px) {
   .trasf-riga { flex-wrap: wrap; min-height: 44px; }
   .trasf-radice { grid-template-columns: minmax(0, 1fr); }
   .trasf-apri, .trasf-casella { height: 44px; width: 36px; }

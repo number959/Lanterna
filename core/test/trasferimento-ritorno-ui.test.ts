@@ -560,7 +560,7 @@ describe('4. ritorno', () => {
 
 describe('5. rapporto', () => {
   const esito = (p: Partial<EsitoRitorno> = {}): EsitoRitorno => ({
-    testo: 'COMPLETATO', conteggi: { creato: 1200, presente: 3 }, rapporto: `${PORTATILE}\\Rapporto_ritorno.html`, dati: 'C:\\Users\\mario\\Dati dal PC vecchio', avvisi: [], gruppi: [], ...p,
+    testo: 'COMPLETATO', conteggi: { creato: 1200, presente: 3 }, daParte: 0, rapporto: `${PORTATILE}\\Rapporto_ritorno.html`, dati: 'C:\\Users\\mario\\Dati dal PC vecchio', avvisi: [], gruppi: [], ...p,
   });
   const finito = async (p: Partial<EsitoRitorno> = {}, errore?: string) => {
     lavoro({ fase: 'finita', esito: esito(p), errore }, false);

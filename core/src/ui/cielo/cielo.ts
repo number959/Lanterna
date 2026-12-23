@@ -167,7 +167,7 @@ export class Cielo {
   readonly mondi: Mondo[];
   /** La stella aperta, o -1. */
   aperta = -1;
-  /** La stella sotto il puntatore, o -1. */
+  /** La stella sotto il puntatore, o -1: la accende `illumina`. */
   sopra = -1;
   pag: PaginaId | null = null;
   /** Dove finiscono le parole, in pixel: la scena e i suoi nomi stanno a destra. */
@@ -177,6 +177,8 @@ export class Cielo {
   /** Il raggio gira finché l'analisi non è finita. */
   cerca = false;
   onRiscritta: (i: number) => void = () => {};
+  /** A cielo fermo qualcuno deve ridisegnare. */
+  onIllumina: () => void = () => {};
   /** Centro e punta della stella della Panoramica nella finestra: ci finisce quella dell'apertura. Lo sa il palco. */
   posto: (() => Posto) | null = null;
   // Le usano la pagina, l'apertura e le prove.
@@ -202,6 +204,8 @@ export class Cielo {
   private quale: P3 = [0, 0.17, 0];
   private alto = 1;
   private basso = -1;
+  /** Quanto sono lontane tra loro le stelle in fila. */
+  private largo = 0.93;
   private scritte: [P3, string[], number, number, Verso][] = [];
 
   constructor(readonly F: Scena) {
@@ -235,8 +239,16 @@ export class Cielo {
   /** La stella appena arrivata dall'apertura è intera: le punte dicono come stanno una alla volta, sulle quattro note di STARNET. Il cielo continua da dov'era nel film. */
   svela(film?: Cielo) {
     if (film) [this.F.t, this.gira] = [film.F.t, film.gira];
+    // Rivisto da un'altra pagina: il viaggio fino alla Panoramica l'ha già fatto il film.
+    this.passaggio = this.via = null;
+    this.h = 1;
     this.velo = 0;
     Object.assign(this.casa, { m: [0, 0, 0, 0], t: [0.2, 0.2, 0.2, 0.2], l: [1, 1, 1, 1], lampo: [0, 0, 0, 0] });
+  }
+  illumina(i: number) {
+    if (i === this.sopra) return;
+    this.sopra = i;
+    this.onIllumina();
   }
   riscrivi(i: number) {
     const q = this.mondi[i];
@@ -285,7 +297,10 @@ export class Cielo {
     this.polo = lato ? [0, -1.14, 0] : [0, -1.13, 0];
     // Aperta una stella: il numero in alto, il disegno in mezzo, le altre tre in fila sotto.
     this.alto = lato ? 1.08 : 0.9;
-    this.basso = lato ? -1.02 : -1;
+    // Sotto la fila ci vogliono 124 pixel, per i nomi e la striscia del tempo: in una finestra bassa la fila sale.
+    this.basso = lato ? -Math.min(1.02, (0.5 - 124 / F.h) * alto) : -1;
+    // In un cielo basso la figura è piccola: tra una e l'altra restano lo stesso i pixel per i nomi, se la finestra è larga.
+    this.largo = Math.max(0.93, (Math.min(130, F.w / 3.4) * alto) / (F.h - (lato ? 0 : F.sotto)));
     F.cam({ guarda: [0, 0, 0], alto, giro: o * 6 * Math.sin(F.t * 0.17), alza: o * 3 * Math.sin(F.t * 0.13), fuoco: 1.8, apertura: 2.4, dx: lato ? 2 * (centro / F.w - 0.68) : 0 });
   }
   /** Le stelle lontane: girano piano attorno alla polare; quando cambia pagina girano in fretta e lasciano la scia. */
@@ -378,7 +393,7 @@ export class Cielo {
       P = P.map((p) => [mix(c[0], 0, K * 0.8) + (p[0] - c[0]) * z, mix(c[1], 0, K * 0.8) + (p[1] - c[1]) * z, c[2] + (p[2] - c[2]) * z]);
       mondi.forEach((q, i) => {
         const w = 1 - q.k - q.fila;
-        P[i] = [P[i][0] * w + q.j * 0.93 * q.fila, P[i][1] * w + this.alto * q.k + this.basso * q.fila, P[i][2] * w];
+        P[i] = [P[i][0] * w + q.j * this.largo * q.fila, P[i][1] * w + this.alto * q.k + this.basso * q.fila, P[i][2] * w];
       });
       const fila = mondi.filter((q) => q.fila > 0.4).sort((x, y) => x.j - y.j);
       for (let i = 1; i < fila.length; i++) n.seg(P[fila[i - 1].i], P[fila[i].i], 60, 0.4 * K * K, 0.1, 1, (k) => (k > 0.1 && k < 0.9 ? 1 : 0));

@@ -4,7 +4,7 @@ import { clinicScan } from '../src/demo/clinic';
 import { demoScan } from '../src/demo/sample';
 import { bello, corto, gradino } from '../src/ui/cielo/stelle';
 import type { ReteInventario, RigaInv, StatoInventario } from '../src/ui/api';
-import { gruppoDelPiano, quadroGuida, quadroInventario, quadroMonitor, quadroPiano, quadroTrasferimento } from '../src/ui/cielo/stelle-altre';
+import { fattiDi, gruppoDelPiano, quadroGuida, quadroInventario, quadroMonitor, quadroPiano, quadroTrasferimento } from '../src/ui/cielo/stelle-altre';
 import type { Avanzamento, EsitoCopia, EsitoMega, EsitoRitorno, Gruppo, InfoTrasferimento, StatoCopia, StatoMega, StatoRitorno } from '../src/ui/trasferimento/tipi';
 import { monitorCsv, SERIE, summarize, type MonitorSample, type Riepilogo } from '../src/ui/monitor';
 
@@ -27,12 +27,44 @@ describe('Piano d’azione', () => {
       expect(x.perche).toContain(bello(p.action.why).slice(0, 40));
       expect(x.breve).toBe('');
     });
-    expect(q.frase).toBe(`${a.plan.length} cose da sistemare.`);
+    // Si contano i guasti: i consigli sono a parte.
+    expect(q.frase).toBe(`${a.plan.filter((p) => p.severity !== 'info').length} cose da sistemare.`);
     expect(JSON.stringify(q)).not.toMatch(/undefined|NaN/);
+  });
+
+  it.each(CASI)('%s: un consiglio dice il suo valore, mai la frase di un guasto', (_n, _s, a) => {
+    const consigli = a.plan.map((p, i) => ({ p, x: quadroPiano(a, [], Math.floor(i / 4)).stelle[i % 4] })).filter(({ p }) => p.severity === 'info');
+    expect(consigli.length).toBeGreaterThan(5);
+    for (const { p, x } of consigli) {
+      const f = x.giudizi[0];
+      expect(x.sotto, p.action.id).toBe(`${bello(`${f.title}: ${f.value}`)}.`);
+      expect(x.misura, p.action.id).toBe(`Impatto ${p.action.impact}, difficoltà ${p.action.effort}.`);
+      expect(x.che, p.action.id).not.toContain('guasto');
+    }
+    const testo = JSON.stringify(consigli.map(({ x }) => x));
+    for (const falso of ['non è riuscito', 'Manca il driver', 'stanno finendo', 'meno della metà', 'non ha i requisiti']) expect(testo).not.toContain(falso);
+  });
+
+  it('restati solo i consigli non conta più cose da sistemare, e nessuna stella deve guarire', () => {
+    const [, , a] = CASI[0], guasti = a.plan.filter((p) => p.severity !== 'info').map((p) => p.action.id), n = a.plan.length - guasti.length;
+    const q = quadroPiano(a, guasti, gruppoDelPiano(a.plan, guasti));
+    expect(q).toMatchObject({ frase: `Restano ${n} consigli.`, perche: 'Di guasto non c’è più niente: sono cose che si possono fare meglio, con calma.', misura: `Segnate come fatte: ${guasti.length}.` });
+    expect(quadroPiano({ ...a, plan: a.plan.filter((p) => p.severity === 'info').slice(0, 1) }, [], 0)).toMatchObject({ frase: 'Resta un consiglio.', perche: 'Di guasto non c’è niente: è una cosa che si può fare meglio, con calma.', misura: '' });
   });
 
   it('i nomi attorno al guasto si leggono anche in fila', () => {
     expect(['Stanza · Bagno', 'Stabilità verso Internet (jitter)', 'Spazio libero (C:, Windows)', 'Firma dei programmi'].map(corto)).toEqual(['Stanza Bagno', 'Stabilità verso Internet', 'Spazio libero', 'Firma dei programmi']);
+  });
+
+  it('«Fatto» vale per l’analisi in cui è stato segnato: se dopo la cosa c’è ancora, torna da fare', () => {
+    const s = { analisi: '2026-12-22T10:00:00Z', fatti: ['a', 'b'] };
+    expect(fattiDi(s, '2026-12-22T10:00:00Z')).toBe(s.fatti);
+    expect(fattiDi(s, '2026-12-23T09:00:00Z')).toEqual([]);
+    expect(fattiDi(null, '2026-12-23T09:00:00Z')).toEqual([]);
+    // Le versioni di prima salvavano solo l'elenco, senza dire di quale analisi.
+    expect(fattiDi(['a', 'b'] as never, '2026-12-23T09:00:00Z')).toEqual([]);
+    // Sempre lo stesso elenco vuoto, o la pagina rifarebbe i conti a ogni disegno.
+    expect(fattiDi(null, 'x')).toBe(fattiDi(s, 'x'));
   });
 
   it('segnata come fatta la stella guarisce, e resta scritto che lo ha detto il tecnico', () => {
@@ -40,7 +72,7 @@ describe('Piano d’azione', () => {
     expect(q.stelle.map((x) => x.id)).toEqual(ids.slice(0, 4));
     expect(q.stelle[1]).toMatchObject({ tono: 'ok', breve: 'fatto', sotto: 'Segnato da te: rifai l’analisi per la conferma.' });
     expect(q.stelle[0].tono).toBe('problema');
-    expect(q.frase).toBe(`${a.plan.length - 1} cose da sistemare.`);
+    expect(q.frase).toBe(`${a.plan.filter((p) => p.severity !== 'info').length - 1} cose da sistemare.`);
     expect(q.misura).toContain('Segnate come fatte: 1');
   });
 
@@ -173,6 +205,24 @@ describe('Monitor', () => {
     expect(q.perche).toBe('C’è stato solo un buco alle 14:01, di 40 secondi, verso il router.');
     const due = guarda(sessione(400, (i) => (i >= 60 && i < 100 ? NIENTE : i >= 200 && i < 205 ? { dns: null } : {})));
     expect(due.perche).toBe('Ci sono stati 2 buchi: l’ultimo alle 14:03, di 5 secondi, verso i nomi.');
+  });
+
+  it('una linea che non si misura più si spegne, e non fa da testimone', () => {
+    // Rete caduta e analisi rifatta: di router, operatore e nomi non si sa più chi misurare. Prima restava l'ultimo valore buono.
+    const q = guarda(sessione(120, (i) => (i >= 60 ? { gw: undefined, op: undefined, dns: undefined, inet: null } : {})));
+    expect(q.stelle.map((x) => x.tono)).toEqual(['problema', 'niente', 'niente', 'niente']);
+    expect(q.stelle[3]).toMatchObject({ titolo: 'Non so qual è', perche: 'Lo trova l’analisi: falla partire e il monitor lo segue.', breve: '', disegno: null });
+    expect(q.frase).toBe('Il sito non risponde.');
+    expect(q.perche).not.toContain('risponde tutto');
+    expect(q.misura).toBe('Verso il sito persi 50 %.');
+    // Due misure saltate per caso non spengono niente.
+    expect(guarda(sessione(60, (i) => (i >= 58 ? { gw: undefined } : {}))).stelle[3].tono).toBe('ok');
+  });
+
+  it('se è Polaris a non rispondere lo dice, e nessuna stella resta accesa', () => {
+    const q = guarda(sessione(120, (i) => (i >= 100 ? { gw: undefined, op: undefined, dns: undefined, inet: undefined } : {})));
+    expect(q.stelle.map((x) => x.tono)).toEqual(['niente', 'niente', 'niente', 'niente']);
+    expect(q).toMatchObject({ frase: 'Polaris non risponde.', perche: 'Da qui non arrivano più misure: controlla che il programma sia ancora aperto.' });
   });
 
   it('in pausa resta l’ultima misura, e senza l’agente si dice che è una simulazione', () => {
@@ -358,6 +408,23 @@ describe('Trasferimento dati', () => {
     expect(JSON.stringify(rapida)).not.toMatch(/uguali/);
   });
 
+  it('quello che è rimasto sul PC vecchio si dice subito, anche se la copia è buona', () => {
+    // Le note come le scrive l'agente (copia/esito.go).
+    const fuori = { titolo: '1 cartella dell\'utente non copiata', testo: '', voci: ['D:\\Documenti'] }, online = { titolo: '5.000 file solo online su OneDrive non copiati (12,3 GB)', testo: '' };
+    const manca = copia({ esito: esito({ stato: 'note', titolo: 'Copia completata', soloOnline: 5000, note: [fuori, online] }) });
+    expect(manca).toMatchObject({ frase: 'La copia è buona, ma non c’è tutto.', perche: 'Fuori dalla copia: 1 cartella dell’utente e 5.000 file solo online su OneDrive (12,3 GB). Prima di svuotare il PC vecchio guarda qui sotto.' });
+    expect(toni(manca)).toEqual(['ok', 'attenzione', 'ok', 'ok']);
+    expect(manca.stelle[1]).toMatchObject({ titolo: 'Non c’è tutto', sotto: '1 cartella dell’utente e 5.000 file solo online su OneDrive (12,3 GB)' });
+    // I file che stanno solo su OneDrive non si perdono svuotando il PC: si dice, senza allarme.
+    const nuvola = copia({ esito: esito({ stato: 'note', titolo: 'Copia completata', soloOnline: 5000, note: [online] }) });
+    expect(nuvola).toMatchObject({ frase: 'La copia è buona.', perche: '48.210 file uguali agli originali. Fuori dalla copia: 5.000 file solo online su OneDrive (12,3 GB). Puoi portarli sul PC nuovo.' });
+    expect(toni(nuvola)).toEqual(['ok', 'ok', 'ok', 'ok']);
+    // Le altre note non tolgono niente dalla copia.
+    const date = copia({ esito: esito({ stato: 'note', titolo: 'Copia completata', note: [{ titolo: '3 file con la data di modifica non conservata', testo: '' }] }) });
+    expect(date).toMatchObject({ frase: 'La copia è buona.', perche: '48.210 file uguali agli originali. Puoi portarli sul PC nuovo. Nel rapporto ci sono delle note.' });
+    expect(JSON.stringify([manca, nuvola, date])).not.toMatch(/Documenti|undefined/);
+  });
+
   it('ogni guaio sta nella sua stella: cartelle chiuse, file rimasti fuori, file rovinati', () => {
     const q = copia({ esito: esito({ stato: 'avvisi', titolo: 'Copia completata, ma 4 file non copiati', sotto: '48.206 file sono nella copia.', copiati: 48_206, nonCopiati: 4, gruppi: [gruppo('accesso', 'Accesso negato', { file: 0, cartelle: 2 }), gruppo('in-uso', 'File aperti da un programma'), gruppo('verifica', 'Copia non identica all\'originale', { file: 1 })] }) });
     expect(toni(q)).toEqual(['attenzione', 'attenzione', 'attenzione', 'ok']);
@@ -390,7 +457,7 @@ describe('Trasferimento dati', () => {
 
   it('sul PC nuovo le prime due stelle sono già fatte: si rilegge la copia, poi i file tornano', () => {
     const ritorno = (stato: StatoRitorno, inCorso = false) => quadro({ tipo: 'ritorno', inCorso, stato });
-    const fine = (testo: EsitoRitorno['testo'], conteggi: EsitoRitorno['conteggi'], gruppi: Gruppo[] = []) => ritorno({ fase: 'finita', esito: { testo, conteggi, rapporto: '', dati: '', avvisi: [], gruppi } });
+    const fine = (testo: EsitoRitorno['testo'], conteggi: EsitoRitorno['conteggi'], gruppi: Gruppo[] = [], daParte = 0) => ritorno({ fase: 'finita', esito: { testo, conteggi, daParte, rapporto: '', dati: '', avvisi: [], gruppi } });
     expect(toni(ritorno({ fase: 'controllo' }, true))).toEqual(['ok', 'ok', 'attesa', 'niente']);
     const scrive = ritorno({ fase: 'scrittura', avanzamento: a('scrittura', 56e9) }, true);
     expect(toni(scrive)).toEqual(['ok', 'ok', 'ok', 'attesa']);
@@ -399,6 +466,12 @@ describe('Trasferimento dati', () => {
     expect(toni(bene)).toEqual(['ok', 'ok', 'ok', 'ok']);
     expect(bene.stelle[3]).toMatchObject({ titolo: 'Sono al loro posto', sotto: '48.010 file rimessi, 200 c’erano già', disegno: { parte: 1 } });
     expect(bene.frase).toBe('I file sono tornati al loro posto.');
+    // Quelli senza un posto su questo PC sono da parte: non sono «al loro posto».
+    const parte = fine('COMPLETATO', { creato: 48_000, presente: 200 }, [], 1200), tutti = fine('COMPLETATO', { creato: 40, presente: 2 }, [], 42);
+    expect(parte).toMatchObject({ frase: 'I file sono tornati, ma non tutti al loro posto.', perche: '48.000 file rimessi, 200 c’erano già. 1.200 file su questo PC non hanno un posto loro: sono in «Dati dal PC vecchio».' });
+    expect(parte.stelle[3]).toMatchObject({ tono: 'ok', titolo: 'Sono tornati', sotto: '48.000 file rimessi, 200 c’erano già, 1.200 da parte' });
+    expect(tutti).toMatchObject({ frase: 'I file sono in «Dati dal PC vecchio».', perche: 'Su questo PC non hanno un posto loro: li trovi tutti in quella cartella. I file del PC nuovo non sono stati toccati.' });
+    expect(tutti.stelle[3]).toMatchObject({ tono: 'ok', titolo: 'Sono da parte', sotto: 'in «Dati dal PC vecchio»' });
     const guai = fine('COMPLETATO CON ERRORI', { creato: 48_000, rovinato: 2, errore: 1 }, [gruppo('percorso', 'Percorso troppo lungo')]);
     expect(toni(guai)).toEqual(['ok', 'ok', 'attenzione', 'attenzione']);
     expect(guai.stelle[2]).toMatchObject({ titolo: '2 sono rovinati', disegno: { male: 2 } });
@@ -409,7 +482,7 @@ describe('Trasferimento dati', () => {
 
   it('verso MEGA la copia è la seconda stella, e il controllo la rilegge da lì', () => {
     const mega = (p: Partial<StatoMega>, inCorso = false) => quadro({ tipo: 'mega', inCorso, stato: { fase: 'finita', cartella: 'E:\\SalvaDati', dove: 'STARNET Vega/SalvaDati', account: 'tizio@esempio.it', ...p } });
-    const fine = (p: Partial<EsitoMega>) => mega({ esito: { testo: 'COMPLETATO', titolo: 'Caricamento completato', sotto: 'Tutti i file sono su MEGA.', copia: { file: 100, byte: 5e9 }, caricati: { file: 90, byte: 4e9 }, giaPresenti: { file: 10, byte: 1e9 }, nonCaricati: { file: 0, byte: 0 }, ...p } as EsitoMega });
+    const fine = (p: Partial<EsitoMega>) => mega({ esito: { testo: 'COMPLETATO', titolo: 'Caricamento completato', sotto: 'Tutti i file sono su MEGA.', copia: { file: 100, byte: 5e9 }, caricati: { file: 90, byte: 4e9 }, giaPresenti: { file: 10, byte: 1e9 }, nonCaricati: { file: 0, byte: 0 }, controllo: '100 file presenti su MEGA con la dimensione giusta', campione: 'riuscita: 3 file riscaricati da MEGA e identici all\'originale', ...p } as EsitoMega });
     expect(toni(mega({ fase: 'analisi' }, true))).toEqual(['attesa', 'niente', 'niente', 'niente']);
     expect(mega({ fase: 'caricamento', avanzamento: a('caricamento', 28e9) }, true).stelle[1]).toMatchObject({ tono: 'attesa', titolo: 'Va su MEGA', breve: '25 %' });
     expect(toni(mega({ fase: 'controllo' }, true))).toEqual(['ok', 'ok', 'attesa', 'niente']);
@@ -417,7 +490,19 @@ describe('Trasferimento dati', () => {
     expect(fine({})).toMatchObject({ frase: 'Caricamento completato.', perche: 'Tutti i file sono su MEGA.' });
     expect(fine({}).stelle[1]).toMatchObject({ titolo: 'È su MEGA', sotto: '100 file, 5,0 GB' });
     expect(toni(fine({ testo: 'COMPLETATO CON ERRORI', nonCaricati: { file: 4, byte: 1 } }))).toEqual(['ok', 'attenzione', 'ok', 'niente']);
-    expect(toni(fine({ testo: 'COMPLETATO CON ERRORI', titolo: 'Caricamento finito, ma la verifica non torna' }))).toEqual(['ok', 'ok', 'attenzione', 'niente']);
+    // I controlli come li scrive l'agente (mega/carica.go): dicono quanti file ha riletto davvero, e il nome del file non passa.
+    expect(fine({}).stelle[2]).toMatchObject({ titolo: 'Torna tutto', sotto: '3 file riscaricati da MEGA e identici all’originale' });
+    expect(fine({ campione: 'non serviva: in questo giro non è stato caricato nessun file' }).stelle[2]).toMatchObject({ tono: 'ok', sotto: '100 file presenti su MEGA con la dimensione giusta' });
+    // Il file riletto diverso l'agente lo conta tra quelli non caricati.
+    const diverso = fine({ testo: 'COMPLETATO CON ERRORI', titolo: 'Caricamento finito, ma la verifica non torna', nonCaricati: { file: 1, byte: 1 }, campione: 'NON riuscita: Documenti/tesi.docx riletto da MEGA è diverso dall\'originale' });
+    expect(toni(diverso)).toEqual(['ok', 'attenzione', 'attenzione', 'niente']);
+    expect(diverso.stelle[2]).toMatchObject({ titolo: 'Non torna', sotto: 'un file riletto da MEGA è diverso dall’originale' });
+    expect(JSON.stringify(diverso)).not.toContain('tesi');
+    expect(fine({ testo: 'COMPLETATO CON ERRORI', nonCaricati: { file: 2, byte: 1 }, campione: 'NON riuscita: 2 file riletti da MEGA sono diversi dagli originali' }).stelle[2]).toMatchObject({ tono: 'attenzione', sotto: '2 file riletti da MEGA sono diversi dagli originali' });
+    expect(fine({ testo: 'COMPLETATO CON ERRORI', nonCaricati: { file: 3, byte: 1 }, controllo: '3 file non risultano su MEGA' }).stelle[2]).toMatchObject({ tono: 'attenzione', titolo: 'Non torna', sotto: '3 file non risultano su MEGA' });
+    expect(toni(fine({ testo: 'COMPLETATO CON ERRORI', titolo: 'Caricamento finito, con problemi' }))).toEqual(['ok', 'ok', 'attenzione', 'niente']);
+    // MEGA non ha risposto al momento del controllo: non si sa se torna, nemmeno quando manca anche dell'altro.
+    expect(fine({ testo: 'COMPLETATO CON ERRORI', nonCaricati: { file: 2, byte: 1 }, controllo: '', campione: '' }).stelle[2]).toMatchObject({ tono: 'attenzione', titolo: 'C’è qualcosa da vedere' });
     expect(toni(fine({ testo: 'INTERROTTO', titolo: 'Caricamento interrotto' }))).toEqual(['ok', 'problema', 'niente', 'niente']);
     // L'indirizzo dell'account sta nella scheda, non nel cielo.
     expect(JSON.stringify(fine({}))).not.toContain('tizio@');

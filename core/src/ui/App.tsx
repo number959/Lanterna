@@ -66,7 +66,7 @@ const quando = (iso: string) => {
 
 /** Le scorciatoie da tastiera non devono scattare mentre si scrive. */
 const typing = (t: EventTarget | null) =>
-  t instanceof HTMLElement && (t.isContentEditable || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
+  t instanceof HTMLElement && (t.isContentEditable || (t.tagName === 'INPUT' && (t as HTMLInputElement).type !== 'checkbox') || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
 
 /** Mette il cursore nella ricerca della guida appena la pagina è montata. */
 function focusSearch() {
@@ -546,6 +546,12 @@ function Shell() {
   }, [salto]);
 
   const openGuide = useCallback((id: string) => go('guide', `g:${id}`), [go]);
+  // Il fuoco non si perde quando sparisce il pulsante che si è premuto: né scegliendo dal menu a scomparsa, né finita l'apertura.
+  const allaPagina = () => document.getElementById('main')?.focus({ preventScroll: true });
+  const dalMenu = (p: View) => (go(p), conMenu && allaPagina());
+  useEffect(() => {
+    if (!coperta && document.activeElement === document.body) allaPagina();
+  }, [coperta]);
   const cerca = () => (go('guide', 'cerca'), focusSearch());
   /** Tocca una stella: nella Panoramica porta alla sua pagina, altrove la apre o la chiude. */
   const apri = (i: number) => {
@@ -566,7 +572,7 @@ function Shell() {
     if (b?.getAttribute('aria-expanded') === 'false') b.click();
     b?.focus({ preventScroll: true });
     // Aprendosi, il giudizio rimette la pagina dov'era (motion misura l'altezza «auto»): si scorre un fotogramma dopo.
-    requestAnimationFrame(() => requestAnimationFrame(() => el?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' })));
+    requestAnimationFrame(() => requestAnimationFrame(() => el?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })));
   };
 
   const tasti = useRef((_: KeyboardEvent) => {});
@@ -584,8 +590,10 @@ function Shell() {
       cerca();
     } else if (e.key === 'Escape') {
       // Un passo indietro: il menu, la stella, la pagina.
-      if (conMenu) setConMenu(false);
-      else if (aperta >= 0) {
+      if (conMenu) {
+        setConMenu(false);
+        document.querySelector<HTMLElement>('.barra')!.focus();
+      } else if (aperta >= 0) {
         apri(-1);
         document.querySelectorAll<HTMLElement>('.capo')[aperta]?.focus({ preventScroll: true });
       } else if (viewRef.current !== 'overview') go('overview');
@@ -807,7 +815,7 @@ function Shell() {
         </filter>
       </svg>
       <div className={`app${conMenu ? ' col-menu' : ''}`} {...(coperta ? { inert: '' } : {})}>
-        <Menu pagina={view} quadri={visti} vai={go} inCorso={[...(monitor.running ? ['monitor' as const] : []), ...(infoTrasf?.lavoro?.inCorso ? ['trasferimento' as const] : [])]} aperto={conMenu} onAperto={setConMenu}>
+        <Menu pagina={view} quadri={visti} vai={dalMenu} inCorso={[...(monitor.running ? ['monitor' as const] : []), ...(infoTrasf?.lavoro?.inCorso ? ['trasferimento' as const] : [])]} aperto={conMenu} onAperto={setConMenu}>
           <Leva su={soundOn} onSu={setSoundOn}>Suoni</Leva>
           <Leva
             su={rossa}
@@ -865,7 +873,7 @@ function Shell() {
         <main id="main" className="main" tabIndex={-1}>
           <Prima
             pagina={view} punta={punta} quadri={visti} aperta={aperta} apri={apri} vai={go} comandi={comandi} dati={dati} errore={error} tecnico={tecnico} onTecnico={setTecnico}
-            giro={scan ? `${source}${scan.agent.startedAt}${view === 'plan' ? gruppo : ''}` : ''} attesa={scanning} fermo={fermo} chiaro={temaVero(theme) === 'light'} spento={sipario} cielo={cielo} apriGiudizio={apriGiudizio}
+            giro={scan ? `${source}${scan.agent.startedAt}${view === 'plan' ? gruppo : ''}` : ''} attesa={scanning} fermo={fermo || fx.prova} chiaro={temaVero(theme) === 'light'} spento={sipario} cielo={cielo} apriGiudizio={apriGiudizio}
             tempo={ultimo > 0 && <Tempo momenti={momenti} scelto={scelto} onScelto={sposta} aperta={aperta} />} {...(view === 'plan' ? azioni : view === 'inventario' ? scomparti : view === 'trasferimento' && tappe)}
           />
           {schede && (

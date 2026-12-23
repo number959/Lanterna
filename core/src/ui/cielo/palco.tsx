@@ -1,9 +1,12 @@
 import { useEffect, useRef, type MutableRefObject, type RefObject } from 'react';
 import { Cielo, GRANDE, type Chiedi } from './cielo';
 import { NOMI, type PaginaId } from './figure';
-import { haLuce, Scena } from './luce';
+import { ascoltaLuce, haLuce, Scena } from './luce';
 
 // La tela del cielo. Sta sempre montata: cambia quello che ci si disegna. Se non si vede, o se il movimento è ridotto, sta ferma.
+
+/** Quanto si aspetta che torni la scheda grafica, in millisecondi: poi restano le parole. */
+const PAZIENZA = 8000;
 
 export interface Vista {
   pag: PaginaId;
@@ -82,14 +85,24 @@ export function Palco({ vista, parole, cielo, onRiscritta, onTocca, onBuio }: { 
       if (visto) sveglia.current();
     });
     occhio.observe(cv);
+    // In pixel veri: avvisa anche quando la finestra passa a uno schermo più fitto.
     const misura = new ResizeObserver(() => sveglia.current());
-    misura.observe(cv);
+    misura.observe(cv, { box: 'device-pixel-content-box' });
+    C.onIllumina = () => sveglia.current();
+    let attesa = 0;
+    const sordo = ascoltaLuce((accesa) => {
+      clearTimeout(attesa);
+      if (accesa) sveglia.current();
+      else attesa = window.setTimeout(() => v.current.onBuio(), PAZIENZA);
+    });
     void document.fonts?.ready.then(() => sveglia.current());
     return () => {
       cancelAnimationFrame(quadro);
       quadro = -1;
       occhio.disconnect();
       misura.disconnect();
+      sordo();
+      clearTimeout(attesa);
       cielo.current = null;
     };
   }, [cielo, parole]);
@@ -106,7 +119,7 @@ export function Palco({ vista, parole, cielo, onRiscritta, onTocca, onBuio }: { 
       className="scena"
       role="img"
       aria-label={`${NOMI[vista.pag]}: una costellazione con quattro stelle, una per risposta. Le stesse cose sono scritte accanto.`}
-      onPointerDown={(e) => (giu.current = [e.clientX, e.clientY])}
+      onPointerDown={(e) => (giu.current = e.button ? null : [e.clientX, e.clientY])}
       onPointerUp={(e) => {
         const g = giu.current;
         giu.current = null;
@@ -115,10 +128,10 @@ export function Palco({ vista, parole, cielo, onRiscritta, onTocca, onBuio }: { 
       onPointerMove={(e) => {
         const C = cielo.current;
         if (e.pointerType !== 'mouse' || !C) return;
-        C.sopra = sotto(e);
+        C.illumina(sotto(e));
         e.currentTarget.style.cursor = C.sopra >= 0 || vista.aperta >= 0 ? 'pointer' : '';
       }}
-      onPointerLeave={() => cielo.current && (cielo.current.sopra = -1)}
+      onPointerLeave={() => cielo.current?.illumina(-1)}
     />
   );
 }

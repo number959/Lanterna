@@ -43,12 +43,12 @@ var (
 
 	mu sync.Mutex // una scrittura alla volta: la pagina può essere aperta due volte
 
-	pagina   = regexp.MustCompile(`^[a-z]{2,12}$`)
+	pagine   = []string{"overview", "pc", "wifi", "lan", "internet", "router", "infra"} // le altre non si ricordano mai
 	giudizi  = []string{"ok", "attenzione", "problema", "niente"}
 	soloDati = regexp.MustCompile(`^(porta \d{1,5}|Wi-Fi \dE?|\d\dH\d|bene|acceso|spento|attivo|disattivato|assente|libero|nessuno|oggi|scaduto|` +
 		`in sospeso|non apre|cifrato|non cifrato|non protetto|[−<]?\d{1,6}([.,]\d{1,2})?` +
 		`( (\d{1,6}([.,]\d{1,2})?|%|dBm|dB|ms|s|min|h|GB|TB|MB|Mbit/s|byte|su|fa|con|reti|rete|salti|salto|giorni|giorno|volte|` +
-		`eventi|problemi|problema|avvisi|avviso|dispositivi|dispositivo|programmi|programma)){0,4})?$`)
+		`volta|eventi|evento|problemi|problema|avvisi|avviso|dispositivi|dispositivo|programmi|programma)){0,4})?$`)
 )
 
 // pulisci tiene un valore breve solo se è fatto di numeri con la loro unità o di una delle parole di Polaris; ogni altra si perde.
@@ -75,12 +75,12 @@ func Sigla(mac string) string {
 }
 
 func valide(stelle map[string][][2]string) (map[string][][2]string, error) {
-	if len(stelle) == 0 || len(stelle) > 12 {
+	if len(stelle) == 0 {
 		return nil, ErrNonValida
 	}
 	out := map[string][][2]string{}
 	for p, quattro := range stelle {
-		if !pagina.MatchString(p) || len(quattro) != 4 {
+		if !slices.Contains(pagine, p) || len(quattro) != 4 {
 			return nil, ErrNonValida
 		}
 		for _, s := range quattro {
@@ -106,7 +106,14 @@ func leggi(file string) ([]Voce, error) {
 	if json.Unmarshal(b, &a) != nil {
 		return nil, os.Rename(file, file+".rotto")
 	}
-	return a.Voci, nil
+	var voci []Voce
+	for _, x := range a.Voci {
+		// Una voce che la pagina non saprebbe disegnare si perde da sola.
+		if x.Stelle, err = valide(x.Stelle); err == nil && !x.Quando.IsZero() {
+			voci = append(voci, x)
+		}
+	}
+	return voci, nil
 }
 
 // Aggiungi scrive v in dir, al posto della voce della stessa analisi se c'è già, e toglie quelle vecchie. Dà le analisi
@@ -133,11 +140,16 @@ func Aggiungi(dir string, v Voce, adesso time.Time) ([]Voce, error) {
 		return nil, err
 	}
 	voci = slices.DeleteFunc(voci, func(x Voce) bool { return x.Rete == v.Rete && x.Quando.Equal(v.Quando) })
-	voci = append(voci, v)
-	voci = slices.DeleteFunc(voci, func(x Voce) bool {
+	// Fuori dai 60 giorni, o nel futuro, si toglie solo se le altre sono almeno altrettante: se sono quasi tutte fuori è
+	// l'orologio del PC che sbaglia (o il PC è rimasto fermo due mesi), e a dargli retta si perderebbe tutto.
+	buone := slices.DeleteFunc(slices.Clone(voci), func(x Voce) bool {
 		eta := adesso.Sub(x.Quando)
-		return eta > durata || eta < -24*time.Hour // nel futuro solo se l'orologio era sbagliato
+		return eta > durata || eta < -24*time.Hour
 	})
+	if 2*len(buone) >= len(voci) {
+		voci = buone
+	}
+	voci = append(voci, v)
 	slices.SortStableFunc(voci, func(a, b Voce) int { return a.Quando.Compare(b.Quando) })
 	voci = voci[max(0, len(voci)-massimo):]
 	b, err := json.Marshal(archivio{voci})

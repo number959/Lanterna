@@ -11,15 +11,25 @@ const KEY = 'polaris.fx';
 interface FxState {
   lite: boolean;
   auto: boolean; // attivata dalla misura, non dall'utente
+  /** Un test del processore, del disco o della memoria è in corso: il PC è tutto suo, e il cielo sta fermo. */
+  prova: boolean;
 }
 
-let state: FxState = { lite: false, auto: false };
+let state: FxState = { lite: false, auto: false, prova: false };
 const listeners = new Set<() => void>();
 
-function set(next: FxState) {
-  state = next;
-  document.documentElement.classList.toggle('lite', next.lite);
+function set(next: Partial<FxState>) {
+  state = { ...state, ...next };
+  document.documentElement.classList.toggle('lite', state.lite);
   listeners.forEach((l) => l());
+}
+
+const prove = new Set<string>();
+export function provaInCorso(quale: string, si: boolean) {
+  if (prove.has(quale) === si) return;
+  if (si) prove.add(quale);
+  else prove.delete(quale);
+  set({ prova: prove.size > 0 });
 }
 
 export function readFxPref(): FxPref {

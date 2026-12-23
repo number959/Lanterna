@@ -86,6 +86,9 @@ export const WINDOWS_TOOLS: WinTool[] = [
  */
 export const LOCATION_MARK = 'permesso di posizione';
 
+/** Come l'agente dice che il PC non ha una scheda Wi-Fi: scan.NoWifiAdapter (lo stesso test controlla che siano uguali). */
+export const NO_WIFI = 'nessuna scheda Wi-Fi presente';
+
 /** Identificativo che apre il pannello di gestione del router dell'analisi (solo indirizzi privati). */
 export const ROUTER_PANEL = 'router-panel';
 

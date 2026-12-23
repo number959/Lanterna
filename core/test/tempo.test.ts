@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -6,7 +8,7 @@ import { demoScan } from '../src/demo/sample';
 import { STELLE } from '../src/ui/cielo/frasi';
 import { quadro, type Quadro } from '../src/ui/cielo/stelle';
 import { fa, posti, puntini, Tempo, vicino, type Momento } from '../src/ui/cielo/tempo';
-import { allora, momentiDi, stelleDa } from '../src/ui/storico';
+import { allora, finoA, momentiDi, stelleDa } from '../src/ui/storico';
 
 const errore = console.error;
 beforeAll(() => void vi.spyOn(console, 'error').mockImplementation((...a) => void (/useLayoutEffect/.test(String(a[0])) || errore(...a))));
@@ -73,6 +75,20 @@ describe('le analisi già fatte', () => {
       for (const [tono, breve] of q) expect(['ok', 'attenzione', 'problema', 'niente'].includes(tono) && breve.length <= 16, `${p}: ${tono} ${breve}`).toBe(true);
     }
     expect(v.pc).toEqual(oggi.stelle.map((s) => [s.tono, s.breve]));
+    // L'agente rifiuta le pagine che non conosce: le sue sono queste.
+    const go = readFileSync(fileURLToPath(new URL('../../windows/internal/storico/storico.go', import.meta.url)), 'utf8');
+    expect(/pagine\s+= \[\]string\{(.*?)\}/.exec(go)![1].split(', ').map((p) => p.slice(1, -1))).toEqual(Object.keys(v));
+  });
+  it('la striscia finisce sempre con l’analisi che si sta guardando', () => {
+    const v = (g: number) => ({ quando: new Date(ORA - g * G).toISOString(), stelle: {} }), questa = { ...v(0), stelle: { pc: [] } };
+    expect(finoA([v(3), v(1), v(0)], questa)).toEqual([v(3), v(1), questa]);
+    // Le date più avanti le ha scritte un orologio sbagliato: non sono «adesso».
+    expect(finoA([v(3), v(0), v(-1), v(-300)], questa)).toEqual([v(3), questa]);
+    // Finita un'analisi, l'agente non ha ancora risposto: c'è già, così la striscia non sparisce per un attimo e il cielo non si sposta.
+    expect(finoA([v(3), v(1)], questa)).toEqual([v(3), v(1), questa]);
+    expect(finoA([], questa)).toEqual([questa]);
+    // La stessa ora scritta con un altro fuso è la stessa analisi.
+    expect(finoA([{ quando: '2026-12-23T14:30:00.000+00:00', stelle: {} }], { quando: '2026-12-23T15:30:00.000+01:00', stelle: {} })).toHaveLength(1);
   });
   it('la striscia di una pagina ha le sue stelle; dove mancano, l’analisi si salta', () => {
     const voce = (g: number, stelle: object) => ({ quando: new Date(ORA - g * G).toISOString(), stelle }) as Parameters<typeof momentiDi>[0][number];
@@ -98,6 +114,7 @@ describe('le analisi già fatte', () => {
       [[ok, ok, ['problema', ''], ok], '3 giorni fa c’era un problema: Disco.'],
       [[['attenzione', ''], ok, ok, ok], '3 giorni fa c’era una cosa da controllare: Avvio.'],
       [[['attenzione', ''], ['attenzione', ''], ['problema', ''], ok], '3 giorni fa c’erano 3 cose da controllare: Disco, Avvio e Memoria.'],
+      [[ok, ok, ['niente', ''], ok], '3 giorni fa quello che era stato misurato andava bene.'],
       [[['niente', ''], ['niente', ''], ['niente', ''], ['niente', '']], '3 giorni fa qui non era stato misurato niente.'],
     ];
     for (const [v, frase] of casi) expect(da(v).frase).toBe(frase);

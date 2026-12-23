@@ -359,8 +359,9 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
   interruttore(q, S, { nome, porta, vlan }) {
     massa(q, [0, 0.02, -0.34], [1.5, 0.24, 0.42], 1200, 1.1, 0.12, 4);
     filo(q, tra([-0.75, 0.27, -0.13], [0.75, 0.27, -0.13]), 130, 1.2, 0.2, 2, 0.012);
-    const x = -0.086, via = (u: number) => [mix(x, -0.3, u), 0.14 * (1 - u) ** 2 + 0.03, mix(-0.08, 0.86, u)];
-    for (let i = 0; i < 8; i++) if (i !== 3) lume(q, [-0.6 + i * 0.1714, 0.14, -0.1], 0.32, 0.2, 0.05);
+    const x = 0, via = (u: number) => [mix(x, -0.3, u), 0.14 * (1 - u) ** 2 + 0.03, mix(-0.08, 0.86, u)];
+    // Quante porte ha e quale è questa non si sa: la fila è polvere, senza una porta da contare. Si accende solo la sua, nel mezzo.
+    for (const s of [-1, 1]) filo(q, tra([0.09 * s, 0.14, -0.1], [0.68 * s, 0.14, -0.1]), 150, 1, 0.2, 7 + s, 0.05);
     filo(q, via, 150, 0.9, 0);
     q.cometa(via, giro(S.t * 0.6) * 1.3, 16, 0.025, 2.4, -0.6);
     q.cometa((u) => via(1 - u), giro(S.t * 0.43 + 0.5) * 1.3, 16, 0.025, 2.4, 0.4);

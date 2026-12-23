@@ -1,4 +1,5 @@
 import type { Finding } from '../../engine';
+import { num } from '../../engine/fmt';
 import type { View } from '../views';
 
 // Ogni giudizio del motore ha una stella e una risposta in poche parole. La gravità la decide il motore: qui si sceglie solo come
@@ -73,7 +74,7 @@ export const FRASI: Record<string, Frase> = {
   'pc.ram.channel': ['memoria', 'I moduli sono negli slot sbagliati'],
   'pc.ram.speed': ['memoria'],
   'pc.ramtest': ['memoria', undefined, 'Il test ha trovato errori'],
-  'pc.memdiag': ['memoria', undefined, 'Windows ci ha trovato errori'],
+  'pc.memdiag': ['memoria', undefined, 'Windows ha trovato errori nella memoria'],
   'pc.cpuload': ['memoria', 'Il processore era quasi al limite'],
   'pc.cpubench': ['memoria', 'Il processore rallenta sotto sforzo'],
   'pc.procs.unreadable': ['memoria'],
@@ -121,7 +122,7 @@ export const FRASI: Record<string, Frase> = {
   'wifi.security': ['protezione', 'è superata', 'Chiunque può entrare nel Wi-Fi'],
   'wifi.pmf': ['protezione', 'Chiunque può scollegare i dispositivi'],
   'wifi.wps': ['protezione', 'Il WPS è acceso'],
-  'wifi.mixedsec': ['protezione', 'Un access point ne usa un’altra', 'Un access point è protetto male'],
+  'wifi.mixedsec': ['protezione', 'Un access point usa un’altra protezione', 'Un access point è protetto male'],
 
   // Rete locale
   'lan.gwlatency': ['risposta', 'risponde piano', 'risponde molto piano'],
@@ -191,8 +192,8 @@ export const FRASI: Record<string, Frase> = {
   'assess.*': ['autovalutazione', 'Restano cose da completare', 'Mancano cose essenziali'],
 };
 
-/** Lo stesso giudizio detto meglio, quando l'identificativo comincia così e il valore è questo. */
-export const CASI: [id: string, valore: RegExp, risposta: string][] = [
+/** Lo stesso giudizio detto meglio, quando l'identificativo comincia così e il valore, o il verdetto, è questo. */
+export const CASI: [id: string, quando: RegExp, risposta: string][] = [
   ['lan.gwloss', /^nessuna risposta$/, 'non risponde'],
   ['lan.address', /^nessuna$/, 'non è collegato a nessuna rete'],
   ['net.latency', /^nessuna risposta$/, 'non risponde'],
@@ -201,6 +202,10 @@ export const CASI: [id: string, valore: RegExp, risposta: string][] = [
   ['pc.encryption', /protezione attiva$/, 'Manca la chiave di ripristino'],
   ['pc.printers', /^servizio/, 'Il servizio di stampa è fermo'],
   ['infra.cert.', /^scaduto/, 'Un certificato è scaduto'],
+  // I segnali del disco vengono dal più grave: se il primo è il calore o l'usura non è un guasto.
+  ['pc.disk.', /^Windows (considera|non riporta)[^.]*\. (Temperatura alta|Avviso critico NVMe: la temperatura)/, 'è troppo caldo'],
+  ['pc.disk.', /^Windows (considera|non riporta)[^.]*\. Ha consumato il/, 'è quasi consumato'],
+  ['lan.snmp.', /^Letto in sola lettura con SNMPv3[^.]*\. (DES|MD5) è/, 'usa una protezione superata'],
 ];
 
 const PREFISSI = Object.keys(FRASI)
@@ -209,9 +214,11 @@ const PREFISSI = Object.keys(FRASI)
   .sort((a, b) => b.length - a.length);
 export const frase = (id: string): Frase | undefined => FRASI[id] ?? FRASI[`${PREFISSI.find((p) => id.startsWith(p))}*`];
 
+/** Le risposte sono per avvisi e problemi: di un consiglio direbbero una cosa falsa, e resta il titolo del motore. */
 const parole = (f: Finding) => {
+  if (f.severity !== 'warn' && f.severity !== 'crit') return f.title;
   const q = frase(f.id);
-  return CASI.find(([id, v]) => f.id.indexOf(id) === 0 && v.test(f.value))?.[2] ?? (f.severity === 'crit' ? q?.[2] ?? q?.[1] : q?.[1]) ?? f.title;
+  return CASI.find(([id, v]) => f.id.indexOf(id) === 0 && (v.test(f.value) || v.test(f.verdict)))?.[2] ?? (f.severity === 'crit' ? q?.[2] ?? q?.[1] : q?.[1]) ?? f.title;
 };
 const grande = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 /** La risposta in poche parole di un avviso o di un problema: «È quasi pieno». */
@@ -231,22 +238,22 @@ const BREVI: Record<string, (f: Finding) => string> = {
   'pc.disk.*': (f) => /: (\S+(?: \d+ %)?)/.exec(f.value)?.[1] ?? '',
   'pc.fs': (f) => (/^[A-Z]:/.exec(f.value) ?? [''])[0],
   'pc.reboot': (f) => (f.severity === 'ok' ? 'nessuno' : 'in sospeso'),
-  'pc.apps': (f) => (f.numeric ? `${f.numeric} volte` : f.value),
-  'pc.events.disk': (f) => (f.numeric ? `${f.numeric} eventi` : f.value),
+  'pc.apps': (f) => (f.numeric ? num(f.numeric, 'volta', 'volte') : f.value),
+  'pc.events.disk': (f) => (f.numeric ? num(f.numeric, 'evento', 'eventi') : f.value),
   'pc.devices': (f) => (f.numeric ? `${f.numeric} con problemi` : 'nessuno'),
   'pc.os': (f) => /\d\dH\d/.exec(f.value)?.[0] ?? '',
-  'pc.updates': (f) => (f.numeric ? `${f.numeric} giorni fa` : 'oggi'),
+  'pc.updates': (f) => (f.numeric ? num(f.numeric, 'giorno fa', 'giorni fa') : 'oggi'),
   'pc.encryption': (f) => (/non cifrato/.test(f.value) ? 'non cifrato' : /attiva$/.test(f.value) ? 'cifrato' : /cifrato/.test(f.value) ? 'non protetto' : ''),
-  'sec.firewall': (f) => (f.severity === 'ok' ? 'acceso' : f.severity === 'unknown' ? '' : 'spento'),
+  'sec.firewall': (f) => (f.severity === 'ok' ? 'acceso' : f.severity === 'crit' ? 'spento' : ''),
   'router.port.*': (f) => `porta ${f.numeric}`,
   'router.upnp': (f) => (f.value.indexOf('attivo') === 0 ? 'acceso' : 'non apre'),
   'wifi.linkrate': (f) => `${f.numeric} Mbit/s`,
-  'wifi.cochannel': (f) => (f.numeric ? `${f.numeric} ${f.numeric === 1 ? 'rete' : 'reti'}` : 'libero'),
+  'wifi.cochannel': (f) => (f.numeric ? num(f.numeric, 'rete', 'reti') : 'libero'),
   'wifi.sticky': (f) => `${f.numeric} dB`,
   'dns.compare': (f) => f.value.split(': ').pop()!,
   'infra.seg': su,
   'infra.services': su,
-  'infra.cert.*': (f) => (f.numeric === undefined ? '' : f.numeric < 0 ? 'scaduto' : `${f.numeric} giorni`),
+  'infra.cert.*': (f) => (f.numeric === undefined ? '' : f.numeric < 0 ? 'scaduto' : num(f.numeric, 'giorno', 'giorni')),
 };
 /** Il valore in poche lettere, da scrivere sotto la stella e con la sua luce; vuoto se non ci sta. */
 export function valoreBreve(f: Finding): string {

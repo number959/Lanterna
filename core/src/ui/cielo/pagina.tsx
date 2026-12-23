@@ -99,14 +99,17 @@ export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati,
     f?.scrollIntoView({ behavior: fermo ? 'auto' : 'smooth', block: 'start' });
     f?.focus({ preventScroll: true });
   };
-  // Nelle finestre strette il cielo sta sopra: la riga aperta va portata sotto il cielo.
-  const eraAperta = useRef(aperta);
+  // Una stella aperta si legge dal titolo: di fianco al cielo l'elenco torna in cima, nelle finestre strette la riga va portata sotto il cielo.
+  const era = useRef({ aperta, pagina });
   useEffect(() => {
-    if (eraAperta.current === aperta) return;
-    eraAperta.current = aperta;
-    if (matchMedia('(min-width: 1000px)').matches) return;
-    (aperta < 0 ? parole.current : parole.current?.querySelector('.su'))?.scrollIntoView({ block: 'start', behavior: fermo ? 'auto' : 'smooth' });
-  }, [aperta, fermo]);
+    const e = era.current, p = parole.current!;
+    if (e.aperta === aperta) return;
+    era.current = { aperta, pagina };
+    // Chi chiude con la tastiera resta sulla riga: «Chiudi» non c'è più.
+    if (aperta < 0 && e.pagina === pagina && document.activeElement === document.body) p.querySelectorAll<HTMLElement>('.capo')[e.aperta]?.focus({ preventScroll: true });
+    if (matchMedia('(min-width: 1000px)').matches) return void (p.querySelector('.righe')!.scrollTop = 0);
+    (aperta < 0 ? p : p.querySelector('.su'))?.scrollIntoView({ block: 'start', behavior: fermo ? 'auto' : 'smooth' });
+  }, [aperta, pagina, fermo]);
 
   return (
     <section className={`prima${aperta >= 0 ? ' aperta' : ''}${buio ? ' buio' : ''}`} data-pag={pagina}>
@@ -152,7 +155,7 @@ export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati,
         {buio && tempo}
         <section className="righe" aria-label="Le quattro stelle">
           {stelle.map((s, i) => (
-            <Riga key={i} s={s} su={i === aperta} colpo={`${pagina}${colpi[i]}`} casa={casa} tecnico={tecnico} apri={() => tocca(i)} sopra={(si) => cielo.current && (cielo.current.sopra = si ? i : -1)} vai={vai} apriGiudizio={apriGiudizio} lato={!s.vuota && lato?.(i)} dentro={i === aperta && dentro?.(i)} />
+            <Riga key={i} s={s} su={i === aperta} colpo={`${pagina}${colpi[i]}`} casa={casa} tecnico={tecnico} apri={() => tocca(i)} sopra={(si) => cielo.current?.illumina(si ? i : -1)} vai={vai} apriGiudizio={apriGiudizio} lato={!s.vuota && lato?.(i)} dentro={i === aperta && dentro?.(i)} />
           ))}
         </section>
         <div className="comandi">

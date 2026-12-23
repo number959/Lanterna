@@ -283,6 +283,8 @@ export interface EsitoRitorno {
   testo: 'COMPLETATO' | 'COMPLETATO CON ERRORI' | 'INTERROTTO';
   /** Per azione. */
   conteggi: Partial<Record<'creato' | 'rinominato' | 'presente' | 'rovinato' | 'errore' | 'interrotto' | 'escluso', number>>;
+  /** File buoni messi in «Dati dal PC vecchio», perché su questo PC non hanno un posto. */
+  daParte: number;
   /** "" se non si è scritto. */
   rapporto: string;
   /** "" se non c'è. */

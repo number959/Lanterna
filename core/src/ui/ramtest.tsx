@@ -5,6 +5,7 @@ import type { RamTest, Scan, Severity } from '../engine';
 import { benchStatus, runRamTest, stopBench } from './api';
 import type { RamRequest } from './api';
 import { Segmented, SevIcon, TableWrap, useToast } from './components';
+import { provaInCorso } from './fx';
 import { rise, spring } from './motion';
 import type { ViewProps } from './views';
 
@@ -47,6 +48,7 @@ let ramCancel: (() => void) | null = null;
 const listeners = new Set<(r: RamRun | null) => void>();
 const publish = (r: RamRun | null) => {
   ramLast = r;
+  provaInCorso('memoria', !!r);
   listeners.forEach((f) => f(r));
 };
 

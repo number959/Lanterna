@@ -103,8 +103,15 @@ function creaGpu(): Gpu | null {
     console.error(e); // un driver difettoso non deve lasciare fuori dall'app
     return null;
   }
-  cv.addEventListener('webglcontextlost', (e) => e.preventDefault());
-  cv.addEventListener('webglcontextrestored', prepara);
+  // Il driver che riparte o il desktop remoto si portano via la scheda grafica; senza `preventDefault` il browser non la ridà.
+  cv.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    avvisa(false);
+  });
+  cv.addEventListener('webglcontextrestored', () => {
+    prepara();
+    avvisa(true);
+  });
 
   const misura = (w: number, h: number) => {
     if (w === W && h === H) return;
@@ -201,6 +208,12 @@ function creaGpu(): Gpu | null {
 let laGpu: Gpu | null | undefined;
 const gpu = () => (laGpu === undefined ? (laGpu = creaGpu()) : laGpu);
 export const haLuce = () => !!gpu();
+const inAscolto = new Set<(accesa: boolean) => void>(), avvisa = (accesa: boolean) => inAscolto.forEach((f) => f(accesa));
+/** Chiama `f` quando la scheda grafica si perde (false) e quando torna (true). Restituisce come smettere. */
+export const ascoltaLuce = (f: (accesa: boolean) => void) => {
+  inAscolto.add(f);
+  return () => void inAscolto.delete(f);
+};
 export const luceLenta = () => !!gpu()?.lenta;
 
 /** Colore di una temperatura per le scritte: 0 azzurro, 0.4 bianco, 0.7 ambra, 1 rosso, schiariti per leggersi sul nero (e sul bianco, rovesciati). */
@@ -417,6 +430,7 @@ export class Scena {
     c.setTransform(1, 0, 0, 1, 0, 0);
     const g = gpu();
     if (g?.disegna(this.cv.width, this.cv.height, [...this.fisse, this.n], { vp: this.vp, espo: 1, alone: 0.55, grana: d * 1.35 * this.scala, distanza: this.distanza, nitido: this.nitido, apertura: this.apertura, chiaro: this.chiaro })) c.drawImage(g.cv, 0, 0);
+    else c.clearRect(0, 0, this.cv.width, this.cv.height); // le scritte non si accumulano
     c.setTransform(d, 0, 0, d, 0, 0);
   }
 }

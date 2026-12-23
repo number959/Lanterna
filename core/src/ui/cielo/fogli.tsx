@@ -1,6 +1,7 @@
 import { m } from 'motion/react';
 import type { ReactNode } from 'react';
 import { ownRadios, win11Requirements, type PcData } from '../../engine';
+import { NO_WIFI } from '../../tools';
 import { AutorunsCard } from '../autoruns';
 import { CertsCard } from '../certs';
 import { FindingList } from '../components';
@@ -78,7 +79,7 @@ export const FOGLI: Record<PaginaFogli, Foglio[]> = {
     { id: 'affidabilita', stelle: ['stabilita'], titolo: 'Affidabilità', se: pc((d) => d.apps || d.reliability), C: ({ scan, live }) => <AffidabilitaCard pc={scan.pc!} live={live} /> },
     { id: 'schermate-blu', stelle: ['stabilita'], titolo: 'Schermate blu', se: pc(() => true), C: CrashesCard, strumenti: [['bluescreenview', "per un secondo parere e l'elenco completo dei driver di ogni file"]] },
     { id: 'eventi', stelle: ['stabilita'], titolo: ({ scan }) => `Eventi degli ultimi ${scan.pc!.eventsDays} giorni`, se: pc((d) => d.eventsDays), C: ({ scan }) => <EventsCard pc={scan.pc!} /> },
-    { id: 'sensori', stelle: ['stabilita'], titolo: 'Sensori', se: pc(() => true), C: SensorsCard, strumenti: [['hwinfo', 'per temperature, tensioni e ventole di processore e scheda madre, che richiedono un driver']] },
+    { id: 'sensori', stelle: ['stabilita', 'memoria'], titolo: 'Sensori', se: pc(() => true), C: SensorsCard, strumenti: [['hwinfo', 'per temperature, tensioni e ventole di processore e scheda madre, che richiedono un driver']] },
     { id: 'dispositivi', stelle: ['stabilita'], titolo: 'Dispositivi e driver', se: pc((d) => d.devices), C: (p) => <DevicesCard pc={p.scan.pc!} live={p.live} now={ora(p)} /> },
     { id: 'usb', stelle: ['stabilita'], titolo: 'Dispositivi USB', se: pc((d) => d.usb), C: ({ scan, live }) => <UsbCard pc={scan.pc!} live={live} />, strumenti: [['usbtreeview', 'per vedere anche le porte vuote, i descrittori completi e la corrente dichiarata']] },
     { id: 'stampanti', stelle: ['stabilita'], titolo: 'Stampanti', se: pc((d) => d.printing), C: ({ scan, live }) => <PrintersCard pc={scan.pc!} live={live} /> },
@@ -88,7 +89,7 @@ export const FOGLI: Record<PaginaFogli, Foglio[]> = {
   ],
   wifi: [
     { id: 'fermo', titolo: 'Perché non ci sono misure', se: ({ scan }) => !scan.wifi?.connected, C: WifiFermo },
-    { id: 'stanze', stelle: ['segnale'], titolo: 'Il segnale stanza per stanza', se: ({ scan }) => scan.wifi, C: WifiMapCard },
+    { id: 'stanze', stelle: ['segnale'], titolo: 'Il segnale stanza per stanza', se: ({ scan: { wifi } }) => wifi && (wifi.error !== NO_WIFI || wifi.survey), C: WifiMapCard },
     { id: 'access-point', stelle: ['segnale'], titolo: 'Access point della rete', se: ({ scan }) => scan.wifi?.connected && ownRadios(scan.wifi.networks, scan.wifi.connected.ssid).length > 1, C: AccessPoint },
     { id: 'spettro', stelle: ['canale'], titolo: 'Spettro radio', se: ({ scan }) => scan.wifi?.networks.length, C: Spettro },
     { id: 'reti', stelle: ['canale'], titolo: ({ scan }) => `Reti visibili (${scan.wifi!.networks.length})`, se: ({ scan }) => scan.wifi?.networks.length, C: RetiVisibili },

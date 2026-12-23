@@ -57,7 +57,7 @@ né deformazioni.
 - **Un gesto solo.** Si tocca una stella e ci si vola dentro: il valore diventa una scritta di luce, sotto c'è il disegno di quello che misura,
   di fianco la scala con le soglie, la spiegazione e il passo del piano che risolve. Le tabelle e gli strumenti stanno in fondo alla pagina.
 - **La striscia del tempo** riporta la pagina alle analisi già fatte su quel PC, per vedere il prima e il dopo. Sul PC restano solo giudizi
-  e numeri: al massimo 400 analisi e 60 giorni.
+  e numeri: al massimo 400 analisi, di solito degli ultimi 60 giorni.
 - **Cliente** o **Tecnico** sceglie quanto si legge; **Luce rossa** mette tutto in rosso, per lavorare al buio.
 - **All'avvio** i componenti del PC (processore, memoria, disco, scheda video, scheda di rete e gli altri) sono piccole stelle che si accendono una
   alla volta e girano leggere tra loro finché dura l'analisi. Poi ognuna va al suo posto, e insieme formano la stella di Polaris, che scende nella

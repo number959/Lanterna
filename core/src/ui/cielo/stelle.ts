@@ -1,5 +1,6 @@
-import { primaryAdapter, scoreAssessment, spectrum, switchPort, type Analysis, type Bss, type Finding, type Scan } from '../../engine';
+import { certWhere, primaryAdapter, scoreAssessment, spectrum, switchPort, type Analysis, type Bss, type Finding, type Scan } from '../../engine';
 import { cochannel } from '../../engine/wifi';
+import { NO_WIFI } from '../../tools';
 import type { Disegno, Rete } from './disegni';
 import type { ProgressStep } from '../api';
 import type { PaginaId, Tono } from './figure';
@@ -67,11 +68,23 @@ export const bello = (t: string) => t.replace(/ · /g, ', ').replace(/(\S)'/g, '
 /** Il titolo di un giudizio in mezzo ad altri: «Stanza · Bagno» è «Stanza Bagno», e la sigla tra parentesi va via. */
 export const corto = (t: string) => bello(t.replace(/ · /g, ' ').replace(/ \([^)]*\)$/, ''));
 const frasetta = (t: string) => bello(grande(t)) + (/[.!?]$/.test(t) ? '' : '.');
-/** La prima frase di un giudizio, e il resto. */
-const taglia = (t: string): [string, string] => {
-  const m = /^.*?[.!?](?= [A-ZÈÀ«\d]|$)/.exec(t);
-  return m ? [bello(m[0]), bello(t.slice(m[0].length).trim())] : [frasetta(t), ''];
-};
+/** Dove il motore comincia da quello che va bene, il perché di un avviso è la prima frase fatta così. */
+const PERCHE: [id: string, frase: RegExp][] = [
+  ['pc.disk.', /^(?!Windows considera|Windows non riporta)/],
+  ['pc.cpubench', /^(Dopo i primi secondi|Con \d+ thread va solo)/],
+  ['pc.encryption', /^(?!Il disco di sistema è cifrato e protetto)/],
+  ['pc.autologon', /^La password è scritta/],
+  ['lan.snmp.', /^(?!Letto in sola lettura)/],
+  ['lan.switchport', /^(Half duplex|10 Mb\/s è)/],
+  ['wifi.room.', /^(?!Segnale buono)/],
+  ['net.bufferbloat', /^(?!Simulazione\.)/],
+];
+/** Il perché di un giudizio in una frase, e tutto il resto. */
+export function perche(f: Finding): [string, string] {
+  const frasi = f.verdict.match(/\S.*?[.!?](?= [A-ZÈÀ«\d]|$)|\S.*$/g) ?? [''], q = DI_TONO[f.severity] && PERCHE.find(([id]) => f.id.indexOf(id) === 0)?.[1];
+  const i = q ? Math.max(0, frasi.findIndex((t) => q.test(t))) : 0;
+  return [frasetta(frasi[i]), bello(frasi.filter((_, j) => j !== i).join(' '))];
+}
 const di = (k: string, f: Finding) => (k.endsWith('*') ? f.id.indexOf(k.slice(0, -1)) === 0 : f.id === k);
 const voce = <T>(t: Record<string, T>, id: string): T | undefined => t[id] ?? t[Object.keys(t).find((k) => k.endsWith('*') && id.indexOf(k.slice(0, -1)) === 0) ?? ''];
 
@@ -128,7 +141,15 @@ export function scala(f: Finding, s: Scan): Scala | undefined {
 }
 
 // ---- Quando va tutto bene, e quando non si sa ------------------------------------------------------------------------------------
-type Detto = string | ((f: Finding) => string);
+type Detto = string | ((f: Finding, g: Finding[]) => string);
+/** «C: non cifrato», ma anche «C: cifratura in corso, 40%» o uno stato che Windows non dice. */
+const cifratura = ({ value: v }: Finding) => (/ non cifrato/.test(v) ? 'Il disco non è chiuso a chiave' : /sconosciuto/.test(v) ? 'Non si sa se il disco è chiuso a chiave' : v.slice(3).charAt(0).toUpperCase() + v.slice(4));
+/** «3/5 raggiungibili»: qualcuna non si è potuta provare. */
+const aMeta = (f: Finding) => ((m) => !!m && m[1] !== m[2])(/^(\d+)\/(\d+) /.exec(f.value));
+const certificati = (_: Finding, g: Finding[]) => {
+  const v = g.filter((f) => f.id.indexOf('infra.cert.') === 0), no = v.filter((f) => f.severity === 'unknown').length, si = v.length - no;
+  return no ? `${conta(si, 'certificato valido', 'certificati validi')}, ${conta(no, 'non controllato', 'non controllati')}` : si === 1 ? 'Il certificato è valido' : 'I certificati sono validi';
+};
 /** Chi parla quando non c'è niente che non va: il primo giudizio che c'è. Il terzo testo vale se il motore lo segnala come informazione. */
 const BENE: Record<StellaId, [id: string, ok: Detto, info?: Detto][]> = {
   avvio: [['pc.boot', 'Parte in fretta'], ['pc.startup', 'Pochi programmi partono da soli', 'Diversi programmi partono da soli'], ['pc.uptime', 'È stato riavviato da poco', 'È acceso da qualche giorno']],
@@ -150,10 +171,10 @@ const BENE: Record<StellaId, [id: string, ok: Detto, info?: Detto][]> = {
   porte: [['router.port*', 'Nessuna di troppo', 'Nessuna di troppo']],
   upnp: [['router.upnp', 'Non apre niente da solo', 'Non apre niente da solo']],
   difese: [['sec.firewall', 'Il firewall è acceso'], ['pc.av', 'L’antivirus è acceso'], ['pc.updates', 'Windows è aggiornato', 'Windows è quasi aggiornato'], ['pc.os', 'Windows riceve le correzioni', 'Windows riceve le correzioni']],
-  accessi: [['pc.encryption', 'Il disco è chiuso a chiave', 'Il disco non è chiuso a chiave'], ['pc.uac', 'Windows chiede conferma', 'Windows chiede conferma'], ['pc.secureboot', 'L’accensione è protetta', 'L’accensione è protetta']],
+  accessi: [['pc.encryption', 'Il disco è chiuso a chiave', cifratura], ['pc.uac', 'Windows chiede conferma', 'Windows chiede conferma'], ['pc.secureboot', 'L’accensione è protetta', 'L’accensione è di tipo vecchio']],
   apparati: [['lan.snmp.*', 'Si leggono in modo sicuro', 'Si leggono in modo sicuro']],
-  separazione: [['infra.seg', 'Le reti sono separate']],
-  servizi: [['infra.services', 'Rispondono tutti'], ['infra.cert.*', 'I certificati sono validi', 'I certificati sono validi']],
+  separazione: [['infra.seg', (f) => (aMeta(f) ? 'Quelle provate sono separate' : 'Le reti sono separate')]],
+  servizi: [['infra.services', (f) => (aMeta(f) ? 'Rispondono quelli provati' : 'Rispondono tutti')], ['infra.cert.*', certificati, (f, g) => (/autofirmato/.test(f.value) ? 'Un certificato è autofirmato' : certificati(f, g))]],
   autovalutazione: [['assess.*', 'Le misure ci sono']],
 };
 const numero = (v: number) => (v < 10 ? String(Math.round(v * 10) / 10).replace('.', ',') : String(Math.round(v)));
@@ -173,9 +194,15 @@ export const SONDE: Record<StellaId, string[]> = {
   apparati: [], separazione: [], servizi: [], autovalutazione: [],
 };
 const NM = 'Non misurato', WIFI = { segnale: 1, canale: 1, velocita: 1, protezione: 1 };
+/** Il PC sta usando il Wi-Fi: lo dice la scheda di rete, anche quando le misure del Wi-Fi non ci sono. */
+const inWifi = (s: Scan) => s.adapters.some((a) => a.kind === 'wifi' && a.up);
+const SENZA_SCHEDA = 'Questo PC non ha una scheda Wi-Fi.', senzaScheda = (s: Scan) => s.wifi?.error === NO_WIFI;
 function manca(id: StellaId, s: Scan): [titolo: string, perche: string] {
-  if (id in WIFI) return s.wifi?.connected ? [NM, 'La scheda Wi-Fi non dà questo valore.'] : ['Non in uso', 'Questo PC non è collegato al Wi-Fi.'];
-  if (id === 'cavi') return primaryAdapter(s)?.kind === 'wifi' ? ['Nessun cavo in uso', 'Questo PC è in rete con il Wi-Fi.'] : ['Nessun cavo in uso', 'Non c’è una scheda cablata collegata.'];
+  if (id in WIFI) return s.wifi?.connected ? [NM, 'La scheda Wi-Fi non dà questo valore.'] : inWifi(s) ? [NM, s.wifi?.error ? frasetta(s.wifi.error) : 'Il Wi-Fi è collegato, ma la sua scheda non ha detto niente.'] : ['Non in uso', senzaScheda(s) ? SENZA_SCHEDA : 'Questo PC non è collegato al Wi-Fi.'];
+  if (id === 'cavi') {
+    const k = primaryAdapter(s)?.kind;
+    return k === 'ethernet' ? [NM, 'Il cavo è in uso, ma Windows non dice a che velocità va.'] : ['Nessun cavo in uso', k === 'wifi' ? 'Questo PC è in rete con il Wi-Fi.' : 'Non c’è una scheda cablata collegata.'];
+  }
   if (id === 'switch') return s.infra?.discovery?.l2?.read === 'none' ? ['Lo switch non si presenta', 'Lo switch non dice a quale porta arriva il PC: succede con quelli non gestiti.'] : ['Da cercare', 'Per sapere a quale porta arriva il PC serve la ricerca delle reti.'];
   if (id === 'linea') return ['Da provare', 'Il test di velocità parte solo quando lo chiedi tu.'];
   if (id === 'apparati') return ['Da leggere', 'Switch, router e firewall si leggono con SNMP, quando lo chiedi tu.'];
@@ -298,7 +325,7 @@ const DISEGNI: Record<StellaId, (s: Scan, q: Finding, g: Finding[]) => Disegno |
     const voci = [
       ...(infra?.reach?.results ?? []).filter((r) => r.expect === 'reachable').map((r) => ({ nome: r.label || r.host, testo: r.ok ? (r.rttMs === undefined ? 'risponde' : `${numero(r.rttMs)} ms`) : 'non risponde', alta: r.ok ? 1 : 0, male: r.ok ? 0 : 1 })),
       ...(infra?.certs?.results ?? []).filter((r) => r.ok).map((r) => {
-        const f = g.find((x) => x.id.indexOf('infra.cert.') === 0 && x.id.slice(11) === `${r.host}:${r.port || 443}`);
+        const f = g.find((x) => x.id.indexOf('infra.cert.') === 0 && x.id.slice(11) === certWhere(r).toLowerCase());
         return { nome: r.label || r.host, testo: r.daysLeft < 0 ? 'scaduto' : r.daysLeft > 730 ? `${Math.floor(r.daysLeft / 365)} anni` : conta(r.daysLeft, 'giorno', 'giorni'), alta: cl(r.daysLeft / 365), male: f?.severity === 'crit' ? 1 : f?.severity === 'warn' ? 0.6 : 0 };
       }),
     ];
@@ -354,18 +381,20 @@ function stella(id: StellaId, nome: string, s: Scan, a: Analysis): Stella {
     for (const [k, ok, info] of BENE[id]) {
       q = suoi.find((f) => (f.severity === 'ok' || (f.severity === 'info' && !!info)) && f.value !== 'non disponibile' && di(k, f));
       const detto = q?.severity === 'info' ? info! : ok;
-      if (q) titolo = typeof detto === 'string' ? detto : detto(q);
+      if (q) titolo = typeof detto === 'string' ? detto : detto(q, suoi);
       if (q) break;
     }
   if (!q) {
-    const nomi = SONDE[id].map((x) => PASSI[x]), e = s.errors.find((x) => nomi.indexOf(x.probe) >= 0), [t, perche] = e && !(id in WIFI && s.wifi?.source === 'none') ? [NM, frasetta(e.message)] : manca(id, s);
-    return { ...spenta(id, nome, t, perche), giudizi: suoi };
+    // Il motivo, dal più preciso: quello della sonda, quello del giudizio che non si è potuto dare, quello che si sa da sé.
+    const nomi = SONDE[id].map((x) => PASSI[x]), e = s.errors.find((x) => nomi.indexOf(x.probe) >= 0), ignoto = suoi.find((f) => f.severity === 'unknown' && f.id !== 'wifi.unavailable' && f.id !== 'lan.switchport');
+    const [t, motivo] = e && !(id in WIFI && s.wifi?.source === 'none') ? [NM, frasetta(e.message)] : ignoto ? [SONDE[id].length ? NM : 'Prova non riuscita', perche(ignoto)[0]] : manca(id, s);
+    return { ...spenta(id, nome, t, motivo), giudizi: suoi };
   }
-  const [perche, resto] = taglia(q.verdict), tono = DI_TONO[q.severity] ?? 'ok', g = scala(q, s), piano = guasto && passo(guasto, a);
+  const [motivo, resto] = perche(q), tono = DI_TONO[q.severity] ?? 'ok', g = scala(q, s), piano = guasto && passo(guasto, a);
   // Un giudizio può pesare più cose insieme: se il gradino dicesse altro, la scala non si mostra.
   const mostra = g && gradino(g, q.numeric!)[2] === tono, disegno = DISEGNI[id](s, q, suoi);
   return {
-    id, nome, che: disegno ? CHE[id] : '', tono, titolo, sotto: sotto(q, s), breve: bello(valoreBreve(q)), perche, misura: `${misura(q)}${resto ? ` ${resto}` : ''}`,
+    id, nome, che: disegno ? CHE[id] : '', tono, titolo, sotto: sotto(q, s), breve: bello(valoreBreve(q)), perche: motivo, misura: `${misura(q)}${resto ? ` ${resto}` : ''}`,
     ...(piano ? { azione: { id: piano.action.id, titolo: bello(piano.action.title) } } : {}),
     ...(mostra ? { scala: g, v: q.numeric } : {}),
     disegno, giudizi: q === suoi[0] ? suoi : [q, ...suoi.filter((f) => f !== q)],
@@ -400,9 +429,11 @@ function punte(s: Scan, a: Analysis): Stella[] {
   return PUNTE.map(([id, nome, pagine, che]) => {
     const suoi = a.findings.filter((f) => pagine.indexOf(paginaDi(f)) >= 0), q = urgente(pagine.flatMap((p) => stelleDi(p, s, a)), a), n = quanti(suoi), ok = suoi.some((f) => f.severity === 'ok' || f.severity === 'info');
     const va = q ? paginaDi(q) : id === 'rete' && primaryAdapter(s)?.kind !== 'wifi' ? 'lan' : pagine[0];
+    // Spenta, dice perché: è il motivo della prima stella della pagina a cui porta.
+    const detto = q || ok ? che : stelleDi(va, s, a)[0].perche;
     return {
       id, nome, che, va, disegno: null, giudizi: q ? [q, ...suoi.filter((f) => f !== q)] : suoi, tono: q ? DI_TONO[q.severity]! : ok ? 'ok' : 'niente',
-      titolo: q ? fraseIntera(q) : ok ? 'Tutto bene' : NM, sotto: n.join(', ') || che, breve: n[0] ?? (ok ? 'bene' : ''), perche: q ? taglia(q.verdict)[0] : che, misura: q ? misura(q) : '',
+      titolo: q ? fraseIntera(q) : ok ? 'Tutto bene' : NM, sotto: n.join(', ') || detto, breve: n[0] ?? (ok ? 'bene' : ''), perche: q ? perche(q)[0] : detto, misura: q ? misura(q) : '',
     };
   });
 }
@@ -411,19 +442,23 @@ function punte(s: Scan, a: Analysis): Stella[] {
 export function quadro(p: PaginaAnalisi | 'overview', s: Scan, a: Analysis): Quadro {
   const stelle = p === 'overview' ? punte(s, a) : stelleDi(p, s, a);
   const suoi = p === 'overview' ? a.findings : stelle.flatMap((x) => x.giudizi);
-  const q = urgente(stelle, a), [frase, perche, vuoto] = BENE_TUTTE[p], spente = stelle.filter((x) => x.tono === 'niente'), n = quanti(suoi);
+  const q = urgente(stelle, a), [frase, bene, vuoto] = BENE_TUTTE[p], spente = stelle.filter((x) => x.tono === 'niente'), n = quanti(suoi);
   const punteggio = p === 'overview' ? `Punteggio ${a.score} su 100: ${n.join(' e ') || 'nessun avviso'} su ${conta(suoi.length, 'controllo', 'controlli')}.` : '';
   if (q) {
     const piano = passo(q, a);
-    return { stelle, frase: `${fraseIntera(q)}.`, perche: taglia(q.verdict)[0], misura: `${misura(q)}${punteggio && ` ${punteggio}`}`, fare: piano ? `${bello(piano.action.title)}.` : '', azione: piano?.action.id };
+    return { stelle, frase: `${fraseIntera(q)}.`, perche: perche(q)[0], misura: `${misura(q)}${punteggio && ` ${punteggio}`}`, fare: piano ? `${bello(piano.action.title)}.` : '', azione: piano?.action.id };
   }
   if (spente.length === 4) {
+    if (p === 'wifi' && inWifi(s)) return { stelle, frase: 'Il Wi-Fi non si è potuto leggere.', perche: spente[0].perche, misura: '', fare: '' };
+    if (p === 'wifi' && senzaScheda(s)) return { stelle, frase: SENZA_SCHEDA, perche: 'Qui non c’è niente da misurare.', misura: '', fare: '' };
     const reti = s.wifi?.networks.length ?? 0;
-    const poi = p === 'infra' ? 'Scegli che cosa controllare: apparati, reti separate, servizi, autovalutazione.' : p !== 'wifi' ? spente[0].perche : reti ? `Qui attorno ${reti === 1 ? 'c’è una rete' : `ci sono ${reti} reti`}: l’elenco è più sotto.` : 'Collegalo a una rete senza fili e rifai l’analisi.';
+    const poi = p === 'infra' ? 'Scegli che cosa controllare: apparati, reti separate, servizi, autovalutazione.' : p !== 'wifi' ? spente[0].perche : reti ? `Qui attorno ${reti === 1 ? 'c’è una rete' : `ci sono ${reti} reti`}: l’elenco è più sotto.` : s.wifi?.error ? frasetta(s.wifi.error) : 'Collegalo a una rete senza fili e rifai l’analisi.';
     return { stelle, frase: vuoto, perche: poi, misura: '', fare: '' };
   }
   const valori = stelle.filter((x) => x.breve && x.tono === 'ok').map((x) => `${x.nome}: ${x.breve}`).join(', ');
-  return { stelle, frase, perche: spente.length ? `Da misurare: ${spente.map((x) => x.nome).join(', ')}.` : perche, misura: punteggio || (valori && `${valori}.`), fare: '' };
+  // Manca una misura dell'analisi: non si può dire che va tutto bene. Quello che si prova solo su richiesta non conta, tranne nell'Infrastruttura, dove è tutto così.
+  const parte = spente.some((x) => p === 'infra' || x.titolo === NM), da = spente.filter((x) => !/in uso$/.test(x.titolo));
+  return { stelle, frase: parte ? 'Quello che ho misurato va bene.' : frase, perche: da.length ? `Da misurare: ${da.map((x) => x.nome).join(', ')}.` : bene, misura: punteggio || (valori && `${valori}.`), fare: '' };
 }
 
 // ---- Prima che ci sia un rapporto ------------------------------------------------------------------------------------------------

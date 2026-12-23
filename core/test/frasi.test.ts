@@ -61,7 +61,8 @@ describe('frasi', () => {
     expect(fraseIntera(f('pc.encryption', 'warn', 'C: cifrato (XTS-AES 128), protezione attiva'))).toBe('Manca la chiave di ripristino');
     expect(fraseIntera(f('pc.encryption', 'warn', 'C: cifrato, protezione mai attivata'))).toBe('Il disco si può leggere');
     expect(fraseIntera(f('infra.cert.nas:5001', 'crit', `${certExpiryText(-3)} · TLS 1.2`))).toBe('Un certificato è scaduto');
-    expect(CASI.length).toBe(8);
+    // I tre casi riconosciuti dal verdetto (disco caldo, disco consumato, SNMPv3 debole) li prova stelle.test.ts con il motore vero.
+    expect(CASI.length).toBe(11);
   });
 
   it('ogni avviso e ogni problema delle due dimostrazioni ha la sua risposta', () => {
@@ -80,6 +81,8 @@ describe('frasi', () => {
     expect(fraseIntera(f('pc.crash.driver', 'warn'))).toBe('Un driver torna nelle schermate blu');
     expect(risposta(f('lan.gwloss', 'crit', '8 % (4/50)'))).toBe('Si perdono molte risposte');
     expect(risposta(f('nuovo.giudizio', 'warn'))).toBe('Titolo del motore');
+    // Un consiglio non è un guasto: le risposte degli avvisi di lui direbbero il falso.
+    for (const g of ['info', 'ok', 'unknown'] as const) for (const id of ['pc.backup', 'pc.gpu', 'infra.inventory', 'pc.battery', 'pc.win11', 'pc.space.C']) expect(fraseIntera(f(id, g))).toBe('Titolo del motore');
     expect(frase('nuovo.giudizio')).toBeUndefined();
   });
 
@@ -87,6 +90,11 @@ describe('frasi', () => {
     expect(valoreBreve(f('pc.space.C', 'crit', '9,8 GB su 237 GB (4 %)', 4.1))).toBe('4 %');
     expect(valoreBreve(f('pc.boot', 'warn', '1 min 42 s'))).toBe('1 min 42 s');
     expect(valoreBreve(f('wifi.cochannel', 'warn', '3 forti · 7 totali', 3))).toBe('3 reti');
+    // Acceso sulla rete in uso e spento solo altrove: «spento» sarebbe falso.
+    expect(['ok', 'warn', 'crit', 'unknown'].map((g) => valoreBreve(f('sec.firewall', g as Finding['severity'], 'Dominio: off · Privata: on · Pubblica: on')))).toEqual(['acceso', '', 'spento', '']);
+    // Con uno solo il nome è al singolare.
+    for (const [id, uno, tanti] of [['pc.apps', '1 volta', '2 volte'], ['pc.events.disk', '1 evento', '2 eventi'], ['pc.updates', '1 giorno fa', '2 giorni fa'], ['infra.cert.nas:5001', '1 giorno', '2 giorni']])
+      for (const [n, atteso] of [[1, uno], [2, tanti]] as const) expect(valoreBreve(f(id, 'warn', 'valore del motore', n))).toBe(atteso);
     for (const scan of [demoScan, clinicScan])
       for (const x of analyze(scan).findings) {
         const v = valoreBreve(x);

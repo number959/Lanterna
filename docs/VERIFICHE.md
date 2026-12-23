@@ -2118,24 +2118,45 @@ il 22/12/2026. Progetto e piano in `superpowers/` (`2026-12-22-disegno-unico`); 
 - Piano, Monitor, Guida, Inventario tecnico e Trasferimento dati hanno la loro costellazione. Il Monitor misura quattro linee invece di due: router,
   primo nodo dell'operatore, DNS in uso, un sito.
 - La striscia del tempo: `windows/internal/storico` tiene in `%LOCALAPPDATA%\STARNET Polaris\storico.json` i giudizi delle analisi di quel PC, al massimo
-  400 e 60 giorni. Solo giudizi, numeri con la loro unità e una lista chiusa di parole: tutto il resto viene rifiutato dall'agente.
+  400 e di solito 60 giorni. Solo giudizi, numeri con la loro unità e una lista chiusa di parole: ogni altro valore l'agente non lo scrive, e le pagine
+  che non sono dell'analisi le rifiuta.
 - Tolti barra laterale, barra in alto, fondale, schermata di caricamento e la dipendenza `@radix-ui/colors`.
 
 **Regole.**
 - Niente è inventato: quello che non si è misurato resta spento, con il motivo. Quello che si vede nella scena c'è anche scritto di fianco.
-- Il cielo non si disegna quando non si vede, a finestra nascosta e durante i test di processore e disco. Con la grafica leggera o il movimento
-  ridotto resta fermo e si ridisegna solo quando cambia qualcosa. Senza WebGL 2 le righe prendono tutto il posto.
+- Il cielo non si disegna quando non si vede. Con la grafica leggera, il movimento ridotto e durante i test di processore, disco e memoria resta fermo
+  e si ridisegna solo quando cambia qualcosa. Senza WebGL 2, o se la scheda grafica si perde e non torna, le righe prendono tutto il posto.
 - Lo stato di una stella è il peggiore dei giudizi del motore: l'interfaccia non ne dà di suoi.
 
 **Verifiche fatte** il 23/12/2026.
-- Prove automatiche: 62 file e 1138 prove dell'interfaccia e del motore; `go vet` nelle quattro varianti; `go test -race ./...`, 41 pacchetti, nessuna
+- Prove automatiche: 62 file e 1159 prove dell'interfaccia e del motore; `go vet` nelle quattro varianti; `go test -race ./...`, 41 pacchetti, nessuna
   prova saltata; licenze identiche (30 componenti).
-- Pagina vera in Chromium con un agente finto (`core/prove/cielo.cjs`), scheda grafica simulata: 198 prove in otto finestre da 360×640 a 1920×1000 (nomi
-  che non si coprono, non escono e non finiscono sul numero, stelle che si toccano), 182 dei gesti, 33 del film d'apertura, e tutte le schede aperte in tre
-  finestre e due temi, 48 per misura: niente che esce di lato, contrasto WCAG 2.1 AA, bersagli per il dito.
+- Pagina vera in Chromium con un agente finto (`core/prove/cielo.cjs`), scheda grafica simulata: 324 prove in tredici finestre da 360×640 a 1920×1000, cinque
+  delle quali basse (nomi che non si coprono, non escono e non finiscono sul numero, stelle che si toccano), 198 dei gesti, 37 del film d'apertura, 75 dei casi
+  rari (senza WebGL, scheda grafica persa, test del PC, stampa, due schermi diversi), e tutte le schede aperte in tre finestre e due temi, 48 per misura:
+  niente che esce di lato, contrasto WCAG 2.1 AA, bersagli per il dito.
 - Quella delle schede ha trovato un errore della pulizia, corretto: due colori del grafico delle reti tolti perché sembravano senza uso.
 - Voce delle videoguide: due frasi registrate di nuovo perché parlavano della finestra vecchia. Su 147 registrazioni, tono e volume nella norma per 146; quella
   fuori c'era già. Nessuno le ha ascoltate.
 - CI verde su Linux e su Windows Server fino al commit 54fc31e.
 
-**Da provare.** La finestra vera su un PC, con WebView2 e la scheda grafica; un telefono vero; un PC lento; lo storico dopo più giorni d'uso.
+**Revisione indipendente** (23/12/2026). Due revisori che non avevano scritto il codice: uno su dati, giudizi e privacy, uno su scena, apertura e
+accessibilità. Corretti, ognuno con una prova che prima falliva:
+- *Parole che dicevano il falso.* Un consiglio raccontato come un guasto; un disco caldo o consumato chiamato «sta per rompersi»; SNMPv3 con cifratura
+  vecchia detto senza password; «questo PC non è collegato al Wi-Fi» quando Windows negava la lettura o la scheda Wi-Fi non c'è; stelle spente senza il motivo.
+- *Piano, Monitor, Trasferimento.* Il piano conta come cose da sistemare solo i guasti, e «Fatto» vale fino all'analisi dopo; il Monitor non chiama guasto
+  un agente che non risponde; i file che la copia o il ritorno mettono da parte si leggono accanto al risultato.
+- *Striscia del tempo.* Con l'orologio del PC sbagliato la storia non si cancella più; la striscia finisce sempre con l'analisi a schermo.
+- *Finestre basse e testo ingrandito* (sotto i 1000 pixel di larghezza e i 640 di altezza): il cielo appiccicato in alto non lasciava posto per leggere.
+  Ora scorre via con la pagina. Nelle finestre larghe ma basse i nomi delle stelle non finiscono più sulla striscia e il menu ci sta tutto.
+- *Senza WebGL* le parole finivano sulle schede. *Scheda grafica persa e ritrovata*: la scena si pulisce e riparte; dopo otto secondi restano le parole.
+- *Test del PC*: il cielo continuava a muoversi mentre si misurava; ora sta fermo, e poi riparte.
+- *Tastiera*: il fuoco non si perde più chiudendo una stella, scegliendo dal menu a scomparsa o rivedendo l'apertura; «Altro» si chiude passando oltre col Tab.
+- *Trasferimento*: «Avvia la copia» non finisce più sotto le barre in fondo. *Luce rossa*: la stampa esce coi suoi colori.
+- *Disegno dello switch*: accendeva sempre la quarta di otto porte; ora la fila non ha porte da contare.
+- *Ricerca nella guida* (trovato rifacendo le prove): scrivendo subito dopo aver aperto la ricerca, a volte i risultati non comparivano. Il passaggio animato
+  da un pannello all'altro restava a metà; ora il pannello nuovo prende subito il posto del vecchio.
+- I difetti minori lasciati sono nel registro del piano e nel rapporto a Giovanni.
+
+**Da provare.** La finestra vera su un PC, con WebView2 e la scheda grafica, anche ridotta a icona; un telefono vero; un PC lento; lo storico dopo più giorni
+d'uso; un lettore di schermo; una stampa vera.
