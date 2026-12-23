@@ -148,7 +148,7 @@ function agente(stato) {
     const p = await (await b.newContext({ viewport: { width: w, height: h }, colorScheme: chiaro ? 'light' : 'dark', reducedMotion: mosso || film ? 'no-preference' : 'reduce', ...o })).newPage();
     p.on('pageerror', (e) => { guai++; console.log('ERRORE', String(e.stack || e).slice(0, 600)); });
     p.on('console', (m) => m.type() === 'error' && !/404 \(Not Found\)/.test(m.text()) && (guai++, console.log('CONSOLE', m.text().slice(0, 400))));
-    await p.addInitScript(({ film, preferenze }) => {
+    await p.addInitScript(({ film, secondi, preferenze }) => {
       // Chi guarda se il cielo si vede: la prova gli racconta due spostamenti insieme, come fa un PC lento.
       // La prova può far cadere la scheda grafica.
       const tela = HTMLCanvasElement.prototype, contesto = tela.getContext;
@@ -164,10 +164,11 @@ function agente(stato) {
         window.requestAnimationFrame = (f) => raf(() => f(ora));
         performance.now = () => ora;
       }
+      if (secondi) delete window.Worker; // l'orologio finto non arriva fin lì: il monitor usa quello della pagina
       // Senza questo la misura dei fotogrammi, qui lenti, passerebbe da sola alla grafica leggera.
       localStorage.setItem('polaris.fx', 'full');
       for (const [k, v] of Object.entries(preferenze)) localStorage.setItem(k, JSON.stringify(v));
-    }, { film, preferenze });
+    }, { film, secondi, preferenze });
     if (secondi) await p.clock.install();
     await p.goto(URLO);
     if (secondi) await p.clock.runFor(2500);
@@ -724,6 +725,7 @@ function agente(stato) {
       // Il monitor: parte da solo, si ascolta, si ferma, si salva, si azzera.
       await p.keyboard.press('9');
       await quando(p, `${w} il monitor parte da solo e le quattro linee rispondono`, () => document.querySelectorAll('.riga[data-tono="ok"]').length === 4);
+      vero(`${w} il battito del monitor sta fuori dalla pagina, dove non rallenta`, p.workers().length === 1);
       const ascolta = () => p.evaluate(() => [...document.querySelectorAll('.comandi .tasto')].find((e) => e.textContent === 'Ascolta le risposte').getAttribute('aria-pressed'));
       await premi(p, 'Ascolta le risposte');
       vero(`${w} «Ascolta le risposte» si accende`, (await ascolta()) === 'true');
@@ -732,6 +734,7 @@ function agente(stato) {
       vero(`${w} e si spegne`, (await ascolta()) === 'false');
       await premi(p, 'Pausa');
       await quando(p, `${w} in pausa lo dice`, () => document.querySelector('.frase').textContent === 'Il monitor è in pausa.');
+      vero(`${w} e il battito si ferma`, p.workers().length === 0);
       const [csv] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), premi(p, 'Salva CSV')]), righeCsv = fs.readFileSync(await csv.path(), 'utf8').trim().split(/\r?\n/);
       await quando(p, `${w} l’avviso non si prende i clic dei comandi`, () => { const r = document.querySelector('.toast')?.getBoundingClientRect(); return r && !document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.toast'); });
       vero(`${w} il CSV ha l'ora e le quattro risposte`, /^\uFEFF?ora;router_ms;operatore_ms;dns_ms;sito_ms$/.test(righeCsv[0]) && /^[\d: -]+(;\d+(,\d+)?){4}$/.test(righeCsv[1]), righeCsv.slice(0, 2).join(' | '));

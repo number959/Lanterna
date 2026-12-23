@@ -39,6 +39,18 @@ function simula(n: number): Omit<MonitorSample, 't'> {
   return { gw: v(2.4, 1.2), op: v(13 + onda, 3), dns: v(20 + onda, 4), inet: Math.random() < 0.004 ? null : v(27 + onda, 5) };
 }
 
+/** Un battito al secondo anche con la finestra che non si vede: lì, dopo cinque minuti, i timer della pagina passano una volta al minuto. Quelli di un Worker no. */
+function ogniSecondo(fai: () => void): () => void {
+  try {
+    const w = new Worker(new URL('./battito.ts', import.meta.url), { type: 'module' });
+    w.onmessage = fai;
+    return () => w.terminate();
+  } catch {
+    const id = setInterval(fai, 1000); // aperta come file, senza agente
+    return () => clearInterval(id);
+  }
+}
+
 export function useMonitor(live: boolean): MonitorSession {
   const [running, setRunning] = useState(false);
   const [startedAt, setStartedAt] = useState<number>();
@@ -52,7 +64,7 @@ export function useMonitor(live: boolean): MonitorSession {
   useEffect(() => {
     if (!running) return;
     let alive = true;
-    const id = setInterval(async () => {
+    const ferma = ogniSecondo(async () => {
       n.current++;
       const t = Date.now();
       // Se è l'agente a non rispondere non si è misurato niente: non è una risposta persa.
@@ -77,10 +89,10 @@ export function useMonitor(live: boolean): MonitorSession {
         return next;
       });
       setTick((k) => k + 1);
-    }, 1000);
+    });
     return () => {
       alive = false;
-      clearInterval(id);
+      ferma();
     };
   }, [running, live]);
 
