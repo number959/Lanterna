@@ -5,6 +5,7 @@ package gui
 import (
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"unsafe"
 
@@ -86,8 +87,10 @@ func Run(url string, domanda func() string) error {
 }
 
 // crea apre la finestra; nil se non si riesce. go-webview2 non riconosce gli errori di WebView2 e va in panico: Polaris si
-// chiuderebbe senza dire niente.
+// chiuderebbe senza dire niente. Il percorso dei dati, poi, lo passa a Windows senza tenerlo: finché la finestra non c'è Go
+// non libera memoria, se no ci finisce un pezzo dell'analisi e la finestra resta vuota, o Polaris si chiude.
 func crea(o webview2.WebViewOptions) (w webview2.WebView) {
+	defer debug.SetGCPercent(debug.SetGCPercent(-1))
 	defer func() {
 		if recover() != nil {
 			w = nil

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"syscall"
 	"testing"
@@ -24,12 +25,29 @@ import (
 // Le prove con la finestra vera rilanciano questo programma, che allora apre solo quella.
 func TestMain(m *testing.M) {
 	if url := os.Getenv("POLARIS_PROVA_FINESTRA"); url != "" {
+		if os.Getenv("POLARIS_PROVA_MEMORIA") != "" {
+			debug.SetGCPercent(1)
+			go sporca()
+		}
 		if err := Run(url, func() string { return "" }); err != nil {
 			log.Fatal(err)
 		}
 		return
 	}
 	m.Run()
+}
+
+var sporco []byte
+
+// sporca riempie e libera memoria, un giga in tutto, come fa l'analisi mentre la finestra si apre.
+func sporca() {
+	for range 2000 {
+		for n := 64; n <= 512; n += 16 {
+			for range 64 {
+				sporco = bytes.Repeat([]byte("x"), n)
+			}
+		}
+	}
 }
 
 const nelBrowser = "WebView2 non parte, si passa al browser"
@@ -106,6 +124,13 @@ func datiFinestra(t *testing.T) string {
 		}
 	})
 	return dir
+}
+
+// go-webview2 non tiene il percorso dei dati che passa a Windows: se intanto Go ne riusa la memoria, WebView2 riceve un
+// pezzo dell'analisi al posto del percorso (visto il 23/12/2026 su un PC) e la finestra resta vuota.
+func TestMemoriaWindows(t *testing.T) {
+	f := apriFinestra(t, datiFinestra(t), 0, `fetch("?aperta=1")`, "POLARIS_PROVA_MEMORIA=1")
+	f.racconta(t, func(q url.Values) bool { return q.Has("aperta") })
 }
 
 // Con la finestra ridotta a icona il cielo non si disegna e la musica tace, perché la pagina sa di non vedersi. Microsoft dice al
