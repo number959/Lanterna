@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -22,11 +23,12 @@ type fakeNet struct {
 	hops       int             // distanza di 1.1.1.1
 	mtu        int             // MTU del percorso
 	rtt        func(dst string) time.Duration
+	chiusi     atomic.Int32 // pinger richiusi
 }
 
 type fakePinger struct{ n *fakeNet }
 
-func (p fakePinger) Close() {}
+func (p fakePinger) Close() { p.n.chiusi.Add(1) }
 
 func (p fakePinger) Echo(dst net.IP, ttl, size int, df bool, timeout time.Duration) winapi.EchoResult {
 	d := dst.String()
@@ -359,7 +361,8 @@ func TestPickPrimary(t *testing.T) {
 
 func TestQuickPingHonoursMethod(t *testing.T) {
 	n := &fakeNet{hops: 3, mtu: 1500, silent: map[string]bool{"1.1.1.1": true}, rtt: func(string) time.Duration { return 3 * time.Millisecond }}
-	c := &Collector{Platform: &fakePlatform{n: n}, Net: fakeNetwork(true), Opt: fastOpts()}
+	p := &fakePlatform{n: n}
+	c := &Collector{Platform: p, Net: fakeNetwork(true), Opt: fastOpts()}
 	// ICMP filtrato: senza preferenza il monitor vede un pacchetto perso...
 	if v := c.QuickPing(context.Background(), "1.1.1.1", []int{443}, false); v != nil {
 		t.Fatalf("atteso nil, ottenuto %v", *v)
@@ -370,6 +373,10 @@ func TestQuickPingHonoursMethod(t *testing.T) {
 	}
 	if v := c.QuickPing(context.Background(), "192.168.1.1", []int{443}, false); v == nil || *v != 3 {
 		t.Fatalf("ICMP funzionante: %v", v)
+	}
+	// Il monitor chiama una volta al secondo per ore: quello che si apre si richiude.
+	if p.pingers != int(n.chiusi.Load()) {
+		t.Fatalf("aperti %d, richiusi %d", p.pingers, n.chiusi.Load())
 	}
 }
 

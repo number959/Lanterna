@@ -240,15 +240,17 @@ func (c *Collector) QuickPing(ctx context.Context, target string, tcpPorts []int
 	if ip == nil {
 		return nil
 	}
-	if p, err := c.Platform.NewPinger(); err == nil && !preferTCP {
-		r := p.Echo(ip, 128, 32, false, time.Second)
-		p.Close()
-		if r.Status == winapi.EchoOK {
-			v := ms(r.RTT)
-			return &v
-		}
-		if r.Status != winapi.EchoError {
-			return nil // timeout: pacchetto perso, è proprio ciò che il monitor deve mostrare
+	if !preferTCP {
+		if p, err := c.Platform.NewPinger(); err == nil {
+			r := p.Echo(ip, 128, 32, false, time.Second)
+			p.Close()
+			if r.Status == winapi.EchoOK {
+				v := ms(r.RTT)
+				return &v
+			}
+			if r.Status != winapi.EchoError {
+				return nil // timeout: pacchetto perso, è proprio ciò che il monitor deve mostrare
+			}
 		}
 	}
 	for _, port := range tcpPorts {
