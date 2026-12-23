@@ -6,19 +6,17 @@ indipendente, che ha controllato le citazioni nel codice; le sue osservazioni so
 - Ricerca con le fonti: `2026-12-21-wifi-monitor-ricerca.md` (qui «ricerca §N»).
 - Anteprima da toccare, con dati finti: https://claude.ai/artifact/GFh1VWGUF8XkdTGRZr3Hof. I sorgenti sono in
   `2026-12-22-disegno-unico/` (vedi il suo `LEGGIMI.md`).
-- **[22/12, dopo la prima anteprima]** Giovanni ha scartato la scena a cono e ha chiesto un solo disegno per tutta Polaris:
-  il Wi-Fi in diretta è diventato una delle sue dodici pagine: la costellazione dell'antenna, con quattro stelle (Segnale,
-  Canale, Velocità, Protezione).
-  I punti che parlano dell'aspetto (§5, §6.2, §6.5, §6.7 e §13.6) raccontano ancora la prima scena: si riscrivono quando il
-  disegno nuovo è approvato. Il resto (dati, giudizi, frase, blocchi, sensore, privacy) non cambia.
+- **[23/12]** Il disegno unico di Polaris è approvato ed è dentro il programma (`2026-12-22-disegno-unico-design.md`): il Wi-Fi in diretta è la
+  costellazione dell'antenna che si muove da sola. §1, §5, §6.1, §6.2, §6.5, §6.7, §7.1, §12 e §13 sono riscritti su quel disegno. Dati, giudizi,
+  frase, blocchi, sensore e privacy sono quelli di prima.
 
 ## 1. In breve
 
-- La sezione «Wi-Fi» prende due schede: **«Analisi»** (quella di oggi) e **«In diretta»** (nuova).
-- «In diretta» legge il Wi-Fi una volta al secondo e lo mostra con una scena di puntini di luce: l'access point, il PC e le
-  onde tra i due. Ogni cosa che si vede è un valore misurato.
-- Accanto, una frase dice **che cosa succede adesso, perché e che cosa fare**, con i numeri veri. Sotto, quattro risposte da
-  aprire: arriva forte? quanto corre? chi altro parla? è protetta?
+- La pagina «Wi-Fi» diventa viva: la costellazione dell'antenna legge il Wi-Fi **una volta al secondo**. Le quattro stelle restano Segnale, Canale,
+  Velocità e Protezione, e cambiano forma mentre ci si sposta. Ogni cosa che si vede è un valore misurato.
+- In alto, una frase dice **che cosa succede adesso, perché e che cosa fare**, con i numeri veri. Toccando una stella ci si vola dentro, come nelle
+  altre pagine: valore, scala con le soglie, disegno, spiegazione.
+- In basso, la striscia del tempo diventa quella degli ultimi 5 minuti: trascinandola la pagina torna a quel secondo.
 - **Prima consegna**: la pagina con la scheda Wi-Fi del PC. **Seconda consegna**: il sensore XIAO ESP32-C5 attaccato alla
   porta USB, che aggiunge quello che Windows non dice: rumore, margine sul rumore, annunci persi, ordini di disconnessione.
 
@@ -32,7 +30,7 @@ quello della sua scheda (Intel BE200) non la offre. Il 22/12, tra una chiavetta 
 Chi la usa: il tecnico davanti al cliente, con il portatile in mano, che cammina o tocca l'access point e guarda che cosa
 cambia. La spiegazione serve a lui per decidere e al cliente per capire.
 
-L'aspetto segue quello che Giovanni ha chiesto il 21/12 per l'interfaccia: innovativo, futuristico, niente design standard.
+L'aspetto è quello approvato da Giovanni il 22/12 per tutta Polaris.
 
 ## 3. Decisioni prese
 
@@ -57,7 +55,7 @@ L'aspetto segue quello che Giovanni ha chiesto il 21/12 per l'interfaccia: innov
 - Salvare le misure, esportarle in CSV, metterle nel rapporto. Il monitor lungo con CSV è già nel piano 0.15.0.
 - La banda 6 GHz con il sensore: il chip non la riceve. La scheda del PC invece la mostra.
 - Il sensore da solo con batteria o display (`docs/ESP32.md`): resta un progetto a parte.
-- Suoni e voce.
+- La voce.
 
 **Anti-obiettivi** (se succedono, il lavoro è fallito anche se tutto funziona)
 - Trasmettere frame costruiti: niente deauth, niente prove di attacco. Il sensore non trasmette mai. La ricerca delle reti
@@ -72,51 +70,50 @@ L'aspetto segue quello che Giovanni ha chiesto il 21/12 per l'interfaccia: innov
 
 | | Che cosa sarebbe | Perché sì o no |
 |---|---|---|
-| **A. Una scena viva con la spiegazione accanto** (scelta) | Una sola immagine che si muove con i valori, una frase, quattro risposte da aprire | Si capisce la causa guardando; è la lingua dell'apertura e delle idee che gli sono piaciute. Costa di più |
-| B. Un riquadro per valore, come le altre pagine | Dieci riquadri con numero, giudizio e grafico | Costa poco, ma è il «design standard» che Giovanni ha rifiutato, e non dice quale valore causa il problema |
-| C. Solo testo e una linea, come il Monitor | Una tabella che si aggiorna | È quello che resta di A quando manca la grafica 3D: ci serve comunque, ma da solo non basta |
+| **A. La costellazione dell'antenna, viva** (scelta) | Le quattro stelle della pagina Wi-Fi si riscrivono ogni secondo; una frase; dentro ogni stella il suo disegno | È il disegno approvato. La causa si vede guardando: è la stella che si gonfia. Stelle, disegni, scale e striscia ci sono già |
+| B. Una scena a parte, con access point, PC e onde | La prima anteprima, a cono | Giovanni l'ha scartata |
+| C. Un riquadro per valore | Dieci riquadri con numero, giudizio e grafico | È il «design standard» che non vuole, e non dice quale valore causa il problema |
+| D. Solo le righe e la striscia | Quello che resta di A senza WebGL | Serve comunque, e c'è già; da solo non basta |
 
 ## 6. La pagina
 
 ### 6.1 Dove sta e quando legge
 
-- `WifiView` (`core/src/ui/views.tsx`) prende in cima il selettore a schede che c'è già (`Segmented`, in
-  `core/src/ui/components.tsx`): «Analisi», «In diretta». Il menu laterale non cambia: 12 voci ci stanno appena.
-- La lettura **parte da sola aprendo la scheda**, come il Monitor, e finisce con «Ferma», cambiando scheda o sezione,
-  chiudendo Polaris, o da sola dopo 60 minuti. Non resta attiva di nascosto: così non si scontra con l'analisi e con i test.
-- Le letture già fatte restano in memoria finché Polaris è aperto: tornando sulla pagina la scia c'è ancora, con un vuoto.
-- Finché la lettura è in corso l'analisi, i test del PC, l'inventario della rete, il test di velocità e la mappa per stanza
-  rispondono «Wi-Fi in diretta in corso: fermala e riprova». Se è in corso uno di loro, la pagina dice quale e offre
-  «Riprova». Come fa già il sopralluogo.
+- Nella pagina «Wi-Fi», senza schede nuove. I fogli sotto le stelle (stanze, access point, spettro, reti, collegamento) restano, coi dati dell'analisi.
+- La lettura **parte da sola aprendo la pagina**, come nell'anteprima. Tra i comandi c'è l'interruttore **«In diretta»**, fatto come «Suoni»: la ferma e
+  la riprende. Accanto al nome del PC, dove oggi sta la data dell'analisi, si legge «in diretta» oppure «analisi delle 10:42»: si sa sempre da dove
+  vengono i numeri.
+- Se è in corso l'analisi le stelle aspettano, e la lettura parte quando finisce.
+- Finisce uscendo dalla pagina, chiudendo Polaris, o da sola dopo 60 minuti. Non resta attiva di nascosto: così non si scontra con i test.
+- «Rifai l'analisi», «Misura qui» e i test fermano prima la lettura, che riprende quando hanno finito. Se il lavoro parte da un'altra finestra, l'agente
+  risponde «Wi-Fi in diretta in corso: fermala e riprova», e il contrario: come fa già il sopralluogo.
+- Le letture già fatte restano in memoria finché Polaris è aperto: tornando sulla pagina la striscia c'è ancora, con un vuoto.
 
 ### 6.2 La scena
 
-Due viste, da scegliere in alto a destra: **«Collegamento»** e **«Canali»**.
-
-«Collegamento»: access point, PC e quello che c'è nell'aria.
+È la costellazione dell'antenna che c'è già: l'access point da una parte, questo PC dall'altra, in mezzo tre bande di polvere. In diretta:
 
 | Che cosa si vede | Che cosa vuol dire |
 |---|---|
-| Quanta luce hanno le onde quando arrivano al PC, e il loro colore | Il segnale, in dBm |
-| Le comete tra PC e access point: quante sono | La velocità del collegamento |
-| Quanto corrono le comete | La risposta del router |
-| Le comete che scoppiano a metà e ripartono | Gli invii ripetuti |
-| Le stelle ambra con il nome, e le loro onde | Le reti forti sullo stesso canale. Parla una alla volta: quando tocca a un'altra, le comete del PC aspettano |
-| Per quanto tempo parlano le altre | L'occupazione del canale |
-| Un secondo access point, più vicino, con i suoi dBm | Un access point della stessa rete e banda, più forte di almeno 8 dB |
-| L'onda che si sposta sull'altro access point | Il cambio di access point |
-| La neve | Il rumore. Solo con il sensore: senza, non si disegna niente |
-| I dardi rossi sul PC | Gli ordini di disconnessione. Solo con il sensore |
+| La forma di ogni stella: quattro punte, tonda, gonfia, spenta | Il giudizio peggiore dei suoi valori, adesso |
+| Quanta luce hanno le tre bande | Il segnale, in dBm |
+| Le perle di luce tra access point e PC: quante sono | La velocità del collegamento |
+| Quanto corrono le perle | La risposta del router |
+| Le perle che si spengono a metà e ripartono | Gli invii ripetuti |
+| Le bande che ogni tanto diventano ambra, e le perle che aspettano | Le altre reti sul canale: per quanto tempo parlano è l'occupazione |
+| Le bande spente | Il PC è scollegato |
 
-Colori come una temperatura, come nell'apertura: azzurro e bianco bene, ambra così così, rosso male. Il colore non è mai
-l'unico segnale: lo stesso giudizio è sempre scritto accanto con un'icona.
+Dentro le stelle, i disegni che ci sono già (`cielo/disegni.ts`), coi valori del secondo:
 
-Aprendo una delle quattro risposte la scena si avvicina alla parte di cui si parla e il resto si abbassa. Toccando la scena
-si apre la risposta di quella parte.
+| Stella | Che cosa si vede |
+|---|---|
+| **Segnale** | L'antenna al centro e il PC, una stella tanto più lontana quanto è debole il segnale: camminando si sposta, e lascia la scia degli ultimi 40 secondi. Un altro access point della stessa rete e banda, più forte di almeno 8 dB, è una seconda antenna coi suoi dBm. Col sensore, il rumore è una foschia che sale da terra |
+| **Canale** | La banda in uso, una nebulosa per rete, la propria azzurra; quelle che le si sovrappongono davanti, col nome; la cascata scorre accesa per il tempo in cui il canale è occupato. È quella che prima si chiamava vista «Canali» |
+| **Velocità** | Il fiume di stelle: più Mbit/s, più corsie; una cometa per ogni risposta del router; quelle perse si spengono in viaggio |
+| **Protezione** | La cupola di stelle: ne manca una per ogni cosa da sistemare. Col sensore, ogni ordine di disconnessione è una cometa rossa che la colpisce |
 
-«Canali»: i canali della banda in uso, da sinistra a destra, e il tempo che scorre verso il fondo. La propria rete è
-azzurra, le altre ambra, rosso dove una rete forte copre la propria. I nomi stanno in cima alle onde. Un secondo selettore
-passa da 2,4 a 5 e a 6 GHz, se ci sono reti in quella banda.
+Le quattro stelle rispondono alle quattro domande del §6.4: Segnale «Arriva forte?», Canale «Chi altro parla?», Velocità «Quanto corre?», Protezione «È
+protetta?».
 
 **Nomi degli access point**: «AP A», «AP B», come nella mappa per stanza, nell'ordine in cui si incontrano. Un BSSID nuovo
 nella **stessa banda** è un altro access point. In un'**altra banda** può essere lo stesso apparecchio, e dai soli BSSID non
@@ -164,7 +161,7 @@ Regole:
   disturbo nell'aria, da qui, non si vede.»
 - Il lettore di schermo sente la frase solo quando cambia, non a ogni numero.
 - Le letture fatte durante una ricerca delle reti (§7.4) non contano per risposta del router, perdite e invii ripetuti.
-- Se cambia la rete (un altro nome) le finestre ripartono da zero e la scia segna il punto.
+- Se cambia la rete (un altro nome) le finestre ripartono da zero e la striscia segna il punto.
 
 ### 6.4 Le quattro risposte e i valori
 
@@ -205,20 +202,21 @@ in diretta, che è la misura più diretta, e decide lei.
 Ogni valore con una scala mostra una **scala viva**: i gradini, il punto di adesso e la traccia dei 40 secondi prima. In
 fondo a ogni risposta un collegamento alla guida.
 
-### 6.5 La scia
+### 6.5 La striscia del tempo
 
-Sotto la scena, gli ultimi **5 minuti** (300 letture): il segnale sopra, il rumore sotto se c'è il sensore; in mezzo si vede
-il margine. Le cadute sono colonne rosse, i cambi di access point colonne azzurre, le ricerche delle reti una fascia grigia.
-Trascinando, tutta la pagina torna a quel momento: «38 secondi fa, torna in diretta». Da tastiera: frecce, Pag su e giù,
-Inizio e Fine.
+È quella che c'è già (`cielo/tempo.tsx`), con le letture al posto delle analisi: gli ultimi **5 minuti**, 300 letture, una fila di puntini per stella.
+Si vede quando il segnale ha ceduto e quale stella ha ceduto prima. Le cadute sono vuoti, le ricerche delle reti un tratto grigio. Trascinandola, o con le
+frecce, Pag su e giù, Inizio e Fine, tutta la pagina torna a quel secondo: «38 secondi fa». «Adesso» riporta alla diretta.
+
+Con la lettura spenta la striscia torna quella delle analisi passate. Le letture non finiscono mai in `storico.json`.
 
 ### 6.6 Quando manca qualcosa
 
 | Situazione | Che cosa dice la pagina |
 |---|---|
-| Nessuna scheda Wi-Fi | «Questo PC non ha una scheda Wi-Fi.» Con il sensore collegato, resta la vista «Canali» |
+| Nessuna scheda Wi-Fi | «Questo PC non ha una scheda Wi-Fi.» Con il sensore collegato, resta accesa la stella Canale |
 | Servizio WLAN spento o assente | Il messaggio che Polaris usa già: «il servizio Configurazione automatica WLAN (WlanSvc) non è attivo» |
-| Scheda spenta o mai collegata | «Il PC non è collegato al Wi-Fi.» La lettura continua e la pagina si accende da sola quando si collega. «Canali» funziona se Windows dà l'elenco |
+| Scheda spenta o mai collegata | «Il PC non è collegato al Wi-Fi.» La lettura continua e la pagina si accende da sola quando si collega. La stella Canale funziona se Windows dà l'elenco |
 | Windows nega la posizione | Il testo che Polaris usa già (`LocationHint`), con i passi in Impostazioni |
 | Il router non ha mai risposto ai ping | «Non misurata: il router non risponde ai ping.» Nessun giudizio e nessuna perdita, come nel sopralluogo |
 | Il router rispondeva e adesso tace | È un problema vero: «Il router ha smesso di rispondere.» (riga 9), come nel sopralluogo quando risponde in un'altra stanza |
@@ -229,17 +227,14 @@ Inizio e Fine.
 
 ### 6.7 Aspetto
 
-- **La pagina «In diretta» è scura in tutti e due i temi**, come lo schermo di un cinema: la luce si vede solo sul buio. Il
-  resto di Polaris segue il tema scelto. Fondo `#020a18`, testo `#eaf3ff`, testo secondario `#a9b8cd`: contrasto AA.
-- Caratteri di Polaris: Saira leggero per la frase, i titoli e i numeri; Inter per il resto.
-- Da 860 px in su la scena riempie la pagina e il testo sta a sinistra; sotto, la scena resta ferma in alto e il testo
-  scorre. Nella finestra di Polaris vale quasi sempre il primo caso.
-- **Movimento ridotto** o **grafica leggera** (`core/src/ui/fx.ts`): la scena non si anima, si ridisegna a ogni lettura.
-- **Senza WebGL**: restano frase, risposte, scale e scia. Nessun valore vive solo nel disegno.
-- Tutto da tastiera; bersagli da 44 px; la scena ha un testo alternativo.
-- Le forme (access point, PC) vengono da `core/src/ui/apertura/modelli.ts`. La luce dell'anteprima è un motore WebGL 2 di
-  circa 370 righe (`luce.js`); quello dell'apertura è WebGL 1 (`rete.ts`). Chi costruisce prova prima ad allargare quello
-  dell'apertura: due motori uguali in Polaris non servono. In ogni caso è codice nuovo da contare nel piano.
+È quello di tutta Polaris, senza eccezioni (`2026-12-22-disegno-unico-design.md`, §7 e §10): polvere di stelle, segni con forma e parole, i due temi (nel
+chiaro il cielo è una carta stampata), «Luce rossa», tastiera, bersagli da 44 px. Un solo motore di luce, `cielo/luce.ts`.
+
+- I valori scorrono, non saltano: la scena va verso il numero nuovo in meno di un secondo. Il numero scritto cambia subito.
+- **Movimento ridotto** o **grafica leggera**: il cielo è fermo e si ridisegna a ogni lettura.
+- **Senza WebGL**: restano frase, righe, scale e striscia. Nessun valore vive solo nel disegno.
+- Il limite resta quello di tutte le pagine: 2 millesimi di processore a fotogramma.
+- I suoni sono quelli che ci sono: una stella che peggiora o guarisce suona la sua nota, al massimo una ogni 3 secondi.
 
 ### 6.8 Dati dimostrativi
 
@@ -258,7 +253,8 @@ lontano e poi il cambio. I simulatori dell'anteprima (`simula.mjs`) sono il punt
 | `windows/internal/winapi`, `windows/internal/wlan` | Chiamata e lettura di `WLAN_STATISTICS`; notifiche ACM |
 | `windows/internal/server/diretta.go` (nuovo) | API e blocchi con gli altri lavori, sul modello di `survey.go` |
 | `core/src/engine/diretta.ts` (nuovo) | Dalle letture ai valori, alle risposte e alla frase. Funzioni pure, con test. Non entra in `engine.js` |
-| `core/src/ui/diretta/` (nuovo) | Pagina, scena, scale, scia |
+| `core/src/ui/diretta.ts` (nuovo) | Chiede le letture all'agente, una volta al secondo, e tiene le ultime 300: come `monitor.ts` per i ping |
+| `core/src/ui/cielo/` | `stelle.ts`: le quattro stelle da una lettura, coi disegni e le scale che ci sono già. `disegni.ts`: scia del PC, secondo access point, comete perse. `cielo.ts`: perle e bande mosse dai valori. `tempo.tsx`: letture al posto delle analisi |
 
 Vale il principio di Polaris: le sonde misurano, il motore interpreta. Ogni lettura porta i dati grezzi del suo secondo
 (tempi dei ping, valori dei contatori, se c'era una ricerca in corso); **le finestre di 15 secondi le calcola il motore**.
@@ -316,14 +312,15 @@ a -56»).
 
 Ha un suo piano, che si scrive quando la scheda è arrivata. Qui c'è quello che serve per non sbagliare la prima.
 
-- **Scheda**: XIAO ESP32-C5 di Seeed Studio, con la sua antenna. 2,4 e 5 GHz, un canale alla volta. Nella documentazione
+- **Scheda**: XIAO ESP32-C5 di Seeed Studio. 2,4 e 5 GHz, un canale alla volta. **L'antenna nella scatola è solo per i 2,4 GHz**: per sentire
+  anche i 5 ne serve una a doppia banda con attacco U.FL (IPEX). Più un cavo USB-C che porti anche i dati. Nella documentazione
   ESP-IDF 5.5.1 il chip dichiara segnale e **rumore** per ogni frame ricevuto (`noise_floor` in `esp_wifi_he_types.h`,
   `SOC_WIFI_SUPPORT_5G` in `soc_caps.h`): è la conferma che mancava alla ricerca.
 - **Programma del sensore**: in C con ESP-IDF, cartella nuova del repository. Ascolto promiscuo con il filtro sui soli frame
   di gestione. Dagli annunci e dalle risposte alle ricerche legge i campi pubblici; deauth e disassoc li conta. Tutto il
   resto lo scarta nel sensore, senza mandarlo al PC.
 - **Turni**: 8 secondi su 10 sul canale del PC, 2 in giro sugli altri canali (120 ms ciascuno, più di un intervallo tra due
-  annunci). Con la vista «Canali» aperta, metà e metà. Così i vicini si aggiornano di continuo e il PC non cerca più.
+  annunci). Con la stella Canale aperta, metà e metà. Così i vicini si aggiornano di continuo e il PC non cerca più.
 - **Collegamento**: porta seriale USB. Windows carica il driver da solo (`Usbser.sys`). Una riga JSON al secondo; Polaris
   manda al sensore il canale e l'access point da seguire. Nessuna libreria nuova in Polaris: si usano le API seriali di
   Windows.
@@ -368,19 +365,19 @@ Quello che non si riesce a provare finisce in `docs/VERIFICHE.md`, come sempre.
 
 ## 12. Quanto è grande
 
-Un progetto in due consegne. La prima tocca la lettura (Go), il motore, la pagina con la sua luce e le guide: una dozzina di
-compiti. La seconda ha un piano suo. Versione: sta nella 0.15.0 «Rete» (`docs/PIANO.md`), ma il codice entra nel branch
-appena è pronto.
+Un progetto in due consegne. La prima tocca la lettura (Go), i conti dalle letture alla frase, le quattro stelle e le guide: una decina di compiti, meno di
+prima perché scena, scale e striscia ci sono già. La seconda ha un piano suo. Versione: sta nella 0.15.0 «Rete» (`docs/PIANO.md`), ma il codice entra nel
+branch appena è pronto.
 
 ## 13. Scelte di Claude da guardare
 
-1. La pagina sta dentro «Wi-Fi» come seconda scheda, non nel menu.
-2. La lettura parte da sola aprendo la scheda e si ferma quando si esce. Il Monitor dei ping invece continua: qui no, per non
-   scontrarsi con l'analisi e i test.
+1. Niente scheda nuova: è la pagina «Wi-Fi» che diventa viva. L'analisi resta nei fogli sotto le stelle.
+2. La lettura parte da sola aprendo la pagina e si ferma quando si esce. Il Monitor dei ping invece continua: qui no, per non
+   scontrarsi con l'analisi e i test. Con Windows 11 24H2 si accende l'icona della posizione vicino all'orologio.
 3. Niente si salva e niente entra nel rapporto.
-4. I nomi delle reti vicine si vedono, ma solo in questa pagina. (L'elenco delle reti in «Analisi» li mostra già oggi.)
+4. I nomi delle reti vicine si vedono, ma solo in questa pagina. (L'elenco delle reti li mostra già oggi.)
 5. Le reti vicine si cercano ogni minuto e quando lo si chiede. Ogni ricerca rallenta la rete per qualche secondo.
-6. La pagina è scura anche con il tema chiaro.
+6. In diretta le stelle dicono come va adesso, e possono non coincidere con l'analisi di dieci minuti fa: in alto è scritto quale delle due si guarda.
 7. Il sensore guarda solo i frame di gestione. Per misurare da sé quanto è occupato un canale dovrebbe contare anche i frame
    dati degli altri: non lo fa, e per l'occupazione resta il valore dichiarato dall'access point.
 8. Oltre 20 ordini di disconnessione in 10 secondi la pagina parla di attacco: numero da tarare con il sensore vero.
