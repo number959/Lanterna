@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CASA, Cielo, type StellaScena } from '../src/ui/cielo/cielo';
 import { BATTITO } from '../src/ui/apertura/regia';
-import { accendi } from '../src/ui/cielo/corpi';
+import { accendi, type Aria } from '../src/ui/cielo/corpi';
 import { disegna, type Disegno, type Stato } from '../src/ui/cielo/disegni';
 import { FIGURE, icona, type PaginaId } from '../src/ui/cielo/figure';
 import { dadi, type P3 } from '../src/ui/cielo/lib';
@@ -83,10 +83,12 @@ const DISEGNI: Disegno[] = [
   { tipo: 'giorni', giorni: 30, adesso: 29.6, fatti: Array.from({ length: 200 }, (_, i) => ({ x: i / 7 })) },
   { tipo: 'segnale', dbm: -71, stanze: [{ nome: 'Bagno', dbm: -79 }, { nome: 'Studio', dbm: -52 }] }, { tipo: 'segnale', stanze: [] },
   { tipo: 'segnale', dbm: -120, stanze: Array.from({ length: 60 }, (_, i) => ({ nome: `Stanza ${i}`, dbm: -20 - i })) },
+  { tipo: 'segnale', dbm: -76, stanze: [], quando: 1, scia: Array.from({ length: 40 }, (_, i) => -76 + (i % 9)), altro: -58 }, { tipo: 'segnale', dbm: -53, stanze: [], quando: 1, scia: [] },
+  { tipo: 'segnale', stanze: [], quando: 1, scia: [undefined, undefined, -120, -10], altro: -5 },
   { tipo: 'canale', banda: '2.4', mia: { nome: 'Casa', da: 2412, a: 2452, dbm: -71 }, occupato: 62, altre: [{ nome: 'TIM', da: 2427, a: 2447, dbm: -62, sopra: true }] },
   { tipo: 'canale', banda: '5', altre: [{ nome: '', da: 5815, a: 5835, dbm: -90, sopra: true }, { nome: 'strana', da: 9000, a: 9080, dbm: -40 }] },
   { tipo: 'canale', banda: '6', mia: { nome: 'Casa', da: 5945, a: 7125, dbm: -40 }, occupato: 100, altre: Array.from({ length: 80 }, (_, i) => ({ nome: `Rete ${i}`, da: 5945 + 10 * i, a: 6265 + 10 * i, dbm: -30 - i, sopra: i % 2 === 0 })) },
-  { tipo: 'corsie', giu: 94, su: 28 }, { tipo: 'corsie', giu: 0, su: 0 }, { tipo: 'corsie', giu: 40000, su: 40000 },
+  { tipo: 'corsie', giu: 94, su: 28 }, { tipo: 'corsie', giu: 0, su: 0 }, { tipo: 'corsie', giu: 40000, su: 40000 }, { tipo: 'corsie', giu: 650, su: 585, persi: 8 }, { tipo: 'corsie', giu: 650, su: 585, persi: 100 },
   { tipo: 'scudo', buchi: 0 }, { tipo: 'scudo', buchi: 1 },
   { tipo: 'corde', corde: [{ nome: 'router', ms: 3 }, { nome: 'NAS', ms: null }] }, { tipo: 'corde', corde: [] }, { tipo: 'corde', corde: Array.from({ length: 90 }, () => ({ nome: '', ms: 5000 })) },
   { tipo: 'coppie', piene: 4 }, { tipo: 'coppie', piene: 2 }, { tipo: 'coppie', piene: 0 },
@@ -169,6 +171,43 @@ describe('disegni', () => {
     expect(Math.abs(viva[0])).toBeLessThan(0.02);
     const pieni = new Set(punti.map(([x]) => Math.floor(Math.abs(x) / 0.03)));
     for (let i = 5; i < 21; i++) expect(pieni.has(i), `vuoto a ${(i * 0.03).toFixed(2)}`).toBe(true);
+  });
+
+  it('la scia del PC gli gira dietro, un secondo per passo; dove manca una lettura è interrotta', () => {
+    const a = (scia: (number | undefined)[]) => {
+      const con = new Nuvola(true), senza = new Nuvola(true), con_ = (scia: (number | undefined)[]): Disegno => ({ tipo: 'segnale', dbm: -60, stanze: [], quando: 1, scia });
+      disegna(con, stato(0, []), con_(scia));
+      disegna(senza, stato(0, []), con_([]));
+      return Array.from({ length: con.n - senza.n }, (_, i) => Array.from(con.a.subarray((con.n - 1 - i) * 6, (con.n - i) * 6)));
+    };
+    const intera = a(Array(40).fill(-60)), corta = a(Array(10).fill(-60)), rotta = a([...Array(10).fill(-60), ...Array(20).fill(undefined), ...Array(10).fill(-60)]);
+    expect(corta.length).toBeGreaterThan(20);
+    expect(intera.length).toBeGreaterThan(3 * corta.length);
+    expect(rotta.length).toBeLessThan(0.6 * intera.length);
+    expect(rotta.filter(([x, , z]) => { const g = Math.atan2(z, x); return g > 0.08 && g < 0.64; })).toHaveLength(0); // e nel buco non passa niente
+    // Il segnale è sempre stato quello: la scia sta alla stessa distanza dall'antenna, e si spegne andando indietro.
+    const r = intera.map(([x, , z]) => Math.hypot(x, z)), luce = (v: number[][]) => v.reduce((s, q) => s + q[4], 0) / v.length;
+    expect(Math.max(...r) - Math.min(...r)).toBeLessThan(0.08);
+    expect(luce(intera)).toBeLessThan(0.7 * luce(corta));
+  });
+
+  it('una risposta persa si spegne a metà strada', () => {
+    const lontane = (persi: number) => {
+      const n = new Nuvola(true), S = stato(0, []);
+      let quante = 0;
+      for (let i = 0; i < 300; i++) {
+        n.n = 0;
+        S.t += 0.033;
+        disegna(n, S, { tipo: 'corsie', giu: 650, su: 0, persi });
+        // Le comete stanno poco sopra il fiume; quelle che arrivano passano la metà.
+        for (let j = 0; j < n.n; j++) if (Math.abs(n.a[j * 6 + 1] - 0.05) < 1e-6 && n.a[j * 6 + 3] > 2 && n.a[j * 6] > 0.4) quante++;
+      }
+      return quante;
+    };
+    expect(lontane(0)).toBeGreaterThan(100);
+    expect(lontane(100)).toBe(0);
+    expect(lontane(50)).toBeGreaterThan(20);
+    expect(lontane(50)).toBeLessThan(0.75 * lontane(0));
   });
 
   it('ogni tipo di disegno è provato', () => {
@@ -326,6 +365,115 @@ describe('cielo', () => {
     expect(c.inViaggio).toBe(true);
     c.svela();
     expect([c.inViaggio, c['h']]).toEqual([false, 1]);
+  });
+
+  describe('il Wi-Fi in diretta', () => {
+    const aria = (x: Partial<Aria> = {}): Aria => ({ forza: 0.95, perle: 6, passo: 0.5, ripetuti: 0, occupato: 0, ...x });
+    const sane = () => casa, passa = (c: Cielo, secondi: number) => { for (let i = 0; i < secondi * 30; i++) c.passo(1 / 30, sane, VIVO); };
+    const wifi = (x: Partial<Aria> | null, secondi = 4) => {
+      const { F, c } = nuovo();
+      c.vai('wifi');
+      c.aria = x && aria(x);
+      passa(c, secondi);
+      return { F, c };
+    };
+    type Finta = { F: Scena; c: Cielo };
+    /** I granelli piccoli di una banda, non le stelle né i fili: distanza dalla stella in basso, luce, colore. */
+    const granelli = ({ F: { n }, c }: Finta, r: number) => {
+      const v: { l: number; t: number }[] = [];
+      for (let i = 0; i < n.n * 6; i += 6) {
+        const [x, Y, , s, l, t] = n.a.subarray(i, i + 6), y = Y - c['quale'][1] + 0.72;
+        if (s < 1.6 && s !== Math.fround(1.05) && s !== Math.fround(1.4) && y > 0 && Math.abs(Math.hypot(x, y) - r) < 0.06 && Math.abs(x) > 0.25 * r && Math.abs(x) < 0.6 * r) v.push({ l, t });
+      }
+      return v;
+    };
+    const banda = (w: Finta, r: number) => granelli(w, r).reduce((a, q) => a + q.l, 0);
+    /** Le teste delle perle: altezza e luce. */
+    const perle = ({ F: { n } }: Finta) => {
+      const v: { y: number; l: number }[] = [];
+      for (let i = 0; i < n.n * 6; i += 6) if (n.a[i + 3] === 2.5 && n.a[i + 5] === Math.fround(-0.55)) v.push({ y: n.a[i + 1], l: n.a[i + 4] });
+      return v;
+    };
+
+    it('la luce delle tre bande è il segnale, e le più lontane si spengono per prime', () => {
+      const luci = [0.95, 0.6, 0.3, 0].map((forza) => [0.5, 0.92, 1.35].map((r) => banda(wifi({ forza, perle: 0 }), r)));
+      for (const b of [0, 1, 2]) for (let i = 1; i < 4; i++) expect(luci[i][b], `banda ${b}, passo ${i}`).toBeLessThanOrEqual(luci[i - 1][b] * 1.02);
+      const resta = luci[2].map((l, b) => l / luci[0][b]);
+      expect(resta[0]).toBeGreaterThan(0.6);
+      expect(resta[2]).toBeLessThan(0.35);
+      expect(Math.max(...luci[3].map((l, b) => l / luci[0][b]))).toBeLessThan(0.15);
+      // Senza lettura è la costellazione di sempre, tutta accesa.
+      expect(banda(wifi(null), 1.35) / luci[0][2]).toBeCloseTo(1, 1);
+    });
+
+    it('le perle sono quante dice la velocità e corrono quanto risponde il router', () => {
+      expect(perle(wifi({ perle: 6 }))).toHaveLength(6);
+      expect(perle(wifi({ perle: 0 }))).toHaveLength(0);
+      expect(perle(wifi(null))).toHaveLength(0);
+      const strada = (passo: number) => {
+        const w = wifi({ passo }), prima = perle(w);
+        w.c.passo(0.05, sane, VIVO);
+        const v = perle(w).map((q, i) => q.y - prima[i].y).filter((d) => d >= 0); // chi è arrivato riparte dal basso
+        return v.reduce((s, d) => s + d, 0) / v.length;
+      };
+      expect(strada(0)).toBe(0);
+      expect(strada(0.5)).toBeGreaterThan(1.5 * strada(0.2));
+    });
+
+    it('chi si rispedisce si spegne a metà e riparte', () => {
+      const deboli = (ripetuti: number) => {
+        const w = wifi({ ripetuti });
+        const v: number[] = [];
+        for (let i = 0; i < 300; i++) w.c.passo(1 / 30, sane, VIVO), v.push(...perle(w).map((q) => q.l));
+        return v.filter((l) => l < 1.2).length / v.length;
+      };
+      expect(deboli(0)).toBeLessThan(0.15);
+      expect(deboli(100)).toBeGreaterThan(deboli(0) + 0.1);
+    });
+
+    it('quando parla un altro le bande diventano ambra e le perle aspettano: per quanto tempo lo dice l’occupazione', () => {
+      const w = wifi({ occupato: 60 });
+      let ambra = 0, ferme = 0, mosse = 0, prima = perle(w)[0].y;
+      for (let i = 0; i < 20 * 80; i++) {
+        w.c.passo(1 / 20, sane, VIVO);
+        const k = w.c['vento'].ambra, [{ y }] = perle(w);
+        ambra += +(k > 0.5);
+        if (k > 0.9) y === prima ? ferme++ : mosse++;
+        prima = y;
+      }
+      expect(ambra / 1600).toBeGreaterThan(0.45);
+      expect(ambra / 1600).toBeLessThan(0.75);
+      expect(mosse).toBeLessThan(ferme / 8); // appena l'altro tace ripartono, mentre l'ambra sfuma
+      const calda = (x: Finta) => granelli(x, 0.92).filter((q) => q.t > 0.45).length;
+      while (w.c['vento'].ambra < 0.95) w.c.passo(1 / 30, sane, VIVO);
+      expect(calda(w)).toBeGreaterThan(200);
+      expect(calda(wifi({ occupato: 0 }))).toBe(0);
+    });
+
+    it('con il movimento ridotto sta ferma, e i valori ci sono subito', () => {
+      const { F, c } = nuovo();
+      c.vai('wifi');
+      c.aria = aria({ forza: 0.3, perle: 4, occupato: 100 });
+      const foto = () => (c.assesta(sane), c.passo(0, sane, VIVO), F.n.a.slice(0, F.n.n * 6));
+      const una = foto(), debole = banda({ F, c }, 1.35);
+      expect(perle({ F, c })).toHaveLength(4);
+      expect(c['vento'].ambra).toBe(0);
+      expect(foto()).toEqual(una);
+      c.aria = aria();
+      foto();
+      expect(debole / banda({ F, c }, 1.35)).toBeLessThan(0.15);
+    });
+
+    it('spenta la lettura torna quella di sempre, piano; le altre pagine non cambiano', () => {
+      const w = wifi({ forza: 0.05 }), buia = banda(w, 1.35);
+      w.c.aria = null;
+      w.c.passo(1 / 30, sane, VIVO);
+      expect(banda(w, 1.35) / buia).toBeLessThan(4);
+      passa(w.c, 4);
+      expect(banda(w, 1.35) / banda(wifi(null, 8 + 1 / 30), 1.35)).toBeCloseTo(1, 1);
+      const altra = (x: Aria | null) => { const { F, c } = nuovo(); c.vai('lan'); c.aria = x; passa(c, 2); return F.n.n; };
+      expect(altra(aria())).toBe(altra(null));
+    });
   });
 
   it('una stella che guarisce scoppia di scintille', () => {

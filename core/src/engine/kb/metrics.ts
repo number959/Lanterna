@@ -147,6 +147,20 @@ const list: Metric[] = [
     limits: 'Non tutti i router includono questa informazione; quando manca la sezione non viene valutata.',
   },
   {
+    id: 'wifi.retry',
+    label: 'Invii ripetuti',
+    category: 'wifi',
+    unit: '%',
+    what: 'Quante volte la scheda Wi-Fi ha dovuto rispedire la stessa cosa perché l\'access point non ha confermato di averla ricevuta. Si vede solo con il Wi-Fi in diretta: sono i contatori della scheda negli ultimi 15 secondi.',
+    scale: [
+      { range: '0-10 %', severity: 'ok', meaning: 'Normale: nel Wi-Fi qualche ripetizione c\'è sempre.' },
+      { range: '11-20 %', severity: 'warn', meaning: 'Tanti: chiamate e video possono scattare.' },
+      { range: 'oltre 20 %', severity: 'crit', meaning: 'Troppi: disturbi, canale affollato o segnale debole.' },
+    ],
+    why: 'Ogni invio ripetuto occupa l\'aria un\'altra volta, per tutti quelli che stanno sul canale. Se il segnale è buono e le ripetizioni sono tante, il problema è nell\'aria: rumore, o troppi che parlano insieme.',
+    limits: 'I contatori li tiene il driver, e non tutti lo fanno: in quel caso il valore resta non misurato. Con poco traffico non si giudica. Il 10 % è il limite che 7signal indica per le chiamate, il 20 % quello di Cisco.',
+  },
+  {
     id: 'wifi.security',
     label: 'Sicurezza Wi-Fi',
     category: 'security',

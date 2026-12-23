@@ -114,7 +114,7 @@ export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati,
   return (
     <section className={`prima${aperta >= 0 ? ' aperta' : ''}${buio ? ' buio' : ''}`} data-pag={pagina}>
       <div className="palco">
-        {!buio && <Palco vista={{ pag: pagina, punta, aperta, chiedi, cliente: !tecnico, cerca: attesa, fermo, chiaro, spento, sotto: tempo ? SOTTO : 0 }} parole={parole} cielo={cielo} onRiscritta={riscritta} onTocca={tocca} onBuio={() => setBuio(true)} />}
+        {!buio && <Palco vista={{ pag: pagina, punta, aperta, chiedi, cliente: !tecnico, cerca: attesa, fermo, chiaro, spento, sotto: tempo ? SOTTO : 0, aria: quadro.aria }} parole={parole} cielo={cielo} onRiscritta={riscritta} onTocca={tocca} onBuio={() => setBuio(true)} />}
         {casa && !toccata && !attesa && <p className="aiuto">Tocca una stella</p>}
         {!buio && tempo}
       </div>

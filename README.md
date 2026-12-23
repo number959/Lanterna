@@ -24,7 +24,7 @@ su richiesta, e li avvia solo con la firma digitale del produttore. Per i PC sen
 chiavetta. Un **documento stampabile** riassume lo stato del PC, da consegnare o salvare in PDF.
 La pagina **Trasferimento dati** copia le cartelle di un PC su una penna USB o un disco esterno, con la verifica dei file e un
 rapporto finale.
-Della **rete** misura Wi-Fi, router, Internet e DNS e disegna la **mappa della rete**: un grafico interattivo in prospettiva isometrica, in una console blu notte, con il disegno a linee di ogni
+Della **rete** misura Wi-Fi, router, Internet e DNS, segue il **Wi-Fi in diretta** secondo per secondo spiegando ogni valore mentre cambia, e disegna la **mappa della rete**: un grafico interattivo in prospettiva isometrica, in una console blu notte, con il disegno a linee di ogni
 dispositivo, riconosciuto da solo (router, switch, access point, PC, stampanti, NAS, telecamere, dispositivi medicali...), e i
 percorsi animati del traffico; sotto la mappa **il traffico passo passo** ricostruisce i pacchetti di un sito web, del DHCP, di un
 ping, del traceroute e dei servizi verificati con gli indirizzi, i tempi e gli esiti dell'analisi. Su richiesta **scopre le altre reti e le VLAN** senza doverle scrivere (annunci dello switch,
@@ -33,7 +33,7 @@ servizi interni** e, con il tuo consenso ogni volta, misura la **velocità di In
 
 Funziona in casa come in uno studio, in un'azienda o in una **struttura sanitaria**: riconosce le reti con più access point e
 con dominio, censisce la sottorete, verifica la separazione tra le zone e i servizi critici e guida un'autovalutazione delle
-misure organizzative. Una biblioteca di **85 guide** in italiano, con schemi animati e **videoguide narrate in
+misure organizzative. Una biblioteca di **86 guide** in italiano, con schemi animati e **videoguide narrate in
 italiano**, spiega come usare il programma, il computer e la rete, dalle basi alle reti cliniche.
 
 Il nome nasce dal marchio STARNET: Polaris è la stella polare, quella che indica la direzione. Qui indica cosa sistemare per primo.
@@ -242,6 +242,7 @@ serie.
 | Test di velocità (su richiesta) | processore con un thread e con tutti, punta e velocità mantenuta; disco con il profilo di CrystalDiskMark (SEQ1M Q8T1, SEQ1M Q1T1, RND4K Q32T1, RND4K Q1T1), in MB/s e IOPS |
 | Antivirus (su richiesta) | scansione rapida o completa e aggiornamento delle firme di Microsoft Defender |
 | Wi-Fi | potenza in dBm, qualità, velocità radio, banda, standard (Wi-Fi 4…7), larghezza di canale, reti sullo stesso canale, canali 2,4 GHz sovrapposti, carico dichiarato dall'access point (BSS Load), sicurezza (WPA2/WPA3 Personal ed Enterprise, TKIP, PMF, WPS), canale consigliato per 2,4 e 5 GHz |
+| Wi-Fi in diretta (con la pagina aperta) | una volta al secondo: segnale, access point e cambi, canale, velocità in ricezione e in invio, risposta, regolarità e perdite verso il router, invii ripetuti; ogni cinque secondi le reti sul canale, l'occupazione e i dispositivi dichiarati dall'access point, la protezione |
 | Mappa del Wi-Fi (su richiesta) | per ogni stanza: segnale una volta al secondo per 15 secondi (mediana, peggiore 10 %, oscillazione), cambi di access point, perdite, tempi e jitter verso il router, reti vicine sullo stesso canale; giudizio per stanza e azioni |
 | Reti con più access point | AP della rete con canali, segnale, carico e roaming assistito (802.11k, 802.11v, 802.11r e Mobility Domain), AP propri sullo stesso canale, PC agganciato a un AP lontano (sticky client), stessa rete annunciata con protezioni diverse (possibile AP gemello) |
 | Rete locale | indirizzo, DHCP e server DHCP (APIPA), gateway, latenza/perdite/jitter verso il router, velocità della porta Ethernet, IPv6, sottoreti molto ampie, dominio e DNS aziendali, stesso MAC per più indirizzi, MAC del router cambiato rispetto all'analisi precedente, dispositivi visti di recente |
@@ -252,8 +253,14 @@ serie.
 | Infrastruttura (su richiesta) | inventario della sottorete, test di segmentazione tra le zone, raggiungibilità e tempi dei servizi critici, certificati dei servizi interni (scadenza, nomi, emittente, versione di TLS, attendibilità su questo PC), autovalutazione organizzativa in sei aree |
 | Monitor | una misura al secondo verso router, primo nodo dell'operatore, DNS in uso e un sito (1.1.1.1), per tutta la sessione (fino a 12 ore, anche cambiando pagina): come va di solito ogni linea, picchi, interruzioni e relativa ora; esportazione CSV e ascolto delle risposte in quattro note |
 
-## Wi-Fi stanza per stanza e velocità di Internet
+## Wi-Fi in diretta, stanza per stanza, e velocità di Internet
 
+- **Wi-Fi in diretta** (sezione Wi-Fi): finché la pagina è aperta Polaris legge la scheda del PC una volta al secondo e manda
+  cinque prove al secondo al router. La costellazione dell'antenna si muove con i valori: le bande si spengono quando il segnale
+  cala, le perle sono quello che passa e quanto in fretta risponde il router, l'ambra è il canale occupato da altri; dentro la
+  stella del segnale il PC lascia la scia degli ultimi 40 secondi. Una frase dice quello che succede, e di chi è la colpa solo se
+  si è misurato. La striscia torna indietro fino a cinque minuti. Una ricerca delle reti al minuto, o quando la chiedi. Rumore,
+  annunci persi e ordini di disconnessione falsi da un PC non si vedono: serve un sensore, che questa versione non usa ancora.
 - **Mappa del Wi-Fi per stanza** (sezione Wi-Fi): si scrive il nome della stanza, si resta fermi con il portatile dove si
   lavora e Polaris misura per circa 15 secondi il segnale (una lettura al secondo), i cambi di access point e un ping al router
   ogni 200 ms, poi fa una scansione delle reti. Ogni stanza ha un giudizio (segnale, oscillazioni, perdite, jitter, reti sullo
@@ -374,12 +381,12 @@ Per le cartelle degli altri utenti serve «Riavvia come amministratore», nella 
 
 ![Guide](docs/img/guide.webp)
 
-85 guide in dieci capitoli (usare STARNET Polaris, il computer, trasferimento dati, fondamenti, Wi-Fi, rete cablata, servizi, sicurezza, reti
+86 guide in dieci capitoli (usare STARNET Polaris, il computer, trasferimento dati, fondamenti, Wi-Fi, rete cablata, servizi, sicurezza, reti
 complesse e sanità, diagnosi), un glossario di 251 voci e la ricerca unificata su guide, glossario, misure e azioni. La guida
 d'uso parte dai primi passi e arriva alla riga di comando e alla cassetta degli attrezzi; il capitolo sul computer spiega
 componenti, scheda tecnica, sensori in tempo reale, dischi HDD e SSD, attributi SMART, cosa occupa spazio e come liberarlo, test di velocità, memoria, avvio, aggiornamenti, antivirus e
-Microsoft Defender, registro eventi, file delle schermate blu, batteria e il metodo per un PC lento; quelli sulla rete anche la
-misura del Wi-Fi stanza per stanza, i certificati dei servizi interni e che cosa dice (e non dice) un test di velocità. Le date di supporto di
+Microsoft Defender, registro eventi, file delle schermate blu, batteria e il metodo per un PC lento; quelli sulla rete anche il
+Wi-Fi in diretta e stanza per stanza, i certificati dei servizi interni e che cosa dice (e non dice) un test di velocità. Le date di supporto di
 Windows citate sono quelle note a metà 2026 e vanno verificate sul sito Microsoft. Ogni valore misurato e ogni azione del piano rimandano
 alla guida che li spiega; diciassette schemi animati illustrano livelli, sottoreti, DHCP, canali, roaming, VLAN, zone di una rete
 sanitaria, mappa della rete, annunci LLDP, instradamento tra VLAN, SNMP, traceroute, velocità USB, test della RAM, fasi
@@ -499,6 +506,9 @@ PC con scheda Wi-Fi: [docs/VERIFICHE.md](docs/VERIFICHE.md).
   avvisi, con il proxy impostato in Windows. I file partono già cifrati con la chiave dell'account, e con loro i nomi dei file e delle cartelle. La password
   sta solo in memoria, il tempo dell'accesso; l'email dell'account si scrive nella cartella della copia, in `Caricamento_MEGA.txt` e
   `Caricamento_MEGA.stato`, per riprendere con lo stesso account.
+- Il **Wi-Fi in diretta** legge la scheda del PC e gli annunci che ogni rete manda a tutti, e contatta solo il router (se ha un
+  indirizzo privato). Le letture stanno in memoria, al massimo cinque minuti: mai nel rapporto, nel JSON o nello storico. Da
+  Windows 11 24H2 l'icona della posizione può restare accesa finché legge: Polaris la posizione non la usa.
 - La **mappa del Wi-Fi** contatta solo il router (se ha un indirizzo privato); gli access point della rete compaiono negli
   export con un alias e le reti vicine solo come conteggi.
 - I **file delle schermate blu** si leggono senza modificarli; dei driver si mostrano solo i nomi dei file e dai percorsi delle

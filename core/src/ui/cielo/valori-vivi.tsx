@@ -1,21 +1,17 @@
 import { SCALE, type MomentoVivo } from '../../engine/diretta';
+import { useOpenGuide } from '../components';
 import { ScalaVista } from './scala';
 import { Segno } from './segno';
 import type { Scala } from './stelle';
-import { TONO } from './stelle-vive';
+import { scia, TONO } from './stelle-vive';
 
 const VISTE: Record<string, Scala> = Object.fromEntries(Object.entries(SCALE).map(([id, s]) => [id, { ...s, g: s.g.map(([q, parola, t]) => [q, parola, TONO[t]]) }]));
-/** Quanti secondi si vedono sopra la scala. */
-const SCIA = 40;
+
+export const GUIDA = 'wifi-in-diretta';
 
 /** Dentro la stella `i`: ogni valore col suo numero, la parola, dove sta e dov'era, che cos'è. L'ultimo momento è quello che si guarda. */
-export function ValoriVivi({ i, momenti, tecnico }: { i: number; momenti: readonly MomentoVivo[]; tecnico: boolean }) {
-  const ora = momenti[momenti.length - 1], prima: MomentoVivo[] = [];
-  // Il posto nella scia è quanti secondi fa: dove le letture mancano resta vuoto.
-  for (const m of momenti.slice(-SCIA - 1, -1)) {
-    const fa = Math.round((ora.quando - m.quando) / 1000);
-    if (fa > 0 && fa <= SCIA) prima[fa - 1] = m;
-  }
+export function ValoriVivi({ i, momenti, tecnico, agente }: { i: number; momenti: readonly MomentoVivo[]; tecnico: boolean; agente?: boolean }) {
+  const ora = momenti[momenti.length - 1], prima = scia(momenti), apriGuida = useOpenGuide();
   return (
     <>
       {ora.risposte[i].valori.map((v, j) => (
@@ -40,6 +36,12 @@ export function ValoriVivi({ i, momenti, tecnico }: { i: number; momenti: readon
           {tecnico && v.numero && <p className="misura">Da dove viene: {v.da}.</p>}
         </div>
       ))}
+      {agente && <p className="che">Mentre legge, Windows può tenere accesa l’icona della posizione vicino all’orologio: la mostra a chi legge le reti Wi-Fi. Polaris la posizione non la usa.</p>}
+      {apriGuida && (
+        <button type="button" className="tasto" onClick={() => apriGuida(GUIDA)}>
+          Come si leggono questi valori
+        </button>
+      )}
     </>
   );
 }

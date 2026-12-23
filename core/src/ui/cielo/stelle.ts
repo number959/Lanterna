@@ -1,6 +1,7 @@
 import { certWhere, primaryAdapter, scoreAssessment, spectrum, switchPort, type Analysis, type Bss, type Finding, type Scan } from '../../engine';
 import { cochannel } from '../../engine/wifi';
 import { NO_WIFI } from '../../tools';
+import type { Aria } from './corpi';
 import type { Disegno, Rete } from './disegni';
 import type { ProgressStep } from '../api';
 import type { PaginaId, Tono } from './figure';
@@ -57,6 +58,8 @@ export interface Quadro {
   azione?: string;
   /** Che cosa sente chi ascolta, se la frase cambia a ogni secondo. */
   detta?: string;
+  /** Il Wi-Fi in diretta, per la costellazione. */
+  aria?: Aria;
 }
 
 export const DI_TONO: Partial<Record<Finding['severity'], Tono>> = { crit: 'problema', warn: 'attenzione' };

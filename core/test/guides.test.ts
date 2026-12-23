@@ -4,7 +4,9 @@ import { blockTexts, CHAPTERS, fold, GLOSSARY, GUIDES, guideById, linksIn, parse
 import { STELLE } from '../src/ui/cielo/frasi';
 import { quadroVuoto } from '../src/ui/cielo/stelle';
 import { quadroMonitor } from '../src/ui/cielo/stelle-altre';
+import { SCALE } from '../src/engine/diretta';
 import { riepiloga } from '../src/ui/monitor';
+import { film, fine, volte } from './wififinto';
 
 // La biblioteca è un insieme di dati scritti a mano: questi test impediscono
 // collegamenti rotti, riferimenti a misure o azioni inesistenti e markup
@@ -47,6 +49,15 @@ describe('biblioteca delle guide', () => {
   it('spiega ogni misura in almeno una guida', () => {
     const covered = new Set(GUIDES.flatMap((g) => g.metrics ?? []));
     expect([...metricIds].filter((m) => !covered.has(m))).toEqual([]);
+  });
+
+  it('spiega ogni valore del Wi-Fi in diretta, coi gradini che usa la pagina', () => {
+    const testo = allTexts('wifi-in-diretta').join(' ');
+    for (const v of fine(film(volte(20, {}))).risposte.flatMap((r) => r.valori)) expect(testo, v.nome).toContain(`**${v.nome}**`);
+    // Gli invii ripetuti si vedono solo lì: la loro metrica ha gli stessi gradini.
+    const g = SCALE.ripetuti.g.map(([q]) => q), m = METRICS['wifi.retry'];
+    expect(m.scale!.map((s) => [s.range, s.severity])).toEqual([[`0-${g[0]} %`, 'ok'], [`${g[0] + 1}-${g[1]} %`, 'warn'], [`oltre ${g[1]} %`, 'crit']]);
+    expect(guideById('wifi-in-diretta')!.metrics).toContain('wifi.retry');
   });
 
   it('non lascia markup aperto', () => {

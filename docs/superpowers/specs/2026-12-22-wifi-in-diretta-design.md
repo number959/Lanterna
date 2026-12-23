@@ -1,7 +1,10 @@
 # STARNET Polaris: «Wi-Fi in diretta»
 
-Progetto del 22/12/2026. Stato: **da approvare**. Nessun codice di prodotto è stato scritto. Riletto da un revisore
-indipendente, che ha controllato le citazioni nel codice; le sue osservazioni sono già qui dentro.
+Progetto del 22/12/2026. Riletto da un revisore indipendente, che ha controllato le citazioni nel codice; le sue osservazioni sono già qui dentro.
+
+Stato: la prima consegna è costruita (23/12/2026, piano `plans/2026-12-23-wifi-in-diretta.md`), perché Giovanni ha scelto «Sensore e pagina» e poi ha
+chiesto di completare tutto. **Questo documento però non l'ha ancora letto**: quello che non gli va si cambia. I punti cambiati costruendo sono segnati
+«[piano, 23/12]».
 
 - Ricerca con le fonti: `2026-12-21-wifi-monitor-ricerca.md` (qui «ricerca §N»).
 - Anteprima da toccare, con dati finti: https://claude.ai/artifact/GFh1VWGUF8XkdTGRZr3Hof. I sorgenti sono in
@@ -85,8 +88,9 @@ L'aspetto è quello approvato da Giovanni il 22/12 per tutta Polaris.
   vengono i numeri.
 - Se è in corso l'analisi le stelle aspettano, e la lettura parte quando finisce.
 - Finisce uscendo dalla pagina, chiudendo Polaris, o da sola dopo 60 minuti. Non resta attiva di nascosto: così non si scontra con i test.
-- «Rifai l'analisi», «Misura qui» e i test fermano prima la lettura, che riprende quando hanno finito. Se il lavoro parte da un'altra finestra, l'agente
-  risponde «Wi-Fi in diretta in corso: fermala e riprova», e il contrario: come fa già il sopralluogo.
+- «Rifai l'analisi», «Misura qui» e i test fermano prima la lettura, che riprende quando hanno finito. **[piano, 23/12]** La ferma l'agente, non la
+  pagina: ogni lavoro che la falserebbe la chiude quando parte, anche da un'altra finestra, e non deve aspettare nessuno. La pagina scrive il motivo
+  («è partita un'analisi») e la riaccende da sola quando il lavoro è finito. Dopo un'ora, invece, si spegne l'interruttore: riparte solo se lo si tocca.
 - Le letture già fatte restano in memoria finché Polaris è aperto: tornando sulla pagina la striscia c'è ancora, con un vuoto.
 
 ### 6.2 La scena
@@ -96,9 +100,9 @@ L'aspetto è quello approvato da Giovanni il 22/12 per tutta Polaris.
 | Che cosa si vede | Che cosa vuol dire |
 |---|---|
 | La forma di ogni stella: quattro punte, tonda, gonfia, spenta | Il giudizio peggiore dei suoi valori, adesso |
-| Quanta luce hanno le tre bande | Il segnale, in dBm |
-| Le perle di luce tra access point e PC: quante sono | La velocità del collegamento |
-| Quanto corrono le perle | La risposta del router |
+| Quanta luce hanno le tre bande | Il segnale, in dBm. **[piano, 23/12]** Si spengono prima quelle lontane dall'antenna, come nel simbolo del Wi-Fi |
+| Le perle di luce tra access point e PC: quante sono | La velocità del collegamento. **[piano, 23/12]** Vanno dall'antenna alla stella Velocità |
+| Quanto corrono le perle | La risposta del router. **[piano, 23/12]** Se il router smette di rispondere si fermano |
 | Le perle che si spengono a metà e ripartono | Gli invii ripetuti |
 | Le bande che ogni tanto diventano ambra, e le perle che aspettano | Le altre reti sul canale: per quanto tempo parlano è l'occupazione |
 | Le bande spente | Il PC è scollegato |
@@ -107,7 +111,7 @@ Dentro le stelle, i disegni che ci sono già (`cielo/disegni.ts`), coi valori de
 
 | Stella | Che cosa si vede |
 |---|---|
-| **Segnale** | L'antenna al centro e il PC, una stella tanto più lontana quanto è debole il segnale: camminando si sposta, e lascia la scia degli ultimi 40 secondi. Un altro access point della stessa rete e banda, più forte di almeno 8 dB, è una seconda antenna coi suoi dBm. Col sensore, il rumore è una foschia che sale da terra |
+| **Segnale** | L'antenna al centro e il PC, una stella tanto più lontana quanto è debole il segnale: camminando si sposta, e lascia la scia degli ultimi 40 secondi. Un altro access point della stessa rete e banda, più forte di almeno 8 dB, è una seconda antenna coi suoi dBm. **[piano, 23/12]** La scia gira piano attorno all'antenna, così resta leggibile anche da fermi, e si interrompe dove mancano le letture. Col sensore, il rumore è una foschia che sale da terra |
 | **Canale** | La banda in uso, una nebulosa per rete, la propria azzurra; quelle che le si sovrappongono davanti, col nome; la cascata scorre accesa per il tempo in cui il canale è occupato. È quella che prima si chiamava vista «Canali» |
 | **Velocità** | Il fiume di stelle: più Mbit/s, più corsie; una cometa per ogni risposta del router; quelle perse si spengono in viaggio |
 | **Protezione** | La cupola di stelle: ne manca una per ogni cosa da sistemare. Col sensore, ogni ordine di disconnessione è una cometa rossa che la colpisce |
@@ -152,6 +156,8 @@ Regole:
 - **«Va tutto bene» esce solo se nessun valore è ambra o rosso.** È un test.
 - Una causa nuova deve reggere **due letture di fila** e la frase vecchia deve essere rimasta almeno **3 secondi**. I fatti
   invece si dicono subito. I numeri dentro la frase si aggiornano a ogni lettura.
+- **[piano, 23/12]** Vicino a un gradino del segnale (meno di 3 dB sopra) stella e frase migliorano solo dopo **dieci letture**; il peggio non aspetta.
+  Da fermi il segnale va e viene di qualche dB, e a -72 il giudizio cambiava ogni due secondi.
 - **Una caduta** sono tre letture di fila senza collegamento. Una o due possono essere un cambio di access point (il
   sopralluogo tollera le stesse due): la frase resta quella di prima. Conta anche una disconnessione più corta, se la segnala
   Windows (§7.2) e il PC torna sullo stesso access point.
@@ -205,7 +211,8 @@ fondo a ogni risposta un collegamento alla guida.
 ### 6.5 La striscia del tempo
 
 È quella che c'è già (`cielo/tempo.tsx`), con le letture al posto delle analisi: gli ultimi **5 minuti**, 300 letture, una fila di puntini per stella.
-Si vede quando il segnale ha ceduto e quale stella ha ceduto prima. Le cadute sono vuoti, le ricerche delle reti un tratto grigio. Trascinandola, o con le
+Si vede quando il segnale ha ceduto e quale stella ha ceduto prima. Le cadute sono vuoti. **[piano, 23/12]** Le ricerche delle reti non si segnano: sulla
+striscia si leggevano come guasti; mentre cerca lo scrive la pagina. Trascinandola, o con le
 frecce, Pag su e giù, Inizio e Fine, tutta la pagina torna a quel secondo: «38 secondi fa». «Adesso» riporta alla diretta.
 
 Con la lettura spenta la striscia torna quella delle analisi passate. Le letture non finiscono mai in `storico.json`.
@@ -216,13 +223,13 @@ Con la lettura spenta la striscia torna quella delle analisi passate. Le letture
 |---|---|
 | Nessuna scheda Wi-Fi | «Questo PC non ha una scheda Wi-Fi.» Con il sensore collegato, resta accesa la stella Canale |
 | Servizio WLAN spento o assente | Il messaggio che Polaris usa già: «il servizio Configurazione automatica WLAN (WlanSvc) non è attivo» |
-| Scheda spenta o mai collegata | «Il PC non è collegato al Wi-Fi.» La lettura continua e la pagina si accende da sola quando si collega. La stella Canale funziona se Windows dà l'elenco |
+| Scheda spenta o mai collegata | «Il PC non è collegato al Wi-Fi.» La lettura continua e la pagina si accende da sola quando si collega. **[piano, 23/12]** Le quattro stelle dicono «Non in uso»: l'elenco delle reti attorno è già nel foglio dello spettro |
 | Windows nega la posizione | Il testo che Polaris usa già (`LocationHint`), con i passi in Impostazioni |
 | Il router non ha mai risposto ai ping | «Non misurata: il router non risponde ai ping.» Nessun giudizio e nessuna perdita, come nel sopralluogo |
 | Il router rispondeva e adesso tace | È un problema vero: «Il router ha smesso di rispondere.» (riga 9), come nel sopralluogo quando risponde in un'altra stanza |
 | Il driver non tiene i contatori | «Non misurato: il driver di questa scheda non li conta.» |
 | L'access point non dichiara occupazione e dispositivi | «Non misurato: questo access point non lo dichiara.» |
-| L'ultima ricerca riuscita ha più di 90 secondi | I valori dell'elenco restano scritti con la loro età («letto 2 minuti fa»), senza giudizio e fuori dalla frase |
+| L'ultima ricerca riuscita ha più di 90 secondi | **[piano, 23/12]** I valori che vengono dall'elenco sono «Non misurato», con il motivo: un numero vecchio accanto a quelli del secondo confonde |
 | Programma chiuso o agente fermo | Il messaggio che le altre pagine usano già |
 
 ### 6.7 Aspetto
@@ -264,15 +271,15 @@ Vale il principio di Polaris: le sonde misurano, il motore interpreta. Ogni lett
 - **Ogni secondo**: collegamento, segnale, velocità, canale, access point (`Link`). Da Windows 11 24H2 questa lettura usa il
   permesso della posizione: finché la pagina legge, l'icona della posizione può restare accesa vicino all'orologio. La pagina
   lo dice.
-- **Ogni 200 ms**: un ping al gateway della scheda Wi-Fi, solo verso indirizzi privati, come nel sopralluogo.
+- **Ogni 200 ms**: un ping al gateway della scheda Wi-Fi, solo verso indirizzi privati, come nel sopralluogo. **[piano, 23/12]** A raffiche di cinque, una
+  per lettura; le risposte arrivano nella lettura dopo, o in quella ancora dopo se il router tarda.
 - **Dopo ogni ricerca** (§7.4) e poi ogni 5 secondi: l'elenco delle reti che Windows ha già (`Networks`). Da qui vengono i
   vicini, l'occupazione, i dispositivi, la protezione e l'età di ogni voce.
 - **Quando succede**: le disconnessioni, dalle notifiche ACM di `WlanRegisterNotification`: servono a contare anche quelle
   più corte di un secondo. La funzione chiamata da Windows copia il codice e torna subito. Se la registrazione non riesce si
   va avanti senza. **Il motivo** Microsoft lo garantisce solo per i collegamenti non riusciti
-  ([WLAN_CONNECTION_NOTIFICATION_DATA](https://learn.microsoft.com/windows/win32/api/wlanapi/ns-wlanapi-wlan_connection_notification_data)):
-  se arriva un codice diverso da zero la pagina aggiunge il testo di Windows (`WlanReasonCodeToString`), altrimenti non dice
-  niente. Le notifiche MSM no: chiedono un permesso in più.
+  ([WLAN_CONNECTION_NOTIFICATION_DATA](https://learn.microsoft.com/windows/win32/api/wlanapi/ns-wlanapi-wlan_connection_notification_data)).
+  **[piano, 23/12]** Per le disconnessioni quindi non lo dice mai, e non si legge: la pagina non lo promette. Le notifiche MSM no: chiedono un permesso in più.
 
 ### 7.3 Invii ripetuti
 
@@ -283,7 +290,7 @@ Che i driver li riempiano davvero **non è verificato** (ricerca): si vede sul P
 
 ### 7.4 La ricerca delle reti
 
-**All'avvio, insieme alla prima lettura, poi ogni 60 secondi e con il pulsante «Cerca di nuovo».** Senza ricerche Windows, da
+**All'avvio, insieme alla prima lettura, poi ogni 60 secondi e con il pulsante «Cerca le reti»** ([piano, 23/12]: «di nuovo», la prima volta, non vuol dire niente). Senza ricerche Windows, da
 collegato, può non aggiornare più l'elenco: i vicini sparirebbero e la pagina direbbe «canale libero» a torto. Più spesso no:
 ogni ricerca (fino a 4 secondi) rallenta la rete, e può far cambiare access point al PC prima del solito, cioè nascondere
 proprio il difetto che si sta cercando.
@@ -296,8 +303,8 @@ a -56»).
 
 | Chiamata | Risposta |
 |---|---|
-| `POST /api/wifi/diretta` | 202; 409 con il motivo se è in corso un altro lavoro; 501 se la lettura non c'è |
-| `GET /api/wifi/diretta?dopo=<n>` | stato, letture con numero maggiore di `n`, elenco delle reti se è cambiato |
+| `POST /api/wifi/diretta` | 202; 409 con il motivo se è in corso un altro lavoro; 501 se la lettura non c'è; **[piano, 23/12]** 503 se la scheda non si apre |
+| `GET /api/wifi/diretta?dopo=<n>` | stato, letture con numero maggiore di `n`, elenco delle reti. **[piano, 23/12]** L'elenco c'è sempre, e `scaduta` dice che è passata un'ora |
 | `POST /api/wifi/diretta/cerca` | 202; 409 se non è attiva o sta già cercando |
 | `DELETE /api/wifi/diretta` | ferma |
 
@@ -306,7 +313,7 @@ a -56»).
 - Le letture hanno un tipo loro, uguale in Go e in TypeScript. **Non entrano nello Scan**: niente schema nuovo, niente in
   `s.last`, in `/api/scan` o nei rapporti.
 - Ordine dei blocchi: come `startSurvey` (`mu`, `benchMu`, `invMu`, `speedMu`, `survey.mu`), con il lucchetto nuovo per
-  ultimo. Il caso si aggiunge a `exclusive_test.go`.
+  ultimo. Le prove sono in `server/diretta_test.go`.
 
 ## 8. Il sensore (seconda consegna)
 
@@ -346,7 +353,8 @@ Dalla ricerca §6 (non è un parere legale).
 ## 10. Guide
 
 Ogni valore va spiegato in una guida (`CLAUDE.md`). Voci nuove nella base di conoscenza e nella guida del capitolo Wi-Fi:
-invii ripetuti, regolarità delle risposte, canali radar. Con la seconda consegna: annunci dell'access point e ordini di
+invii ripetuti, regolarità delle risposte, canali radar. **[piano, 23/12]** La guida è «Il Wi-Fi in diretta» (`wifi-in-diretta`): spiega la scena e ogni
+valore, e ci si arriva da ogni stella; di nuovo c'è solo la metrica degli invii ripetuti (`wifi.retry`), le altre c'erano già. Con la seconda consegna: annunci dell'access point e ordini di
 disconnessione, e si correggono i tre punti che oggi dicono, giustamente, che Polaris non può misurare il rumore
 (`kb/metrics.ts`, voce `wifi.rssi`; `guides/wifi.ts`, due volte). Le frasi delle videoguide (`video.ts`) non si toccano.
 

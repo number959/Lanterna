@@ -1,5 +1,6 @@
 import { useEffect, useRef, type MutableRefObject, type RefObject } from 'react';
 import { Cielo, GRANDE, type Chiedi } from './cielo';
+import type { Aria } from './corpi';
 import { NOMI, type PaginaId } from './figure';
 import { ascoltaLuce, haLuce, Scena } from './luce';
 
@@ -24,6 +25,8 @@ export interface Vista {
   spento: boolean;
   /** Pixel in basso lasciati alla striscia del tempo. */
   sotto: number;
+  /** Il Wi-Fi in diretta. */
+  aria?: Aria;
 }
 
 export function Palco({ vista, parole, cielo, onRiscritta, onTocca, onBuio }: { vista: Vista; parole: RefObject<HTMLElement>; cielo: MutableRefObject<Cielo | null>; onRiscritta: (i: number) => void; onTocca: (i: number) => void; onBuio: () => void }) {
@@ -49,6 +52,7 @@ export function Palco({ vista, parole, cielo, onRiscritta, onTocca, onBuio }: { 
       C.vai(o.pag, o.punta);
       C.cerca = o.cerca && !o.fermo;
       C.sotto = o.sotto;
+      C.aria = o.aria ?? null;
       if (o.spento) F.sotto = o.sotto; // sotto l'apertura nessuno lo vede spostarsi
       // Una stella chiesta insieme alla pagina si apre quando il cielo è arrivato.
       C.aperta = C.inViaggio ? -1 : o.aperta;

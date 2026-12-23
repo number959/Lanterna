@@ -1,7 +1,7 @@
 import type { Band } from '../../engine';
 import { rssiSeverity } from '../../engine/survey';
 import { antenna } from './antenna';
-import { cl, dadi, giro, hash, mix, onda, TAU, type P3 } from './lib';
+import { cl, dadi, giro, hash, mix, mix3, onda, TAU, type P3 } from './lib';
 import type { Nuvola, Verso } from './luce';
 
 // Che cosa si vede dentro una stella (i colori cambiano alle soglie di engine/): un disegno per tipo di misura, mosso dai valori veri. Misure: x e z da -1 a 1, y è
@@ -23,10 +23,11 @@ export type Disegno =
   | { tipo: 'disco'; libero: number }
   /** x = giorni dall'inizio della spirale, con l'ora nella parte decimale. */
   | { tipo: 'giorni'; giorni: number; adesso: number; fatti: { x: number; nome?: string }[] }
-  | { tipo: 'segnale'; dbm?: number; stanze: { nome: string; dbm: number }[] }
+  /** In diretta anche: l'ora della lettura, i dBm dei secondi prima (dal più vicino), un access point della stessa rete che arriva più forte. */
+  | { tipo: 'segnale'; dbm?: number; stanze: { nome: string; dbm: number }[]; quando?: number; scia?: (number | undefined)[]; altro?: number }
   | { tipo: 'canale'; banda: Band; mia?: Rete; altre: Rete[]; occupato?: number }
-  /** Megabit al secondo nei due versi. */
-  | { tipo: 'corsie'; giu: number; su: number }
+  /** Megabit al secondo nei due versi; quante risposte del router su cento si perdono. */
+  | { tipo: 'corsie'; giu: number; su: number; persi?: number }
   | { tipo: 'scudo'; buchi: number }
   | { tipo: 'corde'; corde: { nome: string; ms: number | null }[] }
   | { tipo: 'coppie'; piene: number }
@@ -61,19 +62,22 @@ export interface Stato {
   m: number;
   d: () => number;
   /** Quello che il disegno si ricorda tra un fotogramma e l'altro. */
-  mem: { corse?: Corsa[]; nasce?: number };
+  mem: { corse?: Corsa[]; nasce?: number; quando?: number; scorre?: number; dbm?: number };
   scrivi: (p: P3, testo: string | string[], t: number, a: number, al?: Verso) => void;
 }
 interface Corsa {
   j: number;
   k: number;
+  persa?: boolean;
 }
 
 const CALDO = { ok: -0.45, info: 0.3, warn: 0.68, crit: 1, unknown: 0.2 };
 const caldo = (dbm: number) => CALDO[rssiSeverity(dbm)];
 /** Il collegamento del PC ha le soglie di `wifi.rssi`, più strette di quelle delle stanze. */
 const caldoPc = (dbm: number) => (dbm >= -67 ? -0.45 : dbm >= -75 ? 0.68 : 1);
-const forza = (dbm: number) => cl((dbm + 92) / 42);
+export const forza = (dbm: number) => cl((dbm + 92) / 42);
+/** Quante corsie, o quante perle, per questi Mbit/s. */
+export const quante = (v: number) => (v > 0 ? Math.round(cl(1.6 * Math.log2(1 + v / 5), 1, 9)) : 0);
 
 /** Posto della voce i di n, distribuite tra -a e a. */
 const lungo = (i: number, n: number, a = 0.88) => mix(-a, a, (i + 0.5) / n);
@@ -90,6 +94,9 @@ function dove(banda: Band, mhz: number): number {
   }
   return 1;
 }
+
+/** Quanti secondi di prima si vedono in diretta. */
+export const SCIA = 40;
 
 // ---- Di che cosa sono fatti: polvere, stelle piccole, aurore. Niente spigoli e niente griglie. ----
 
@@ -236,7 +243,7 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
 
   // ---- Wi-Fi ----
   /** L'antenna al centro; il PC e le stanze sono stelle, lontane quanto è debole il segnale. */
-  segnale(q, S, { dbm, stanze }) {
+  segnale(q, S, { dbm, stanze, quando, scia, altro }) {
     for (const [x, y, z, l] of antenna()) q.p(0.24 * x, 0.24 * y, 0.24 * z, 0.35 + 0.65 * l, 0.1, 1);
     const raggio = (v: number) => mix(0.24, 0.94, cl((-32 - v) / 58));
     for (let i = 0; i < 1500; i++) {
@@ -248,12 +255,30 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
       const k = giro(S.t * 0.3 + i / 3), r = mix(0.2, 0.96, k);
       q.cerchio([0, 0.02, 0], r, Math.round(60 + 170 * k), 1.5 * (1 - k) ** 1.4, -0.5, 1.3);
     }
-    const chi = [...(dbm === undefined ? [] : [{ nome: 'questo PC', dbm }]), ...stanze.slice(0, 12)];
+    const chi = [...(dbm === undefined ? [] : [{ nome: 'questo PC', dbm }]), ...stanze.slice(0, 12)], M = S.mem, posto = (a: number, v: number): P3 => [raggio(v) * Math.cos(a), 0.1 + 0.36 * forza(v), raggio(v) * Math.sin(a)];
+    // In diretta il PC scivola verso la lettura nuova. A cielo fermo c'è già.
+    M.dbm = scia && dbm !== undefined && M.dbm !== undefined && S.dt ? mix(M.dbm, dbm, Math.min(1, 4 * S.dt)) : dbm;
     chi.forEach(({ nome, dbm: v }, i) => {
-      const a = 1.1 + (i * TAU) / Math.max(3, chi.length), r = raggio(v), c: P3 = [r * Math.cos(a), 0, r * Math.sin(a)], h = 0.1 + 0.36 * forza(v), t = !i && dbm !== undefined ? caldoPc(v) : caldo(v);
-      q.seg(c, [c[0], h, c[2]], 26, 1.5, t, 1.4, (u) => 0.15 + 0.85 * u);
-      lume(q, [c[0], h, c[2]], 1.2, t, 0.09);
-      S.scrivi([c[0], h + 0.08, c[2]], [nome, `${v} dBm`.replace('-', '−')], t, S.k);
+      const pc = !i && dbm !== undefined, c = posto(1.1 + (i * TAU) / Math.max(3, chi.length), pc ? M.dbm! : v), t = pc && !scia ? caldoPc(v) : caldo(v);
+      q.seg([c[0], 0, c[2]], c, 26, 1.5, t, 1.4, (u) => 0.15 + 0.85 * u);
+      lume(q, c, 1.2, t, 0.09);
+      S.scrivi([c[0], c[1] + 0.08, c[2]], [nome, `${v} dBm`.replace('-', '−')], t, S.k);
+    });
+    if (!scia || dbm === undefined) return;
+    // L'altro access point sta lontano dal PC quanto è debole il suo, di segnale.
+    if (altro !== undefined) {
+      const [x, , z] = posto(1.1, M.dbm!), o: P3 = [x + raggio(altro) * Math.cos(3.3), 0, z + raggio(altro) * Math.sin(3.3)];
+      for (const [i, [a, b, c, l]] of antenna().entries()) if (i % 2) q.p(o[0] + 0.15 * a, 0.15 * b, o[2] + 0.15 * c, 0.5 + 0.7 * l, caldo(altro), 1);
+      S.scrivi([o[0], 0.3, o[2]], ['un altro access point', `${altro} dBm`.replace('-', '−')], caldo(altro), S.k);
+    }
+    // La scia gli gira dietro: un passo per secondo, e tra una lettura e l'altra scorre.
+    if (M.quando !== quando) [M.scorre, M.quando] = [M.quando === undefined ? 0 : 1, quando];
+    M.scorre = S.dt ? Math.max(0, M.scorre! - S.dt) : 0;
+    let da: P3 | undefined = posto(1.1, M.dbm!);
+    scia.forEach((v, j) => {
+      const a = v === undefined ? undefined : posto(1.1 - 0.036 * (j + 1 - M.scorre!), v);
+      if (a && da) for (let i = 0; i < 7; i++) { const k = (i + caso(j * 7 + i)) / 7, p = mix3(da, a, k), e = 0.03 * (caso(j * 7 + i + 900) - 0.5); grano(q, p[0] + e, p[1] + e, p[2], 1.7 * cl(1 - (j + k) / SCIA) ** 1.3, caldo(v!), 0.35 + 0.65 * caso(j * 7 + i + 400)); }
+      da = a;
     });
   },
   /** Ogni rete è una nebulosa sulla sua parte di banda, alta quanto è forte: davanti quelle che si pestano i piedi con la tua. */
@@ -280,22 +305,22 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
     }
   },
   /** Un fiume di stelle: più Mbit/s, più corsie. Azzurre quelle che arrivano, bianche quelle che partono. */
-  corsie(q, S, { giu, su }) {
-    const quante = (v: number) => (v > 0 ? Math.round(cl(1.6 * Math.log2(1 + v / 5), 1, 9)) : 0), a = quante(giu), m = a + quante(su), C = (S.mem.corse ??= []);
+  corsie(q, S, { giu, su, persi = 0 }) {
+    const a = quante(giu), m = a + quante(su), C = (S.mem.corse ??= []);
     const z = (j: number) => lungo(j, Math.max(1, m), 0.82) + (j < a ? -0.05 : 0.05);
     fiume(q, Array.from({ length: m }, (_, j) => ({ z: z(j), arriva: j < a })), S.t, Math.min(0.16, 1.5 / Math.max(1, m)));
     if (m && (S.mem.nasce = (S.mem.nasce ?? 0) - S.dt) < 0) {
       S.mem.nasce = (0.9 / m) * (0.6 + 0.8 * S.d());
-      C.push({ j: Math.floor(S.d() * m), k: 0 });
+      C.push({ j: Math.floor(S.d() * m), k: 0, persa: S.d() * 100 < persi });
     }
     for (let i = C.length - 1; i >= 0; i--) {
       const c = C[i], arriva = c.j < a;
       c.k += S.dt * 0.95;
-      if (c.k > 1.25 || c.j >= m) C.splice(i, 1);
+      if (c.k > (c.persa ? 0.6 : 1.25) || c.j >= m) C.splice(i, 1);
       else q.cometa((k) => {
         const x = mix(-1, 1, arriva ? k : 1 - k);
         return [x, 0.05, z(c.j) + ansa(x)];
-      }, c.k, 22, 0.013, 2.8, arriva ? -0.8 : 0.4);
+      }, c.k, 22, 0.013, c.persa ? 2.8 * (1 - c.k / 0.6) : 2.8, c.persa ? 0.95 : arriva ? -0.8 : 0.4);
     }
     const n = (v: number) => (v < 10 ? String(Math.round(v * 10) / 10).replace('.', ',') : Math.round(v));
     if (a) S.scrivi([1, 0.12, z((a - 1) / 2)], `arriva ${n(giu)}`, -0.6, S.k, 'right');

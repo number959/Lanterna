@@ -47,7 +47,7 @@ goja lo stesso `engine.js`, quindi il rapporto da riga di comando è uguale a qu
 | Cartella | Contenuto |
 |---|---|
 | `windows/cmd/lanterna/` | main dell'agente: finestra e comandi |
-| `windows/internal/` | `collect` (Scan), `engine` (goja), `server`, `gui`, `tools` (cassetta), sonde di rete (`probe`, `wlan`, `netdisc`, `snmp`...) e del PC (`pcinfo`, `procs`, `autoruns`, `bench`, `win11`...), `storico` (i giudizi delle analisi già fatte) |
+| `windows/internal/` | `collect` (Scan), `engine` (goja), `server`, `gui`, `tools` (cassetta), sonde di rete (`probe`, `wlan`, `netdisc`, `snmp`...), `diretta` (il Wi-Fi letto ogni secondo) e del PC (`pcinfo`, `procs`, `autoruns`, `bench`, `win11`...), `storico` (i giudizi delle analisi già fatte) |
 | `windows/internal/trasferimento/` | «Trasferimento dati»: `formato` (nomi, rapporto e impronte delle copie SalvaDati), `sistema` (chiamate a Windows), `copia` (albero, analisi, motore, rapporti), `ritorno` (lettura di una copia, piano, scrittura sul PC nuovo), `mega` (accesso, rete, caricamento e rapporto) |
 | `windows/third_party/go-mega/` | copia di go-mega con le modifiche di STARNET, segnate `// STARNET` ed elencate in `starnet.go`; `replace` in `go.mod` |
 | `windows/winres/` | icona e `winres.json` (manifest e versione) |
@@ -78,11 +78,11 @@ Provati il 23/12/2026 su Linux, tutti riusciti:
 |---|---|
 | `cd core && npm ci` | 113 pacchetti |
 | `npm run typecheck` | ok |
-| `npm test` | 62 file, 1159 test |
+| `npm test` | 65 file, 1281 test |
 | `npm run build` | `dist/` e `dist-engine/engine.js` (Vite avvisa per il blocco da 2,5 MB) |
 | `cd windows && go mod verify` | all modules verified |
 | `go vet ./...`, poi con `GOOS=windows` e `GOARCH` amd64, arm64 e 386 | ok (le 4 varianti della CI) |
-| `go test -race ./...` | 41 pacchetti ok, 3 senza test, nessuno saltato |
+| `go test -race ./...` | 42 pacchetti ok, 3 senza test, nessuno saltato |
 | `VERSION=0.13.1 STRUMENTI=no scripts/build-windows.sh` | `build/STARNET-Polaris/` e lo zip, senza `strumenti/` |
 | `scripts/notices.sh` | 30 componenti, file identico |
 
@@ -223,6 +223,11 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   Approvato da Giovanni il 22/12/2026; dal 23/12/2026 è dentro Polaris (`core/src/ui/cielo/`, `docs/VERIFICHE.md` §21, piano
   `2026-12-22-disegno-unico`). Le differenze dall'anteprima sono segnate «[scelta di Claude]» nel progetto e Giovanni non le ha ancora lette. Tutto
   quello che si aggiunge segue quel disegno: polvere di stelle, niente riquadri, ombre, esagoni o coni. Non ancora provata nella finestra vera.
+- **Wi-Fi in diretta** (quello che Giovanni chiama «modalità monitor»): prima consegna fatta il 23/12/2026 (piano `2026-12-23-wifi-in-diretta`,
+  `docs/VERIFICHE.md` §22). Con la pagina Wi-Fi aperta le quattro stelle seguono la scheda del PC. Motore in `core/src/engine/diretta.ts`, che non deve
+  finire in `engine.js`; tipi gemelli `diretta.Lettura` in Go e `LetturaWifi` in TypeScript, da cambiare insieme. Le letture non vanno mai nello Scan, nei
+  rapporti, in `storico.json` o in localStorage, e Polaris non trasmette niente di suo. Il progetto non è ancora stato letto da Giovanni; mai provato con una
+  scheda vera. Seconda consegna: il sensore XIAO ESP32-C5, che ordina lui, con un piano suo.
 - **Difetto trovato il 22/12/2026, non corretto:** nella finestra `localStorage` riparte vuoto a ogni avvio (la porta cambia): si perdono
   tema, spunte del piano, mappa del Wi-Fi. Da decidere con Giovanni (`docs/VERIFICHE.md` §20).
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la

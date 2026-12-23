@@ -2138,7 +2138,7 @@ il 22/12/2026. Progetto e piano in `superpowers/` (`2026-12-22-disegno-unico`); 
 - Quella delle schede ha trovato un errore della pulizia, corretto: due colori del grafico delle reti tolti perché sembravano senza uso.
 - Voce delle videoguide: due frasi registrate di nuovo perché parlavano della finestra vecchia. Su 147 registrazioni, tono e volume nella norma per 146; quella
   fuori c'era già. Nessuno le ha ascoltate.
-- CI verde su Linux e su Windows Server fino al commit 54fc31e.
+- CI verde su Linux e su Windows Server fino al commit 978d683, l'ultimo di questa parte.
 
 **Revisione indipendente** (23/12/2026). Due revisori che non avevano scritto il codice: uno su dati, giudizi e privacy, uno su scena, apertura e
 accessibilità. Corretti, ognuno con una prova che prima falliva:
@@ -2160,3 +2160,39 @@ accessibilità. Corretti, ognuno con una prova che prima falliva:
 
 **Da provare.** La finestra vera su un PC, con WebView2 e la scheda grafica, anche ridotta a icona; un telefono vero; un PC lento; lo storico dopo più giorni
 d'uso; un lettore di schermo; una stampa vera.
+
+## 22. Il Wi-Fi in diretta
+
+**Perché.** Il 21/12/2026 Giovanni ha chiesto un'analisi del Wi-Fi «con spiegazione live dei valori», e il 22/12 ha scelto «Sensore e pagina»: prima la
+pagina con la scheda del PC, poi il sensore ESP32-C5, che ordina lui. Progetto (`2026-12-22-wifi-in-diretta-design.md`, non ancora letto da Giovanni) e
+piano (`2026-12-23-wifi-in-diretta.md`) in `superpowers/`. Il sensore non c'è ancora: i valori che solo lui misura sono scritti «Non misurato».
+
+**Cosa è nuovo.**
+- `windows/internal/diretta`: una lettura al secondo della scheda, cinque ping al secondo al router, i contatori degli invii ripetuti, le disconnessioni
+  segnalate da Windows, una ricerca delle reti al minuto. Solo dati grezzi. Quattro chiamate nuove sotto `/api/wifi/diretta`.
+- `core/src/engine/diretta.ts`: dalle letture ai valori, alle quattro risposte e a una frase. Non entra in `engine.js`: il rapporto non cambia.
+- La costellazione dell'antenna si muove con i valori: bande, perle, attesa in ambra; dentro il Segnale la scia del PC e il secondo access point, dentro
+  la Velocità le risposte perse. La striscia del tempo tiene cinque minuti. Comandi «In diretta» e «Cerca le reti».
+- Guida «Il Wi-Fi in diretta» e metrica «Invii ripetuti»: la guida nomina ogni valore della pagina, e una prova lo controlla.
+
+**Regole.**
+- Le letture stanno solo in memoria: mai nello Scan, in `/api/scan`, nei rapporti, in `storico.json` o in `localStorage`. Una prova nel browser guarda che
+  dopo un minuto di letture non sia rimasto niente.
+- Un'analisi, un test del PC, il test di Internet, una stanza e l'inventario fermano la lettura quando partono; finiti quelli, la pagina la riaccende.
+- La colpa si dà solo a quello che si è misurato. «Va tutto bene» esce solo se nessun valore è da guardare: provato anche con letture a caso.
+- Le parole non ballano: una novità deve reggere due letture, e vicino a un gradino del segnale si migliora solo dopo dieci. Il lettore di schermo sente la
+  frase quando cambia argomento, non a ogni secondo.
+- Polaris non trasmette niente di suo: la ricerca delle reti è quella di Windows. Niente frame costruiti, niente traffico degli altri.
+
+**Verifiche fatte** il 23/12/2026.
+- Prove automatiche: 65 file e 1281 prove dell'interfaccia e del motore; `go vet` nelle quattro varianti; `go test -race ./...`, 42 pacchetti, nessuna prova
+  saltata. La lettura si prova con una radio finta: PC scollegato all'avvio, cambio di access point, cadute lunghe e corte, ricerca in corso, contatori
+  che non ci sono, nessuno che guarda, un'ora passata.
+- 96 guasti messi apposta nel codice nuovo, uno alla volta: le prove li hanno visti tutti. Quelli che all'inizio sfuggivano hanno una prova in più.
+- Pagina vera in Chromium con un agente finto: 47 prove della diretta, e quelle del disegno unico rifatte anche con le letture accese (350 in tredici
+  finestre, 198 dei gesti, 75 dei casi rari, 52 per misura con tutte le schede aperte).
+- Costo: una lettura al secondo costa alla pagina da 2 a 5 millesimi di secondo; un fotogramma della scena viva quanto quello della scena ferma.
+
+**Da provare.** Tutto quello che dipende da una scheda vera: il PC di Giovanni era scollegato dal Wi-Fi e con la posizione spenta. Cioè: se il driver tiene
+i contatori degli invii, se durante un cambio di access point Windows segnala una disconnessione, l'icona della posizione, il confronto con
+`netsh wlan show interfaces`, una passeggiata con il segnale che cala, un access point che dichiara l'occupazione. E la pagina nella finestra vera.

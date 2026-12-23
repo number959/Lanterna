@@ -686,9 +686,9 @@ function Shell() {
   // Con la sua pagina aperta il Wi-Fi si legge ogni secondo: finché la lettura è viva le quattro stelle seguono quella, se no restano quelle dell'analisi.
   const fonteWifi = senzaScheda(scan) ? null : live ? 'agente' : source === 'demo' && agent === null ? 'demo' : null;
   const wifi = useDiretta(fonteWifi, view === 'wifi' && !scanning && !coperta, scan), { momenti: vivi } = wifi, viva = wifi.viva && view === 'wifi';
-  const vivo = useCallback((m: MomentoVivo) => quadroVivo(m, quadriAnalisi.wifi, fonteWifi === 'demo'), [quadriAnalisi, fonteWifi]);
+  const vivo = useCallback((v: MomentoVivo[]) => quadroVivo(v, quadriAnalisi.wifi, fonteWifi === 'demo'), [quadriAnalisi, fonteWifi]);
   const quadri = useMemo(
-    () => ({ ...quadriAnalisi, ...(viva && { wifi: vivo(vivi[vivi.length - 1]) }), monitor: stelleMonitor, inventario: stelleInventario, trasferimento: stelleTrasferimento }),
+    () => ({ ...quadriAnalisi, ...(viva && { wifi: vivo(vivi) }), monitor: stelleMonitor, inventario: stelleInventario, trasferimento: stelleTrasferimento }),
     [quadriAnalisi, viva, vivi, vivo, stelleMonitor, stelleInventario, stelleTrasferimento],
   );
   // La striscia del tempo: le analisi già fatte qui, le misure del monitor o le letture del Wi-Fi. Senza un momento scelto si guarda adesso.
@@ -699,7 +699,7 @@ function Shell() {
   useEffect(() => setMomento(null), [source, scan?.agent.startedAt, scanning]);
   const quadroDiAllora = useMemo(() => {
     if (momento === null || scelto === ultimo) return null;
-    if (viva) return vivo(vivi.find((m) => m.quando === momento)!);
+    if (viva) return vivo(vivi.slice(0, scelto + 1));
     if (view !== 'monitor') return allora(storico.find((v) => Date.parse(v.quando) === momento)!.stelle[view], momento, quadri[view]);
     const v = misure.filter((s) => s.t <= momento);
     return quadroMonitor({ live: monitor.live, running: true, samples: v, riepilogo: riepiloga(v) });
@@ -723,7 +723,7 @@ function Shell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vivi]);
   // Dentro una stella viva ci sono i suoi valori, com'erano nel secondo che si guarda.
-  const valori = viva && { dentro: (i: number) => <ValoriVivi i={i} momenti={vivi.slice(0, scelto + 1)} tecnico={tecnico} /> };
+  const valori = viva && { dentro: (i: number) => <ValoriVivi i={i} momenti={vivi.slice(0, scelto + 1)} tecnico={tecnico} agente={fonteWifi === 'agente'} /> };
 
   // Nel piano ogni stella ha «Fatto» di fianco e i passi dentro.
   const azioneDi = (i: number) => analysis?.plan.find((p) => p.action.id === quadri.plan.stelle[i]?.id)?.action;

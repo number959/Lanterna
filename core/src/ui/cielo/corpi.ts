@@ -18,6 +18,20 @@ interface Parte {
 type Luce = (x: number, y: number, r: number) => number;
 /** Quello che serve di una costellazione viva: quanto è malata ogni stella, il suo colore, quanto è accesa. */
 export interface Salute { m: number[]; t: number[]; l: number[] }
+/** Il Wi-Fi in diretta, come lo mostra la costellazione dell'antenna. */
+export interface Aria {
+  /** Quanto arriva forte il segnale, da 0 a 1: la luce delle tre bande. 0 = scollegato. */
+  forza: number;
+  /** Quante perle salgono insieme: la velocità del collegamento. */
+  perle: number;
+  /** Quante traversate fanno in un secondo: la risposta del router. */
+  passo: number;
+  /** Quanti invii su cento si rispediscono, e per quanto tempo su cento parla qualcun altro. */
+  ripetuti: number;
+  occupato: number;
+}
+/** Le tre bande in questo momento: quanto è accesa ognuna, e quanto sta parlando qualcun altro. */
+export interface Onde { luce: number[]; ambra: number }
 
 const gauss = (x: number, s: number) => Math.exp(-((x / s) ** 2));
 const dentro = (v: P3[], x: number, y: number) => {
@@ -248,9 +262,10 @@ export const corpo = (id: PaginaId): Parte[] => {
 };
 
 /** Disegna il corpo di una costellazione. Vicino a una stella malata si sgretola e cade, come quello della stella di casa. */
-export function accendi(n: Nuvola, id: PaginaId, f: Salute, t: number, luce: number, s: number, gr: number, gira: (x: number, y: number, z: number) => P3) {
+export function accendi(n: Nuvola, id: PaginaId, f: Salute, t: number, luce: number, s: number, gr: number, gira: (x: number, y: number, z: number) => P3, onde?: Onde) {
   const st = FIGURE[id].n, parti = corpo(id);
-  for (const { g: grani, vita, posto } of parti)
+  for (const { g: grani, vita, posto } of parti) {
+    const o = grani === parti[0].g ? onde : undefined; // dell'antenna la prima parte sono le bande
     for (const g of grani) {
       if (s < 0.3 && g.r > 0.22) continue;
       let [x, y, z] = posto ? posto(g, t) : [g.x, g.y, g.z], a = g.l, b = a * (0.06 + 0.2 * g.r), ma = 0, tm = 0;
@@ -267,9 +282,13 @@ export function accendi(n: Nuvola, id: PaginaId, f: Salute, t: number, luce: num
         x += ma * 0.1 * (hash(g.r * 91) - 0.5);
         y -= ma * 0.2 * ((t * 0.12 + g.r * 7) % 1) * g.r;
       }
-      const q = gira(x, y, z);
-      n.p(q[0], q[1], q[2], luce * a * (vita ? vita(g, t) : 0.6 + 0.4 * Math.sin(t * (0.6 + g.r) + g.r * 40)) * (1 - 0.35 * ma), mix(b / a, tm, cl(ma * 1.6)), g.s * gr);
+      const q = gira(x, y, z), r = o ? Math.hypot(g.x, g.y + 0.72) : 0;
+      n.p(
+        q[0], q[1], q[2], luce * a * (vita ? vita(g, t) : 0.6 + 0.4 * Math.sin(t * (0.6 + g.r) + g.r * 40)) * (1 - 0.35 * ma) * (o ? o.luce[r < 0.71 ? 0 : r < 1.13 ? 1 : 2] : 1),
+        mix(o ? mix(b / a, 0.68, 0.85 * o.ambra) : b / a, tm, cl(ma * 1.6)), g.s * gr,
+      );
     }
+  }
   // Ogni tanto un granello brilla con le quattro punte del marchio.
   if (s < 0.3) return;
   for (let i = 0; i < 16; i++) {

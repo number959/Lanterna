@@ -1,5 +1,5 @@
 import { BATTITO, type Posto } from '../apertura/regia';
-import { accendi, polvere, semina } from './corpi';
+import { accendi, polvere, semina, type Aria } from './corpi';
 import { disegna, type Disegno, type Stato } from './disegni';
 import { FIGURE, type Figura, type PaginaId, type Tono } from './figure';
 import { cl, dadi, hash, mix, mix3, morbido, onda, sm, TAU, type P3 } from './lib';
@@ -176,6 +176,8 @@ export class Cielo {
   sotto = 0;
   /** Il raggio gira finché l'analisi non è finita. */
   cerca = false;
+  /** Il Wi-Fi in diretta: lo mostra la costellazione dell'antenna. */
+  aria: Aria | null = null;
   onRiscritta: (i: number) => void = () => {};
   /** A cielo fermo qualcuno deve ridisegnare. */
   onIllumina: () => void = () => {};
@@ -199,6 +201,8 @@ export class Cielo {
   private h = 1;
   protected gira = 0;
   private corre = 0;
+  /** Come la diretta si vede adesso, che cambia piano: quanto conta, il segnale, se sta parlando un altro, la strada fatta dalle perle. */
+  private vento = { viva: 0, forza: 0, ambra: 0, strada: 0 };
   private scan: number | null = null;
   private velo: number | null = null;
   private quale: P3 = [0, 0.17, 0];
@@ -336,6 +340,7 @@ export class Cielo {
       this.gira -= P.verso * (e - prima) * (P.punta === undefined ? 1.25 : 0.2);
       if (P.k >= 1) this.passaggio = this.via = null;
     }
+    this.soffia(dt);
     if (!vivo.fermo) this.gira += dt * 0.006;
     this.corre = dt > 0 && !vivo.fermo ? mix(this.corre, (this.gira - eraGira) / dt, 0.5) : 0;
     this.sfondo();
@@ -378,6 +383,26 @@ export class Cielo {
     this.nomina(chiedi(this.pag), vivo, e, K);
   }
 
+  /** Il Wi-Fi in diretta: per la parte di tempo in cui il canale è occupato parla qualcun altro, e le perle aspettano. A cielo fermo i valori ci sono subito e non parla nessuno. */
+  private soffia(dt: number) {
+    const { aria, vento: v } = this, va = (s: number) => (dt ? Math.min(1, dt * s) : 1), parla = !!aria && dt > 0 && hash(Math.floor(this.F.t / 0.7)) * 100 < aria.occupato;
+    if (aria && v.viva < 0.02) v.forza = aria.forza;
+    v.viva += (+!!aria - v.viva) * va(3);
+    v.ambra += (+parla - v.ambra) * va(7);
+    if (!aria) return;
+    v.forza += (aria.forza - v.forza) * va(2.4);
+    if (!parla) v.strada += dt * aria.passo;
+  }
+  /** Le perle di luce che salgono dall'antenna alla stella Velocità. Quella che va rispedita si spegne a metà e riparte. */
+  private perle(l: number, gira: (x: number, y: number, z: number) => P3) {
+    const { aria, vento: v, F: { n } } = this, quante = aria?.perle ?? 0;
+    for (let i = 0; i < quante; i++) {
+      const s = v.strada + ((i + 0.5) * 0.618) % 1, viaggio = Math.floor(s), k = s - viaggio, persa = hash(viaggio * 3.1 + i * 17.3) * 100 < aria!.ripetuti, u = persa && k > 0.5 ? 2 * k - 1 : k;
+      const largo = quante > 1 ? 0.36 * ((2 * i) / (quante - 1) - 1) : 0, luce = persa && k <= 0.5 ? 1 - 4 * k * k : sm(8 * (1 - u));
+      n.cometa((q) => gira(largo * Math.sin(Math.PI * q), mix(-0.62, 0.56, q), mix(0.2, -0.1, q)), u, 16, 0.013, 3 * l * v.viva * sm(12 * u) * luce, -0.55);
+    }
+  }
+
   /** Una costellazione: centro, grandezza, di quanto è girata attorno alla polare, quanto è accesa. `viva` = si può aprire. */
   protected disegna(f: Viva, O: P3, s: number, a: number, l: number, viva = false) {
     if (l < 0.01) return;
@@ -401,7 +426,12 @@ export class Cielo {
     if (f === this.figura) this.punti = P.slice(0, 4);
     const casa = f.id === 'overview', gr = Math.max(0.6, Math.sqrt(s));
     if (resta > 0.02) {
-      if (!casa) accendi(n, f.id, f, t, resta, s, gr, gira);
+      if (!casa) {
+        const { viva: q, forza, ambra } = this.vento, antenna = f.id === 'wifi' && q > 0;
+        // Come nel simbolo del Wi-Fi: con meno segnale si spengono per prime le bande più lontane.
+        accendi(n, f.id, f, t, resta, s, gr, gira, antenna ? { luce: [0, 1, 2].map((i) => mix(1, 0.05 + 0.95 * sm((forza - 0.22 * i) / 0.4), q)), ambra: ambra * q } : undefined);
+        if (antenna) this.perle(resta, gira);
+      }
       // Il pulviscolo della figura. Vicino a una stella malata si sgretola e cade.
       else for (const [x, y, z, r] of polvere()) {
         if (s < 0.3 && r > 0.22) continue;

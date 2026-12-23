@@ -21,6 +21,7 @@ nome, che non compare più all'utente.
             │    usb.ts         albero USB: porte in errore, velocità                     │
             │    certs.ts       certificati dei servizi interni                           │
             │    survey.ts      mappa del Wi-Fi per stanza                                │
+            │    diretta.ts     Wi-Fi in diretta: dalle letture alle parole (non in engine.js)│
             │    speedtest.ts   velocità di Internet (M-Lab ndt7), bufferbloat            │
             │    wifi.ts        canali, spettro, interferenza, AP della rete              │
             │    devicetype.ts  tipo di ogni dispositivo dai segnali, con le ragioni      │
@@ -29,7 +30,7 @@ nome, che non compare più all'utente.
             │    traffic.ts     il traffico passo passo: pacchetti ricostruiti per scena  │
             │    report.ts      rapporto testuale                                         │
             │    document.ts    documento stampabile: HTML A4 autonomo                    │
-            │  guides/   85 guide come dati tipizzati, glossario, ricerca, videoguide     │
+            │  guides/   86 guide come dati tipizzati, glossario, ricerca, videoguide     │
             │  demo/     PC e reti dimostrative Casa e Clinica, simulazioni               │
             │  ui/       interfaccia React (animazioni, suoni, grafici SVG, 10 viste)     │
             └───────────────▲───────────────────────────────▲────────────────────────────┘
@@ -51,6 +52,7 @@ nome, che non compare più all'utente.
    │   snmp/    lettura SNMP v2c/v3 in sola lettura, su richiesta            │
    │   certs/   certificati TLS dei servizi interni, su richiesta            │
    │   survey/  mappa del Wi-Fi: un punto per volta, su richiesta           │
+   │   diretta/ Wi-Fi in diretta: una lettura al secondo, solo dati         │
    │   speedtest/ client ndt7 di M-Lab, solo con il consenso                │
    │   crash/   file delle schermate blu (minidump), in sola lettura        │
    │   pcinfo/  dati del computer: API native + uno script PowerShell        │
@@ -227,6 +229,14 @@ Organizzazione di `core/src/ui/`:
   e se la misura è stata fatta su quella rete (`addSurvey`, `surveyRefusal`). Con l'agente la mappa resta in `localStorage`
   per PC, gateway e rete; negli export JSON i BSSID della rete diventano "AP A", "AP B" (`surveyForExport`). Giudizi in
   `engine/survey.ts`, uno per stanza (`wifi.room.<stanza>`), con il punto peggiore della stanza.
+- `diretta.ts` e `cielo/stelle-vive.ts`: "Il Wi-Fi in diretta". Con la pagina Wi-Fi aperta l'interfaccia chiede le letture una volta al
+  secondo e le tiene in memoria (300, cinque minuti): mai nello `Scan`, in `/api/scan`, nei rapporti, in `storico.json` o in
+  `localStorage`. L'agente (`internal/diretta`) dà solo i dati grezzi del secondo; `engine/diretta.ts` ne fa valori, quattro risposte e
+  una frase, con le finestre di 15 secondi, i gradini del sopralluogo e dell'analisi, e la regola che una causa si nomina solo se si è
+  misurata. Sono funzioni pure: `momento(letture, reti, cercato, prima)` dà il secondo da mostrare, e la striscia del tempo li scorre. La
+  lettura si ferma 15 secondi dopo l'ultima richiesta, dopo un'ora o dopo cinque errori di fila, e quando parte un lavoro che
+  falserebbe (analisi, test del PC, test di Internet, stanza, inventario): quando finisce la pagina la riaccende. Nella dimostrazione
+  `demo/diretta.ts` fa da agente, con letture simulate e dette tali. La scena sta in `cielo.ts` (`Aria`: bande, perle, attesa).
 - `speedtest.tsx`: "Velocità di Internet" nella sezione Internet. Prima di ogni test reale una finestra modale di consenso
   (fuoco intrappolato, Esc chiude, casella da spuntare ogni volta); il testo coincide con quello dell'agente (verificato da un
   test). Durante il test fasi, Mbit/s e latenza dal vivo; alla fine download, upload, latenza a riposo e sotto carico,
@@ -330,6 +340,7 @@ rispettati. Le scelte sono state verificate con axe-core: [VERIFICHE.md](VERIFIC
 | Computer: volumi | `GetLogicalDriveStrings`, `GetDriveType`, `GetDiskFreeSpaceEx`, `GetVolumeInformation` | solo dischi locali e rimovibili: niente unità di rete o CD |
 | Computer: avvio e processi | chiavi `Run` (utente, computer, 32 bit), cartelle di esecuzione automatica, `StartupApproved`; Toolhelp32 + `GetProcessTimes` + `K32GetProcessMemoryInfo` su 1,5 s a fine analisi | cartella dell'utente sostituita da `%USERPROFILE%`; processi raggruppati per nome |
 | Mappa del Wi-Fi (su richiesta) | un handle `WlanOpenHandle` per tutta la misura; ogni secondo `WlanQueryInterface` con `wlan_intf_opcode_current_connection` (BSSID, qualità, velocità radio, PHY), `channel_number` e `rssi` (0x10000102, dBm); se la scheda non dà i dBm si stimano dalla qualità (0-100 → da -100 a -50 dBm, come documenta Microsoft) e lo si dichiara. In parallelo `IcmpSendEcho` al gateway IPv4 della scheda Wi-Fi (`GetAdaptersAddresses`, stesso GUID) ogni 200 ms, 32 byte, 1 s di attesa. Alla fine un solo `WlanScan`, 4 s di attesa e `WlanGetNetworkBssList` con l'ora dell'ultimo ascolto di ogni voce (`ullHostTimestamp`) | sola lettura: nessuna impostazione della scheda cambiata. Ping solo a un gateway privato o link-local. Scostamenti di `WLAN_BSS_ENTRY` (tempo a 80, frequenza a 92, dimensione 360) e valori degli opcode confrontati con gli header mingw-w64 su amd64, arm64 e 386. Statistiche: mediana, 10° percentile (rango più vicino), escursione, perdite, mediana e 95° percentile dei tempi, jitter (RFC 5481); voci della scansione sentite più di 10 s prima scartate; dei vicini solo conteggi, canali e dBm. Non si sovrappone ad analisi, inventario, test della CPU o del disco e test di velocità di Internet |
+| Wi-Fi in diretta (con la pagina aperta) | un handle `WlanOpenHandle` per tutta la lettura, anche con il PC scollegato. Ogni secondo le stesse domande della mappa, più `wlan_intf_opcode_statistics` (0x10000101): `WLAN_STATISTICS` letta byte per byte, `ullTransmittedFrameCount` e `ullRetryCount` sommati sulle radio (`PhyCounters` dal byte 224, 144 byte l'una). Le disconnessioni da `WlanRegisterNotification` (fonte ACM, codice 21): servono solo a contarle, il motivo Windows non lo dà. Ping al gateway IPv4 della scheda ogni 200 ms, a raffiche di cinque, riletto quando il PC si collega. `WlanScan` all'avvio, ogni 60 letture o su richiesta; `WlanGetNetworkBssList` dopo ogni ricerca e ogni 5 letture | sola lettura. Ping solo a un gateway privato o link-local. I contatori li tiene il driver: se non si muovono il valore resta non misurato. Scostamenti confrontati con la documentazione Microsoft, mai provati su una scheda vera |
 | Velocità di Internet (su richiesta, con consenso) | client ndt7 scritto dalla specifica pubblica di M-Lab con `gorilla/websocket`: Locate v2 (`locate.measurementlab.net`, fino a 4 server provati in ordine, token rinnovati dopo 55 s), WebSocket `wss` con il sottoprotocollo `net.measurementlab.ndt.v7`, download di 10 s con `early_exit=250`, upload di 10 s con un tetto di 250 MB; `client_name` e `client_version` nell'indirizzo, `User-Agent` `starnet-polaris/<versione>`. Latenza a riposo per 5 s, poi sonde ICMP verso 1.1.1.1 (TCP se l'ICMP non risponde) anche durante i trasferimenti; una sonda persa sotto carico vale quanto l'attesa (1 s) e il valore diventa "almeno". Upload dai contatori TCP del server (`TCPInfo.BytesReceived` ed `ElapsedTime`), altrimenti dal conteggio del PC | proxy di sistema come per i download (407 spiegato, NTLM e PAC non gestiti); dell'esito di M-Lab non si leggono IP, porta e UUID del test. Limiti condivisi da interfaccia e riga di comando: un test ogni 2 minuti e 10 al giorno, salvati in `%LOCALAPPDATA%\STARNET Polaris\limiti-test-velocita.json` con il solo giorno, il numero di test e l'ora dell'ultimo (scrittura atomica; se il file non si legge o non si scrive valgono in memoria); un test che non ha raggiunto M-Lab non conta. Non è un blocco tra processi: due avvii nello stesso istante possono passare entrambi Non si sovrappone ad analisi, test della CPU o del disco e misura del Wi-Fi |
 | Computer: dischi, eventi, sicurezza | un solo script PowerShell nascosto (vedi sotto) con uscita JSON: `Get-PhysicalDisk`, `Get-Partition`, `Get-StorageReliabilityCounter` (da amministratore), classi batteria di `root/wmi`, `Get-WinEvent` (livelli 1-3, 30 giorni, 14 codici), `root/SecurityCenter2` con riserva `Get-MpComputerStatus`, `Get-HotFix`, `Win32_Processor`, `Win32_VideoController` | ogni sezione protetta da `try`; timeout di 40 s; niente numeri di serie |
 | Computer: SMART (da amministratore) | apertura del disco fisico in sola lettura, in parallelo allo script; `IOCTL_STORAGE_QUERY_PROPERTY` per il tipo di bus e, sugli NVMe, per il registro di salute (log 02h); sui SATA `IOCTL_ATA_PASS_THROUGH` (comandi SMART READ DATA e READ THRESHOLDS) con riserva `SMART_RCV_DRIVE_DATA` | stato Buono/Attenzione/Critico con le regole di CrystalDiskInfo: attributo guasto se l'attuale scende alla soglia; 05, C5, C6 e BB non nulli danno "Attenzione"; bit di avviso critico NVMe |
@@ -378,6 +389,10 @@ per la console, comoda negli script.
 | `POST /api/wifi/survey` | corpo `{"room": "Studio", "seconds": 15, "scan": true}` (stanza da 1 a 40 caratteri, da 10 a 20 secondi): `202` avvia la misura di un punto; `400` con dati non validi, `409` se c'è già una misura, un'analisi, un inventario, un test della CPU o del disco o il test di velocità di Internet, `501` se non disponibile |
 | `GET /api/wifi/survey` | misura in corso con fase (`misura`, `scansione`), secondi, letture del segnale, cambi di access point e ping; eventuale errore ed esito dell'ultima (`SurveySample`) |
 | `DELETE /api/wifi/survey` | interrompe la misura |
+| `POST /api/wifi/diretta` | `202` accende la lettura del Wi-Fi in diretta (anche se era già accesa); `409` con il motivo durante un'analisi, un test del PC, il test di velocità di Internet, una misura per stanza o l'inventario della rete; `503` se non c'è una scheda da leggere; `501` se non disponibile |
+| `GET /api/wifi/diretta?dopo=N` | `attiva`, `motivo` se si è fermata (`scaduta` se è passata un'ora), `letture` con numero maggiore di N, `reti` vicine e `cercato`, l'ora dell'ultima ricerca riuscita. Chi non chiede per 15 secondi la spegne |
+| `POST /api/wifi/diretta/cerca` | `202` cerca le reti; `409` se la lettura è ferma o sta già cercando |
+| `DELETE /api/wifi/diretta` | spegne la lettura |
 | `POST /api/speedtest` | corpo `{"consent": true}` (esattamente `true`): `202` avvia il test con M-Lab; `400` senza consenso, `415` senza JSON, `403` da un'altra origine, `409` se c'è già un test, un'analisi, un test della CPU o del disco o una misura del Wi-Fi, `429` con `Retry-After` per i limiti (un test ogni 2 minuti, 10 al giorno), `501` se non disponibile |
 | `GET /api/speedtest` | test in corso con fase (`locate`, `idle`, `download`, `upload`), Mbit/s e latenza; eventuale errore, esito dell'ultimo (`SpeedTest`, senza IP), secondi di attesa e test rimasti oggi |
 | `DELETE /api/speedtest` | interrompe il test |

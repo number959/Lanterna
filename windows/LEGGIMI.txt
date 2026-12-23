@@ -52,6 +52,9 @@ COSA FA
   Misura Wi-Fi (segnale in dBm, canale, larghezza, carico dell'access point,
   reti vicine), rete locale (router, perdite, stabilita'), Internet (latenza,
   percorso, MTU), DNS, servizi esposti dal router, UPnP e firewall di Windows.
+  Con la pagina Wi-Fi aperta legge la scheda una volta al secondo: le stelle
+  seguono segnale, canale, velocita' e risposta del router, e una frase dice
+  che cosa succede. Si spegne con "In diretta".
   Su richiesta disegna la mappa del Wi-Fi stanza per stanza (circa 15
   secondi per stanza, fermi dove si lavora) e misura la velocita' di
   Internet con Measurement Lab (M-Lab), dopo il tuo consenso a ogni test.
@@ -87,7 +90,7 @@ COSA FA
   Active Directory, lettura SNMP in sola lettura di router e switch con le
   tue credenziali e inventario di un'altra rete attraverso il router; poi
   le porta nel test di segmentazione.
-  85 guide, con schemi animati e nove videoguide narrate in italiano,
+  86 guide, con schemi animati e nove videoguide narrate in italiano,
   spiegano come si usa il programma, il computer e la rete, dalle basi alle
   reti cliniche. Dalla versione 0.13.1 la voce delle videoguide e' una
   registrazione inclusa nel programma (voce sintetica): non serve una voce
@@ -333,6 +336,9 @@ PRIVACY
   servizi che indichi (indirizzi privati), legge il certificato durante la
   negoziazione TLS e chiude senza inviare dati; l'attendibilita' e' quella di
   Windows su questo PC, senza scaricare nulla.
+  Il Wi-Fi in diretta tiene le letture solo in memoria, al massimo cinque
+  minuti: non entrano nel rapporto ne' nello storico. Finche' legge, da
+  Windows 11 24H2 l'icona della posizione puo' restare accesa.
   La mappa del Wi-Fi fa ping solo al router (se ha un indirizzo privato) e
   non cambia le impostazioni della scheda; negli export gli access point
   della rete hanno un alias e le reti vicine compaiono solo come numeri.
