@@ -57,7 +57,7 @@ export function accogli(s: Sessione, x: StatoDiretta | string, ora = Date.now())
     if (m && m !== prima) momenti = [...momenti, m].slice(-QUANTE);
   }
   const arrivata = nuova || letture !== s.letture ? ora : s.arrivata, muta = x.attiva && ora - arrivata > FERMO_MS, viva = x.attiva && !muta && (s.viva || momenti !== s.momenti);
-  const perche = viva ? '' : muta ? 'Windows non risponde, e le letture si sono fermate' : (x.letture.length && letture[letture.length - 1].errore) || x.motivo || s.perche;
+  const perche = viva ? '' : muta ? 'Windows non risponde. Se ha chiesto il permesso per la posizione, rispondi' : (x.letture.length && letture[letture.length - 1].errore) || x.motivo || s.perche;
   return { letture, momenti, reti, cercato, inizio: x.inizio, vista, arrivata, viva, perche };
 }
 

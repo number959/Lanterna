@@ -116,6 +116,38 @@ func TestSurveyEndpoint(t *testing.T) {
 	}
 }
 
+// Le funzioni Wi-Fi di Windows non si interrompono, e quando chiedono il permesso per la posizione possono non tornare: la
+// misura finisce lo stesso, se no analisi e test aspetterebbero per sempre.
+func TestSurveyBloccata(t *testing.T) {
+	prima := attesaDiretta
+	attesaDiretta = 30 * time.Millisecond
+	defer func() { attesaDiretta = prima }()
+	s := newServer()
+	h := s.Handler()
+	partita, torna := make(chan struct{}), make(chan struct{})
+	defer close(torna)
+	s.Survey = func(context.Context, survey.Options) (*scan.SurveySample, error) {
+		close(partita)
+		<-torna
+		return nil, nil
+	}
+	if r := doBody(t, h, "POST", "/api/wifi/survey", "application/json", `{"room":"Studio"}`); r.Code != http.StatusAccepted {
+		t.Fatalf("avvio: %d %s", r.Code, r.Body)
+	}
+	<-partita
+	do(t, h, "DELETE", "/api/wifi/survey", nil)
+	finita := make(chan struct{})
+	go func() { s.WaitSurvey(); close(finita) }()
+	select {
+	case <-finita:
+	case <-time.After(5 * time.Second):
+		t.Fatal("interrotta, la misura non finisce")
+	}
+	if r := do(t, h, "GET", "/api/wifi/survey", nil); s.surveyBusy() || !strings.Contains(r.Body.String(), "Windows non ha risposto") {
+		t.Fatalf("esito: %s", r.Body)
+	}
+}
+
 // Durante un test di velocità del processore o del disco la misura del Wi-Fi
 // non parte: il carico allungherebbe tempi e jitter del router.
 func TestSurveyRefusedDuringBench(t *testing.T) {

@@ -1,6 +1,6 @@
 import { certWhere, primaryAdapter, scoreAssessment, spectrum, switchPort, type Analysis, type Bss, type Finding, type Scan } from '../../engine';
 import { cochannel } from '../../engine/wifi';
-import { NO_WIFI } from '../../tools';
+import { LOCATION_MARK, NO_WIFI } from '../../tools';
 import type { Aria } from './corpi';
 import type { Disegno, Rete } from './disegni';
 import type { ProgressStep } from '../api';
@@ -73,6 +73,8 @@ export const bello = (t: string) => t.replace(/ · /g, ', ').replace(/(\S)'/g, '
 /** Il titolo di un giudizio in mezzo ad altri: «Stanza · Bagno» è «Stanza Bagno», e la sigla tra parentesi va via. */
 export const corto = (t: string) => bello(t.replace(/ · /g, ' ').replace(/ \([^)]*\)$/, ''));
 const frasetta = (t: string) => bello(grande(t)) + (/[.!?]$/.test(t) ? '' : '.');
+/** Un motivo in poche parole: le istruzioni per la posizione sono lunghe, e la pagina le scrive una volta sola. */
+export const inBreve = (t: string) => (t.indexOf(LOCATION_MARK) >= 0 ? 'manca il permesso di posizione' : bello(t));
 /** Dove il motore comincia da quello che va bene, il perché di un avviso è la prima frase fatta così. */
 const PERCHE: [id: string, frase: RegExp][] = [
   ['pc.disk.', /^(?!Windows considera|Windows non riporta)/],
@@ -204,7 +206,7 @@ const inWifi = (s: Scan) => s.adapters.some((a) => a.kind === 'wifi' && a.up);
 const SENZA_SCHEDA = 'Questo PC non ha una scheda Wi-Fi.';
 export const senzaScheda = (s: Scan | null) => s?.wifi?.error === NO_WIFI;
 function manca(id: StellaId, s: Scan): [titolo: string, perche: string] {
-  if (id in WIFI) return s.wifi?.connected ? [NM, 'La scheda Wi-Fi non dà questo valore.'] : inWifi(s) ? [NM, s.wifi?.error ? frasetta(s.wifi.error) : 'Il Wi-Fi è collegato, ma la sua scheda non ha detto niente.'] : ['Non in uso', senzaScheda(s) ? SENZA_SCHEDA : 'Questo PC non è collegato al Wi-Fi.'];
+  if (id in WIFI) return s.wifi?.connected ? [NM, 'La scheda Wi-Fi non dà questo valore.'] : inWifi(s) ? [NM, s.wifi?.error ? frasetta(inBreve(s.wifi.error)) : 'Il Wi-Fi è collegato, ma la sua scheda non ha detto niente.'] : ['Non in uso', senzaScheda(s) ? SENZA_SCHEDA : 'Questo PC non è collegato al Wi-Fi.'];
   if (id === 'cavi') {
     const k = primaryAdapter(s)?.kind;
     return k === 'ethernet' ? [NM, 'Il cavo è in uso, ma Windows non dice a che velocità va.'] : ['Nessun cavo in uso', k === 'wifi' ? 'Questo PC è in rete con il Wi-Fi.' : 'Non c’è una scheda cablata collegata.'];
@@ -370,6 +372,7 @@ export function sotto(f: Finding, s?: Scan): string {
     const altri = s.infra.inventory.hosts.filter((h) => !h.self), si = altri.filter((h) => h.rttMs !== undefined).length;
     return si === altri.length ? 'Rispondono tutti' : `${conta(si, 'risponde', 'rispondono')} alla prova, ${altri.length - si} no`;
   }
+  if (f.id === 'lan.neighbors') return 'Con la ricerca si vedono anche gli altri'; // il numero è già nel titolo
   const dopo = f.title.split(' · ')[1], cifre = /\d/.test(f.value);
   const t = bello(f.id.indexOf('lan.snmp.') === 0 ? `${f.title.replace('SNMP di ', '')}: ${f.value}` : dopo && cifre ? `${dopo}: ${f.value}` : cifre || f.value.length > 24 ? f.value : `${f.title}: ${f.value}`);
   return /^[a-zàèéìòù]+ /.test(t) ? grande(t) : t;
@@ -401,7 +404,7 @@ function stella(id: StellaId, nome: string, s: Scan, a: Analysis): Stella {
   if (!q) {
     // Il motivo, dal più preciso: quello della sonda, quello del giudizio che non si è potuto dare, quello che si sa da sé.
     const nomi = SONDE[id].map((x) => PASSI[x]), e = s.errors.find((x) => nomi.indexOf(x.probe) >= 0), ignoto = suoi.find((f) => f.severity === 'unknown' && f.id !== 'wifi.unavailable' && f.id !== 'lan.switchport');
-    const [t, motivo] = e && !(id in WIFI && s.wifi?.source === 'none') ? [NM, frasetta(e.message)] : ignoto ? [SONDE[id].length ? NM : 'Prova non riuscita', perche(ignoto)[0]] : manca(id, s);
+    const [t, motivo] = e && !(id in WIFI && s.wifi?.source === 'none') ? [NM, frasetta(inBreve(e.message))] : ignoto ? [SONDE[id].length ? NM : 'Prova non riuscita', perche(ignoto)[0]] : manca(id, s);
     return { ...spenta(id, nome, t, motivo), giudizi: suoi };
   }
   const [motivo, resto] = perche(q), tono = DI_TONO[q.severity] ?? 'ok', g = scala(q, s), piano = guasto && passo(guasto, a);
@@ -463,7 +466,7 @@ export function quadro(p: PaginaAnalisi | 'overview', s: Scan, a: Analysis): Qua
     return { stelle, frase: `${fraseIntera(q)}.`, perche: perche(q)[0], misura: `${misura(q)}${punteggio && ` ${punteggio}`}`, fare: piano ? `${bello(piano.action.title)}.` : '', azione: piano?.action.id };
   }
   if (spente.length === 4) {
-    if (p === 'wifi' && inWifi(s)) return { stelle, frase: 'Il Wi-Fi non si è potuto leggere.', perche: spente[0].perche, misura: '', fare: '' };
+    if (p === 'wifi' && inWifi(s)) return { stelle, frase: 'Il Wi-Fi non si è potuto leggere.', perche: s.wifi?.error ? frasetta(s.wifi.error) : spente[0].perche, misura: '', fare: '' };
     if (p === 'wifi' && senzaScheda(s)) return { stelle, frase: SENZA_SCHEDA, perche: 'Qui non c’è niente da misurare.', misura: '', fare: '' };
     const reti = s.wifi?.networks.length ?? 0;
     const poi = p === 'infra' ? 'Scegli che cosa controllare: apparati, reti separate, servizi, autovalutazione.' : p !== 'wifi' ? spente[0].perche : reti ? `Qui attorno ${reti === 1 ? 'c’è una rete' : `ci sono ${reti} reti`}: l’elenco è più sotto.` : s.wifi?.error ? frasetta(s.wifi.error) : 'Collegalo a una rete senza fili e rifai l’analisi.';

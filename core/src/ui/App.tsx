@@ -18,7 +18,7 @@ import { STELLE, type PaginaAnalisi } from './cielo/frasi';
 import { haLuce, luceLenta } from './cielo/luce';
 import { Leva, Menu, Tendina } from './cielo/menu';
 import { Prima, stonata, type Comando } from './cielo/pagina';
-import { bello, puntaDi, quadro, quadroAttesa, quadroVuoto, senzaScheda, stellaDi, type Quadro } from './cielo/stelle';
+import { inBreve, puntaDi, quadro, quadroAttesa, quadroVuoto, senzaScheda, stellaDi, type Quadro } from './cielo/stelle';
 import { quadroVivo, TONO } from './cielo/stelle-vive';
 import { Tempo } from './cielo/tempo';
 import { gruppoDelPiano, quadroGuida, quadroInventario, quadroMonitor, quadroPiano, quadroTrasferimento } from './cielo/stelle-altre';
@@ -833,7 +833,7 @@ function Shell() {
     ) : scan && !scanning ? (
       `${source === 'file' ? 'Rapporto aperto da file: ' : ''}${scan.agent.host ?? 'questo PC'}, ${
         !viva ? quando(quadroDiAllora ? new Date(momento!).toISOString() : scan.agent.startedAt) : quadroDiAllora ? `letture delle ${new Date(momento!).toLocaleTimeString('it-IT')}` : 'in diretta'
-      }${view === 'wifi' && !viva && wifi.perche ? `. Niente diretta: ${bello(wifi.perche)}.` : ''}`
+      }${view === 'wifi' && !viva && wifi.perche ? `. Niente diretta: ${inBreve(wifi.perche)}.` : ''}`
     ) : null;
 
   return (

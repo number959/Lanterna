@@ -59,7 +59,7 @@ describe('quello che arriva dall’agente', () => {
     const s = accogli(SPENTA, stato(film(volte(5, {}))), 1000);
     expect(accogli(s, stato([]), 9000)).toMatchObject({ viva: true, perche: '' });
     const ferma = accogli(s, stato([]), 12_000);
-    expect(ferma).toMatchObject({ viva: false, perche: 'Windows non risponde, e le letture si sono fermate' });
+    expect(ferma).toMatchObject({ viva: false, perche: 'Windows non risponde. Se ha chiesto il permesso per la posizione, rispondi' });
     // Se riprende, si riparte.
     expect(accogli(ferma, stato(film(volte(6, {})).slice(5)), 13_000)).toMatchObject({ viva: true, perche: '' });
     // Fermata da un altro lavoro il motivo è quello, per quanto duri.

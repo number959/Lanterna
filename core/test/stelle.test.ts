@@ -108,6 +108,24 @@ describe('le quattro stelle di ogni pagina', () => {
     expect(di(cambia(spenta, (s) => { s.wifi = { source: 'wlanapi', networks: [], error: nega }; }), 'wifi')).toMatchObject({ frase: 'Questo PC non è collegato al Wi-Fi.', perche: `${nega}.` });
   });
 
+  it('senza il permesso di posizione le istruzioni stanno scritte una volta sola', () => {
+    const lungo = 'Windows richiede il permesso di posizione per leggere le reti Wi-Fi: in Impostazioni > "Privacy e sicurezza" apri le impostazioni della posizione, poi ripeti l\'analisi.';
+    for (const up of [false, true]) {
+      const s = cambia(SENZA_WIFI, (x) => {
+        x.adapters.push({ name: 'Wi-Fi', kind: 'wifi', up, ipv4: [], ipv6: [], gateways: [], dns: [] });
+        x.wifi = { source: 'wlanapi', networks: [], error: lungo };
+        x.errors = [{ probe: PASSI.wifi, message: lungo }];
+      }), q = di(s, 'wifi');
+      expect(q).toMatchObject({ frase: up ? 'Il Wi-Fi non si è potuto leggere.' : 'Questo PC non è collegato al Wi-Fi.', perche: lungo.replace('l\'', 'l’') });
+      for (const x of q.stelle) expect(x).toMatchObject({ titolo: 'Non misurato', sotto: 'Manca il permesso di posizione.', perche: 'Manca il permesso di posizione.' });
+    }
+  });
+
+  it('sotto il titolo non ripete il numero che c’è già', () => {
+    const s = cambia(demoScan, (x) => { delete x.infra; });
+    expect(stella(s, 'lan', 'apparecchi')).toMatchObject({ titolo: expect.stringMatching(/^Visti da poco: \d+$/), sotto: 'Con la ricerca si vedono anche gli altri' });
+  });
+
   it('collegato al Wi-Fi senza indirizzo, il Wi-Fi c’è lo stesso', () => {
     const s = cambia(VUOTO, (x) => { x.adapters = [{ name: 'Wi-Fi', kind: 'wifi', up: true, ipv4: [], ipv6: [], gateways: [], dns: [] }]; });
     expect(di(s, 'wifi').frase).toBe('Il Wi-Fi non si è potuto leggere.');
