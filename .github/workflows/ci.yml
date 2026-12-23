@@ -1064,8 +1064,10 @@ jobs:
         run: |
           # Letture native (registro eventi, dispositivi, servizi, volumi, firme digitali,
           # processi e connessioni, avvio automatico, Windows 11, dati del PC per l'inventario,
-          # chiamate a Windows del trasferimento dati, domanda alla chiusura della finestra) con dati veri.
-          go test ./internal/winevt/ ./internal/pcinfo/ ./internal/sign/ ./internal/procs/ ./internal/autoruns/ ./internal/win11/ ./internal/asset/ ./internal/gui/ ./internal/trasferimento/... -run 'Windows$' -count=1 -v
+          # chiamate a Windows del trasferimento dati, domanda alla chiusura della finestra,
+          # ping da una scheda precisa e Wi-Fi in diretta) con dati veri. Tutte le cartelle:
+          # con un elenco, una prova nuova resta fuori senza che nessuno se ne accorga.
+          go test ./... -run 'Windows$' -count=1 -v
           if ($LASTEXITCODE -ne 0) { throw "prove native non riuscite" }
           # La modalità test letta da Polaris deve coincidere con quella di bcdedit (qui siamo amministratori).
           $bcd = (bcdedit /enum '{current}' | Select-String -Pattern '^testsigning\s+(\w+)').Matches.Groups[1].Value
