@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"time"
 
 	"lanterna/internal/scan"
 	"lanterna/internal/survey"
@@ -45,8 +46,10 @@ func runWifiSurvey(args []string) error {
 	fmt.Fprintln(os.Stderr, "Windows mostra l'icona della posizione mentre Polaris legge il Wi-Fi.")
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
+	ctx, basta := context.WithTimeout(ctx, time.Minute)
+	defer basta()
 	shown, scanning := 0, false
-	res, err := survey.Sample(ctx, survey.Options{Room: room, Seconds: n, Scan: !*noScan, Progress: func(p survey.Progress) {
+	opt := survey.Options{Room: room, Seconds: n, Scan: !*noScan, Progress: func(p survey.Progress) {
 		if p.Phase == "scansione" {
 			if !scanning {
 				scanning = true
@@ -57,7 +60,9 @@ func runWifiSurvey(args []string) error {
 		for ; shown < len(p.Rssi); shown++ {
 			fmt.Fprintf(os.Stderr, "  %2d/%d s  %d dBm\n", shown+1, n, p.Rssi[shown])
 		}
-	}})
+	}}
+	// Ctrl+C e il tempo massimo valgono anche se Windows non risponde.
+	res, err := survey.Protetta(ctx, 6*time.Second, func() (*scan.SurveySample, error) { return survey.Sample(ctx, opt) })
 	if err != nil {
 		return err
 	}

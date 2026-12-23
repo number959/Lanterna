@@ -37,7 +37,40 @@ var (
 
 	errDropped  = errors.New("il PC si è scollegato dalla rete Wi-Fi durante la misura: in questo punto la connessione non regge, oppure è stata chiusa. Ripeti la misura")
 	errSwitched = errors.New("il PC è passato a un'altra rete Wi-Fi durante la misura: ripeti la misura restando collegato alla stessa rete")
+	errMuto     = errors.New("Windows non ha risposto: se ha chiesto il permesso per la posizione, rispondi e ripeti la misura")
 )
+
+// Protetta esegue una misura e torna comunque: le funzioni Wi-Fi di Windows non
+// si interrompono, e quando chiedono il permesso per la posizione possono non
+// tornare. Finito ctx, alla misura resta il tempo attesa; poi la si abbandona.
+func Protetta(ctx context.Context, attesa time.Duration, misura func() (*scan.SurveySample, error)) (*scan.SurveySample, error) {
+	type esito struct {
+		res *scan.SurveySample
+		err error
+	}
+	ch := make(chan esito, 1) // con buffer: una risposta tardiva non resta appesa
+	go func() {
+		var e esito
+		defer func() {
+			if r := recover(); r != nil {
+				e = esito{err: errors.New("errore interno durante la misura del Wi-Fi")}
+			}
+			ch <- e
+		}()
+		e.res, e.err = misura()
+	}()
+	select {
+	case e := <-ch:
+		return e.res, e.err
+	case <-ctx.Done():
+	}
+	select {
+	case e := <-ch:
+		return e.res, e.err
+	case <-time.After(attesa):
+		return nil, errMuto
+	}
+}
 
 // Link è una lettura della connessione Wi-Fi.
 type Link struct {

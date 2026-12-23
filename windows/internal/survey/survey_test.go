@@ -345,3 +345,23 @@ func TestRunUnknownBand(t *testing.T) {
 		t.Fatalf("banda sconosciuta: %q %d %+v", res.Band, res.Channel, res.Scan)
 	}
 }
+
+// Una chiamata di Windows che non torna non tiene fermo chi misura: dopo l'annullamento si aspetta ancora poco.
+func TestProtetta(t *testing.T) {
+	torna := make(chan struct{})
+	defer close(torna)
+	ctx, ferma := context.WithCancel(context.Background())
+	ferma()
+	if _, err := Protetta(ctx, 20*time.Millisecond, func() (*scan.SurveySample, error) { <-torna; return nil, nil }); err == nil || !strings.Contains(err.Error(), "Windows non ha risposto") {
+		t.Errorf("bloccata: %v", err)
+	}
+	if _, err := Protetta(ctx, 5*time.Second, func() (*scan.SurveySample, error) { return nil, ctx.Err() }); !errors.Is(err, context.Canceled) {
+		t.Errorf("annullata: %v", err)
+	}
+	if _, err := Protetta(context.Background(), 0, func() (*scan.SurveySample, error) { panic("rotta") }); err == nil {
+		t.Error("un errore interno non si vede")
+	}
+	if r, err := Protetta(context.Background(), 0, func() (*scan.SurveySample, error) { return &scan.SurveySample{}, nil }); r == nil || err != nil {
+		t.Errorf("riuscita: %v %v", r, err)
+	}
+}

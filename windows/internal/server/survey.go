@@ -103,37 +103,13 @@ func (s *Server) startSurvey(opt survey.Options) error {
 			j.prog = &p
 		}
 	}
-	type esito struct {
-		res *scan.SurveySample
-		err error
-	}
-	ch := make(chan esito, 1) // con buffer: una risposta tardiva non resta appesa
-	go func() {
-		var e esito
-		defer func() {
-			if r := recover(); r != nil {
-				e.err = errors.New("errore interno durante la misura del Wi-Fi")
-			}
-			ch <- e
-		}()
-		s.lasciaLaScheda(ctx)
-		e.res, e.err = s.Survey(ctx, opt)
-	}()
 	go func() {
 		defer close(finish)
 		defer cancel()
-		var e esito
-		select {
-		case e = <-ch:
-		case <-ctx.Done():
-			// Le funzioni Wi-Fi di Windows non si interrompono: se una non torna, la misura finisce lo stesso.
-			select {
-			case e = <-ch:
-			case <-time.After(attesaDiretta):
-				e.err = errors.New("Windows non ha risposto: se ha chiesto il permesso per la posizione, rispondi e ripeti la misura")
-			}
-		}
-		res, err := e.res, e.err
+		res, err := survey.Protetta(ctx, attesaDiretta, func() (*scan.SurveySample, error) {
+			s.lasciaLaScheda(ctx)
+			return s.Survey(ctx, opt)
+		})
 		j.mu.Lock()
 		defer j.mu.Unlock()
 		j.running, j.cancel = false, nil
