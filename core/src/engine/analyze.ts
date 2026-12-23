@@ -111,7 +111,7 @@ const PROTO_LABEL: Record<SecurityProtocol, string> = {
 };
 
 /** Nome della protezione, distinguendo le reti con 802.1X ("Enterprise"). */
-function secLabel(s: WifiSecurity): string {
+export function secLabel(s: WifiSecurity): string {
   if (secFamily(s) === 'enterprise') {
     if (s.protocol === 'wpa2/wpa3') return 'WPA2/WPA3-Enterprise';
     if (s.protocol === 'wpa2' || s.protocol === 'wpa3') return `${PROTO_LABEL[s.protocol]}-Enterprise`;

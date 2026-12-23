@@ -334,6 +334,7 @@ describe('bundle per host senza moduli (goja)', () => {
     expect(code).not.toMatch(/[\w)\]]\s*\?\?\s*[\w("'[]/); // nullish coalescing
     expect(code).not.toMatch(/[\w)\]]\?\.[\w([]/); // optional chaining
     expect(code).not.toContain('toLocaleString'); // goja non implementa Intl
+    expect(code).not.toContain('Sto ascoltando il Wi-Fi'); // la diretta la vede solo la pagina
     const ctx: Record<string, unknown> = {};
     ctx.globalThis = ctx;
     vm.createContext(ctx);
