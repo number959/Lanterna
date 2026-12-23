@@ -655,11 +655,18 @@ function agente(stato) {
       // Fermata da un altro lavoro: lo dice, e riparte da sola.
       stato.no = 'è partito un test del PC';
       await quando(p, `${w} fermata, dice perché`, (t) => /Niente diretta: è partito un test del PC\.$/.test(document.querySelector('.dati').textContent) && document.querySelector('.riga:nth-child(1) .detto').textContent === t, analisi);
-      // La posizione spenta dopo l'analisi: le istruzioni qui sono scritte solo in alto, e il comando c'è.
+      // Con una stella aperta il motivo resta in vista, in alto.
+      const inAlto = (che) => quando(p, `${w} in alto: ${che}`, (che) => document.querySelector('.dati').getClientRects().length > 0 && document.querySelector('.dati').textContent.endsWith(`Niente diretta: ${che}.`), che);
+      await p.click(`${riga}1) .capo`);
+      await inAlto('è partito un test del PC');
+      // La posizione spenta dopo l'analisi: in alto poche parole, così le quattro risposte restano in vista. Come accenderla sta nella stella, e il comando c'è.
       stato.no = POSIZIONE;
+      await inAlto('manca il permesso di posizione');
       const comandi = () => p.evaluate(() => [...document.querySelectorAll('.comandi button')].map((b) => b.textContent).join(' | '));
-      await quando(p, `${w} posizione spenta, dice come accenderla`, () => /Niente diretta: Windows richiede il permesso di posizione .*[^.]\.$/.test(document.querySelector('.dati').textContent));
-      vero(`${w} e offre il comando`, /Apri le impostazioni della posizione/.test(await comandi()) && !/Misura qui/.test(await comandi()), await comandi());
+      vero(`${w} e offre il comando`, /Accendi la posizione…/.test(await comandi()) && !/Misura qui/.test(await comandi()), await comandi());
+      await quando(p, `${w} come accenderla è nella stella`, () => /^Windows richiede il permesso di posizione .*[^.]\.$/m.test(document.querySelector('.riga.su .dentro')?.innerText));
+      await p.keyboard.press('Escape');
+      await inAlto('manca il permesso di posizione');
       stato.no = undefined;
       await quando(p, `${w} e riparte da sola`, () => /, in diretta$/.test(document.querySelector('.dati').textContent));
       vero(`${w} con i comandi di prima`, /Misura qui/.test(await comandi()) && !/posizione/.test(await comandi()), await comandi());
@@ -679,18 +686,42 @@ function agente(stato) {
       await quando(p, `${w} finita l'analisi riparte`, () => /, in diretta$/.test(document.querySelector('.dati').textContent));
       await p.context().close();
     }
-    // La posizione spenta già all'analisi: le istruzioni una volta sola, e in una finestra bassa, dove la frase in alto non c'è, dentro la stella.
-    Object.assign(stato, { scan: { ...demo.casa, wifi: { source: 'wlanapi', networks: [], error: POSIZIONE } }, no: POSIZIONE, chiamate: [], lettura: null });
-    for (const [l, a] of [[1320, 880], [1190, 593]]) {
-      const p = await apri(l, a), w = `posizione spenta ${l}×${a}`, volte = () => p.evaluate(() => document.querySelector('.prima').innerText.split('apri le impostazioni della posizione').length - 1);
+    // Con la posizione spenta, dopo l'analisi o già allora, le quattro risposte si leggono ancora tutte senza scorrere.
+    const negata = { ...demo.casa, wifi: { source: 'wlanapi', networks: [], error: POSIZIONE } };
+    const muta = { ...demo.casa, wifi: undefined, errors: [{ probe: 'Reti Wi-Fi e segnale', message: "Windows non ha risposto entro 20 secondi: se è comparsa una richiesta di Windows sulla posizione, rispondi e ripeti l'analisi" }] };
+    for (const [allora, scan] of [['dopo', demo.casa], ['già', negata], ['senza risposta', muta]]) for (const [l, a] of [[1320, 880], [1240, 720], [1284, 690], [1000, 640], [1188, 593], [1027, 552]]) {
+      Object.assign(stato, { scan, no: POSIZIONE, chiamate: [], lettura: null });
+      const p = await apri(l, a), w = `posizione spenta ${allora} ${l}×${a}`;
       await vai(p, 'wifi');
-      await quando(p, `${w}: in alto due parole`, () => /Niente diretta: manca il permesso di posizione\.$/.test(document.querySelector('.dati').textContent));
-      vero(`${w}: istruzioni nella pagina`, (await volte()) === (a > 660 ? 1 : 0), String(await volte()));
-      await p.click('.riga:nth-child(2) .capo');
-      await quando(p, `${w}: istruzioni nella stella`, () => /apri le impostazioni della posizione/.test(document.querySelector('.riga.su .dentro')?.innerText));
+      await quando(p, w, () => /Niente diretta/.test(document.querySelector('.dati').textContent));
+      const r = await p.evaluate(() => document.querySelector('.righe').scrollHeight - document.querySelector('.righe').clientHeight);
+      vero(`${w}: le quattro risposte in vista`, r <= 1, `${r} px da scorrere`);
       await p.context().close();
     }
-    stato.no = undefined;
+    // Le istruzioni si leggono una volta sola: sotto la frase, o dentro la stella dove la finestra è bassa e la frase non c'è.
+    Object.assign(stato, { scan: negata, no: POSIZIONE, chiamate: [], lettura: null });
+    for (const [l, a, senza] of [[1320, 880], [1190, 593], [1320, 880, true]]) {
+      const p = await apri(l, a, { senza }), w = `posizione spenta ${l}×${a}${senza ? ' senza WebGL' : ''}`, volte = () => p.evaluate(() => document.querySelector('.prima').innerText.split('apri le impostazioni della posizione').length - 1);
+      await vai(p, 'wifi');
+      await quando(p, `${w}: in alto due parole`, () => /Niente diretta: manca il permesso di posizione\.$/.test(document.querySelector('.dati').textContent));
+      vero(`${w}: istruzioni nella pagina`, (await volte()) === (a > 840 ? 1 : 0), String(await volte()));
+      await p.click('.riga:nth-child(1) .capo');
+      await quando(p, `${w}: con la stella aperta restano`, () => document.querySelector('.riga.su'));
+      vero(`${w}: una volta sola`, (await volte()) === 1, String(await volte()));
+      // Accesa, la diretta parte; ma a quest'analisi manca la rete, e una misura non saprebbe dove andare: lo si dice prima di farla.
+      Object.assign(stato, { no: undefined, diretta: 12, lettura: direttaFinta(demo.casa, 12) });
+      const misure = [];
+      p.on('request', (q) => q.url().includes('/api/wifi/survey') && q.method() === 'POST' && misure.push(q.url()));
+      await quando(p, `${w}: accesa, la diretta parte`, () => document.querySelector('.riga.su .valore'));
+      vero(`${w}: «Misura qui» non c'è`, !(await p.locator('.comandi').getByRole('button', { name: 'Misura qui' }).count()));
+      await p.fill('#foglio-stanze input.field', 'Soggiorno');
+      await p.click('#foglio-stanze button[type=submit]');
+      await quando(p, `${w}: la scheda dice di rifare l'analisi`, () => /rifai l’analisi/.test(document.querySelector('#foglio-stanze [role="alert"]')?.textContent));
+      vero(`${w}: e non misura`, !misure.length);
+      Object.assign(stato, { no: POSIZIONE, lettura: null });
+      await p.context().close();
+    }
+    Object.assign(stato, { no: undefined, diretta: undefined });
     // Un PC senza scheda Wi-Fi non ha niente da leggere; un rapporto aperto da file nemmeno.
     Object.assign(stato, { scan: { ...demo.casa, adapters: demo.casa.adapters.filter((a) => a.kind !== 'wifi'), wifi: { source: 'wlanapi', networks: [], error: 'nessuna scheda Wi-Fi presente' } }, chiamate: [], lettura: null });
     let p = await apri(1320, 880);

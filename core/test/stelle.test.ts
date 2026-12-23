@@ -120,6 +120,14 @@ describe('le quattro stelle di ogni pagina', () => {
       // Nell'elenco poche parole; dentro la stella tutto, perché in una finestra bassa la frase in alto non c'è.
       for (const x of q.stelle) expect(x).toMatchObject({ titolo: 'Non misurato', sotto: 'Manca il permesso di posizione.', perche: q.perche });
     }
+    // Lo stesso quando Windows chiede il permesso e nessuno risponde: è la prima analisi su un PC nuovo.
+    const muto = /"(Windows non ha risposto entro %d secondi: [^"]+)"/.exec(readFileSync(new URL('../../windows/internal/collect/collect.go', import.meta.url), 'utf8'))![1].replace('%d', '20');
+    const q = di(cambia(demoScan, (x) => { delete x.wifi; x.errors = [{ probe: PASSI.wifi, message: muto }]; }), 'wifi');
+    expect(q.perche).toMatch(/^Windows non ha risposto entro 20 secondi: .*ripeti l’analisi\.$/);
+    for (const x of q.stelle) expect(x).toMatchObject({ sotto: 'Windows non ha risposto entro 20 secondi.', perche: q.perche });
+    // Le istruzioni finiscono già con il punto: il giudizio non ne mette un altro.
+    const negato = cambia(demoScan, (x) => { x.wifi = { source: 'wlanapi', networks: [], error: lungo }; });
+    expect(analyze(negato).findings.find((f) => f.id === 'wifi.unavailable')!.verdict).toMatch(/[^.]\.$/);
   });
 
   it('sotto il titolo non ripete il numero che c’è già', () => {

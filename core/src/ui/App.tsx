@@ -722,8 +722,13 @@ function Shell() {
     play('tocco', { i: c.i, male: stonata(c.tono) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vivi]);
+  // La diretta ferma dice perché in alto, in poche parole: le quattro risposte devono restare in vista. Se non lo sapeva già l'analisi, resta scritto
+  // anche con una stella aperta, e lì dentro c'è come accendere la posizione.
+  const ferma = view === 'wifi' && !viva ? wifi.perche : '', nuova = !!ferma && !scan?.wifi?.error?.includes(LOCATION_MARK);
   // Dentro una stella viva ci sono i suoi valori, com'erano nel secondo che si guarda.
-  const valori = viva && { dentro: (i: number) => <ValoriVivi i={i} momenti={vivi.slice(0, scelto + 1)} tecnico={tecnico} agente={fonteWifi === 'agente'} /> };
+  const valori = viva
+    ? { dentro: (i: number) => <ValoriVivi i={i} momenti={vivi.slice(0, scelto + 1)} tecnico={tecnico} agente={fonteWifi === 'agente'} /> }
+    : nuova && ferma.includes(LOCATION_MARK) && { dentro: () => <p className="perche">{punto(bello(ferma))}</p> };
 
   // Nel piano ogni stella ha «Fatto» di fianco e i passi dentro.
   const azioneDi = (i: number) => analysis?.plan.find((p) => p.action.id === quadri.plan.stelle[i]?.id)?.action;
@@ -804,7 +809,7 @@ function Shell() {
       case 'pc':
         return [...rifai, ...scheda('Prova la velocità', 'disco', 'velocita-disco')];
       case 'wifi':
-        return [...rifai, ...(fonteWifi ? dalVivo : []), ...(live && !viva && [props.scan.wifi?.error, wifi.perche].some((t) => t?.includes(LOCATION_MARK)) ? [{ id: 'posizione', nome: 'Apri le impostazioni della posizione', fai: () => void openTool('location-privacy', 'app').catch((e) => toast(readError(e), 'error')) }] : scheda('Misura qui', 'segnale', 'stanze'))];
+        return [...rifai, ...(fonteWifi ? dalVivo : []), ...(live && !viva && [props.scan.wifi?.error, wifi.perche].some((t) => t?.includes(LOCATION_MARK)) ? [{ id: 'posizione', nome: 'Accendi la posizione…', fai: () => void openTool('location-privacy', 'app').catch((e) => toast(readError(e), 'error')) }] : props.scan.wifi?.connected ? scheda('Misura qui', 'segnale', 'stanze') : [])];
       case 'lan':
         return [...rifai, ...scheda('Cerca gli apparecchi', 'apparecchi', 'inventario')];
       case 'internet':
@@ -831,9 +836,12 @@ function Shell() {
       // Queste pagine raccontano il PC di adesso, non l'analisi.
       [infoTrasf?.pc, quadroDiAllora && `misura delle ${new Date(momento!).toLocaleTimeString('it-IT')}`].filter((x) => !!x).join(', ') || null
     ) : scan && !scanning ? (
-      `${source === 'file' ? 'Rapporto aperto da file: ' : ''}${scan.agent.host ?? 'questo PC'}, ${
-        !viva ? quando(quadroDiAllora ? new Date(momento!).toISOString() : scan.agent.startedAt) : quadroDiAllora ? `letture delle ${new Date(momento!).toLocaleTimeString('it-IT')}` : 'in diretta'
-      }${view === 'wifi' && !viva && wifi.perche ? `. Niente diretta: ${punto((scan.wifi?.error?.includes(LOCATION_MARK) ? inBreve : bello)(wifi.perche))}` : ''}`
+      <>
+        {`${source === 'file' ? 'Rapporto aperto da file: ' : ''}${scan.agent.host ?? 'questo PC'}, ${
+          !viva ? quando(quadroDiAllora ? new Date(momento!).toISOString() : scan.agent.startedAt) : quadroDiAllora ? `letture delle ${new Date(momento!).toLocaleTimeString('it-IT')}` : 'in diretta'
+        }`}
+        {ferma && <span className={nuova ? 'nuova' : undefined}>. Niente diretta: {punto(inBreve(ferma))}</span>}
+      </>
     ) : null;
 
   return (

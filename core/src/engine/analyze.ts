@@ -176,7 +176,7 @@ function analyzeWifi(scan: Scan, c: Collector, primary?: Adapter) {
         title: 'Dati Wi-Fi non disponibili',
         value: 'n/d',
         severity: 'unknown',
-        verdict: `Non è stato possibile leggere lo stato del Wi-Fi: ${wifi.error}.`,
+        verdict: `Non è stato possibile leggere lo stato del Wi-Fi: ${wifi.error.replace(/\.$/, '')}.`,
       });
     }
     if (wifi.networks.length) networksFinding(c, wifi.networks);

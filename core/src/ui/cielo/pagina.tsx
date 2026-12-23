@@ -147,7 +147,7 @@ export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati,
         )}
         <section className="adesso">
           <p className="frase">{quadro.frase}</p>
-          {quadro.perche && <p className="perche">{quadro.perche}</p>}
+          {quadro.perche && <p className={quadro.perche.length > 240 ? 'perche lungo' : 'perche'}>{quadro.perche}</p>}
           {tecnico && quadro.misura && <p className="misura">{quadro.misura}</p>}
           {quadro.fare && <p className="fare">{quadro.fare}</p>}
           {quadro.azione && bottone({ id: 'piano', nome: 'Apri il piano d’azione', fai: () => vai('plan', quadro.azione) })}
@@ -156,7 +156,7 @@ export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati,
         {buio && tempo}
         <section className="righe" aria-label="Le quattro stelle">
           {stelle.map((s, i) => (
-            <Riga key={i} s={s} su={i === aperta} colpo={`${pagina}${colpi[i]}`} casa={casa} tecnico={tecnico} apri={() => tocca(i)} sopra={(si) => cielo.current?.illumina(si ? i : -1)} vai={vai} apriGiudizio={apriGiudizio} lato={!s.vuota && lato?.(i)} dentro={i === aperta && dentro?.(i)} />
+            <Riga key={i} s={s} su={i === aperta} gia={s.perche === quadro.perche} colpo={`${pagina}${colpi[i]}`} casa={casa} tecnico={tecnico} apri={() => tocca(i)} sopra={(si) => cielo.current?.illumina(si ? i : -1)} vai={vai} apriGiudizio={apriGiudizio} lato={!s.vuota && lato?.(i)} dentro={i === aperta && dentro?.(i)} />
           ))}
         </section>
         <div className="comandi">
@@ -171,7 +171,7 @@ export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati,
 }
 
 /** Una risposta: la sua stella, il nome, che cosa succede. Si apre e dice perché; nella Panoramica porta alla sua pagina. */
-function Riga({ s, su, colpo, casa, tecnico, apri, sopra, vai, apriGiudizio, lato, dentro }: { s: Stella; su: boolean; colpo: string; casa: boolean; tecnico: boolean; apri: () => void; sopra: (si: boolean) => void; vai: Props['vai']; apriGiudizio: Props['apriGiudizio']; lato: ReactNode; dentro: ReactNode }) {
+function Riga({ s, su, gia, colpo, casa, tecnico, apri, sopra, vai, apriGiudizio, lato, dentro }: { s: Stella; su: boolean; gia: boolean; colpo: string; casa: boolean; tecnico: boolean; apri: () => void; sopra: (si: boolean) => void; vai: Props['vai']; apriGiudizio: Props['apriGiudizio']; lato: ReactNode; dentro: ReactNode }) {
   const altri = s.giudizi.slice(s.tono === 'niente' ? 0 : 1);
   return (
     <section className={`riga${su ? ' su' : ''}${s.vuota ? ' vuota' : ''}`} data-tono={s.tono} onPointerEnter={() => sopra(true)} onPointerLeave={() => sopra(false)}>
@@ -188,7 +188,7 @@ function Riga({ s, su, colpo, casa, tecnico, apri, sopra, vai, apriGiudizio, lat
       {su && (
         <div className="dentro">
           {s.scala && <ScalaVista s={s.scala} v={s.v!} />}
-          {s.perche && <p className="perche">{s.perche}</p>}
+          {s.perche && <p className={gia ? 'perche gia' : 'perche'}>{s.perche}</p>}
           {tecnico && s.misura && <p className="misura">{s.misura}</p>}
           {s.azione && (
             <>

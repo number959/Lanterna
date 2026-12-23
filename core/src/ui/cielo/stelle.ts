@@ -74,8 +74,8 @@ export const bello = (t: string) => t.replace(/ · /g, ', ').replace(/(\S)'/g, '
 export const corto = (t: string) => bello(t.replace(/ · /g, ' ').replace(/ \([^)]*\)$/, ''));
 export const punto = (t: string) => t + (/[.!?]$/.test(t) ? '' : '.');
 const frasetta = (t: string) => punto(bello(grande(t)));
-/** Un motivo in poche parole: le istruzioni per la posizione sono lunghe, e la pagina le scrive una volta sola. */
-export const inBreve = (t: string) => (t.indexOf(LOCATION_MARK) >= 0 ? 'manca il permesso di posizione' : bello(t));
+/** Un motivo in poche parole: quelli che dicono anche che cosa fare sono lunghi, e la pagina li scrive per intero una volta sola. */
+export const inBreve = (t: string) => (t.indexOf(LOCATION_MARK) >= 0 ? 'manca il permesso di posizione' : bello(t.replace(/^(Windows non ha risposto[^:]*):.*$/, '$1')));
 /** Dove il motore comincia da quello che va bene, il perché di un avviso è la prima frase fatta così. */
 const PERCHE: [id: string, frase: RegExp][] = [
   ['pc.disk.', /^(?!Windows considera|Windows non riporta)/],
