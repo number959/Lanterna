@@ -31,10 +31,8 @@ func TestMain(m *testing.M) {
 	m.Run()
 }
 
-const nelBrowser = "WebView2 non parte, si passa al browser"
-
 // apriFinestra apre la finestra in un altro processo, con i diritti di chi (0 = quelli della prova) e i dati di WebView2 in
-// dati, e dice com'è andata: aperta, e se l'audio può suonare senza un clic, oppure nelBrowser.
+// dati, e dice com'è andata: aperta, e se l'audio può suonare senza un clic, oppure nel browser. Chiudersi da sola è un errore.
 func apriFinestra(t *testing.T, dati string, chi windows.Token, ambiente ...string) string {
 	t.Helper()
 	audio := make(chan string, 1)
@@ -63,7 +61,7 @@ func apriFinestra(t *testing.T, dati string, chi windows.Token, ambiente ...stri
 		return "aperta, audio " + stato
 	case <-chiusa:
 		if strings.Contains(errori.String(), ErrNoWebView2.Error()) {
-			return nelBrowser
+			return "WebView2 non parte, si passa al browser"
 		}
 		perche, _, _ := strings.Cut(errori.String(), "\n") // il resto è l'elenco delle chiamate, con i percorsi
 		t.Errorf("Polaris si è chiuso da solo: %s", perche)
@@ -73,16 +71,9 @@ func apriFinestra(t *testing.T, dati string, chi windows.Token, ambiente ...stri
 	return "niente"
 }
 
-// Se WebView2 non parte Polaris deve accorgersene, e passare al browser.
-func TestFinestraNonRiuscitaWindows(t *testing.T) {
-	if com := apriFinestra(t, os.Args[0], 0); com != nelBrowser {
-		t.Errorf("con una cartella dei dati che non si può creare: %s", com)
-	}
-}
-
 // «Riavvia come amministratore» apre la seconda finestra mentre la prima c'è ancora. Da amministratore WebView2 non legge le
 // variabili d'ambiente (learn.microsoft.com/microsoft-edge/webview2/concepts/security): le due finestre non hanno gli stessi
-// argomenti, e nella stessa cartella la seconda non si apre. Lì si guarda soltanto che cosa succede.
+// argomenti, e nella stessa cartella la seconda non si apre. Il secondo giro lo fa apposta: Polaris deve passare al browser.
 func TestDueFinestreWindows(t *testing.T) {
 	if !winapi.Elevated() {
 		t.Skip("serve avviarla da amministratore")

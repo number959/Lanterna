@@ -1718,9 +1718,9 @@ servizi a pagamento.
   su Windows reale. Su Linux: test, build e note di licenza allineate all'indice delle registrazioni. Su Windows: nel passo
   «Server locale e API» l'eseguibile consegna una registrazione presa dall'interfaccia come `audio/ogg`, con il contenuto
   di un file Ogg. Nella run 113 la prova non bloccante dell'ascolto dentro la finestra del programma non è riuscita: la
-  porta di debug di WebView2 non si è aperta con la variabile d'ambiente prevista (il caricatore incorporato da
-  go-webview2 è quello dell'SDK 1.0.992.28, che non la nomina). Run 114 (`27d2cd8`), verde: la porta non si apre nemmeno
-  con la chiave di registro prevista per le prove, e la prova in Microsoft Edge aveva un errore nello script. Run 115
+  porta di debug di WebView2 non si è aperta con la variabile d'ambiente prevista. Run 114 (`27d2cd8`), verde: la porta non si
+  apre nemmeno con la chiave di registro prevista per le prove, e la prova in Microsoft Edge aveva un errore nello script. Il
+  motivo, trovato il 23/12/2026: la macchina della CI gira da amministratore, e allora WebView2 ignora tutte e due. Run 115
   (`12612e8`, la voce Giulia), verde su Linux e su Windows: test, build, note di licenza con i crediti di Giulia, e
   l'eseguibile che consegna una registrazione di Giulia come `audio/ogg`. Run 116 (`02cdb13`), verde: sulla macchina
   Windows della CI **Microsoft Edge 156 senza finestra**, aperto sull'interfaccia servita da `polaris-cli.exe`, dichiara
@@ -1863,7 +1863,7 @@ restano bozze.
   italiana letta all'inglese, come «separate», la vede solo Whisper.
 - **Ascolto dentro la finestra del programma su un PC vero**: la riproduzione è provata in Chromium su Linux e, su
   Windows reale, in Microsoft Edge 156 (run 116), che ha lo stesso motore di WebView2. Dentro la finestra del programma
-  non si è potuta provare in automatico, perché il caricatore di WebView2 incorporato non apre la porta di debug (run 113 e
+  non si è potuta provare in automatico, perché nella CI, da amministratore, WebView2 non apre la porta di debug (run 113 e
   114): manca quindi la prova diretta, e manca soprattutto qualcuno che la ascolti dagli altoparlanti di un PC.
 - **Il riconoscitore sbaglia a sua volta**, soprattutto su sigle e parole inglesi, e tende a «correggere» ciò che sente:
   può segnalare frasi giuste e non accorgersi di un accento sbagliato. Vale anche per il conto delle negazioni, che
@@ -1919,7 +1919,8 @@ guida: copiare i dati dal PC vecchio su una penna, riportarli sul PC nuovo e man
 **Avvertenze: cosa resta da provare.**
 - Nessuna copia vera su un PC vero (la prova del 22/12, più sotto, è senza penna): penna o disco USB veri, velocità, un disco pieno, un file oltre 4 GB su FAT32, una penna staccata a
   metà copia, OneDrive con file solo online, file cifrati con EFS, l'antivirus che blocca un file.
-- «Riavvia come amministratore» nella finestra vera, con lo stesso account e con un altro.
+- «Riavvia come amministratore» su un PC, con la domanda di Windows, con lo stesso account e con un altro. Che la seconda finestra si apra con la prima
+  ancora aperta lo prova la CI (§20).
 - Il conto delle date non conservate: su Linux e su NTFS le date restano sempre.
 - Quanto costano, con molte migliaia di file, il controllo dei file aperti in scrittura e la rilettura dei file già presenti.
 
@@ -2078,6 +2079,9 @@ della rete), che aveva chiesto di cambiare; le trenta versioni guardate prima di
   aperta si abbassa, a finestra nascosta tace, con «Salta» sfuma. Rispetta l'interruttore dei suoni, che resta com'è all'avvio dopo.
 - Nella finestra parte senza clic. I dati di WebView2 stanno in `STARNET Polaris\Finestra`: due finestre sulla stessa cartella devono avere
   gli stessi argomenti, e con la vecchia cartella Polaris non si aprirebbe se è già aperta una versione fino alla 0.13.1.
+- Da amministratore WebView2 non legge quell'argomento: la musica aspetta il primo clic, e la finestra usa la cartella `Finestra amministratore`, che ha una
+  scelta dei suoni sua.
+- Se WebView2 non parte, Polaris lo dice e si apre nel browser.
 - L'avviso «Analisi completata» non compare durante l'apertura: sarebbe coperto, e il suo segnale stonerebbe con la musica.
 
 **Verifiche fatte.**
@@ -2097,6 +2101,12 @@ della rete), che aveva chiesto di cambiare; le trenta versioni guardate prima di
   l'apertura di prima: circa 60 fotogrammi al secondo, attesa più lunga 50 millesimi. L'audio è attivo da subito; spento a metà film resta spento
   all'avvio dopo, che non apre nemmeno l'audio. Due finestre sulla stessa cartella con argomenti diversi: la seconda si chiude da
   sola (codice 2), come previsto; con la cartella nuova Polaris si apre anche accanto a una versione vecchia già aperta.
+- Nella CI, con due finestre WebView2 vere aperte insieme, una normale e una da amministratore (`TestDueFinestreWindows`): in quella normale l'audio parte
+  senza un clic, in quella da amministratore aspetta.
+
+**Difetto trovato e corretto** (23/12/2026, commit fd535d5 e a38201b). Dal commit 235e38e «Riavvia come amministratore» poteva non riaprire Polaris: le due
+finestre usavano la stessa cartella con argomenti diversi, WebView2 rifiutava la seconda, e go-webview2 non riconosceva l'errore, così Polaris si
+chiudeva senza dire niente. La stessa prova, con la cartella in comune, lo rifà.
 
 **Trovato, da decidere con Giovanni.** Nella finestra `localStorage` riparte vuoto a ogni avvio, perché cambia la porta: non restano il
 tema, la grafica leggera, le guide lette, le spunte del piano e la mappa del Wi-Fi, che la guida dà per salvati sul PC. Corretto solo per i
@@ -2194,6 +2204,11 @@ piano (`2026-12-23-wifi-in-diretta.md`) in `superpowers/`. Il sensore non c'è a
 - Pagina vera in Chromium con un agente finto: 51 prove della diretta, e quelle del disegno unico rifatte anche con le letture accese (350 in tredici
   finestre, 200 dei gesti, 75 dei casi rari, 52 per misura con tutte le schede aperte).
 - Costo: una lettura al secondo costa alla pagina da 2 a 5 millesimi di secondo; un fotogramma della scena viva quanto quello della scena ferma.
+
+**Trovato lanciando nella CI tutte le prove native**, e non più un elenco di cartelle (commit 03de093 e 87a3115). Un ping al PC stesso risultava di 0 ms:
+su Windows l'orologio di Go va avanti a scatti, di mezzo millisecondo sulla macchina della CI e, secondo la documentazione, fino a 15,6 su un PC a riposo. Un
+ping di 2 ms poteva risultare di 15,6 qui, nel Monitor e nell'analisi. Ora ping, connessioni TCP, DNS e HTTPS si misurano con il contatore di Windows, che va
+avanti di un decimo di milionesimo di secondo alla volta. Quanto cambiano i tempi su un PC vero non è misurato.
 
 **Revisione indipendente.** Un revisore che non aveva scritto il codice ha trovato 25 difetti: 3 critici, 12 importanti, 10 minori. Sono corretti tutti, con una
 prova che prima falliva; fanno eccezione tre: i testi della guida, la nota che torna a suonare quando il secondo scelto esce dai cinque minuti, e i ping dalla

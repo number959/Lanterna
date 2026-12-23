@@ -1116,9 +1116,9 @@ jobs:
           # Narrazione delle videoguide: una registrazione presa dall'interfaccia deve caricarsi e suonare fino alla
           # fine (a volume zero, con il consenso che nel programma dà il clic su "Guarda la videoguida"). Si prova in
           # Microsoft Edge senza finestra, che ha lo stesso motore di WebView2, contro l'interfaccia servita
-          # dall'eseguibile. Dentro la finestra del programma non si riesce: il caricatore di WebView2 incorporato
-          # (SDK 1.0.992.28) non apre la porta di debug né con la variabile d'ambiente né con la chiave di registro
-          # previste per le prove (run 113 e 114). Nella run 116 la registrazione ha suonato fino alla fine in Edge 156.
+          # dall'eseguibile. Dentro la finestra del programma qui non si riesce: questa macchina gira da amministratore, e
+          # allora WebView2 ignora la variabile d'ambiente e la chiave di registro che aprono la porta di debug (run 113 e
+          # 114). Nella run 116 la registrazione ha suonato fino alla fine in Edge 156.
           # Il job resta verde in ogni caso, ma se la registrazione non suona fino alla fine il passo risulta fallito.
           $js = @'
           (async () => {

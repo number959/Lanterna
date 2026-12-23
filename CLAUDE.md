@@ -82,7 +82,7 @@ Provati il 23/12/2026 su Linux, tutti riusciti:
 | `npm run build` | `dist/` e `dist-engine/engine.js` (Vite avvisa per il blocco da 2,5 MB) |
 | `cd windows && go mod verify` | all modules verified |
 | `go vet ./...`, poi con `GOOS=windows` e `GOARCH` amd64, arm64 e 386 | ok (le 4 varianti della CI) |
-| `go test -race ./...` | 42 pacchetti ok, 3 senza test, nessuno saltato |
+| `go test -race ./...` | 42 pacchetti ok, 4 senza test, nessuno saltato |
 | `VERSION=0.13.1 STRUMENTI=no scripts/build-windows.sh` | `build/STARNET-Polaris/` e lo zip, senza `strumenti/` |
 | `scripts/notices.sh` | 30 componenti, file identico |
 
@@ -124,7 +124,8 @@ Windows.
   scansioni di porte; le misure contattano anche resolver pubblici e `generate_204` (`README.md`, «Privacy e sicurezza»).
   MEGA si contatta solo dalla scheda MEGA, dopo l'accesso fatto dall'utente: `g.api.mega.co.nz` e i server che indica. La
   password non si scrive mai, nemmeno in errori e registri, e nessun test usa la rete vera di MEGA.
-  PowerShell sempre tramite `winps`.
+  PowerShell sempre tramite `winps`. I tempi brevi (ping, connessioni, risposte) si misurano con `cronometro.Parte()`, mai con
+  `time.Since`, che su Windows va avanti a scatti.
 - **Dipendenze e licenze.** Solo versioni pubblicate da almeno 14 giorni, anche per i programmi inclusi.
   `THIRD_PARTY_NOTICES.md` non si scrive a mano: si aggiorna `scripts/notices.sh` e si rigenera (la CI fallisce
   se non è allineato). Per l'inventario `go.mod` e `package.json` restano invariati.

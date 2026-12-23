@@ -159,7 +159,7 @@ TRASFERIMENTO DATI: MANDARE UNA COPIA SU MEGA
 REQUISITI
   - Windows 10 o 11, 64 bit.
   - Microsoft Edge WebView2 Runtime (gia' presente su Windows 11 e sui Windows 10
-    aggiornati). Se manca, STARNET Polaris si apre nel browser.
+    aggiornati). Se manca o non parte, STARNET Polaris si apre nel browser.
   - Windows 11 24H2 e successivi: per leggere le reti Wi-Fi serve il permesso di
     posizione. In Impostazioni > "Privacy e sicurezza" apri le impostazioni della
     posizione, attiva i servizi di localizzazione e consenti l'accesso alla

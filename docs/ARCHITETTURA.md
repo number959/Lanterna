@@ -256,7 +256,9 @@ Organizzazione di `core/src/ui/`:
   (`useSyncExternalStore`) così che messaggi e monitor possano suonare; preferenza in `localStorage` e in un cookie, perché la
   finestra usa una porta diversa a ogni avvio e `localStorage` è diviso per porta. In un browser il contesto audio si sblocca al
   primo clic o tasto e finché è sospeso i suoni si saltano invece di accumularsi; nella finestra parte da subito
-  (`--autoplay-policy=no-user-gesture-required`, dato a WebView2 con `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` in `gui_windows.go`).
+  (`--autoplay-policy=no-user-gesture-required`, dato a WebView2 con `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` in `gui_windows.go`). Da amministratore
+  WebView2 non legge quella variabile: la musica aspetta il primo clic, e la finestra ha una cartella di dati sua (`Finestra amministratore`), perché due
+  finestre con argomenti diversi non possono stare sulla stessa.
 - `apertura/`: il film dell'avvio: i componenti del PC, piccole stelle che girano tra loro e formano la stella di Polaris. `regia.ts` dice dove sta
   ognuno a ogni secondo. `danza.ts` lo disegna, ed è un `Cielo`: la polvere della stella della Panoramica sta nelle scie dei componenti finché non si
   uniscono, così l'ultimo fotogramma è già la pagina. `colonna.ts` dice quale brano suona in quel momento, da che punto, e quanto è piena l'attesa; `musica.ts` fa partire i brani tutti sullo stesso orologio, quello dell'audio, li rimette in riga se il film scivola di oltre un
@@ -446,6 +448,8 @@ eventuali altri agenti esporranno la stessa API, quindi l'interfaccia non cambia
   `MDMP`), non quelli del kernel scritti dalle schermate blu; per questi servirebbe il motore di debug di WinDbg (`dbgeng`), con
   i simboli e molto più codice. I pochi campi che servono si leggono dai layout pubblici, con i limiti detti sopra.
 - **IcmpSendEcho invece di `ping.exe`**: niente output localizzato da interpretare, nessuna finestra di console, tempi sotto il millisecondo.
+- **Un cronometro nostro per le misure brevi** (`internal/cronometro`, cioè `QueryPerformanceCounter`): su Windows l'orologio di Go va avanti a ogni tic
+  del sistema, anche di 15,6 ms alla volta, e con `time.Since` un ping di 2 ms poteva risultare di 0 o di 15,6. Lo usano ping, connessioni TCP, DNS e HTTPS.
 - **Motion invece di GSAP**: copre da sola animazioni React, layout e SVG; GSAP avrebbe duplicato le stesse funzioni con una licenza
   propria non OSI. Nessun framework CSS (Tailwind, shadcn/ui, daisyUI): i componenti sono pochi e su misura, e i token CSS bastano.
 - **SVG disegnato a mano invece di Three.js, Lottie o particelle**: grafici e schermata di analisi rappresentano dati veri; una scena
