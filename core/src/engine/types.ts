@@ -1725,6 +1725,8 @@ export interface Analysis {
   engineVersion: string;
   score: number;
   grade: 'ottima' | 'buona' | 'discreta' | 'critica';
+  /** Telefono sui soli dati mobili: la rete da controllare non si è vista, e «score» e «grade» non si mostrano. */
+  senzaVoto?: true;
   headline: string;
   categories: CategoryScore[];
   findings: Finding[];

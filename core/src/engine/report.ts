@@ -451,7 +451,7 @@ export function renderText(scan: Scan, a: Analysis, opts: { verbose?: boolean; w
   out.push(` ${scan.agent.host ?? ''}  ${scan.agent.os ?? scan.agent.platform}  ${scan.agent.startedAt}  (${Math.round(scan.agent.durationMs / 100) / 10} s)`);
   out.push(hr);
   out.push('');
-  out.push(` Punteggio complessivo: ${a.score}/100  ${bar(a.score)}  ${a.grade.toUpperCase()}`);
+  out.push(a.senzaVoto ? ' Punteggio complessivo: non calcolato' : ` Punteggio complessivo: ${a.score}/100  ${bar(a.score)}  ${a.grade.toUpperCase()}`);
   out.push(wrap(a.headline, W - 2, ' '));
   out.push('');
   for (const c of a.categories) {

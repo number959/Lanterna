@@ -184,7 +184,7 @@ export function documentParts(scan: Scan, a: Analysis, opts: DocOptions = {}): {
   // Riepilogo: punteggio, frase di sintesi e aree.
   const cats = a.categories.filter((c) => c.score !== null);
   out.push(
-    `<section class="pd-summary">${scoreHex(a.score, GRADE_SEV[a.grade])}<div><p class="pd-grade">Situazione ${esc(a.grade)}</p><p class="pd-headline">${t(a.headline)}</p>` +
+    `<section class="pd-summary">${a.senzaVoto ? '' : scoreHex(a.score, GRADE_SEV[a.grade])}<div>${a.senzaVoto ? '' : `<p class="pd-grade">Situazione ${esc(a.grade)}</p>`}<p class="pd-headline">${t(a.headline)}</p>` +
       `<table class="pd-cats"><tbody>${cats
         .map(
           (c) =>

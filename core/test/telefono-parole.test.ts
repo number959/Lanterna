@@ -144,4 +144,18 @@ describe('i casi che ha solo un telefono', () => {
       expect(a.plan.filter((p) => soloPC(p.action.id)).map((p) => p.action.id)).toEqual([]);
     }
   });
+
+  // Un voto a una rete che non si è vista sarebbe falso tutte e due le volte: 0 «critica» senza il test di velocità, 95 «ottima» con.
+  it('sui soli dati mobili non dà un voto alla rete', () => {
+    const conTest = CASI['solo dati mobili'];
+    for (const s of [conTest, cambia(conTest, (x) => { delete x.internet; })]) {
+      const a = analyze(s), testo = renderText(s, a), doc = senzaHtml(renderDocument(s, a)).join(' ');
+      expect(a.senzaVoto).toBe(true);
+      expect(testo).toMatch(/Punteggio complessivo: non calcolato/);
+      expect(testo).not.toMatch(/OTTIMA|CRITICA/);
+      expect(doc).toMatch(/Rete non misurata/);
+      expect(doc).not.toMatch(/Situazione (ottima|critica)|\/100/);
+    }
+    expect(analyze(CASI.completo).senzaVoto).toBeUndefined();
+  });
 });

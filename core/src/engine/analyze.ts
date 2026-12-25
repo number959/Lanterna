@@ -1653,6 +1653,7 @@ export function analyze(intero: Scan): Analysis {
     engineVersion: ENGINE_VERSION,
     score,
     grade,
+    ...(mobili === 'solo' && { senzaVoto: true as const }),
     headline: mobili
       ? mobili === 'solo'
         ? 'Rete non misurata: il telefono è collegato solo ai dati mobili. Collegalo al Wi-Fi da controllare e ripeti l\'analisi.'
