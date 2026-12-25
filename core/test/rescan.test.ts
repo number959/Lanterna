@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ProcessesData, Scan, SpeedTest, WifiSurvey, Win11CPUCheck } from '../src/engine';
 import { surveyForExport } from '../src/engine';
 import { carryOver } from '../src/ui/App';
+import { reteDi } from '../src/ui/hooks';
 import { base } from './fixtures';
 
 // "Nuova analisi": che cosa passa dal rapporto mostrato a quello nuovo.
@@ -167,5 +168,30 @@ describe('nuova analisi: che cosa resta del rapporto mostrato', () => {
   it('senza rapporto precedente la nuova analisi resta com\'è', () => {
     const s = report('PC-1', 'Casa-Rossi');
     expect(carryOver(null, 'demo', s)).toBe(s);
+  });
+
+  it('dal telefono, senza il nome della rete, niente passa da un cliente a quello dopo', () => {
+    const dal = (ssid: string, quando: string) => {
+      const s = report('Pixel 9', ssid);
+      Object.assign(s.agent, { platform: 'android', startedAt: quando });
+      return s;
+    };
+    const prima = { ...dal('', '2026-12-25T10:00:00Z'), infra };
+    prima.wifi!.survey = clone(survey);
+    const dopo = carryOver(prima, 'agent', dal('', '2026-12-25T16:00:00Z'));
+    expect([dopo.wifi!.survey, dopo.infra]).toEqual([undefined, undefined]);
+    // Le risposte e le destinazioni salvate vanno per rete: senza nome ogni analisi vale per sé.
+    expect(reteDi(prima)).not.toBe(reteDi(dopo));
+    // Con il nome la rete si riconosce, e tutto resta.
+    const mia = { ...dal('Casa-Rossi', '2026-12-25T10:00:00Z'), infra };
+    mia.wifi!.survey = clone(survey);
+    const ancora = carryOver(mia, 'agent', dal('Casa-Rossi', '2026-12-25T16:00:00Z'));
+    expect(ancora.wifi!.survey).toEqual(survey);
+    expect(ancora.infra?.inventory).toEqual(infra.inventory);
+    expect(reteDi(mia)).toBe(reteDi(ancora));
+    // Dal PC non cambia: la mappa delle stanze passa anche senza il nome.
+    const pc = report('PC-1', '');
+    pc.wifi!.survey = clone(survey);
+    expect(carryOver(pc, 'agent', report('PC-1', '')).wifi!.survey).toEqual(survey);
   });
 });

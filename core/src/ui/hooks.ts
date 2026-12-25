@@ -45,8 +45,11 @@ export function useCountUp(target: number, ms = 1200): number {
   return v;
 }
 
-/** Di quale rete è un salvataggio: il MAC del router, perché 192.168.1.1 è il gateway di moltissime reti diverse. Il telefono il MAC non lo legge: c'è il nome del Wi-Fi. */
-export const reteDi = (s: Scan) => s.gateway?.mac || `${s.gateway?.ip || 'senza-gateway'}${s.agent.platform === 'android' ? ` ${s.wifi?.connected?.ssid ?? 'senza-nome'}` : ''}`;
+/**
+ * Di quale rete è un salvataggio: il MAC del router, perché 192.168.1.1 è il gateway di moltissime reti diverse. Il telefono il MAC non lo
+ * legge: c'è il nome del Wi-Fi. Senza nemmeno quello ogni analisi vale per sé, se no le risposte di un cliente passerebbero a quello dopo.
+ */
+export const reteDi = (s: Scan) => s.gateway?.mac || `${s.gateway?.ip || 'senza-gateway'}${s.agent.platform === 'android' ? ` ${s.wifi?.connected?.ssid || `senza-nome ${s.agent.startedAt}`}` : ''}`;
 
 /**
  * Stato salvato in localStorage. Se la chiave cambia (un'altra rete, un'altra

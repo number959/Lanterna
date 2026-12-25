@@ -1,6 +1,6 @@
 import { certWhere, primaryAdapter, scoreAssessment, spectrum, switchPort, type Analysis, type Bss, type Finding, type Scan } from '../../engine';
 import { cochannel } from '../../engine/wifi';
-import { qui } from '../../engine/dispositivo';
+import { FUORI, fuoriRete, qui } from '../../engine/dispositivo';
 import { LOCATION_MARK, NO_WIFI } from '../../tools';
 import { TELEFONO } from '../telefono';
 import type { Aria } from './corpi';
@@ -222,7 +222,7 @@ function manca(id: StellaId, s: Scan): [titolo: string, perche: string] {
   if (id in WIFI) return s.wifi?.connected ? [NM, !daTelefono(s) ? 'La scheda Wi-Fi non dà questo valore.' : s.wifi.error ? frasetta(s.wifi.error) : 'Android non dà questo valore.'] : inWifi(s) ? [NM, s.wifi?.error ? frasetta(s.wifi.error) : 'Il Wi-Fi è collegato, ma la sua scheda non ha detto niente.'] : ['Non in uso', senzaScheda(s) ? SENZA_SCHEDA : 'Questo PC non è collegato al Wi-Fi.'];
   if (id === 'cavi') {
     const k = primaryAdapter(s)?.kind;
-    return k === 'ethernet' ? [NM, 'Il cavo è in uso, ma Windows non dice a che velocità va.'] : ['Nessun cavo in uso', k === 'wifi' ? 'Questo PC è in rete con il Wi-Fi.' : 'Non c’è una scheda cablata collegata.'];
+    return k === 'ethernet' ? [NM, `Il cavo è in uso, ma ${daTelefono(s) ? 'Android' : 'Windows'} non dice a che velocità va.`] : ['Nessun cavo in uso', k === 'wifi' ? 'Questo PC è in rete con il Wi-Fi.' : 'Non c’è una scheda cablata collegata.'];
   }
   if (id === 'switch') return s.infra?.discovery?.l2?.read === 'none' ? ['Lo switch non si presenta', 'Lo switch non dice a quale porta arriva il PC: succede con quelli non gestiti.'] : ['Da cercare', 'Per sapere a quale porta arriva il PC serve la ricerca delle reti.'];
   if (id === 'linea') return ['Da provare', 'Il test di velocità parte solo quando lo chiedi tu.'];
@@ -230,6 +230,8 @@ function manca(id: StellaId, s: Scan): [titolo: string, perche: string] {
   if (id === 'separazione') return ['Da provare', 'Scrivi quali reti devono restare separate: Polaris prova ad arrivarci.'];
   if (id === 'servizi') return ['Da provare', 'Scrivi quali servizi devono rispondere: Polaris li prova uno per uno.'];
   if (id === 'autovalutazione') return ['Da compilare', 'Sono domande sull’organizzazione: le risposte le dai tu.'];
+  const fuori = fuoriRete(s);
+  if (fuori && (id === 'porte' || id === 'upnp' || id === 'risposta')) return [NM, FUORI[fuori].perche];
   if (id === 'porte' || id === 'upnp' || id === 'risposta') return [NM, s.gateway ? 'Il router non ha dato questo dato.' : 'Il router non è stato trovato.'];
   if (id === 'sito' || id === 'percorso' || id === 'nomi') return [NM, 'In questo rapporto la misura verso Internet non c’è.'];
   if (id === 'apparecchi') return [NM, 'In questo rapporto non ci sono i dispositivi della rete.'];
@@ -416,10 +418,17 @@ function stella(id: StellaId, nome: string, s: Scan, a: Analysis): Stella {
     }
   if (!q) {
     // Il motivo, dal più preciso: quello della sonda, quello del giudizio che non si è potuto dare, quello che si sa da sé.
-    const nomi = SONDE[id].map((x) => PASSI[x]), e = s.errors.find((x) => nomi.indexOf(x.probe) >= 0), ignoto = suoi.find((f) => f.severity === 'unknown' && f.id !== 'wifi.unavailable' && f.id !== 'lan.switchport');
+    // Sul telefono è il passo delle schede a dire perché router e Internet non si sono misurati. Un cavo che non c'è, invece, non aspetta nessuna misura.
+    const passi = telefono && id === 'cavi' ? [] : telefono && (id === 'sito' || id === 'percorso' || id === 'nomi') ? SONDE[id].concat('adapters') : SONDE[id];
+    const nomi = passi.map((x) => PASSI[x]), e = s.errors.find((x) => nomi.indexOf(x.probe) >= 0), ignoto = suoi.find((f) => f.severity === 'unknown' && f.id !== 'wifi.unavailable' && f.id !== 'lan.switchport');
     if (telefono && SUL_PC[id]) return { ...spenta(id, nome, SOLO_PC, SUL_PC[id]!), giudizi: suoi };
     const [t, grezzo] = e && !(id in WIFI && s.wifi?.source === 'none') ? [NM, frasetta(e.message)] : ignoto ? [SONDE[id].length ? NM : 'Prova non riuscita', perche(ignoto)[0]] : manca(id, s), motivo = dettoDa(grezzo, telefono);
     return { ...spenta(id, nome, t, motivo), sotto: frasetta(inBreve(motivo)), giudizi: suoi };
+  }
+  if (telefono && q.id === 'infra.inventory') {
+    // Cercare e non trovare nessuno non è un successo: di solito è la rete che tiene separati gli apparecchi.
+    const altri = s.infra!.inventory!.hosts.filter((h) => !h.self);
+    if (altri.every((h) => h.gateway)) return { ...spenta(id, nome, altri.length ? 'C’è solo il router' : 'Nessuno trovato', 'La rete può tenere gli apparecchi separati tra loro, come fanno molte reti per gli ospiti.'), accesa: true, giudizi: suoi };
   }
   const [motivo, resto] = perche(q), tono = DI_TONO[q.severity] ?? 'ok', g = scala(q, s), piano = guasto && passo(guasto, a);
   // Un giudizio può pesare più cose insieme: se il gradino dicesse altro, la scala non si mostra.
@@ -461,7 +470,7 @@ const PUNTE: Punta[] = [
 const PUNTE_TELEFONO: Punta[] = [
   PUNTE[0],
   ['router', 'Sicurezza', ['router'], 'Le porte del router e UPnP.'],
-  ['rete', 'Rete', ['lan', 'infra'], 'Router, apparecchi e servizi.'],
+  ['rete', 'Rete', ['lan', 'infra'], 'Il router, e gli apparecchi quando li cerchi.'],
   ['wifi', 'Wi-Fi', ['wifi'], 'Segnale, canale, velocità e protezione.'],
 ];
 const punteDi = (telefono: boolean) => (telefono ? PUNTE_TELEFONO : PUNTE);
@@ -495,7 +504,7 @@ function punte(s: Scan, a: Analysis): Stella[] {
 export function quadro(p: PaginaAnalisi | 'overview', s: Scan, a: Analysis): Quadro {
   const stelle = p === 'overview' ? punte(s, a) : stelleDi(p, s, a);
   const suoi = p === 'overview' ? a.findings : stelle.flatMap((x) => x.giudizi);
-  const telefono = daTelefono(s), q = urgente(stelle, a), [frase, bene, vuoto] = ((telefono && BENE_TELEFONO[p]) || BENE_TUTTE[p]).map((t) => dettoDa(t, telefono)), spente = stelle.filter((x) => x.tono === 'niente'), n = quanti(suoi);
+  const telefono = daTelefono(s), q = urgente(stelle, a), [frase, bene, vuoto] = ((telefono && BENE_TELEFONO[p]) || BENE_TUTTE[p]).map((t) => dettoDa(t, telefono)), spente = stelle.filter((x) => x.tono === 'niente' && !x.accesa), n = quanti(suoi);
   if (p === 'overview' && a.senzaVoto) {
     // La rete non si è vista, o solo in parte: prima di ogni giudizio viene che cosa fare per misurarla.
     const [detta, resto] = a.headline.split(/: (.*)/), entra = a.plan.find((x) => x.action.id === 'portal-login');

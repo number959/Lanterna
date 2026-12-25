@@ -698,6 +698,7 @@ button.appa-riga { cursor: pointer; }
 /* Dialogo modale comune (modale.tsx). */
 .modal-portal { z-index: 90; }
 .modal-dialog { position: relative; width: min(640px, 100%); max-height: min(92vh, 100%); overflow: auto; overscroll-behavior: contain; background: var(--lastra); padding: 26px 30px 22px; }
+.licenze pre { max-height: calc(92vh - 110px); margin: 0; overflow: auto; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .modal-dialog h2 { margin: 0 0 14px; font-size: 25px; line-height: 1.25; font-weight: 300; }
 .speed-consent p { margin: 0 0 10px; font-size: 14.5px; line-height: 1.55; color: var(--text-2); overflow-wrap: anywhere; }
 .speed-consent a, .speed-legal a { color: var(--accent-text); text-underline-offset: 3px; }

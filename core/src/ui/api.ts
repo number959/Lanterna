@@ -9,6 +9,12 @@ import type { AccessoMega, Albero, Conteggio, Elenco, Impostazioni, InfoMega, In
 // Comunicazione con l'agente locale (Polaris.exe serve / finestra).
 // L'interfaccia è servita dallo stesso agente, quindi i percorsi sono relativi.
 
+/** Sul telefono l'errore di rete del browser si legge, in inglese, in ogni pagina: si traduce qui una volta sola. Android può fermare l'agente, e il guscio lo riaccende. */
+const fetch: typeof globalThis.fetch = (...a) =>
+  globalThis.fetch(...a).catch((e) => {
+    throw TELEFONO && e instanceof TypeError ? new Error('Polaris non risponde: aspetta qualche secondo e riprova') : e;
+  });
+
 export interface AgentInfo {
   name: string;
   version: string;
@@ -46,6 +52,13 @@ export async function agentInfo(perche?: (motivo: string) => void): Promise<Agen
     perche?.(e instanceof Error ? e.message : String(e));
     return null;
   }
+}
+
+/** Le licenze dei componenti dell'app. Dove il file non c'è l'agente risponde con la pagina. */
+export async function licenze(): Promise<string> {
+  const r = await fetch('licenze.txt');
+  if (!r.ok || !/^text\/plain\b/.test(r.headers.get('Content-Type') ?? '')) throw new Error('In questa copia dell’app le licenze non ci sono');
+  return r.text();
 }
 
 export async function lastScan(): Promise<Scan | null> {
@@ -831,6 +844,8 @@ export interface StatoDiretta {
   reti: Bss[];
   /** Fine dell'ultima ricerca delle reti riuscita, millisecondi dal 1970. */
   cercato?: number;
+  /** Perché l'ultima ricerca non è riuscita. */
+  cercaNo?: string;
 }
 export const avviaDiretta = () => chiedi<unknown>('api/wifi/diretta', 'POST', {});
 export const statoDiretta = (dopo: number) => chiedi<StatoDiretta>(`api/wifi/diretta?dopo=${dopo}`);

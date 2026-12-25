@@ -10,19 +10,26 @@ import { film, MIA, T0, volte } from './wififinto';
 // La stessa pagina dentro l'app Android: con il ponte del telefono al suo posto le schede dicono «telefono», e non chiedono cose che là non si possono fare.
 
 const errore = console.error;
-beforeAll(() => {
+let riepilogo: ViewProps['monitor']['riepilogo'];
+beforeAll(async () => {
   vi.stubGlobal('window', { PolarisTelefono: {}, matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, setTimeout, clearTimeout });
   vi.spyOn(console, 'error').mockImplementation((...a) => void (/useLayoutEffect/.test(String(a[0])) || errore(...a)));
+  riepilogo = (await import('../src/ui/monitor')).riepiloga([]);
 });
 afterAll(() => (vi.unstubAllGlobals(), void vi.restoreAllMocks()));
 
 const niente = () => {}, si = () => true;
 const props = (scan: Scan, altro: Partial<ViewProps> = {}): ViewProps => ({
   scan, analysis: analyze(scan), go: niente, live: true, source: 'agent', setInfra: niente, mergeInfra: si, addBench: si, addSpace: si, addCerts: si, addCrashes: si, addProcs: si, addThreats: si, addWin11: si, addSurvey: si, setSurvey: niente, addSpeed: si, patchPc: niente,
-  assessment: { answers: {}, readOnly: false, set: niente, reset: niente }, monitor: { live: true, running: false, samples: [], start: niente, stop: niente, clear: niente } as unknown as ViewProps['monitor'], ...altro,
+  assessment: { answers: {}, readOnly: false, set: niente, reset: niente }, monitor: { live: true, running: false, samples: [], riepilogo, tick: 0, start: niente, pause: niente, reset: niente }, ...altro,
 } as ViewProps);
-/** Le schede scritte per il telefono in questo giro. Mappa, inventario, reti e segmentazione le prova chi le ha adattate. */
-const SCHEDE = { wifi: ['fermo', 'stanze', 'access-point', 'spettro', 'reti', 'collegamento'], lan: ['traffico', 'tratto', 'in-uso', 'schede'], internet: ['latenza', 'percorso', 'dns', 'velocita'], router: ['router', 'servizi', 'upnp'], infra: ['certificati'], plan: ['piano'] } as const;
+/** Tutte le schede che il telefono apre, tranne la Guida, che parla anche dei PC. */
+const SCHEDE = {
+  overview: ['giudizi', 'errori'], wifi: ['fermo', 'stanze', 'access-point', 'spettro', 'reti', 'collegamento'], lan: ['mappa', 'traffico', 'tratto', 'in-uso', 'schede', 'vlan', 'inventario', 'vicini'], internet: ['latenza', 'percorso', 'dns', 'velocita'],
+  router: ['router', 'servizi', 'upnp'], infra: ['regole', 'vlan', 'segmentazione', 'certificati', 'autovalutazione'], plan: ['piano'], monitor: ['monitor'],
+} as const;
+/** Qui le parole sono giuste: il tipo di un apparecchio nella legenda della mappa, i PC della domanda sulla rete ospiti, e perché i MAC mancano. */
+const GIUSTE = /^\s*PC\s*$|non raggiunge PC, server|Il MAC e il produttore non ci sono/;
 
 describe('le pagine dentro l’app del telefono', () => {
   it('nessuna scheda chiama PC il telefono o chiede cose impossibili', async () => {
@@ -35,7 +42,7 @@ describe('le pagine dentro l’app del telefono', () => {
         if (!f!.se || f!.se(p)) testi.push(...senzaHtml(renderToStaticMarkup(createElement(f!.C, p))));
       }
     expect(testi.length).toBeGreaterThan(5000);
-    expect(sbagliate(testi)).toEqual([]);
+    expect(sbagliate(testi.filter((t) => !GIUSTE.test(t)))).toEqual([]);
   }, 60_000);
 
   it('ogni azione del piano si apre su passi che un telefono può fare', async () => {

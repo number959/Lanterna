@@ -252,7 +252,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="toasts" role="status" aria-live="polite">
+      {/* Sul telefono l'esito di un salvataggio arriva con l'anteprima del documento ancora aperta: sta sopra anche ai dialoghi. */}
+      <div className="toasts" role="status" aria-live="polite" style={TELEFONO ? { zIndex: 95 } : undefined}>
         <AnimatePresence initial={false}>
           {list.map((t) => (
             <m.div

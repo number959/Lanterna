@@ -195,7 +195,7 @@ export function InventoryCard({ scan, live, source, setInfra, go }: ViewProps) {
     appena.current = TELEFONO;
     setInfra({ inventory: r });
     const n = r.hosts.filter((h) => !h.self).length;
-    toast(TELEFONO ? `Ricerca finita: ${n === 1 ? 'un apparecchio' : `${n} apparecchi`}` : `Inventario completato: ${n} dispositivi`, 'ok', 'complete');
+    toast(TELEFONO ? `Ricerca finita: ${n ? `${n === 1 ? 'un apparecchio' : `${n} apparecchi`} più questo telefono` : 'nessun altro apparecchio'}` : `Inventario completato: ${n} dispositivi`, 'ok', 'complete');
   };
   const fail = (e: Error) => {
     setError(e.message);
@@ -582,7 +582,7 @@ export function ReachCard({ scan, live, source, setInfra }: ViewProps) {
 
       {source === 'file' ? (
         <div className="notice">
-          <span>Rapporto importato: qui si consultano gli esiti salvati. Le verifiche si eseguono dall'agente, dalla zona di rete in cui si trova il PC.</span>
+          <span>Rapporto importato: qui si consultano gli esiti salvati. Le verifiche si eseguono dall'agente, dalla zona di rete in cui si trova.</span>
         </div>
       ) : (
         <>

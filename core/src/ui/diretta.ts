@@ -45,7 +45,7 @@ export const SPENTA: Sessione = { letture: [], momenti: [], reti: [], vista: 0, 
  * Quello che manda l'agente entra nella sessione; una stringa è il motivo per cui non risponde. `cercaNo`: perché l'ultima ricerca
  * delle reti non è riuscita. Sul telefono capita di continuo, perché Android ne concede quattro ogni due minuti, e si dice.
  */
-export function accogli(s: Sessione, x: (StatoDiretta & { cercaNo?: string }) | string, ora = Date.now()): Sessione {
+export function accogli(s: Sessione, x: StatoDiretta | string, ora = Date.now()): Sessione {
   if (typeof x === 'string') return { ...s, viva: false, perche: x };
   // Riaccesa, l'agente conta di nuovo da uno, e finché non ha cercato le reti vale l'elenco di prima.
   const nuova = x.inizio !== s.inizio, cercato = x.cercato ?? s.cercato, reti = x.cercato !== cercato || JSON.stringify(x.reti) === JSON.stringify(s.reti) ? s.reti : x.reti;
