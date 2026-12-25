@@ -218,37 +218,43 @@ func ParseBssList(b []byte) ([]scan.Bss, error) {
 		if ieOff >= BssEntrySize && ieSize > 0 && off+ieOff+ieSize <= total {
 			ies = b[off+ieOff : off+ieOff+ieSize]
 		}
-		info, _ := ie.Parse(ies, capInfo, freq)
-		bs := scan.Bss{
-			SSID:     ssid(e),
-			BSSID:    MAC(e[40:46]),
-			RssiDbm:  int(int32(u32(e, 56))),
-			FreqMhz:  freq,
-			Channel:  ChannelOf(freq),
-			Band:     BandOf(freq),
-			WidthMhz: info.WidthMhz,
-			Phy:      info.Phy(freq, maxRate),
-			Country:  info.Country,
-		}
-		if bs.WidthMhz == 0 {
-			bs.WidthMhz = 20
-		}
-		if info.CenterChannel != 0 && info.CenterChannel != bs.Channel {
-			bs.CenterChannel = info.CenterChannel
-		}
-		if info.HasBSSLoad {
-			bs.BssLoad = &scan.BssLoad{Stations: info.Stations, UtilizationPct: (info.Utilization*100 + 127) / 255}
-		}
-		s := info.Security
-		bs.Security = &scan.WifiSecurity{Protocol: s.Protocol, AKM: s.AKM, Pairwise: s.Pairwise, Group: s.Group, PMF: s.PMF, WPS: s.WPS}
-		if s.Protocol == "open" || s.Protocol == "wep" || s.Protocol == "wpa" {
-			bs.Security.PMF = "" // la PMF non esiste senza RSN
-		}
-		if len(ies) > 0 {
-			r := info.Roaming
-			bs.Roaming = &scan.Roaming{K: r.K, V: r.V, R: r.R, MDID: r.MDID, FTOverDS: r.FTOverDS}
-		}
-		out = append(out, bs)
+		out = append(out, Rete(ssid(e), MAC(e[40:46]), int(int32(u32(e, 56))), freq, ies, capInfo, maxRate))
 	}
 	return out, nil
+}
+
+// Rete è una rete vicina con quello che dicono gli elementi del suo beacon: la stessa lettura per Windows e per il
+// telefono. maxRate è la velocità più alta fra quelle di base, in Mbit/s.
+func Rete(ssid, bssid string, rssi, freq int, ies []byte, capInfo uint16, maxRate float64) scan.Bss {
+	info, _ := ie.Parse(ies, capInfo, freq)
+	bs := scan.Bss{
+		SSID:     ssid,
+		BSSID:    bssid,
+		RssiDbm:  rssi,
+		FreqMhz:  freq,
+		Channel:  ChannelOf(freq),
+		Band:     BandOf(freq),
+		WidthMhz: info.WidthMhz,
+		Phy:      info.Phy(freq, maxRate),
+		Country:  info.Country,
+	}
+	if bs.WidthMhz == 0 {
+		bs.WidthMhz = 20
+	}
+	if info.CenterChannel != 0 && info.CenterChannel != bs.Channel {
+		bs.CenterChannel = info.CenterChannel
+	}
+	if info.HasBSSLoad {
+		bs.BssLoad = &scan.BssLoad{Stations: info.Stations, UtilizationPct: (info.Utilization*100 + 127) / 255}
+	}
+	s := info.Security
+	bs.Security = &scan.WifiSecurity{Protocol: s.Protocol, AKM: s.AKM, Pairwise: s.Pairwise, Group: s.Group, PMF: s.PMF, WPS: s.WPS}
+	if s.Protocol == "open" || s.Protocol == "wep" || s.Protocol == "wpa" {
+		bs.Security.PMF = "" // la PMF non esiste senza RSN
+	}
+	if len(ies) > 0 {
+		r := info.Roaming
+		bs.Roaming = &scan.Roaming{K: r.K, V: r.V, R: r.R, MDID: r.MDID, FTOverDS: r.FTOverDS}
+	}
+	return bs
 }

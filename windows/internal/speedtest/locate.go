@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"lanterna/internal/rete"
 	"lanterna/internal/scan"
 )
 
@@ -55,6 +56,7 @@ func (t *tester) locate(ctx context.Context) ([]target, error) {
 	req.Header.Set("Accept", "application/json")
 	tr := &http.Transport{
 		Proxy:                 t.opt.Proxy,
+		DialContext:           rete.DialContext,
 		TLSClientConfig:       t.tlsConfig(),
 		TLSHandshakeTimeout:   10 * time.Second,
 		ResponseHeaderTimeout: 10 * time.Second,

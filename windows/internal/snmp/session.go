@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/gosnmp/gosnmp"
+
+	"lanterna/internal/rete"
 )
 
 // snmpPort è la porta dell'agente SNMP. È una variabile solo per i test.
@@ -47,6 +49,7 @@ func open(ctx context.Context, ip netip.Addr, cr Creds, opt Options) (*session, 
 		Retries:        opt.Retries,
 		MaxOids:        maxOidsPerGet,
 		MaxRepetitions: opt.MaxRepetitions,
+		Control:        rete.Control,
 	}
 	if err := cr.apply(g); err != nil {
 		return nil, err
@@ -300,7 +303,7 @@ func describe(err error, v3, answered bool) *Error {
 	// 10051 = WSAENETUNREACH, 10065 = WSAEHOSTUNREACH.
 	case isErrno && (errno == syscall.ENETUNREACH || errno == syscall.EHOSTUNREACH || errno == 10051 || errno == 10065),
 		strings.Contains(msg, "unreachable"), strings.Contains(msg, "no route"):
-		return &Error{Kind: KindUnreachable, Msg: "indirizzo non raggiungibile da questo PC: controlla il collegamento e il gateway"}
+		return &Error{Kind: KindUnreachable, Msg: rete.Testo("indirizzo non raggiungibile da questo PC: controlla il collegamento e il gateway")}
 	case errors.Is(err, gosnmp.ErrMaxRetriesExceeded), errors.Is(err, os.ErrDeadlineExceeded),
 		errors.As(err, &nerr) && nerr.Timeout(), strings.Contains(msg, "timeout"):
 		switch {

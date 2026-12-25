@@ -189,3 +189,13 @@ func TestSigla(t *testing.T) {
 		t.Fatalf("la sigla %q dice l'indirizzo, o c'è senza indirizzo", a)
 	}
 }
+
+func TestSiglaRete(t *testing.T) {
+	a := SiglaRete("Casa", "192.168.1.1")
+	if len(a) != 8 || a != SiglaRete("Casa", "192.168.1.1") || a == SiglaRete("Casa", "192.168.0.1") || a == SiglaRete("Casa2", "192.168.1.1") {
+		t.Errorf("sigla %q", a)
+	}
+	if SiglaRete("", "192.168.1.1") != "" || SiglaRete("Casa", "") != "" {
+		t.Error("senza nome o senza router la rete non si riconosce")
+	}
+}

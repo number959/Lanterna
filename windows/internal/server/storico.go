@@ -14,7 +14,11 @@ import (
 func (s *Server) storicoRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/storico", func(w http.ResponseWriter, r *http.Request) {
 		errore := func(codice int, testo string) { writeJSON(w, codice, map[string]string{"error": testo}) }
-		if s.Trasferimento == nil || !s.trasf.dentro(r) { // scrive sul PC: vale la chiave della finestra
+		dir := s.CartellaDati
+		if s.Trasferimento != nil {
+			dir = s.Trasferimento.CartellaDati
+		}
+		if dir == "" || !s.trasf.dentro(r) { // scrive sul PC: vale la chiave della finestra
 			errore(http.StatusForbidden, "La pagina non ha la chiave di Polaris.")
 			return
 		}
@@ -34,8 +38,14 @@ func (s *Server) storicoRoutes(mux *http.ServeMux) {
 				StartedAt string `json:"startedAt"`
 			} `json:"agent"`
 			Gateway struct {
+				IP  string `json:"ip"`
 				MAC string `json:"mac"`
 			} `json:"gateway"`
+			Wifi struct {
+				Connected struct {
+					SSID string `json:"ssid"`
+				} `json:"connected"`
+			} `json:"wifi"`
 		}
 		_ = json.Unmarshal(last, &sc) // senza analisi la data resta vuota
 		quando, err := time.Parse(time.RFC3339, sc.Agent.StartedAt)
@@ -44,11 +54,14 @@ func (s *Server) storicoRoutes(mux *http.ServeMux) {
 			return
 		}
 		rete := storico.Sigla(sc.Gateway.MAC)
+		if s.Collector.Sistema != "" { // il telefono non può leggere il MAC del router
+			rete = storico.SiglaRete(sc.Wifi.Connected.SSID, sc.Gateway.IP)
+		}
 		if rete == "" { // non si sa di quale rete è
 			writeJSON(w, 200, []storico.Voce{})
 			return
 		}
-		voci, err := storico.Aggiungi(s.Trasferimento.CartellaDati, storico.Voce{Quando: quando, Rete: rete, Stelle: q.Stelle}, time.Now())
+		voci, err := storico.Aggiungi(dir, storico.Voce{Quando: quando, Rete: rete, Stelle: q.Stelle}, time.Now())
 		switch {
 		case errors.Is(err, storico.ErrNonValida):
 			errore(http.StatusBadRequest, err.Error())

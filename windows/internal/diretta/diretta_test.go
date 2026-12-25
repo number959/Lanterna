@@ -431,3 +431,24 @@ func TestErroriDiWindows(t *testing.T) {
 		t.Errorf("contatori non letti: %+v", ultima(s))
 	}
 }
+
+// Sul telefono la frequenza c'è sempre: il canale 5 a 5975 MHz è a 6 GHz anche quando l'elenco delle reti è vuoto.
+func TestBandaDallaFrequenza(t *testing.T) {
+	k := su(A, -60)
+	k.Channel, k.FreqMhz = 5, 5975
+	if b := leggi(&finta{link: k}, 1).Banda; b != "6" {
+		t.Errorf("banda %q", b)
+	}
+}
+
+// Una ricerca che non parte lascia l'elenco vecchio: la pagina deve poter dire perché.
+func TestRicercaNonRiuscita(t *testing.T) {
+	r := &finta{link: su(A, -60), gw: "192.168.1.1", cercaErr: errors.New("Android fa 4 ricerche ogni 2 minuti")}
+	l, _ := parte(t, r, veloce)
+	quando(t, l, "il motivo", func(s Stato) bool { return s.CercaNo == "Android fa 4 ricerche ogni 2 minuti" })
+	r.fai(func() { r.cercaErr = nil })
+	for !l.Cerca() {
+		time.Sleep(time.Millisecond)
+	}
+	quando(t, l, "ricerca riuscita", func(s Stato) bool { return s.CercaNo == "" && s.Cercato > 0 })
+}

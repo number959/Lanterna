@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"lanterna/internal/rete"
 	"lanterna/internal/scan"
 )
 
@@ -111,7 +112,7 @@ func localURL(raw string) (*url.URL, bool) {
 	return u, true
 }
 
-var lanClient = &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{Proxy: nil}}
+var lanClient = &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{Proxy: nil, DialContext: rete.DialContext, ForceAttemptHTTP2: true}}
 
 func fetchDescription(ctx context.Context, loc *url.URL) (*xmlRoot, error) {
 	req, _ := http.NewRequestWithContext(ctx, "GET", loc.String(), nil)
@@ -170,7 +171,7 @@ func Discover(ctx context.Context, localIP string, wait time.Duration) (*scan.Up
 	if ip := net.ParseIP(localIP); ip != nil {
 		laddr.IP = ip
 	}
-	conn, err := net.ListenUDP("udp4", laddr)
+	conn, err := rete.ListenUDP("udp4", laddr)
 	if err != nil {
 		return nil, err
 	}

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"lanterna/internal/cronometro"
+	"lanterna/internal/rete"
 	"lanterna/internal/scan"
 )
 
@@ -67,8 +68,7 @@ func QueryOnce(ctx context.Context, server, name string, timeout time.Duration) 
 	if err != nil {
 		return 0, err
 	}
-	var d net.Dialer
-	conn, err := d.DialContext(ctx, "udp", net.JoinHostPort(server, "53"))
+	conn, err := rete.DialContext(ctx, "udp", net.JoinHostPort(server, "53"))
 	if err != nil {
 		return 0, err
 	}

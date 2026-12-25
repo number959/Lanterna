@@ -16,6 +16,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
+	"lanterna/internal/rete"
 	"lanterna/internal/scan"
 )
 
@@ -115,7 +116,7 @@ func (t *tester) dial(ctx context.Context, raw string) (*websocket.Conn, error) 
 		Subprotocols:     []string{Subprotocol},
 		ReadBufferSize:   1 << 18,
 		WriteBufferSize:  1 << 18,
-		NetDialContext:   (&net.Dialer{Timeout: t.opt.Handshake}).DialContext,
+		NetDialContext:   rete.Dialer(t.opt.Handshake).DialContext,
 	}
 	h := http.Header{}
 	h.Set("User-Agent", UserAgent(t.opt.Version))

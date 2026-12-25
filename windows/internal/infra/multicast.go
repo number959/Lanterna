@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"lanterna/internal/rete"
 	"lanterna/internal/scan"
 )
 
@@ -44,7 +45,7 @@ func listenMulticast(local net.IP, group string) (MulticastConn, error) {
 	if err != nil {
 		return nil, err
 	}
-	c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: local})
+	c, err := rete.ListenUDP("udp4", &net.UDPAddr{IP: local})
 	if err != nil {
 		return nil, err
 	}

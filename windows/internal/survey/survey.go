@@ -24,6 +24,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"lanterna/internal/rete"
 	"lanterna/internal/scan"
 	"lanterna/internal/winapi"
 	"lanterna/internal/wlan"
@@ -31,13 +32,13 @@ import (
 
 var (
 	// ErrUnavailable: misura possibile solo su Windows.
-	ErrUnavailable = errors.New("la mappa del Wi-Fi si misura solo su Windows, con l'agente")
+	ErrUnavailable error = rete.Errore("la mappa del Wi-Fi si misura solo su Windows, con l'agente")
 	// ErrNotConnected: la scheda Wi-Fi non è collegata (anche solo per un attimo).
-	ErrNotConnected = errors.New("il PC non è collegato a una rete Wi-Fi")
+	ErrNotConnected error = rete.Errore("il PC non è collegato a una rete Wi-Fi")
 
-	errDropped  = errors.New("il PC si è scollegato dalla rete Wi-Fi durante la misura: in questo punto la connessione non regge, oppure è stata chiusa. Ripeti la misura")
-	errSwitched = errors.New("il PC è passato a un'altra rete Wi-Fi durante la misura: ripeti la misura restando collegato alla stessa rete")
-	errMuto     = errors.New("Windows non ha risposto: se ha chiesto il permesso per la posizione, rispondi e ripeti la misura")
+	errDropped  error = rete.Errore("il PC si è scollegato dalla rete Wi-Fi durante la misura: in questo punto la connessione non regge, oppure è stata chiusa. Ripeti la misura")
+	errSwitched error = rete.Errore("il PC è passato a un'altra rete Wi-Fi durante la misura: ripeti la misura restando collegato alla stessa rete")
+	errMuto     error = rete.Errore("Windows non ha risposto: se ha chiesto il permesso per la posizione, rispondi e ripeti la misura")
 )
 
 // Protetta esegue una misura e torna comunque: le funzioni Wi-Fi di Windows non
@@ -91,6 +92,10 @@ type Link struct {
 	TxKbps  uint32
 	Phy     string
 	Channel int
+	// Solo dal telefono: la frequenza, che dice la banda anche a 6 GHz, e il
+	// collegamento di cui il sistema non dà il nome.
+	FreqMhz  int
+	Nascosto bool
 }
 
 // Radio è la scheda Wi-Fi scelta all'inizio della misura: tutte le letture
@@ -167,7 +172,7 @@ func Run(ctx context.Context, r Radio, newPinger func() (winapi.Pinger, error), 
 	}
 
 	first, err := r.Link()
-	if errors.Is(err, ErrNotConnected) || (err == nil && first.SSID == "") {
+	if errors.Is(err, ErrNotConnected) || (err == nil && first.SSID == "" && !first.Nascosto) {
 		return nil, ErrNotConnected
 	}
 	if err != nil {
@@ -203,7 +208,7 @@ func Run(ctx context.Context, r Radio, newPinger func() (winapi.Pinger, error), 
 	// wlan_intf_opcode_rssi; live: quello che si mostra durante la misura.
 	var rx, tx, est, live []int
 	channels := []int{}
-	phy := ""
+	phy, freq := "", 0
 	gap, gaps, failed := 0, 0, 0
 	var lastErr error
 	for i := 0; i < secs; i++ {
@@ -260,6 +265,7 @@ func Run(ctx context.Context, r Radio, newPinger func() (winapi.Pinger, error), 
 		if l.Phy != "" {
 			phy = l.Phy
 		}
+		freq = l.FreqMhz
 		if l.Channel > 0 && (len(channels) == 0 || channels[len(channels)-1] != l.Channel) {
 			channels = append(channels, l.Channel)
 		}
@@ -292,13 +298,13 @@ func Run(ctx context.Context, r Radio, newPinger func() (winapi.Pinger, error), 
 	case len(est) >= need:
 		// Senza dBm dalla scheda: tutti i valori dalla qualità, mai mescolati.
 		out.Rssi, out.Estimated = est, true
-		out.Notes = append(out.Notes, "La scheda non fornisce il segnale in dBm: i valori sono stimati dalla qualità del segnale riportata da Windows (da 0 a 100, cioè da -100 a -50 dBm).")
+		out.Notes = append(out.Notes, rete.Testo("La scheda non fornisce il segnale in dBm: i valori sono stimati dalla qualità del segnale riportata da Windows (da 0 a 100, cioè da -100 a -50 dBm)."))
 	case len(readings) >= need:
-		return nil, errors.New("la scheda Wi-Fi non fornisce a Windows il livello del segnale: con questa scheda la misura non è possibile")
+		return nil, rete.Errore("la scheda Wi-Fi non fornisce a Windows il livello del segnale: con questa scheda la misura non è possibile")
 	case lastErr != nil:
 		return nil, lastErr
 	default:
-		return nil, fmt.Errorf("Windows ha fornito solo %d letture del segnale su %d: ripeti la misura", len(readings), secs)
+		return nil, fmt.Errorf(rete.Testo("Windows ha fornito solo %d letture del segnale su %d: ripeti la misura"), len(readings), secs)
 	}
 	sig := SignalStats(out.Rssi)
 	out.MedianDbm, out.MinDbm, out.MaxDbm, out.P10Dbm, out.SpreadDb, out.Stuck = sig.Median, sig.Min, sig.Max, sig.P10, sig.Spread, sig.Stuck
@@ -334,7 +340,7 @@ func Run(ctx context.Context, r Radio, newPinger func() (winapi.Pinger, error), 
 		}
 	}
 	nets, listErr = r.Networks()
-	out.Band = wlan.BandFor(0, out.Channel) // "" se il canale non è noto
+	out.Band = wlan.BandFor(freq, out.Channel) // "" se il canale non è noto
 	if c := connectedBss(nets, out.SSID, last); c != nil {
 		out.Band, out.WidthMhz = c.Band, c.WidthMhz
 		if out.Channel == 0 {

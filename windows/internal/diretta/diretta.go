@@ -50,6 +50,7 @@ type Stato struct {
 	Letture []Lettura  `json:"letture"`
 	Reti    []scan.Bss `json:"reti"`
 	Cercato int64      `json:"cercato,omitempty"` // fine dell'ultima ricerca riuscita, ms dal 1970
+	CercaNo string     `json:"cercaNo,omitempty"` // perché l'ultima ricerca non è riuscita
 }
 
 const (
@@ -210,7 +211,10 @@ func (l *Lavoro) gira(ctx context.Context, r Radio, nuovo func() (winapi.Pinger,
 			l.stato.Cercato = time.Now().UnixMilli()
 		}
 		if c != nil {
-			l.cerca = false
+			l.cerca, l.stato.CercaNo = false, ""
+			if c.err != nil {
+				l.stato.CercaNo = c.err.Error()
+			}
 		}
 	}
 
@@ -330,7 +334,7 @@ func leggi(r Radio, n int) Lettura {
 		return t
 	}
 	t.Collegato, t.SSID, t.BSSID, t.Phy = true, k.SSID, k.BSSID, k.Phy
-	t.Canale, t.Banda = k.Channel, wlan.BandFor(0, k.Channel)
+	t.Canale, t.Banda = k.Channel, wlan.BandFor(k.FreqMhz, k.Channel)
 	t.RssiDbm, t.Qualita, t.RxMbps, t.TxMbps = k.RssiDbm, k.Quality, int(k.RxKbps/1000), int(k.TxKbps/1000)
 	if c, err := r.Contatori(); err == nil {
 		t.Trasmessi, t.Ripetuti = &c.Trasmessi, &c.Ripetuti

@@ -400,6 +400,7 @@ func codiceInventario(err error) int {
 }
 
 func (s *Server) inventarioRoutes(mux *http.ServeMux) {
+	s.dopoAnalisi = s.analisiFinita
 	j := &s.invTec
 	// rotta registra h solo se l'inventario tecnico è disponibile; gli
 	// errori diventano {"error": messaggio} con il codice giusto.

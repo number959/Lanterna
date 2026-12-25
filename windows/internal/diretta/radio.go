@@ -8,15 +8,14 @@
 package diretta
 
 import (
-	"errors"
-
+	parole "lanterna/internal/rete" // «rete» è già una funzione delle prove
 	"lanterna/internal/survey"
 	"lanterna/internal/winapi"
 	"lanterna/internal/wlan"
 )
 
 // ErrNonDisponibile: la lettura è possibile solo su Windows.
-var ErrNonDisponibile = errors.New("il Wi-Fi in diretta si legge solo su Windows, con l'agente")
+var ErrNonDisponibile error = parole.Errore("il Wi-Fi in diretta si legge solo su Windows, con l'agente")
 
 // Radio è la scheda Wi-Fi letta in diretta. A differenza del sopralluogo può
 // anche non essere collegata: Link dà survey.ErrNotConnected e si va avanti.

@@ -369,3 +369,20 @@ func TestProtetta(t *testing.T) {
 		t.Errorf("riuscita: %v %v", r, err)
 	}
 }
+
+// Senza il permesso di posizione Android nasconde nome e access point, ma il collegamento c'è e si misura lo stesso.
+func TestRunConIlNomeNascosto(t *testing.T) {
+	l := Link{Nascosto: true, RssiDbm: ip(-58), TxKbps: 866000, Phy: "802.11ax", Channel: 5, FreqMhz: 5975}
+	newPinger, _ := pingerFactory()
+	res, err := Run(context.Background(), &fakeRadio{gw: "192.168.1.1", links: []Link{l}}, newPinger, fast(Options{Room: "Studio", Seconds: 10}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.SSID != "" || len(res.BSSIDs) != 0 || res.MedianDbm != -58 || res.Channel != 5 || res.Band != "6" || res.TxMbps != 866 {
+		t.Errorf("%+v", res)
+	}
+	l.Nascosto = false
+	if _, err := Run(context.Background(), &fakeRadio{links: []Link{l}}, newPinger, fast(Options{Room: "Studio"})); !errors.Is(err, ErrNotConnected) {
+		t.Errorf("senza nome, su Windows: %v", err)
+	}
+}

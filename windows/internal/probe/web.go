@@ -6,13 +6,13 @@ import (
 	"errors"
 	"html"
 	"io"
-	"net"
 	"net/http"
 	"regexp"
 	"strings"
 	"time"
 
 	"lanterna/internal/cronometro"
+	"lanterna/internal/rete"
 	"lanterna/internal/scan"
 )
 
@@ -28,7 +28,7 @@ func routerClient(host string) *http.Client {
 		Transport: &http.Transport{
 			Proxy:           nil,
 			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // solo lettura del titolo del pannello locale
-			DialContext:     (&net.Dialer{Timeout: 2 * time.Second}).DialContext,
+			DialContext:     rete.Dialer(2 * time.Second).DialContext,
 		},
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 3 || req.URL.Hostname() != host {
@@ -83,7 +83,7 @@ func RouterWeb(ctx context.Context, host string, httpsOpen bool) (*scan.RouterWe
 // passando dal proxy come farebbe il browser (vedi HTTPProxy).
 func HTTPCheck(ctx context.Context, url string) scan.HTTPCheck {
 	r := scan.HTTPCheck{URL: url}
-	c := &http.Client{Timeout: 6 * time.Second, Transport: &http.Transport{Proxy: HTTPProxy}}
+	c := &http.Client{Timeout: 6 * time.Second, Transport: &http.Transport{Proxy: HTTPProxy, DialContext: rete.DialContext, ForceAttemptHTTP2: true}}
 	req, _ := http.NewRequestWithContext(ctx, "GET", url, nil)
 	req.Header.Set("User-Agent", "STARNET Polaris (diagnostica di rete)")
 	passato := cronometro.Parte()
