@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"lanterna/internal/rete"
 	"lanterna/internal/scan"
 )
 
@@ -29,8 +30,7 @@ func CheckPorts(ctx context.Context, host string, ports []scan.PortCheck, timeou
 		wg.Add(1)
 		go func(i int, p scan.PortCheck) {
 			defer wg.Done()
-			d := net.Dialer{Timeout: timeout}
-			c, err := d.DialContext(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(p.Port)))
+			c, err := rete.Dialer(timeout).DialContext(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(p.Port)))
 			if err == nil {
 				out[i].Open = true
 				c.Close()

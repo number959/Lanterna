@@ -19,6 +19,7 @@ import (
 	"lanterna/internal/pcinfo"
 	"lanterna/internal/probe"
 	"lanterna/internal/procs"
+	"lanterna/internal/rete"
 	"lanterna/internal/scan"
 	"lanterna/internal/winapi"
 )
@@ -99,7 +100,7 @@ var RealNetwork = Network{
 	DiscoverUpnp: probe.Discover,
 	HTTPCheck:    probe.HTTPCheck,
 	TCPConnect: func(ctx context.Context, addr string, timeout time.Duration) (time.Duration, error) {
-		d := net.Dialer{Timeout: timeout}
+		d := rete.Dialer(timeout)
 		passato := cronometro.Parte()
 		c, err := d.DialContext(ctx, "tcp", addr)
 		if err != nil {
@@ -303,7 +304,7 @@ func (c *Collector) Run(ctx context.Context, progress Progress) *scan.Scan {
 		select {
 		case l = <-ch:
 		case <-time.After(wifiTimeout):
-			return fmt.Errorf("Windows non ha risposto entro %d secondi: se è comparsa una richiesta di Windows sulla posizione, rispondi e ripeti l'analisi", int(wifiTimeout/time.Second))
+			return fmt.Errorf(rete.Testo("Windows non ha risposto entro %d secondi: se è comparsa una richiesta di Windows sulla posizione, rispondi e ripeti l'analisi"), int(wifiTimeout/time.Second))
 		}
 		w, err := l.w, l.err
 		if err != nil {

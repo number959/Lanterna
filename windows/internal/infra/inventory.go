@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"lanterna/internal/oui"
+	"lanterna/internal/rete"
 	"lanterna/internal/scan"
 	"lanterna/internal/winapi"
 )
@@ -64,7 +65,7 @@ func Plan(cidr string) (*net.IPNet, []net.IP, string, error) {
 	if ones < MaxPrefix {
 		m := net.CIDRMask(24, 32)
 		n = &net.IPNet{IP: ip4.Mask(m), Mask: m}
-		note = fmt.Sprintf("La sottorete /%d contiene troppi indirizzi per un esame prudente: è stato esaminato solo il blocco %s in cui si trova il PC.", ones, n)
+		note = fmt.Sprintf(rete.Testo("La sottorete /%d contiene troppi indirizzi per un esame prudente: è stato esaminato solo il blocco %s in cui si trova il PC."), ones, n)
 		ones = 24
 	}
 	if ones >= 31 {

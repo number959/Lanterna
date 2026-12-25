@@ -7,6 +7,8 @@ import (
 	"net"
 	"strings"
 	"time"
+
+	"lanterna/internal/rete"
 )
 
 // Richiesta NetBIOS "node status" (RFC 1002, 4.2.17-18): un solo pacchetto
@@ -157,8 +159,7 @@ func NetBIOSStatus(ctx context.Context, ip net.IP, timeout time.Duration) NBStat
 	if ip4 == nil {
 		return NBStatus{}
 	}
-	d := net.Dialer{Timeout: timeout}
-	c, err := d.DialContext(ctx, "udp4", net.JoinHostPort(ip4.String(), "137"))
+	c, err := rete.Dialer(timeout).DialContext(ctx, "udp4", net.JoinHostPort(ip4.String(), "137"))
 	if err != nil {
 		return NBStatus{}
 	}

@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"lanterna/internal/infra"
+	"lanterna/internal/rete"
 	"lanterna/internal/scan"
 )
 
@@ -74,8 +75,7 @@ func (o *Options) defaults() {
 	if o.Dial == nil {
 		connect := o.Connect
 		o.Dial = func(ctx context.Context, addr string) (net.Conn, error) {
-			d := net.Dialer{Timeout: connect}
-			return d.DialContext(ctx, "tcp", addr)
+			return rete.Dialer(connect).DialContext(ctx, "tcp", addr)
 		}
 	}
 	if o.Trust == nil {

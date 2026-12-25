@@ -24,6 +24,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"lanterna/internal/rete"
 	"lanterna/internal/scan"
 	"lanterna/internal/winapi"
 	"lanterna/internal/wlan"
@@ -31,13 +32,13 @@ import (
 
 var (
 	// ErrUnavailable: misura possibile solo su Windows.
-	ErrUnavailable = errors.New("la mappa del Wi-Fi si misura solo su Windows, con l'agente")
+	ErrUnavailable error = rete.Errore("la mappa del Wi-Fi si misura solo su Windows, con l'agente")
 	// ErrNotConnected: la scheda Wi-Fi non è collegata (anche solo per un attimo).
-	ErrNotConnected = errors.New("il PC non è collegato a una rete Wi-Fi")
+	ErrNotConnected error = rete.Errore("il PC non è collegato a una rete Wi-Fi")
 
-	errDropped  = errors.New("il PC si è scollegato dalla rete Wi-Fi durante la misura: in questo punto la connessione non regge, oppure è stata chiusa. Ripeti la misura")
-	errSwitched = errors.New("il PC è passato a un'altra rete Wi-Fi durante la misura: ripeti la misura restando collegato alla stessa rete")
-	errMuto     = errors.New("Windows non ha risposto: se ha chiesto il permesso per la posizione, rispondi e ripeti la misura")
+	errDropped  error = rete.Errore("il PC si è scollegato dalla rete Wi-Fi durante la misura: in questo punto la connessione non regge, oppure è stata chiusa. Ripeti la misura")
+	errSwitched error = rete.Errore("il PC è passato a un'altra rete Wi-Fi durante la misura: ripeti la misura restando collegato alla stessa rete")
+	errMuto     error = rete.Errore("Windows non ha risposto: se ha chiesto il permesso per la posizione, rispondi e ripeti la misura")
 )
 
 // Protetta esegue una misura e torna comunque: le funzioni Wi-Fi di Windows non
@@ -292,13 +293,13 @@ func Run(ctx context.Context, r Radio, newPinger func() (winapi.Pinger, error), 
 	case len(est) >= need:
 		// Senza dBm dalla scheda: tutti i valori dalla qualità, mai mescolati.
 		out.Rssi, out.Estimated = est, true
-		out.Notes = append(out.Notes, "La scheda non fornisce il segnale in dBm: i valori sono stimati dalla qualità del segnale riportata da Windows (da 0 a 100, cioè da -100 a -50 dBm).")
+		out.Notes = append(out.Notes, rete.Testo("La scheda non fornisce il segnale in dBm: i valori sono stimati dalla qualità del segnale riportata da Windows (da 0 a 100, cioè da -100 a -50 dBm)."))
 	case len(readings) >= need:
-		return nil, errors.New("la scheda Wi-Fi non fornisce a Windows il livello del segnale: con questa scheda la misura non è possibile")
+		return nil, rete.Errore("la scheda Wi-Fi non fornisce a Windows il livello del segnale: con questa scheda la misura non è possibile")
 	case lastErr != nil:
 		return nil, lastErr
 	default:
-		return nil, fmt.Errorf("Windows ha fornito solo %d letture del segnale su %d: ripeti la misura", len(readings), secs)
+		return nil, fmt.Errorf(rete.Testo("Windows ha fornito solo %d letture del segnale su %d: ripeti la misura"), len(readings), secs)
 	}
 	sig := SignalStats(out.Rssi)
 	out.MedianDbm, out.MinDbm, out.MaxDbm, out.P10Dbm, out.SpreadDb, out.Stuck = sig.Median, sig.Min, sig.Max, sig.P10, sig.Spread, sig.Stuck

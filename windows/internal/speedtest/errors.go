@@ -12,6 +12,8 @@ import (
 	"syscall"
 
 	"github.com/gorilla/websocket"
+
+	"lanterna/internal/rete"
 )
 
 var (
@@ -68,7 +70,7 @@ func describe(err error) string {
 	}
 	// Il proxy stesso non risponde: non è un problema di M-Lab.
 	if strings.Contains(err.Error(), "proxyconnect") && !isProxyAuth(err) {
-		return "il proxy configurato su questo PC non risponde"
+		return rete.Testo("il proxy configurato su questo PC non risponde")
 	}
 	var closeErr *websocket.CloseError
 	var dnsErr *net.DNSError
@@ -95,7 +97,7 @@ func describe(err error) string {
 	case errors.As(err, &dnsErr):
 		return "nome del server non risolto (DNS)"
 	case errors.As(err, &certErr), errors.As(err, &unknownCA), errors.As(err, &hostErr):
-		return "certificato del server non valido o non attendibile su questo PC (un proxy che ispeziona le connessioni cifrate può causarlo)"
+		return rete.Testo("certificato del server non valido o non attendibile su questo PC (un proxy che ispeziona le connessioni cifrate può causarlo)")
 	case errors.Is(err, websocket.ErrBadHandshake):
 		return "il server ha rifiutato il test"
 	// Su Windows il testo è nella lingua del sistema e syscall.ECONNREFUSED e
