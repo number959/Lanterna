@@ -1571,7 +1571,8 @@ tr.proc-ctx td { color: var(--text-3); }
 .invt-tab td .mono { font-size: 14px; }
 .invt-tab td .field { width: 100%; }
 /* La nota sotto il nome allunga la riga: le altre celle restano all'altezza del nome. */
-.invt-tab td .sev { align-items: baseline; margin-top: 4px; white-space: normal; }
+.invt-tab td .sev { align-items: flex-start; margin-top: 4px; white-space: normal; }
+.invt-tab td .sev svg { margin-top: 4px; }
 .invt-tab tr:has(.sev) td { vertical-align: baseline; }
 /* Il nome è un campo largo quanto la cella: qui basta «questo PC» accanto al nome del computer. */
 .invt-tab tr.mine td:first-child::before { content: none; }
