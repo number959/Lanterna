@@ -90,5 +90,7 @@ describe('le reti attorno', () => {
     const canali = [36, 44, 52, 60, 100, 108, 116, 124, 132, 140, 149, 157, 165], x = (largo: number) => (ch: number) => ((ch - 36) * 5 * (largo - 58)) / 680;
     expect(senzaAccavallare(canali, x(354))).toEqual([36, 52, 100, 116, 132, 149, 165]);
     expect(senzaAccavallare(canali, x(900))).toEqual(canali);
+    // A 2,4 GHz i tre canali che contano restano sempre.
+    expect(senzaAccavallare([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], (ch) => ch * 17.9)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13]);
   });
 });

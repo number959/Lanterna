@@ -501,7 +501,7 @@ function agente(stato) {
       await sleep(900);
       vero(`${qui} «Adatta» mostra tutto`, /tutti in vista/.test(await p.locator('.nm-pieno .nm-fuori').textContent()));
       // I nomi o si leggono o non ci sono: le parole di 4 pixel non servono a nessuno.
-      const lontano = await p.evaluate(() => ({ k: Number(document.querySelector('.nm-pieno .nm-canvas > g').getAttribute('transform').match(/scale\(([\d.]+)/)[1]), scritte: [...document.querySelectorAll('.nm-pieno .nm-canvas text')].filter((e) => e.getClientRects().length).length, dice: document.querySelector('.nm-pieno .nm-fuori').textContent }));
+      const lontano = await p.evaluate(() => ({ k: Number(document.querySelector('.nm-pieno .nm-canvas > g').getAttribute('transform').match(/scale\(([\d.]+)/)[1]), scritte: [...document.querySelectorAll('.nm-pieno .nm-canvas :is(text, .nm-pkt-box)')].filter((e) => e.getClientRects().length).length, dice: document.querySelector('.nm-pieno .nm-fuori').textContent }));
       vero(`${qui} da lontano restano i disegni, e dice come leggere i nomi`, lontano.k > 0.9 || (!lontano.scritte && /due dita/.test(lontano.dice)), JSON.stringify(lontano));
       // Un punto vuoto della mappa, per il doppio tocco.
       const vuoto = await p.evaluate(() => { const r = document.querySelector('.nm-pieno .nm-stage').getBoundingClientRect(); for (let y = r.top + 12; y < r.bottom; y += 12) for (let x = r.left + 12; x < r.right; x += 12) if (!document.elementFromPoint(x, y)?.closest('.nm-node')) return [x, y]; });
