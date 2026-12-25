@@ -138,7 +138,10 @@ func TestGiroCheNonParte(t *testing.T) {
 	if _, err := Inventory(context.Background(), InventoryRequest{CIDR: "192.168.10.50/24"}, p, fast, nil); err == nil || !strings.Contains(err.Error(), "ping vietato") {
 		t.Errorf("errore %v", err)
 	}
-	p.Giro = func(ctx context.Context, _ []net.IP, _ func(int)) ([]Esito, error) { <-ctx.Done(); return nil, ctx.Err() }
+	p.Giro = func(ctx context.Context, _ []net.IP, _ func(int)) ([]Esito, error) {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
 	ctx, basta := context.WithCancel(context.Background())
 	basta()
 	if _, err := Inventory(ctx, InventoryRequest{CIDR: "192.168.10.50/24"}, p, fast, nil); err == nil || !strings.HasPrefix(err.Error(), "inventario interrotto") {

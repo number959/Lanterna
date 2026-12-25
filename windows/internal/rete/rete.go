@@ -34,6 +34,9 @@ func ListenUDP(network string, laddr *net.UDPAddr) (*net.UDPConn, error) {
 	if Control == nil {
 		return net.ListenUDP(network, laddr)
 	}
+	if laddr == nil {
+		laddr = &net.UDPAddr{} // come fa net.ListenUDP
+	}
 	c, err := (&net.ListenConfig{Control: Control}).ListenPacket(context.Background(), network, laddr.String())
 	if err != nil {
 		return nil, err
