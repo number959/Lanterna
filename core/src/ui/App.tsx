@@ -837,8 +837,8 @@ function Shell() {
     ];
     // Sul telefono si apre l'app per questo: gli indirizzi, e la mappa.
     const cercare: Comando[] = [
-      { id: 'cerca-ip', nome: 'Cerca gli apparecchi', fai: () => go('lan', 's:apparecchi/inventario') },
-      { id: 'mappa', nome: 'Diagramma di rete', fai: () => go('lan', 's:/mappa') },
+      { id: 'cerca-ip', nome: 'Cerca gli apparecchi', subito: true, fai: () => go('lan', 's:apparecchi/inventario') },
+      { id: 'mappa', nome: 'Diagramma di rete', subito: true, fai: () => go('lan', 's:/mappa') },
     ];
     switch (view) {
       case 'overview':

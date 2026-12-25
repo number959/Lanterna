@@ -3,6 +3,7 @@ import { AnimatePresence, m } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildNetworkMap, discoveredNets, netLabel, netsWithoutTargets, parseCidr, segmentationTargets, switchPort } from '../engine';
 import type { ADSubnets, DiscoveredNet, InfraData, Inventory, L2Discovery, Scan, SnmpResult } from '../engine';
+import { qui } from '../engine/dispositivo';
 import { simulatedAD, simulatedL2, simulatedRemoteInventory, simulatedSnmp } from '../demo/discovery';
 import { discoverStatus, listenSwitch, readADSubnets, readSnmp, runInventory, stopListen } from './api';
 import type { SnmpCreds } from './api';
@@ -10,6 +11,7 @@ import type { CertTargetRef } from './certs';
 import { SevIcon, Stat, TableWrap, useToast } from './components';
 import { ease, rise, spring } from './motion';
 import { proposeReach } from './reachbus';
+import { TELEFONO } from './telefono';
 import type { ViewProps } from './views';
 import './discovery.css';
 
@@ -91,6 +93,8 @@ export function DiscoveryCard({ scan, live, source, mergeInfra, go }: ViewProps)
   const [authorized, setAuthorized] = useState(false);
   const [errors, setErrors] = useState<{ l2?: string; ad?: string; snmp?: string; inv?: string }>({});
   const fileOnly = source === 'file';
+  // Lo switch parla solo a chi è attaccato con il cavo, e il dominio è di Windows: sul telefono resta la lettura SNMP.
+  const chi = qui(scan), telefono = TELEFONO || chi === 'telefono';
 
   // Rete su cui parte una lettura: il risultato si unisce solo al rapporto della stessa rete.
   const targetOf = (): CertTargetRef => ({ live, host: scan.agent.host, gateway: scan.gateway?.ip });
@@ -225,14 +229,15 @@ export function DiscoveryCard({ scan, live, source, mergeInfra, go }: ViewProps)
   return (
     <m.section variants={rise} className="card disc-card">
       <p className="muted" style={{ marginTop: 0 }}>
-        Polaris unisce ciò che il PC sa già (rotte, server DNS e DHCP, reti Wi-Fi degli stessi access point) con tre letture che partono solo su tua richiesta.
+        Polaris unisce ciò che il {chi} sa già (rotte, server DNS e DHCP, reti Wi-Fi degli stessi access point) con{' '}
+        {telefono ? 'la lettura SNMP, che parte' : 'tre letture che partono'} solo su tua richiesta.
         Nessuna scansione a tappeto: l'inventario di un'altra rete parte solo su tua richiesta, una sottorete alla volta e senza porte. Ogni rete riporta la fonte da cui
         risulta.
       </p>
 
       {fileOnly ? (
         <div className="notice">
-          <span>Rapporto importato: qui si consultano le reti salvate. Ascolto, letture e inventari si eseguono dall'agente, sulla rete del PC.</span>
+          <span>Rapporto importato: qui si consultano le reti salvate. {telefono ? 'Letture e ricerche si fanno sulla rete a cui è collegato il telefono.' : "Ascolto, letture e inventari si eseguono dall'agente, sulla rete del PC."}</span>
         </div>
       ) : (
         !live && (
@@ -245,8 +250,8 @@ export function DiscoveryCard({ scan, live, source, mergeInfra, go }: ViewProps)
       )}
 
       <div className="disc-tools">
-        <L2Tool scan={scan} live={live} disabled={fileOnly} job={j.l2} error={errors.l2} onStart={() => startL2()} sp={sp} l2={disc?.l2} />
-        <ADTool scan={scan} live={live} disabled={fileOnly} busy={!!j.ad} error={errors.ad} onStart={startAD} ad={disc?.ad} />
+        {!telefono && <L2Tool scan={scan} live={live} disabled={fileOnly} job={j.l2} error={errors.l2} onStart={() => startL2()} sp={sp} l2={disc?.l2} />}
+        {!telefono && <ADTool scan={scan} live={live} disabled={fileOnly} busy={!!j.ad} error={errors.ad} onStart={startAD} ad={disc?.ad} />}
         <SnmpTool scan={scan} live={live} disabled={fileOnly} authorized={authorized} job={j.snmp} error={errors.snmp} onStart={startSnmp} results={disc?.snmp ?? []} />
       </div>
 
@@ -267,7 +272,7 @@ export function DiscoveryCard({ scan, live, source, mergeInfra, go }: ViewProps)
         <Stat k="Da esplorare" v={String(missing.length)} sev={missing.length ? 'warn' : undefined} />
       </div>
 
-      <NetsTable nets={nets} canInventory={!fileOnly && authorized} job={j.inv} onInventory={startInv} remote={scan.infra?.remote ?? []} />
+      <NetsTable chi={chi} nets={nets} canInventory={!fileOnly && authorized} job={j.inv} onInventory={startInv} remote={scan.infra?.remote ?? []} />
       {errors.inv && (
         <div className="notice alert" role="alert" style={{ marginTop: 12 }}>
           <span>{errors.inv}</span>
@@ -757,12 +762,14 @@ function SnmpDetails({ r }: { r: SnmpResult }) {
 // ---------------------------------------------------------------- elenco delle reti
 
 function NetsTable({
+  chi,
   nets,
   canInventory,
   job,
   onInventory,
   remote,
 }: {
+  chi: string;
   nets: DiscoveredNet[];
   canInventory: boolean;
   job?: { subnet: string; phase: string; done: number; total: number };
@@ -792,7 +799,7 @@ function NetsTable({
                 <td>
                   <b>{n.vlan || n.name ? netLabel(n) : n.prefix}</b>
                   <span className="disc-badges">
-                    {n.local && <span className="disc-chip ok">questo PC</span>}
+                    {n.local && <span className="disc-chip ok">questo {chi}</span>}
                     {n.voice && <span className="disc-chip">voce</span>}
                     {n.site && <span className="disc-chip">sito {n.site}</span>}
                     {n.guessed && <span className="disc-chip">/24 presunta</span>}

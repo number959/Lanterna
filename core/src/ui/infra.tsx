@@ -15,7 +15,7 @@ import { SevIcon, Stat, TableWrap, fmtNum, sevColor, useOpenGuide, useToast } fr
 import { reteDi, useLocalState } from './hooks';
 import { toCsv } from './monitor';
 import { cascade, ease, rise, spring } from './motion';
-import { TELEFONO } from './telefono';
+import { QUI, TELEFONO } from './telefono';
 import type { ViewProps } from './views';
 
 // Sezione Infrastruttura: gli strumenti per le reti complesse. Inventario e
@@ -840,7 +840,7 @@ export function AssessmentCard({ assessment, go }: ViewProps) {
       </div>
       <p className="muted" style={{ marginTop: 0 }}>
         Ciò che una misura di rete non vede: segmentazione, dispositivi medicali, accessi dei fornitori, backup, continuità e gestione degli incidenti. Le
-        risposte restano su questo PC ed entrano nel rapporto esportato; ogni "no" o "in parte" aggiunge al piano l'azione che manca. È una dichiarazione, non
+        risposte restano su questo {QUI} ed entrano nel rapporto esportato; ogni "no" o "in parte" aggiunge al piano l'azione che manca. È una dichiarazione, non
         una verifica: non sostituisce un audit.
       </p>
       {assessment.readOnly && (

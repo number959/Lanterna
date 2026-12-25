@@ -771,18 +771,20 @@ const LEGGIBILE = 1.1;
 
 /**
  * La prima vista a tutto schermo: tutta la mappa, se i nomi si leggono. Se no la parte importante: da chi misura fino a
- * Internet, o almeno fino al router, o il solo router.
+ * Internet, o fino al router, o loro due senza la strada in mezzo, o il solo router.
  */
 export function primaVista(map: NetworkMap, scene: Scene, fit: View, w: number, h: number): View {
-  if (fit.k >= 1) return fit;
+  if (fit.k >= 1 || !scene.nodes.length) return fit;
   const area = visibleArea(w, h, 'none');
   const via = map.flows.find((f) => f.kind === 'internet')?.path ?? [];
-  for (const ids of [via, via.slice(0, -1)]) {
-    const v = ids.length > 1 ? frameView(routeBounds(map, scene, ids), area, 0.2, LEGGIBILE) : fit;
-    if (v.k >= 1) return v;
-  }
-  const c = scene.nodes.find((s) => s.n.gateway) ?? scene.nodes.find((s) => s.n.self) ?? scene.nodes[0];
-  return c ? frameView(c.box, area, LEGGIBILE, LEGGIBILE) : fit;
+  const loro = scene.nodes.filter((s) => s.n.self || s.n.gateway).map((s) => s.box);
+  const router = scene.nodes.find((s) => s.n.gateway) ?? scene.nodes.find((s) => s.n.self) ?? scene.nodes[0];
+  const viste = [...[via, via.slice(0, -1)].filter((ids) => ids.length > 1).map((ids) => routeBounds(map, scene, ids)), ...(loro.length > 1 ? [union(loro)] : [])].map((b) => frameView(b, area, 0.2, LEGGIBILE));
+  const v = viste.find((x) => x.k >= 1) ?? frameView(router.box, area, LEGGIBILE, LEGGIBILE);
+  // Il vuoto attorno alla mappa toglierebbe posto agli apparecchi: la mappa copre lo schermo, dove è più grande.
+  const copri = (p: number, da: number, a: number, spazio: number) => ((a - da) * v.k < spazio ? p : clamp(p, spazio - a * v.k, -da * v.k));
+  const { x0, y0, x1, y1 } = scene.bounds;
+  return { k: v.k, x: copri(v.x, x0, x1, w), y: copri(v.y, y0, y1, h) };
 }
 
 /** Quanti apparecchi non si vedono in questa inquadratura. */

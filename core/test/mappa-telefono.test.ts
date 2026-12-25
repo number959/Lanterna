@@ -28,7 +28,18 @@ describe('la prima vista a tutto schermo', () => {
         const router = scene.nodes.find((n) => n.n.gateway)!, [x, y] = toScreen(v, router.p);
         expect(x > 0 && x < w && y > 0 && y < h).toBe(true);
         expect(fuoriVista(scene.nodes, v, w, h)).toBeLessThan(scene.nodes.length);
+        // Niente strisce vuote accanto alla mappa mentre altri apparecchi restano fuori.
+        const { x0, y0, x1, y1 } = scene.bounds, [sx, su] = toScreen(v, [x0, y0]), [dx, giu] = toScreen(v, [x1, y1]);
+        if (dx - sx >= w) expect(sx < 1 && dx > w - 1).toBe(true);
+        if (giu - su >= h) expect(su < 1 && giu > h - 1).toBe(true);
       });
+  it('se ci stanno, chi misura e il suo router si vedono insieme', () => {
+    const { map, scene } = scena(telefono(demoScan)), v = primaVista(map, scene, frameView(scene.bounds, { x0: 14, y0: 14, x1: 376, y1: 630 }, 0.08, 1.3), 390, 660);
+    for (const s of scene.nodes.filter((s) => s.n.self || s.n.gateway)) {
+      const [x, y] = toScreen(v, s.p);
+      expect(x > 0 && x < 390 && y > 0 && y < 660, s.n.id).toBe(true);
+    }
+  });
   it('se tutto entra a grandezza naturale, si vede tutto', () => {
     const { map, scene } = scena(telefono(demoScan)), fit = frameView(scene.bounds, { x0: 0, y0: 0, x1: 4000, y1: 4000 }, 0.08, 1.3);
     expect(primaVista(map, scene, fit, 4000, 4000)).toBe(fit);

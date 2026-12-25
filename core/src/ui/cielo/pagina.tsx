@@ -21,6 +21,8 @@ export interface Comando {
   su?: boolean;
   /** Voci che si aprono sotto il comando. */
   scelte?: Comando[];
+  /** Quello per cui si apre l'app sul telefono: sta subito sotto il cielo, senza scorrere. */
+  subito?: boolean;
 }
 
 /** L'altezza che il cielo lascia alla striscia del tempo. */
@@ -148,6 +150,7 @@ export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati,
           </p>
         )}
         {avviso}
+        {comandi.some((c) => c.subito) && <div className="comandi">{comandi.filter((c) => c.subito).map(bottone)}</div>}
         <section className="adesso">
           <p className="frase">{quadro.frase}</p>
           {/* Le istruzioni per la posizione, nelle finestre basse, stanno solo nella stella: il motivo in breve è già in alto. */}
@@ -164,7 +167,7 @@ export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati,
           ))}
         </section>
         <div className="comandi">
-          {comandi.map((c) => (c.scelte ? <Tendina key={c.id} nome={c.nome}>{c.scelte.map(bottone)}</Tendina> : bottone(c)))}
+          {comandi.filter((c) => !c.subito).map((c) => (c.scelte ? <Tendina key={c.id} nome={c.nome}>{c.scelte.map(bottone)}</Tendina> : bottone(c)))}
           <button type="button" className="tasto giu" onClick={allaFine}>
             {pagina === 'guide' ? 'Tutte le guide' : 'Tabelle'}
           </button>
