@@ -96,7 +96,7 @@ func nuovaLan(t *testing.T) *lan {
 	s, err := unix.Socket(unix.AF_INET, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC, 0)
 	salta("socket", err)
 	defer unix.Close(s)
-	metti := func(cosa string, nome string, req uint, v any) {
+	metti := func(cosa, nome string, req uint, v any) {
 		r, _ := unix.NewIfreq(nome)
 		switch v := v.(type) {
 		case uint16:
@@ -154,6 +154,17 @@ func (l *lan) gira() {
 		h := f[33]
 		l.mu.Lock()
 		chi := l.chi(h)
+		if f[23] == unix.IPPROTO_ICMP && (f[22] == 1 || f[20]&0x40 != 0 && n > 1414) { // TTL finito; più di 1400 byte con il bit DF
+			corpo := []byte{11, 0, 0, 0, 0, 0, 0, 0}
+			if f[22] != 1 {
+				corpo = []byte{3, 4, 0, 0, 0, 0, 1400 >> 8, 1400 & 255}
+			}
+			corpo = append(corpo, f[14:42]...)
+			binary.BigEndian.PutUint16(corpo[2:], somma(corpo))
+			l.mu.Unlock()
+			l.manda(f, []byte{192, 168, 77, 1}, 64, corpo)
+			continue
+		}
 		if f[23] == unix.IPPROTO_ICMP && f[34] == 8 {
 			l.ping[h]++
 		}
@@ -183,13 +194,18 @@ func (l *lan) gira() {
 		if h%2 == 0 {
 			ttl = 128
 		}
-		ip := []byte{0x45, 0, 0, 0, 0, 0, 0, 0, ttl, f[23], 0, 0}
-		ip = append(append(ip, f[30:34]...), f[26:30]...)
-		binary.BigEndian.PutUint16(ip[2:], uint16(20+len(corpo)))
-		binary.BigEndian.PutUint16(ip[10:], somma(ip))
-		r := append(append(append(append([]byte{}, f[6:12]...), f[:6]...), 8, 0), append(ip, corpo...)...)
-		time.AfterFunc(8*time.Millisecond, func() { _, _ = l.f.Write(r) })
+		l.manda(f, f[30:34], ttl, corpo)
 	}
+}
+
+// manda risponde alla trama f, da quell'indirizzo.
+func (l *lan) manda(f, da []byte, ttl byte, corpo []byte) {
+	ip := []byte{0x45, 0, 0, 0, 0, 0, 0, 0, ttl, f[23], 0, 0}
+	ip = append(append(ip, da...), f[26:30]...)
+	binary.BigEndian.PutUint16(ip[2:], uint16(20+len(corpo)))
+	binary.BigEndian.PutUint16(ip[10:], somma(ip))
+	r := append(append(append(append([]byte{}, f[6:12]...), f[:6]...), 8, 0), append(ip, corpo...)...)
+	time.AfterFunc(8*time.Millisecond, func() { _, _ = l.f.Write(r) })
 }
 
 func somma(b []byte) uint16 {
@@ -303,6 +319,11 @@ func TestScansione(t *testing.T) {
 	if _, _, err = cerca(ctx); err == nil || time.Since(inizio) > 1500*time.Millisecond {
 		t.Errorf("annullata: %v dopo %s", err, time.Since(inizio))
 	}
+	// Il Wi-Fi cade a metà: niente elenco a metà spacciato per intero.
+	time.AfterFunc(700*time.Millisecond, func() { l.f.Close() })
+	if _, _, err = cerca(context.Background()); err == nil || !strings.Contains(err.Error(), "a metà") {
+		t.Errorf("Wi-Fi caduto: %v", err)
+	}
 }
 
 func TestPing(t *testing.T) {
@@ -327,8 +348,17 @@ func TestPing(t *testing.T) {
 	if r := p.Echo(ip(1), 64, 1473, true, time.Second); r.Status != winapi.EchoTooBig {
 		t.Errorf("1501 byte con il bit DF: %+v", r)
 	}
-	if r := p.Echo(ip(1), 64, 1472, true, time.Second); r.Status != winapi.EchoOK {
-		t.Errorf("1500 byte con il bit DF: %+v", r)
+	if r := p.Echo(ip(1), 64, 1372, true, time.Second); r.Status != winapi.EchoOK {
+		t.Errorf("1400 byte con il bit DF: %+v", r)
+	}
+	if r := p.Echo(ip(1), 64, 1373, true, time.Second); r.Status != winapi.EchoTooBig || !r.From.Equal(ip(1)) {
+		t.Errorf("1401 byte, e la strada ne porta 1400: %+v", r)
+	}
+	if r := p.Echo(ip(1), 64, 1472, false, time.Second); r.Status != winapi.EchoOK {
+		t.Errorf("1500 byte senza il bit DF: %+v", r)
+	}
+	if r := p.Echo(ip(105), 1, 32, false, time.Second); r.Status != winapi.EchoTTLExpired || !r.From.Equal(ip(1)) || r.RTT < 5*time.Millisecond {
+		t.Errorf("un passo del percorso: %+v", r)
 	}
 	// L'errore di un indirizzo vuoto arriva quando si sta già chiedendo a un altro: non deve toccarlo.
 	if r := p.Echo(ip(50), 64, 32, false, 10*time.Millisecond); r.Status != winapi.EchoTimeout {
@@ -360,9 +390,12 @@ type agente struct {
 
 func avvia(t *testing.T) *agente {
 	t.Helper()
-	exe := filepath.Join(t.TempDir(), "libpolaris.so")
-	if out, err := exec.Command("go", "build", "-o", exe, ".").CombinedOutput(); err != nil {
-		t.Fatalf("go build: %v\n%s", err, out)
+	exe := os.Getenv("POLARIS_AGENTE") // un altro eseguibile da provare: quello per Android sotto qemu
+	if exe == "" {
+		exe = filepath.Join(t.TempDir(), "libpolaris.so")
+		if out, err := exec.Command("go", "build", "-o", exe, ".").CombinedOutput(); err != nil {
+			t.Fatalf("go build: %v\n%s", err, out)
+		}
 	}
 	dati := t.TempDir()
 	a := &agente{t: t, cmd: exec.Command(exe, "--dati", dati), righe: make(chan map[string]any, 100), errori: new(scritto)}

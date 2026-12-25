@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+	_ "time/tzdata" // non tutti gli Android tengono i fusi dove li cerca Go
 
 	"lanterna/internal/assets"
 	"lanterna/internal/certs"
@@ -45,6 +46,8 @@ func main() {
 	if tz := os.Getenv("TZ"); tz != "" { // su Android Go non la legge
 		if l, err := time.LoadLocation(tz); err == nil {
 			time.Local = l
+		} else {
+			log.Print("fuso orario non trovato: gli orari sono in ora universale")
 		}
 	}
 

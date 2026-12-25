@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -156,7 +157,7 @@ func TestNomi(t *testing.T) {
 		t.Skip("qui 127.0.0.2 non si può usare: ", err)
 	}
 	defer c.Close()
-	var domande int
+	var domande atomic.Int32
 	go func() {
 		b := make([]byte, 512)
 		for {
@@ -164,7 +165,7 @@ func TestNomi(t *testing.T) {
 			if err != nil {
 				return
 			}
-			domande++
+			domande.Add(1)
 			// La risposta è la domanda, con i bit di risposta, e un indirizzo.
 			r := append([]byte(nil), b[:n]...)
 			fine := 12 + bytes.IndexByte(r[12:], 0) + 5
@@ -185,8 +186,8 @@ func TestNomi(t *testing.T) {
 			t.Fatalf("nome: %v, %v", ips, err)
 		}
 	}
-	if domande != 2 {
-		t.Errorf("domande al server buono: %d, attese 2 (una per nome)", domande)
+	if n := domande.Load(); n != 2 {
+		t.Errorf("domande al server buono: %d, attese 2 (una per nome)", n)
 	}
 	dici(t, g, soloMobile)
 	if _, err := r.LookupIP(context.Background(), "ip4", "stampante.prova.lan."); err == nil || !strings.Contains(err.Error(), errSenzaDNS.Error()) {

@@ -131,7 +131,7 @@ func richiesta(seq uint16, dati int) []byte {
 // invia manda il pacchetto. Un errore può essere rimasto lì da un ping di prima: si svuota la coda e si riprova.
 func invia(fd int, b []byte, dst net.IP, svuota func()) (err error) {
 	a := &unix.SockaddrInet4{Addr: [4]byte(dst.To4())}
-	for range 3 {
+	for range 10 {
 		err = unix.Sendto(fd, b, 0, a)
 		if err == nil || errors.Is(err, unix.EMSGSIZE) || pieni(err) {
 			return err
@@ -303,16 +303,14 @@ func (g *guscio) giro(ctx context.Context, ips []net.IP, fatti func(int)) ([]inf
 			v := &voci[i]
 			err := invia(fd, richiesta(uint16(v.invii<<10|i), 32), ips[i], leggi)
 			prossimo = ora + passo
-			if err != nil && pieni(err) {
-				ultimo = err
-			} else {
+			if !pieni(err) {
 				coda, v.inCoda = coda[1:], false
 				v.partito[v.invii] = ora
 				if v.invii++; v.invii == 1 {
 					primi++
 				}
-				if v.vuoto, v.esiste = err != nil, false; err != nil {
-					falliti, ultimo = falliti+1, err
+				if v.vuoto, v.esiste = false, false; err != nil {
+					v.vuoto, falliti, ultimo = true, falliti+1, err
 				}
 			}
 		}
@@ -323,8 +321,12 @@ func (g *guscio) giro(ctx context.Context, ips []net.IP, fatti func(int)) ([]inf
 		}
 		attendi(fd, attesa)
 	}
-	if primi == 0 || falliti >= primi {
-		return nil, fmt.Errorf("i ping non partono: %w", ultimo)
+	// Un elenco a metà sembrerebbe intero.
+	if falliti > 0 {
+		return nil, fmt.Errorf("i ping non partono, o la rete è caduta a metà: %w", ultimo)
+	}
+	if chiuse < len(voci) {
+		return nil, errors.New("il telefono manda i ping troppo piano: non è finita in tempo")
 	}
 	var out []infra.Esito
 	for i, v := range voci {
