@@ -766,33 +766,39 @@ export function visibleArea(w: number, h: number, panel: 'right' | 'bottom' | 'n
   return { x0: 16, y0: 16, x1: w - 16, y1: h - 16 };
 }
 
-/** A questa grandezza il carattere più piccolo della mappa, quello degli indirizzi (11 px), si legge sul telefono. */
-const LEGGIBILE = 1.1;
+/** A questa grandezza i nomi sono di 12 pixel e gli indirizzi di 11: sul telefono si leggono ancora, e ci stanno più apparecchi. */
+const LEGGIBILE = 1;
+
+/** Sul telefono, sotto questa grandezza i nomi (12 px) scendono sotto gli 11 pixel: restano i soli disegni. */
+export const SOLO_ICONE = 11 / 12;
 
 /**
- * La prima vista a tutto schermo: tutta la mappa, se i nomi si leggono. Se no la parte importante: da chi misura fino a
- * Internet, o fino al router, o loro due senza la strada in mezzo, o uno dei due con attorno più apparecchi possibile.
+ * La prima vista sul telefono: tutta la mappa, se i nomi si leggono. Se no la parte importante: da chi misura fino a
+ * Internet, o fino al router, o loro due senza la strada in mezzo, o uno dei due. Attorno, più apparecchi possibile.
  */
 export function primaVista(map: NetworkMap, scene: Scene, fit: View, w: number, h: number): View {
-  if (fit.k >= 1) return fit;
-  const area = visibleArea(w, h, 'none');
+  if (fit.k >= LEGGIBILE) return fit;
+  const area: Rect = { x0: 4, y0: 4, x1: w - 4, y1: h - 4 };
   const via = map.flows.find((f) => f.kind === 'internet')?.path ?? [];
   const loro = scene.nodes.filter((s) => s.n.self || s.n.gateway).map((s) => s.box);
-  // Il vuoto attorno alla mappa toglierebbe posto agli apparecchi: la mappa copre lo schermo, dove è più grande.
-  const lato = (k: number, p: number, da: number, a: number, spazio: number) => ((a - da) * k < spazio ? p : clamp(p, spazio - a * k, -da * k));
-  const { x0, y0, x1, y1 } = scene.bounds;
-  const inquadra = (b: Rect, kMin: number): View => {
-    const { k, x, y } = frameView(b, area, kMin, LEGGIBILE);
-    return { k, x: lato(k, x, x0, x1, w), y: lato(k, y, y0, y1, h) };
+  const intero = (b: Rect, v: View) => v.x + b.x0 * v.k > area.x0 - 1 && v.x + b.x1 * v.k < area.x1 + 1 && v.y + b.y0 * v.k > area.y0 - 1 && v.y + b.y1 * v.k < area.y1 + 1;
+  const interi = (v: View) => scene.nodes.map((s) => s.box).filter((b) => intero(b, v));
+  // Alla stessa grandezza la mappa si sposta dove stanno più apparecchi interi, senza perdere la parte importante; poi quelli in vista vanno al centro.
+  const riempi = (tieni: Rect): View => {
+    const quanti = (v: View) => (intero(tieni, v) ? interi(v).length : -1), bordi = [tieni, ...scene.nodes.map((s) => s.box)];
+    let v = frameView(tieni, area, LEGGIBILE, LEGGIBILE);
+    const prova = (c: 'x' | 'y', da: 'x0' | 'y0', a: 'x1' | 'y1') => {
+      for (const p of bordi.flatMap((b) => [area[da] - b[da] * v.k, area[a] - b[a] * v.k])) if (quanti({ ...v, [c]: p }) > quanti(v)) v = { ...v, [c]: p };
+    };
+    prova('y', 'y0', 'y1');
+    prova('x', 'x0', 'x1');
+    prova('y', 'y0', 'y1');
+    return frameView(union([tieni, ...interi(v)]), area, v.k, v.k);
   };
   const strade = [via, via.slice(0, -1)].filter((ids) => ids.length > 1).map((ids) => routeBounds(map, scene, ids));
-  const v = [...strade, ...(loro.length > 1 ? [union(loro)] : [])].map((b) => inquadra(b, 0.2)).find((x) => x.k >= 1);
-  if (v) return v;
-  const attorno = scene.nodes
-    .map((s) => inquadra(s.box, LEGGIBILE))
-    .filter((x) => loro.some((b) => x.x + b.x0 * x.k >= 0 && x.y + b.y0 * x.k >= 0 && x.x + b.x1 * x.k <= w && x.y + b.y1 * x.k <= h))
-    .map((x) => ({ x, fuori: fuoriVista(scene.nodes, x, w, h) }));
-  return attorno.sort((a, b) => a.fuori - b.fuori)[0]?.x ?? fit;
+  const b = [...strade, ...(loro.length > 1 ? [union(loro)] : [])].find((x) => frameView(x, area, 0.2, LEGGIBILE).k >= LEGGIBILE);
+  if (b) return riempi(b);
+  return loro.map(riempi).sort((x, y) => interi(y).length - interi(x).length)[0] ?? fit;
 }
 
 /** Quanti apparecchi non si vedono in questa inquadratura. */

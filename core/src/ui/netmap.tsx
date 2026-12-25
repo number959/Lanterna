@@ -64,6 +64,7 @@ import {
   projectPath,
   routeBounds,
   routePoints,
+  SOLO_ICONE,
   spaceMap,
   toScreen,
   truncate,
@@ -517,7 +518,7 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
   // questo PC verso Internet, come nella storia del pacchetto; se non entra, da questo PC.
   // Nella videoguida (compatta) si vede sempre tutta la mappa: è quella di cui parla la voce.
   const initial = useMemo(() => {
-    if (pieno) return primaVista(map, scene, fit, size.w, size.h);
+    if (pieno || (TELEFONO && !compact)) return primaVista(map, scene, fit, size.w, size.h);
     if (compact || fit.k >= 0.45) return fit;
     const inet = map.flows.find((f) => f.kind === 'internet');
     if (inet && inet.path.length > 1) {
@@ -530,6 +531,7 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
     return { k, x: size.w / 2 - c.p[0] * k, y: size.h / 2.3 - (c.p[1] - 10) * k };
   }, [compact, pieno, fit, map, scene, size.w, size.h]);
   const t = view ?? initial;
+  const icone = TELEFONO && t.k < SOLO_ICONE;
 
   // ------------------------------------------------ camera
   // La trasformazione del mondo si scrive direttamente sul gruppo: durante le
@@ -989,7 +991,7 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
   ) : null;
   for (const k of [...maskDelays.current.keys()]) if (!maskUsed.has(k)) maskDelays.current.delete(k);
   return (
-    <div className={`netmap${compact ? ' compact' : ''}${dito ? ' dito' : ''}`}>
+    <div className={`netmap${compact ? ' compact' : ''}${dito ? ' dito' : ''}${icone ? ' icone' : ''}`}>
       {!compact && (
         <div className="nm-toolbar" role="toolbar" aria-label="Comandi della mappa">
           {dito && (
@@ -1149,11 +1151,12 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
         </div>
       )}
 
-      {pieno && !list && (
+      {(pieno || (TELEFONO && !compact)) && !list && (
         <p className="nm-fuori">
           {(() => {
             const n = fuoriVista(shownNodes, t, size.w, size.h);
-            return n ? `${n} su ${shownNodes.length} fuori vista: «Adatta» li mostra.` : `${shownNodes.length} elementi, tutti in vista.`;
+            const quanti = n ? `${n} su ${shownNodes.length} fuori vista: «Adatta» li mostra.` : `${shownNodes.length} elementi, tutti in vista.`;
+            return icone ? `${quanti} Da qui i nomi non si leggono: ingrandisci con due dita, o apri l’«Elenco».` : quanti;
           })()}
         </p>
       )}

@@ -142,3 +142,35 @@ export function ElencoApparecchi({ hosts, kinds, scan }: { hosts: InventoryHost[
     </>
   );
 }
+
+/** Le reti attorno, una per riga dalla più forte: nella tabella, su un telefono, si vedrebbero solo i nomi. */
+export function ElencoReti({ scan }: { scan: Scan }) {
+  const { networks, connected } = scan.wifi!;
+  return (
+    <ul className="appa-elenco" aria-label="Reti Wi-Fi visibili">
+      {[...networks]
+        .sort((a, b) => b.rssiDbm - a.rssiDbm)
+        .map((b) => (
+          <li key={b.bssid} className="appa">
+            <div className="appa-riga">
+              <b>{b.ssid || 'rete nascosta'}</b>
+              <span className="appa-tempo">{b.rssiDbm} dBm</span>
+              <small>
+                {[
+                  b.connected ? 'il telefono è collegato qui' : b.ssid && b.ssid === connected?.ssid && 'la tua rete',
+                  `canale ${b.channel}`,
+                  `${b.band.replace('.', ',')} GHz`,
+                  b.widthMhz && `${b.widthMhz} MHz`,
+                  b.security && `${b.security.protocol === 'open' ? 'senza password' : b.security.protocol.toUpperCase()}${b.security.pairwise.indexOf('TKIP') >= 0 ? ' (TKIP)' : ''}${b.security.wps ? ', WPS' : ''}`,
+                  b.bssLoad && `${b.bssLoad.stations} dispositivi, canale occupato al ${b.bssLoad.utilizationPct} %`,
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
+              </small>
+              <small className="mono">{b.bssid}</small>
+            </div>
+          </li>
+        ))}
+    </ul>
+  );
+}

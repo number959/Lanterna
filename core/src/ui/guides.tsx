@@ -12,7 +12,7 @@ import { Diagram } from './diagrams';
 import { VideoBlock } from './videoguide';
 import { useLocalState } from './hooks';
 import { ease, spring } from './motion';
-import { TELEFONO } from './telefono';
+import { TELEFONO, useIndietro } from './telefono';
 import type { ViewProps } from './views';
 
 /** Sul telefono le misure e le azioni della rete hanno le sue parole; quelle di un PC restano, per chi lo sistema con la guida in mano. */
@@ -725,7 +725,7 @@ export function GuideView({ analysis, focus, go }: ViewProps) {
   const [q, setQ] = useState('');
   const [read, setRead] = useLocalState<string[]>('polaris.guide.read', []);
   const [last, setLast] = useLocalState<string | undefined>('polaris.guide.last', undefined);
-  const history = useRef<Route[]>([]);
+  const history = useRef<(Route & { q?: string })[]>([]);
 
   useEffect(() => {
     const r = parseFocus(focus);
@@ -742,16 +742,20 @@ export function GuideView({ analysis, focus, go }: ViewProps) {
 
   const navigate = (r: Route) => {
     if (same(r, route)) return;
-    history.current.push(route);
+    history.current.push({ ...route, q });
     setRoute(r);
     setQ('');
     window.scrollTo({ top: 0 });
   };
   const openGuide = (id: string) => navigate({ tab: 'guide', article: id });
   const back = () => {
-    setRoute(history.current.pop() ?? { tab: 'guide' });
+    const prima = history.current.pop() ?? { tab: 'guide' };
+    setRoute(prima);
+    if (TELEFONO) setQ(prima.q ?? '');
     window.scrollTo({ top: 0 });
   };
+  // Il tasto indietro del telefono: dall'articolo ai risultati della ricerca, dalla ricerca alla Guida, e solo dopo alla Panoramica.
+  useIndietro(() => (q ? setQ('') : back()), TELEFONO && (!!q || history.current.length > 0));
   const hits = useMemo(() => (q.trim() ? searchAll(q) : null), [q]);
   const pick = (h: Hit) => {
     if (h.kind === 'guide') navigate({ tab: 'guide', article: h.guide.id });

@@ -7,7 +7,7 @@ import { simulatedInventory } from '../src/demo/simulate';
 import { analyze, buildNetworkMap } from '../src/engine';
 import type { Scan } from '../src/engine';
 import { isoTop } from '../src/ui/isoart';
-import { buildScene, frameView, fuoriVista, primaVista, spaceMap, toScreen } from '../src/ui/netmap-iso';
+import { buildScene, frameView, fuoriVista, primaVista, spaceMap, toScreen, union } from '../src/ui/netmap-iso';
 import { scanTelefono } from './telefonofinto';
 
 // La mappa a tutto schermo sul telefono: si apre dove si legge, e dice quanti apparecchi restano fuori.
@@ -20,7 +20,7 @@ const scena = (s: Scan) => {
 
 describe('la prima vista a tutto schermo', () => {
   for (const [nome, s] of [['casa', demoScan], ['clinica', clinicScan]] as const)
-    for (const [w, h] of [[360, 560], [390, 660], [412, 730], [844, 260]])
+    for (const [w, h] of [[332, 440], [360, 560], [390, 660], [412, 730], [844, 260]])
       it(`${nome}, ${w}×${h}: i nomi sono di almeno 11 pixel, e si vede il router o chi misura`, () => {
         const { map, scene } = scena(telefono(s)), v = primaVista(map, scene, frameView(scene.bounds, { x0: 14, y0: 14, x1: w - 14, y1: h - 30 }, 0.08, 1.3), w, h);
         // Il carattere più piccolo della mappa è quello degli indirizzi: 11 pixel a grandezza 1.
@@ -28,10 +28,11 @@ describe('la prima vista a tutto schermo', () => {
         expect(fuoriVista(scene.nodes.filter((n) => n.n.gateway || n.n.self), v, w, h)).toBeLessThan(2);
         // Con la clinica, 28 apparecchi, il router da solo ne mostrerebbe 4.
         expect(scene.nodes.length - fuoriVista(scene.nodes, v, w, h)).toBeGreaterThanOrEqual(7);
-        // Niente strisce vuote accanto alla mappa mentre altri apparecchi restano fuori.
-        const { x0, y0, x1, y1 } = scene.bounds, [sx, su] = toScreen(v, [x0, y0]), [dx, giu] = toScreen(v, [x1, y1]);
-        if (dx - sx >= w) expect(sx < 1 && dx > w - 1).toBe(true);
-        if (giu - su >= h) expect(su < 1 && giu > h - 1).toBe(true);
+        // Quelli che si vedono interi stanno al centro, non tutti in fondo sotto mezzo schermo vuoto.
+        const { x0, y0, x1, y1 } = union(scene.nodes.map((s) => s.box).filter((b) => v.x + b.x0 * v.k >= 0 && v.x + b.x1 * v.k <= w && v.y + b.y0 * v.k >= 0 && v.y + b.y1 * v.k <= h));
+        const [sx, su] = toScreen(v, [x0, y0]), [dx, giu] = toScreen(v, [x1, y1]);
+        expect(Math.abs(su - (h - giu))).toBeLessThan(30);
+        expect(Math.abs(sx - (w - dx))).toBeLessThan(30);
       });
   it('se ci stanno, chi misura e il suo router si vedono insieme', () => {
     const { map, scene } = scena(telefono(demoScan)), v = primaVista(map, scene, frameView(scene.bounds, { x0: 14, y0: 14, x1: 376, y1: 630 }, 0.08, 1.3), 390, 660);
