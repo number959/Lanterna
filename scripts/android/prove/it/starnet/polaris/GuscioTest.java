@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
@@ -11,11 +12,16 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Application;
 import android.content.ClipboardManager;
+import android.content.ContentProvider;
+import android.content.ContentValues;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.graphics.Insets;
 import android.location.LocationManager;
 import android.net.ConnectivityManager;
@@ -32,6 +38,7 @@ import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.net.wifi.WifiSsid;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Looper;
 import android.provider.Settings;
 import android.view.View;
@@ -54,11 +61,14 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
+import org.robolectric.android.controller.ContentProviderController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowActivity;
+import org.robolectric.shadows.ShadowAlertDialog;
 import org.robolectric.shadows.ShadowNetwork;
 import org.robolectric.shadows.ShadowNetworkCapabilities;
 import org.robolectric.shadows.ShadowSystemClock;
+import org.robolectric.shadows.ShadowWebSettings;
 import org.robolectric.shadows.ShadowWebView;
 import org.robolectric.shadows.ShadowWifiInfo;
 import org.robolectric.util.ReflectionHelpers;
@@ -94,13 +104,10 @@ public class GuscioTest {
 
     @Before
     public void telefono() throws Exception {
-        PackageInfo w = new PackageInfo();
-        w.packageName = "com.google.android.webview";
-        w.versionName = "139.0.7258.62";
-        ShadowWebView.setCurrentWebViewPackage(w);
+        webView("com.google.android.webview", "139.0.7258.62", "139.0.7258.62");
         app.getApplicationInfo().nativeLibraryDir = System.getProperty("polaris.lib");
-        // Per Android 13 Robolectric non legge enableOnBackInvokedCallback dal manifest: che ci sia lo guarda controlla.py.
-        if (Build.VERSION.SDK_INT == 33) {
+        // Robolectric non legge enableOnBackInvokedCallback dal manifest: che ci sia lo guarda controlla.py.
+        if (Build.VERSION.SDK_INT >= 33) {
             ReflectionHelpers.callInstanceMethod(app.getApplicationInfo(), "setEnableOnBackInvokedCallback", ClassParameter.from(boolean.class, true));
         }
         shadowOf(app.getSystemService(LocationManager.class)).setLocationEnabled(true);
@@ -238,6 +245,28 @@ public class GuscioTest {
         throw new AssertionError("Manca il pulsante " + pulsante);
     }
 
+    private static void webView(String pacchetto, String versione, String chromium) {
+        PackageInfo w = new PackageInfo();
+        w.packageName = pacchetto;
+        w.versionName = versione;
+        ShadowWebView.setCurrentWebViewPackage(w);
+        ShadowWebSettings.setDefaultUserAgent("Mozilla/5.0 (Linux; Android 13; K; wv) Version/4.0 Chrome/" + chromium + " Mobile Safari/537.36");
+    }
+
+    private CharSequence copiato() {
+        return app.getSystemService(ClipboardManager.class).getPrimaryClip().getItemAt(0).getText();
+    }
+
+    private void uccidiAgente() throws IOException {
+        ProcessHandle.of(Long.parseLong(nati().get(nati().size() - 1))).get().destroyForcibly();
+    }
+
+    /** Aspetta la pagina di un agente che non è il primo. */
+    private void paginaNuova() throws Exception {
+        String prima = (40000 + Long.parseLong(nati().get(0)) % 20000) + "/?k=prova";
+        attendi("la pagina nuova", () -> pagina().getLastLoadedUrl() != null && !pagina().getLastLoadedUrl().endsWith(prima));
+    }
+
     private void permesso(String... quali) {
         shadowOf(app).grantPermissions(quali);
     }
@@ -280,6 +309,30 @@ public class GuscioTest {
         assertEquals(2, nati().size());
         attendi("i messaggi d'avvio al secondo agente", () -> ricevute("telefono").size() == 1);
         assertEquals("", schermata());
+        // Il lavoro perso si dice, con quello che serve a capire.
+        AlertDialog d = ShadowAlertDialog.getLatestAlertDialog();
+        assertEquals("Polaris si è fermata ed è ripartita", shadowOf(d).getTitle());
+        d.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+        shadowOf(Looper.getMainLooper()).idle();
+        String s = copiato().toString();
+        assertTrue(s, s.contains("Codice d'uscita: 2") && s.contains("panic: prova di guasto") && s.contains("STARNET Polaris 0.14.0+prova"));
+    }
+
+    /** Se l'app si chiude prima di averlo detto, lo dice alla riapertura, una volta sola. */
+    @Test
+    public void cadutaDelMotoreDettaDopo() throws Exception {
+        parti("rinasce");
+        attendi("la caduta", () -> new File(dati, "ripartita.txt").exists());
+        c.pause().stop().destroy();
+        assertNull(ShadowAlertDialog.getLatestAlertDialog());
+        parti("");
+        apriPagina();
+        assertTrue(ShadowAlertDialog.getLatestAlertDialog().isShowing());
+        ShadowAlertDialog.reset();
+        c.recreate();
+        a = c.get();
+        apriPagina();
+        assertNull(ShadowAlertDialog.getLatestAlertDialog());
     }
 
     @Test
@@ -290,13 +343,13 @@ public class GuscioTest {
         assertTrue(s, s.contains("Il motore di Polaris continua a fermarsi"));
         assertTrue(s, s.contains("Codice d'uscita: 2"));
         assertTrue(s, s.contains("panic: prova di guasto"));
+        assertEquals("solo le righe dell'ultimo avvio", s.indexOf("panic:"), s.lastIndexOf("panic:"));
         assertTrue(s, s.contains("Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")"));
         assertTrue(s, s.contains("WebView 139.0.7258.62"));
         assertEquals(3, nati().size());
         tocca("Copia i dettagli");
-        CharSequence copiato = app.getSystemService(ClipboardManager.class).getPrimaryClip().getItemAt(0).getText();
-        assertTrue(copiato.toString(), copiato.toString().contains("panic: prova di guasto"));
-        assertTrue(s.contains(copiato));
+        assertTrue(copiato().toString(), copiato().toString().contains("panic: prova di guasto"));
+        assertTrue(s.contains(copiato()));
 
         // «Riprova» riparte da capo.
         Files.delete(new File(dati, "modo").toPath());
@@ -305,6 +358,7 @@ public class GuscioTest {
         a = c.get();
         apriPagina();
         assertEquals("", schermata());
+        assertNull("la schermata l'aveva già detto", ShadowAlertDialog.getLatestAlertDialog());
     }
 
     @Test
@@ -349,6 +403,21 @@ public class GuscioTest {
         altra.pause().stop().destroy();
     }
 
+    /** Il primo non si chiude da solo: il secondo aspetta che sia finito, e in nessun momento ce ne sono due. */
+    @Test
+    public void maiDueAgentiNemmenoPerUnAttimo() throws Exception {
+        parti("sordo");
+        attendi("l'avvio", () -> nati().size() == 1);
+        Files.delete(new File(dati, "modo").toPath());
+        c.recreate();
+        a = c.get();
+        attendi("il secondo agente", () -> {
+            assertTrue("due agenti insieme", vivi() <= 1);
+            return nati().size() == 2;
+        });
+        apriPagina();
+    }
+
     @Test
     public void chiusaMentreParte() throws Exception {
         Thread ultimo = null;
@@ -368,12 +437,13 @@ public class GuscioTest {
         apri();
         c.pause().stop();
         attendi("lo sfondo", () -> ultima("sfondo") != null && ultima("sfondo").getBoolean("si"));
-        ProcessHandle.of(Long.parseLong(nati().get(0))).get().destroyForcibly();
+        uccidiAgente();
         Thread.sleep(1500);
         assertEquals(1, nati().size());
         c.start().resume();
         attendi("un agente nuovo", () -> nati().size() == 2);
-        attendi("la pagina nuova", () -> !pagina().getLastLoadedUrl().endsWith("" + (40000 + Long.parseLong(nati().get(0)) % 20000) + "/?k=prova"));
+        paginaNuova();
+        assertNull("è normale: non si dice", ShadowAlertDialog.getLatestAlertDialog());
     }
 
     private static HttpURLConnection chiedi(String url, String cookie) throws IOException {
@@ -427,17 +497,38 @@ public class GuscioTest {
         assertEquals("", schermata());
     }
 
+    /** onPageFinished arriva prima che la pagina abbia disegnato: si guarda di nuovo, senza aspettarne un altro. */
+    @Test
+    public void paginaCheDisegnaTardi() throws Exception {
+        parti();
+        attendi("l'indirizzo dell'agente", () -> pagina().getLastLoadedUrl() != null);
+        WebView v = campo("pagina");
+        pagina().getWebViewClient().onPageFinished(v, v.getUrl());
+        ValueCallback<String> prima = pagina().getLastEvaluatedJavascriptCallback();
+        rispondi("false");
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500));
+        assertNotSame(prima, pagina().getLastEvaluatedJavascriptCallback());
+        rispondi("true");
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(Principale.ATTESA_MS));
+        assertEquals("", schermata());
+    }
+
     @Test
     public void webViewVecchia() throws Exception {
-        PackageInfo w = new PackageInfo();
-        w.packageName = "com.google.android.webview";
-        w.versionName = "110.0.5481.153";
-        ShadowWebView.setCurrentWebViewPackage(w);
+        webView("com.google.android.webview", "110.0.5481.153", "110.0.5481.153");
         parti();
         assertTrue(schermata(), schermata().contains("«Android System WebView» è troppo vecchia"));
         tocca("Aggiorna");
         assertEquals("market://details?id=com.google.android.webview", shadowOf(a).getNextStartedActivity().getDataString());
         assertEquals(0, nati().size());
+    }
+
+    /** Il pacchetto di altre marche ha una numerazione sua, che non dice quanto è vecchio Chromium. */
+    @Test
+    public void webViewDiAltraMarca() throws Exception {
+        webView("com.huawei.webview", "14.0.0.331", "114.0.5735.196");
+        apri();
+        assertEquals("", schermata());
     }
 
     @Test
@@ -462,6 +553,16 @@ public class GuscioTest {
         assertEquals(origine, pagina().getLastLoadedUrl());
         assertNotNull(ponte());
         finita();
+        assertEquals("Polaris si è fermata ed è ripartita", shadowOf(ShadowAlertDialog.getLatestAlertDialog()).getTitle());
+        // In secondo piano Android la chiude per liberare memoria: è normale, e si riapre quando l'app torna davanti.
+        ShadowAlertDialog.reset();
+        c.pause().stop();
+        for (int i = 0; i < 3; i++) pagina().getWebViewClient().onRenderProcessGone(campo("pagina"), d);
+        assertNull(pagina().getLastLoadedUrl());
+        c.start().resume();
+        assertEquals(origine, pagina().getLastLoadedUrl());
+        assertNull(ShadowAlertDialog.getLatestAlertDialog());
+        assertEquals("", schermata());
         for (int i = 0; i < 2; i++) pagina().getWebViewClient().onRenderProcessGone(campo("pagina"), d);
         assertTrue(schermata(), schermata().contains("La pagina di Polaris continua a chiudersi"));
     }
@@ -496,8 +597,10 @@ public class GuscioTest {
             assertEquals(403, cliente.shouldInterceptRequest(v, richiesta(altra)).getStatusCode());
         }
         // Un indirizzo che non è una pagina non apre altre app.
-        assertTrue(cliente.shouldOverrideUrlLoading(v, richiesta("intent://x#Intent;scheme=y;end")));
-        assertNull(shadowOf(a).getNextStartedActivity());
+        for (String no : new String[]{"intent://x#Intent;scheme=y;end", "tel:+390000000", "mailto:a@example.com"}) {
+            assertTrue(no, cliente.shouldOverrideUrlLoading(v, richiesta(no)));
+            assertNull(no, shadowOf(a).getNextStartedActivity());
+        }
     }
 
     private void indietro() {
@@ -507,7 +610,9 @@ public class GuscioTest {
         }
         // Quello che farebbe il sistema: chiama l'ultimo che si è iscritto.
         Object d = ReflectionHelpers.getField(a.getOnBackInvokedDispatcher(), "mActualDispatcher");
-        ((android.window.OnBackInvokedCallback) ReflectionHelpers.callInstanceMethod(d, "getTopCallback")).onBackInvoked();
+        Object cima = ReflectionHelpers.callInstanceMethod(d, "getTopCallback");
+        assertNotSame("il gesto lo prende Android, non l'app", ReflectionHelpers.getField(a, "mDefaultBackCallback"), cima);
+        ((android.window.OnBackInvokedCallback) cima).onBackInvoked();
     }
 
     @Test
@@ -568,6 +673,9 @@ public class GuscioTest {
         int basta = ricevute("wifi").size();
         Thread.sleep(700);
         assertEquals(basta, ricevute("wifi").size());
+        // Android non avvisa quando cambiano segnale e velocità: l'analisi deve trovare quelli di adesso.
+        shadowOf(wm).setConnectionInfo(collegamento(-80));
+        attendi("la lettura cambiata", () -> ultima("wifi").getJSONObject("collegata").getInt("rssi") == -80);
     }
 
     @Test
@@ -716,8 +824,7 @@ public class GuscioTest {
         JSONObject m = ultima("rete");
         JSONArray schede = m.getJSONArray("schede");
         assertEquals("{\"name\":\"wlan0\",\"description\":\"Wi-Fi\",\"kind\":\"wifi\",\"up\":true,\"ipv4\":[\"192.168.1.23/24\"],"
-                + "\"ipv6\":[\"fe80:0:0:0:0:0:0:1234/64\"],\"gateways\":[\"192.168.1.1\"],\"dns\":[\"192.168.1.1\"],\"mtu\":1500,\"linkMbps\":"
-                + schede.getJSONObject(0).getInt("linkMbps") + ",\"dnsSuffix\":\"lan\",\"dhcpServer\":\"" + (Build.VERSION.SDK_INT >= 30 ? "192.168.1.1" : "")
+                + "\"ipv6\":[\"fe80:0:0:0:0:0:0:1234/64\"],\"gateways\":[\"192.168.1.1\"],\"dns\":[\"192.168.1.1\"],\"mtu\":1500,\"dnsSuffix\":\"lan\",\"dhcpServer\":\"" + (Build.VERSION.SDK_INT >= 30 ? "192.168.1.1" : "")
                 + "\"}", schede.getJSONObject(0).toString().replace("\\/", "/"));
         assertEquals("mobile", schede.getJSONObject(1).getString("kind"));
         assertFalse(schede.getJSONObject(1).has("mtu"));
@@ -779,6 +886,18 @@ public class GuscioTest {
         rispostaAlPermesso(r);
         attendi("la posizione precisa", () -> ultima("wifi").getString("posizione").equals("precisa"));
         attendi("l'evento alla pagina", () -> pagina().getLastEvaluatedJavascript().contains("polaris-telefono"));
+    }
+
+    /** Dalle impostazioni si torna senza nessun avviso di Android: si rilegge tutto. */
+    @Test
+    public void permessoCambiatoNelleImpostazioni() throws Exception {
+        apri();
+        attendi("il primo Wi-Fi", () -> ultima("wifi") != null);
+        c.pause().stop();
+        Thread.sleep(300); // le letture dell'avvio sono finite: resta solo quella del ritorno
+        permesso(Manifest.permission.ACCESS_FINE_LOCATION);
+        c.start().resume();
+        attendi("la posizione precisa", () -> ultima("wifi").getString("posizione").equals("precisa"));
     }
 
     private void rispostaAlPermesso(ShadowActivity.PermissionsRequest r) {
@@ -862,11 +981,59 @@ public class GuscioTest {
             }
         });
         ((WebView) campo("pagina")).evaluateJavascript("altro", null);
+        List<Uri> cancellati = Collections.synchronizedList(new ArrayList<>());
+        ContentProviderController.of(new Documenti(cancellati)).create("prova");
         esito(salva("c.json", "application/json", "{}"), rotto);
         assertTrue(pagina().getLastEvaluatedJavascript(), pagina().getLastEvaluatedJavascript().contains("\"esito\":\"errore\",\"motivo\":\"disco pieno\""));
+        assertEquals("il file a metà si cancella", List.of(rotto), cancellati);
 
         assertFalse("base64 sbagliato", ponte().salva("d.txt", "text/plain", "%%%"));
         assertFalse(ponte().salva("d.txt", "text/plain", null));
+    }
+
+    /** L'app dei file, che si ricorda che cosa le si fa cancellare. */
+    private static final class Documenti extends ContentProvider {
+        private final List<Uri> cancellati;
+
+        Documenti(List<Uri> cancellati) {
+            this.cancellati = cancellati;
+        }
+
+        @Override
+        public Bundle call(String metodo, String arg, Bundle dati) {
+            if (metodo.equals("android:deleteDocument")) cancellati.add(dati.getParcelable("uri"));
+            return new Bundle();
+        }
+
+        @Override
+        public boolean onCreate() {
+            return true;
+        }
+
+        @Override
+        public Cursor query(Uri u, String[] colonne, String dove, String[] valori, String ordine) {
+            return null;
+        }
+
+        @Override
+        public String getType(Uri u) {
+            return null;
+        }
+
+        @Override
+        public Uri insert(Uri u, ContentValues v) {
+            return null;
+        }
+
+        @Override
+        public int delete(Uri u, String dove, String[] valori) {
+            return 0;
+        }
+
+        @Override
+        public int update(Uri u, ContentValues v, String dove, String[] valori) {
+            return 0;
+        }
     }
 
     @Test
@@ -904,6 +1071,26 @@ public class GuscioTest {
         shadowOf(Looper.getMainLooper()).idle();
         assertEquals(0, a.getWindow().getAttributes().flags & acceso);
         assertEquals(a.getColor(R.color.notte), a.getWindow().getStatusBarColor());
+    }
+
+    /** Chi misurava era la pagina di prima: quella nuova non sa di dover spegnere. */
+    @Test
+    public void schermoAccesoSoloFinchéSiMisura() throws Exception {
+        int acceso = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+        apri();
+        ponte().schermoAcceso(true);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(acceso, a.getWindow().getAttributes().flags & acceso);
+        uccidiAgente();
+        attendi("un agente nuovo", () -> nati().size() == 2);
+        paginaNuova();
+        assertEquals(0, a.getWindow().getAttributes().flags & acceso);
+        assertTrue("in primo piano si dice", ShadowAlertDialog.getLatestAlertDialog().isShowing());
+
+        ponte().schermoAcceso(true);
+        shadowOf(Looper.getMainLooper()).idle();
+        ReflectionHelpers.callInstanceMethod(a, "mostraGuasto", ClassParameter.from(String.class, "prova"), ClassParameter.from(String.class, ""));
+        assertEquals(0, a.getWindow().getAttributes().flags & acceso);
     }
 
     /** Niente finisce sotto l'orologio, la tacca, i tasti di Android o la tastiera. */

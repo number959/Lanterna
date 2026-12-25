@@ -31,15 +31,17 @@ final class Guasto extends ScrollView {
         colonna.addView(testo(a, spiegazione, 16, bordo));
         if (aggiorna != null) colonna.addView(pulsante(a, "Aggiorna", v -> aggiorna.run()));
         colonna.addView(pulsante(a, "Riprova", v -> riprova.run()));
-        colonna.addView(pulsante(a, "Copia i dettagli", v -> {
-            a.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Dettagli di Polaris", dettagli));
-            Toast.makeText(a, "Dettagli copiati: incollali in un messaggio.", Toast.LENGTH_LONG).show();
-        }));
+        colonna.addView(pulsante(a, "Copia i dettagli", v -> copia(a, dettagli)));
         TextView d = testo(a, dettagli, 13, 0);
         d.setTypeface(Typeface.MONOSPACE);
         d.setTextIsSelectable(true);
         d.setPadding(0, bordo, 0, 0);
         colonna.addView(d);
+    }
+
+    static void copia(Activity a, String dettagli) {
+        a.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Dettagli di Polaris", dettagli));
+        Toast.makeText(a, "Dettagli copiati: incollali in un messaggio.", Toast.LENGTH_LONG).show();
     }
 
     private static TextView testo(Activity a, String s, int sp, int sotto) {

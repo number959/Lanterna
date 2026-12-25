@@ -6,8 +6,11 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Le parti che non chiamano Android: da quello che Android dà ai valori del contratto con l'agente e con la pagina
@@ -98,10 +101,10 @@ final class Dati {
         return zona < 0 ? s : s.substring(0, zona);
     }
 
-    /** Il numero di versione che conta di «139.0.7258.62»; 0 se non si capisce. */
-    static int versioneWebView(String v) {
-        String n = v == null ? "" : v.split("\\.", 2)[0];
-        return n.matches("\\d{1,6}") ? Integer.parseInt(n) : 0;
+    /** La versione di Chromium dentro la WebView, 0 se non si capisce. Non quella del pacchetto: certe marche si numerano a modo loro. */
+    static int versioneWebView(String userAgent) {
+        Matcher m = Pattern.compile("Chrome/(\\d{1,6})").matcher(userAgent);
+        return m.find() ? Integer.parseInt(m.group(1)) : 0;
     }
 
     /** Il codice d'uscita di un processo, spiegato quando dice qualcosa a chi lo legge. */
@@ -114,15 +117,37 @@ final class Dati {
         }
     }
 
+    /** Segna una caduta e dice se sono troppe: tre in dieci minuti, perché chi rifà lo stesso lavoro cade sempre allo stesso punto. */
+    static boolean troppeCadute(ArrayDeque<Long> cadute, long ora) {
+        cadute.add(ora);
+        while (ora - cadute.peek() > 600_000) cadute.poll();
+        return cadute.size() >= 3;
+    }
+
+    /** Dove comincia l'errore con cui si è fermato un programma Go, -1 se non c'è. Un segnale, come SIGSYS, si presenta con il suo nome. */
+    private static int errore(List<String> righe) {
+        for (int i = 0; i < righe.size(); i++) {
+            String r = righe.get(i);
+            if (r.startsWith("panic:") || r.startsWith("fatal error:") || r.startsWith("SIG")) return i;
+        }
+        return -1;
+    }
+
+    /** Accoda una riga e ne tiene una sessantina, le ultime. Un errore di Go dice subito la causa e poi va avanti per centinaia: le sue prime 40 restano. */
+    static void accoda(List<String> righe, String riga) {
+        righe.add(riga);
+        if (righe.size() <= 61) return;
+        if (errore(righe) == 0) {
+            righe.remove(41);
+            righe.set(40, "(…)");
+        } else {
+            righe.remove(0);
+        }
+    }
+
     /** Le righe da mostrare: dall'inizio dell'errore di Go se c'è, se no le ultime. Una schermata ne contiene poche. */
     static String righeUtili(List<String> righe) {
-        int da = Math.max(0, righe.size() - 25);
-        for (int i = 0; i < righe.size(); i++) {
-            if (righe.get(i).startsWith("panic:") || righe.get(i).startsWith("fatal error:")) {
-                da = i;
-                break;
-            }
-        }
+        int errore = errore(righe), da = errore >= 0 ? errore : Math.max(0, righe.size() - 25);
         return String.join("\n", righe.subList(da, righe.size()));
     }
 }

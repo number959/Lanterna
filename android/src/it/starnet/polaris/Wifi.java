@@ -48,11 +48,6 @@ final class Wifi {
         return w == null || w.getSupplicantState() != SupplicantState.COMPLETED ? null : w;
     }
 
-    int velocita() {
-        WifiInfo w = collegamento();
-        return w == null ? 0 : Dati.positivo(w.getTxLinkSpeedMbps());
-    }
-
     /** Il messaggio «wifi». */
     JSONObject messaggio() {
         WifiInfo w = collegamento();

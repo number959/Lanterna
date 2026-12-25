@@ -2,6 +2,7 @@ package it.starnet.polaris;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -80,6 +81,7 @@ public final class Principale extends Activity implements Agente.Ascolto {
     private FrameLayout radice;
     private WebView pagina;
     private Guasto guasto;
+    private AlertDialog avviso;
     private Agente agente;
     private Rete rete;
     private Wifi wifi;
@@ -117,14 +119,14 @@ public final class Principale extends Activity implements Agente.Ascolto {
         setContentView(radice);
         if (Build.VERSION.SDK_INT >= 33) Dal33.indietro(this, this::indietro);
 
-        String caduta = leggiCaduta();
+        String caduta = leggiCaduta(caduta());
         ricordaCadute();
         if (caduta != null) {
             mostraGuasto("Polaris si è chiusa per un errore", caduta);
             return;
         }
         PackageInfo w = WebView.getCurrentWebViewPackage();
-        int versione = Dati.versioneWebView(w == null ? null : w.versionName);
+        int versione = w == null ? 0 : Dati.versioneWebView(WebSettings.getDefaultUserAgent(this));
         if (w == null || versione > 0 && versione < WEBVIEW_MINIMA) {
             mostraGuasto(w == null ? "Manca «Android System WebView»" : "«Android System WebView» è troppo vecchia",
                     "Serve la versione " + WEBVIEW_MINIMA + " o una più nuova.");
@@ -158,9 +160,7 @@ public final class Principale extends Activity implements Agente.Ascolto {
         if (daRicaricare) ricarica();
         agente.davanti(true);
         agente.manda(sfondo(false));
-        // Nelle impostazioni possono essere cambiati permesso, posizione e Wi-Fi.
-        cambiato();
-        esegui(this::batti);
+        esegui(this::batti); // rilegge subito: nelle impostazioni possono essere cambiati permesso, posizione e Wi-Fi
     }
 
     @Override
@@ -178,6 +178,7 @@ public final class Principale extends Activity implements Agente.Ascolto {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        chiudiAvviso();
         filo.removeCallbacksAndMessages(null);
         if (agente != null) {
             unregisterReceiver(novita);
@@ -232,7 +233,14 @@ public final class Principale extends Activity implements Agente.Ascolto {
     }
 
     @Override
+    public void caduto(String dettagli) {
+        scriviCaduta(daDire(), dettagli("Il motore di Polaris si è fermato", dettagli));
+        annota("il motore si è fermato. " + dettagli);
+    }
+
+    @Override
     public void guasto(String titolo, String dettagli) {
+        daDire().delete(); // lo dice già la schermata
         runOnUiThread(() -> mostraGuasto(titolo, dettagli));
     }
 
@@ -262,11 +270,10 @@ public final class Principale extends Activity implements Agente.Ascolto {
     }
 
     private void aggiorna() {
-        // La velocità del Wi-Fi cambia di continuo: da sola non è un cambio di rete.
-        String senza = rete.messaggio(0).toString();
-        if (!senza.equals(ultimaRete)) {
-            ultimaRete = senza;
-            agente.manda(rete.messaggio(wifi.velocita()));
+        JSONObject r = rete.messaggio();
+        if (!r.toString().equals(ultimaRete)) {
+            ultimaRete = r.toString();
+            agente.manda(r);
         }
         JSONObject w = wifi.messaggio();
         if (!w.toString().equals(ultimoWifi)) {
@@ -280,11 +287,17 @@ public final class Principale extends Activity implements Agente.Ascolto {
         }
     }
 
-    /** Le letture del Wi-Fi chieste dall'agente, solo con l'app davanti. */
+    /**
+     * Le letture del Wi-Fi, solo con l'app davanti: tutte, al ritmo chiesto dall'agente, o ogni due secondi quelle cambiate. Del segnale e
+     * della velocità Android non avvisa, e un'analisi direbbe quelli di quando ci si è collegati.
+     */
     private void batti() {
         if (battito != null) battito.cancel(false);
-        battito = ogniMs <= 0 || !visibile ? null : lavoro.scheduleWithFixedDelay(sicuro(() -> agente.manda(wifi.messaggio())),
-                0, Math.max(ogniMs, 200), TimeUnit.MILLISECONDS);
+        int ogni = ogniMs;
+        battito = !visibile ? null : lavoro.scheduleWithFixedDelay(sicuro(() -> {
+            if (ogni > 0) ultimoWifi = "";
+            aggiorna();
+        }), 0, ogni > 0 ? Math.max(ogni, 200) : 2000, TimeUnit.MILLISECONDS);
     }
 
     private void cerca(int id) {
@@ -318,6 +331,7 @@ public final class Principale extends Activity implements Agente.Ascolto {
     }
 
     private void carica(String indirizzo) {
+        if (isFinishing() || isDestroyed()) return;
         Uri u = Uri.parse(indirizzo);
         if (!"http".equals(u.getScheme()) || !"127.0.0.1".equals(u.getHost())) {
             annota("indirizzo inatteso dal motore: " + u.getScheme() + "://" + u.getHost());
@@ -327,7 +341,23 @@ public final class Principale extends Activity implements Agente.Ascolto {
         aperta = false;
         filo.removeCallbacks(troppoTempo);
         if (visibile) filo.postDelayed(troppoTempo, ATTESA_MS);
+        schermoAcceso(false); // chi misurava era la pagina di prima
         pagina.loadUrl(indirizzo);
+        avvisa();
+    }
+
+    /** Il motore o la pagina sono ripartiti da capo: la pagina nuova non sa che un lavoro è andato perso. */
+    private void avvisa() {
+        String caduta = leggiCaduta(daDire());
+        if (caduta == null) return;
+        chiudiAvviso();
+        avviso = new AlertDialog.Builder(this).setTitle("Polaris si è fermata ed è ripartita")
+                .setMessage("Quello che stava facendo va rifatto. Se succede ancora, tocca «Copia i dettagli» e mandali a chi cura Polaris.")
+                .setPositiveButton("Copia i dettagli", (d, quale) -> Guasto.copia(this, caduta)).setNegativeButton("Chiudi", null).show();
+    }
+
+    private void chiudiAvviso() {
+        if (avviso != null) avviso.dismiss();
     }
 
     private void ricarica() {
@@ -388,7 +418,7 @@ public final class Principale extends Activity implements Agente.Ascolto {
             Uri u = r.getUrl();
             if (nostra(u)) return false;
             String s = String.valueOf(u.getScheme());
-            if (s.equals("http") || s.equals("https") || s.equals("mailto") || s.equals("tel")) avvia(new Intent(Intent.ACTION_VIEW, u));
+            if (s.equals("http") || s.equals("https")) avvia(new Intent(Intent.ACTION_VIEW, u));
             return true;
         }
 
@@ -422,12 +452,14 @@ public final class Principale extends Activity implements Agente.Ascolto {
             chiudiPagina();
             aperta = false;
             apri();
-            long ora = SystemClock.elapsedRealtime();
-            cadute.add(ora);
-            while (ora - cadute.peek() > 60_000) cadute.poll();
-            if (cadute.size() >= 3) mostraGuasto("La pagina di Polaris continua a chiudersi", "Chiusa " + cadute.size() + " volte in un minuto.");
-            else if (visibile) ricarica();
-            else daRicaricare = true;
+            if (!visibile) { // in secondo piano è normale: si riapre quando l'app torna davanti
+                daRicaricare = true;
+            } else if (Dati.troppeCadute(cadute, SystemClock.elapsedRealtime())) {
+                mostraGuasto("La pagina di Polaris continua a chiudersi", "Chiusa " + cadute.size() + " volte in pochi minuti.");
+            } else {
+                scriviCaduta(daDire(), dettagli("La pagina di Polaris si è chiusa", ""));
+                ricarica();
+            }
             return true;
         }
     }
@@ -620,8 +652,8 @@ public final class Principale extends Activity implements Agente.Ascolto {
         }
     }
 
-    private void mostraGuasto(String titolo, String dettagli) {
-        filo.removeCallbacks(troppoTempo);
+    /** Quello che serve a capire un guasto da lontano. */
+    private String dettagli(String titolo, String dettagli) {
         PackageInfo w = WebView.getCurrentWebViewPackage();
         StringBuilder d = new StringBuilder("STARNET Polaris ").append(versione()).append('\n')
                 .append(Dati.modello(Build.MANUFACTURER, Build.MODEL)).append(", Android ").append(Build.VERSION.RELEASE)
@@ -631,12 +663,20 @@ public final class Principale extends Activity implements Agente.Ascolto {
             for (String n : note) d.append(n).append('\n');
         }
         if (agente != null) d.append("\nUltime righe del motore:\n").append(agente.ultimeRighe());
+        return d.toString();
+    }
+
+    private void mostraGuasto(String titolo, String dettagli) {
+        filo.removeCallbacks(troppoTempo);
+        schermoAcceso(false);
+        chiudiAvviso();
+        PackageInfo w = WebView.getCurrentWebViewPackage();
         boolean vecchia = w == null || titolo.contains("WebView");
         String spiega = vecchia
                 ? "È il componente di Android che mostra le pagine dentro le app. Aggiornalo dal Play Store, poi tocca «Riprova»."
                 : "Tocca «Riprova». Se succede ancora, tocca «Copia i dettagli» e mandali a chi cura Polaris.";
         if (guasto != null) radice.removeView(guasto);
-        guasto = new Guasto(this, titolo, spiega, d.toString(), this::recreate, !vecchia ? null : () -> {
+        guasto = new Guasto(this, titolo, spiega, dettagli(titolo, dettagli), this::recreate, !vecchia ? null : () -> {
             String id = w == null ? "com.google.android.webview" : w.packageName;
             if (!avvia(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + id)))) {
                 avvia(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + id)));
@@ -649,6 +689,19 @@ public final class Principale extends Activity implements Agente.Ascolto {
         return new File(getFilesDir(), "caduta.txt");
     }
 
+    /** L'ultima caduta del motore o della pagina: resta qui finché non la si è mostrata, anche se intanto l'app si chiude. */
+    private File daDire() {
+        return new File(getFilesDir(), "ripartita.txt");
+    }
+
+    private static void scriviCaduta(File dove, String testo) {
+        try {
+            Files.write(dove.toPath(), testo.getBytes(StandardCharsets.UTF_8));
+        } catch (IOException ignorato) {
+            // Resta il registro di Android.
+        }
+    }
+
     /** Un errore nel guscio chiude l'app senza dire niente: si scrive, e la prossima volta che si apre lo mostra. */
     private void ricordaCadute() {
         if (diAndroid == null) diAndroid = Thread.getDefaultUncaughtExceptionHandler();
@@ -657,19 +710,15 @@ public final class Principale extends Activity implements Agente.Ascolto {
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
             StringWriter s = new StringWriter();
             e.printStackTrace(new PrintWriter(s));
-            try {
-                Files.write(dove.toPath(), s.toString().getBytes(StandardCharsets.UTF_8));
-            } catch (IOException ignorato) {
-                // Resta il registro di Android.
-            }
+            scriviCaduta(dove, s.toString());
             if (prima != null) prima.uncaughtException(t, e);
         });
     }
 
-    private String leggiCaduta() {
+    private static String leggiCaduta(File dove) {
         try {
-            String s = new String(Files.readAllBytes(caduta().toPath()), StandardCharsets.UTF_8);
-            caduta().delete();
+            String s = new String(Files.readAllBytes(dove.toPath()), StandardCharsets.UTF_8);
+            dove.delete();
             return s;
         } catch (IOException nessuna) {
             return null;
