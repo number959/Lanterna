@@ -5,17 +5,20 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"lanterna/internal/assets"
 	"lanterna/internal/gui"
+	"lanterna/internal/server"
 	"lanterna/internal/trasferimento/formato"
 	"lanterna/internal/trasferimento/mega"
 	"lanterna/internal/trasferimento/sistema"
@@ -150,6 +153,33 @@ func TestChiusuraConUnLavoro(t *testing.T) {
 		if b, err := os.ReadFile(filepath.Join(dir, formato.NomeRapportoMEGA)); !strings.Contains(string(b), "INTERROTTO") {
 			t.Errorf("WebView2 %v: il caricamento non si è fermato bene: %v %s", webview, err, b)
 		}
+	}
+}
+
+// La pagina ricorda tema, spunte e mappa del Wi-Fi in localStorage, che è diviso per porta: la finestra riapre sempre sulla
+// stessa. Se è già presa, da un'altra finestra o da un altro programma, si apre lo stesso.
+func TestPortaFinestra(t *testing.T) {
+	if !assets.Ready() {
+		t.Skip("manca l'interfaccia: prima npm run build")
+	}
+	if p := portaFinestra(); p <= 1024 || p >= 49152 || p == 8737 {
+		t.Errorf("porta %d: 0 e quelle da 49152 Windows le dà a caso, la 8737 è di serve", p)
+	}
+	ln, err := server.Listen(0) // una libera: quella vera può averla un Polaris aperto su questo PC
+	if err != nil {
+		t.Fatal(err)
+	}
+	porta := ln.Addr().(*net.TCPAddr).Port
+	ln.Close()
+	_, prima, err := startServer(porta, true)
+	if err != nil || prima != "http://127.0.0.1:"+strconv.Itoa(porta)+"/" {
+		t.Errorf("porta %d libera: %s %v", porta, prima, err)
+	}
+	if _, seconda, err := startServer(porta, true); err != nil || seconda == prima {
+		t.Errorf("porta %d occupata: %s %v", porta, seconda, err)
+	}
+	if _, _, err := startServer(porta, false); err == nil {
+		t.Error("serve non dice che la porta scelta è occupata")
 	}
 }
 

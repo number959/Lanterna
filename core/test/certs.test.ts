@@ -24,6 +24,7 @@ import { demoScan } from '../src/demo/sample';
 import { simulatedCerts } from '../src/demo/simulate';
 import { CERT_PORTS, certKey, certRowCheck, certSuggestions, fingerprintText, sameCertTarget } from '../src/ui/certs';
 import { GLOSSARY, guideById, guidesForMetric } from '../src/guides';
+import { reteDi } from '../src/ui/hooks';
 
 // Certificati dei servizi interni: giudizi del motore, soglie di scadenza,
 // dati dimostrativi e documento stampabile.
@@ -287,6 +288,17 @@ describe('servizi indicati dall\'utente', () => {
     expect(sameCertTarget(sim, clinicScan, 'agent')).toBe(false);
     expect(sameCertTarget(undefined, clinicScan, 'demo')).toBe(false);
     expect(sameCertTarget(sim, null, 'demo')).toBe(false);
+  });
+
+  it('servizi e destinazioni salvati sono di una rete sola: un altro cliente può avere lo stesso indirizzo del router', () => {
+    const altra = clone(demoScan);
+    altra.gateway!.mac = '02:00:00:00:00:99';
+    expect(altra.gateway!.ip).toBe(demoScan.gateway!.ip);
+    expect(reteDi(altra)).not.toBe(reteDi(demoScan));
+    altra.gateway!.mac = '';
+    expect(reteDi(altra)).toBe(demoScan.gateway!.ip);
+    delete altra.gateway;
+    expect(reteDi(altra)).toBe('senza-gateway');
   });
 
   it('impronta a coppie di cifre', () => {

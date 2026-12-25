@@ -6,7 +6,7 @@ import type { CertData, CertResult, CertTarget, Scan, Severity } from '../engine
 import { simulatedCerts } from '../demo/simulate';
 import { lastCerts, runCerts } from './api';
 import { SevIcon, thousands, useToast } from './components';
-import { useLocalState } from './hooks';
+import { reteDi, useLocalState } from './hooks';
 import { ease, rise } from './motion';
 import type { ViewProps } from './views';
 
@@ -150,7 +150,7 @@ export function CertsCard({ scan, live, source, addCerts }: ViewProps) {
   const toast = useToast();
   const certs = scan.infra?.certs;
   // I servizi dipendono dalla rete: si ricordano per rete (gateway), separati dalla demo.
-  const storeKey = `polaris.certs.${live ? (scan.gateway?.ip ?? 'senza-gateway') : `demo-${scan.agent.host ?? ''}`}`;
+  const storeKey = `polaris.certs.${live ? reteDi(scan) : `demo-${scan.agent.host ?? ''}`}`;
   const fromResults = useMemo<CertTarget[] | null>(
     () => (certs?.results?.length ? certs.results.map(({ label, host, port }) => ({ ...(label ? { label } : {}), host, port })) : null),
     [certs],

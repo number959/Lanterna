@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { Scan } from '../engine';
 
 /**
  * Larghezza reale in pixel di un contenitore: i grafici SVG la usano come
@@ -43,6 +44,9 @@ export function useCountUp(target: number, ms = 1200): number {
   }, [target, ms]);
   return v;
 }
+
+/** Di quale rete è un salvataggio: il MAC del router, perché 192.168.1.1 è il gateway di moltissime reti diverse. */
+export const reteDi = (s: Scan) => s.gateway?.mac || s.gateway?.ip || 'senza-gateway';
 
 /**
  * Stato salvato in localStorage. Se la chiave cambia (un'altra rete, un'altra

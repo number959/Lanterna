@@ -423,8 +423,8 @@ export function RouterCambiato({ gwMacChange }: ViewProps) {
     <div className="notice warn">
       <span>
         <b>Il MAC del router è cambiato</b> rispetto all'analisi del {when}: prima <span className="mono">{change.prev}</span>, ora{' '}
-        <span className="mono">{change.now}</span>. Se il router non è stato sostituito o riconfigurato, verifica: un dispositivo che si spaccia per il router (ARP
-        spoofing) produce proprio questo effetto.
+        <span className="mono">{change.now}</span>. Se nel frattempo il PC è stato su un'altra rete è normale. Se la rete è la stessa e il router non è stato sostituito o
+        riconfigurato, verifica: un dispositivo che si spaccia per il router (ARP spoofing) produce proprio questo effetto.
       </span>
     </div>
   );

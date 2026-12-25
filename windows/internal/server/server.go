@@ -1519,6 +1519,7 @@ func (s *Server) Handler() http.Handler {
 				return
 			}
 			w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+			w.Header().Set("Cache-Control", "no-cache") // la porta è sempre la stessa: mai la pagina di una versione di prima
 			files.ServeHTTP(w, r)
 		}))
 	}

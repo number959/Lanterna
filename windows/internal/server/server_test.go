@@ -150,6 +150,10 @@ func TestGuards(t *testing.T) {
 	if r.Code != 200 || !strings.Contains(r.Header().Get("Content-Security-Policy"), "default-src 'self'") || r.Header().Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatalf("intestazioni di sicurezza mancanti: %d %v", r.Code, r.Header())
 	}
+	// La finestra riapre sempre sulla stessa porta: dopo un aggiornamento non deve mostrare la pagina di prima.
+	if c := r.Header().Get("Cache-Control"); c != "no-cache" {
+		t.Errorf("la pagina può restare quella della versione di prima: Cache-Control %q", c)
+	}
 }
 
 // I file dell'interfaccia escono con il tipo giusto: con nosniff il browser

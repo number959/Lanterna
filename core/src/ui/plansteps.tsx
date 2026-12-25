@@ -4,7 +4,7 @@ import type { Action, ActionStep, Scan, StepVars, WinMajor } from '../engine';
 import { ACTION_APPS, ROUTER_PANEL, TOOLS, WINDOWS_TOOLS } from '../tools';
 import { openTool } from './api';
 import { useToast } from './components';
-import { useLocalState } from './hooks';
+import { reteDi, useLocalState } from './hooks';
 import { Forma } from './cielo/segno';
 import { ToolCard, useOpenTool, useTools } from './toolbox';
 import type { View } from './views';
@@ -61,8 +61,8 @@ export function stepsSig(a: Action): string {
   return h.toString(36);
 }
 
-/** Dove restano le spunte dei passi di un'azione: una chiave per PC e per azione. */
-export const stepsKey = (host: string | undefined, actionId: string) => `polaris.steps.${host ?? 'demo'}.${actionId}`;
+/** Dove restano le spunte dei passi di un'azione: una chiave per PC, per rete (il portatile del tecnico le cambia) e per azione. */
+export const stepsKey = (scan: Scan, actionId: string) => `polaris.steps.${scan.agent.host ?? 'demo'}.${reteDi(scan)}.${actionId}`;
 
 function StepCheck({ checked, onChange, label, describedBy }: { checked: boolean; onChange: () => void; label: string; describedBy: string }) {
   return (
@@ -201,7 +201,7 @@ export function PlanSteps({ action, scan, live }: { action: Action; scan: Scan; 
   const uid = useId();
   // Una chiave per azione: ogni azione del piano ha il suo elenco, e scrivendo
   // non si toccano le spunte delle altre.
-  const [saved, setSaved] = useLocalState<SavedSteps | null>(stepsKey(scan.agent.host, action.id), null);
+  const [saved, setSaved] = useLocalState<SavedSteps | null>(stepsKey(scan, action.id), null);
   const mine = saved && saved.v === sig && Array.isArray(saved.done) ? saved.done : [];
   const toggle = (i: number) => {
     const next = mine.includes(i) ? mine.filter((x) => x !== i) : [...mine, i];

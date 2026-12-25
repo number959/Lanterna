@@ -184,9 +184,12 @@ describe('nota sui nomi di Windows', () => {
 });
 
 describe('spunte dei passi', () => {
-  it('una chiave per PC e per azione, e una firma che cambia con i passi', () => {
-    expect(stepsKey('PC-1', 'update-windows')).toBe('polaris.steps.PC-1.update-windows');
-    expect(stepsKey(undefined, 'update-windows')).toBe('polaris.steps.demo.update-windows');
+  it('una chiave per PC, rete e azione, e una firma che cambia con i passi', () => {
+    const portatile = (mac?: string, host: string | undefined = 'PC-1') => stepsKey({ ...demoScan, agent: { ...demoScan.agent, host }, gateway: { ip: '192.168.1.1', mac } as Scan['gateway'] }, 'router-upnp');
+    expect(portatile('02:00:00:00:00:01')).toBe('polaris.steps.PC-1.02:00:00:00:00:01.router-upnp');
+    // Il portatile del tecnico da un altro cliente: il router è un altro, e il passo non è ancora fatto.
+    expect(portatile('02:00:00:00:00:02')).not.toBe(portatile('02:00:00:00:00:01'));
+    expect(portatile(undefined)).toBe('polaris.steps.PC-1.192.168.1.1.router-upnp');
     const a = ACTIONS['update-windows'];
     expect(stepsSig(a)).toBe(stepsSig(clone(a)));
     const b = clone(a);

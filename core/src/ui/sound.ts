@@ -15,8 +15,8 @@ export const VOLUME = 0.7;
 const KEY = 'polaris.sound';
 const listeners = new Set<() => void>();
 
-// La finestra usa una porta diversa a ogni avvio e localStorage è diviso per porta; i cookie invece valgono per tutto
-// 127.0.0.1. Senza, chi spegne i suoni sentirebbe di nuovo la musica dell'apertura la volta dopo.
+// localStorage è diviso per porta, e se quella della finestra è occupata Polaris ne prende un'altra; i cookie invece valgono
+// per tutto 127.0.0.1. Senza, chi ha spento i suoni quella volta sentirebbe di nuovo la musica dell'apertura.
 function readPref(): boolean {
   try {
     const c = globalThis.document?.cookie.split('; ').find((x) => x.startsWith(`${KEY}=`));

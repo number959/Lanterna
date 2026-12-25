@@ -28,7 +28,7 @@ import { DocumentPreview } from './document';
 import { GuideLinkContext, ToastProvider, useToast } from './components';
 import { readError } from './errors';
 import { setFxPref, useFx } from './fx';
-import { useLocalState } from './hooks';
+import { reteDi, useLocalState } from './hooks';
 import { InventarioBarra, InventarioView, righeCambiate, useExcel, useInventario, useIstantanea, useScansione } from './inventario';
 import { DialogoSalva, DialogoScelta } from './inventario-dialoghi';
 import { dataOra, monitorCsv, riepiloga, SERIE, useMonitor } from './monitor';
@@ -284,8 +284,8 @@ function Shell() {
     if (!scan && !busy) void scanNow();
   }, [agent, view, scan, busy, scanNow]);
 
-  // Autovalutazione: le risposte restano sul PC, separate per contesto (demo o rete aziendale).
-  const assessKey = scan ? `polaris.assessment.${source === 'demo' ? `demo-${scan.agent.host ?? ''}` : scan.agent.domain || scan.agent.host || 'pc'}` : 'polaris.assessment.none';
+  // Autovalutazione: le risposte restano sul PC, separate per contesto (demo, dominio aziendale o rete).
+  const assessKey = scan ? `polaris.assessment.${source === 'demo' ? `demo-${scan.agent.host ?? ''}` : scan.agent.domain || reteDi(scan)}` : 'polaris.assessment.none';
   const [answers, setAnswers] = useLocalState<Record<string, AnswerValue>>(assessKey, {});
   const fileAssessment = source === 'file' ? scan?.infra?.assessment : undefined;
   const assessment = useMemo<AssessmentState>(

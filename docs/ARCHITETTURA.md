@@ -102,7 +102,7 @@ motore lo mostra come "non misurato" invece di inventare un giudizio.
   (`stepVars`/`stepCmd`), solo se è un semplice nome di file `.sys`, altrimenti resta un segnaposto: il comando finisce nel
   Prompt dei comandi di chi lo incolla. L'interfaccia (`ui/plansteps.tsx`) mostra per ogni passo la spunta, il pulsante che apre
   la pagina, il comando con "Copia" e le avvertenze, e per ogni azione i programmi utili (`ACTION_APPS` in `tools.ts`). Le
-  spunte restano in `localStorage`, una chiave per PC e per azione, con la firma dei passi (`stepsSig`): se una versione
+  spunte restano in `localStorage`, una chiave per PC, rete e azione, con la firma dei passi (`stepsSig`): se una versione
   successiva cambia i passi di un'azione, le spunte vecchie si azzerano invece di finire sul passo sbagliato. Nel rapporto di
   testo il comando sta su una riga sua, intero.
 - Il consiglio sui canali stima l'interferenza dallo spettro occupato da ogni rete, pesato per potenza e per il carico dichiarato
@@ -253,8 +253,8 @@ Organizzazione di `core/src/ui/`:
   «Artemis» di Scott Buckley (CC BY 4.0). Li scrive `scripts/musica/genera.py` insieme a `indice.ts`, che dice dove sta ogni suono; `file.ts` li
   prende dall'agente e li decodifica.
   `suoni.ts`: di quali pezzi è fatto ogni suono dell'interfaccia. `sound.ts`: quando suona. Stato fuori da React
-  (`useSyncExternalStore`) così che messaggi e monitor possano suonare; preferenza in `localStorage` e in un cookie, perché la
-  finestra usa una porta diversa a ogni avvio e `localStorage` è diviso per porta. In un browser il contesto audio si sblocca al
+  (`useSyncExternalStore`) così che messaggi e monitor possano suonare; preferenza in `localStorage` e in un cookie, che vale anche
+  la volta in cui la porta della finestra è occupata e Polaris ne prende un'altra. In un browser il contesto audio si sblocca al
   primo clic o tasto e finché è sospeso i suoni si saltano invece di accumularsi; nella finestra parte da subito
   (`--autoplay-policy=no-user-gesture-required`, dato a WebView2 con `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` in `gui_windows.go`). Da amministratore
   WebView2 non legge quella variabile: la musica aspetta il primo clic, e la finestra ha una cartella di dati sua (`Finestra amministratore`), perché due
@@ -312,7 +312,12 @@ Organizzazione di `core/src/ui/`:
   logaritmico (`sceneCamera`, `lerpCamera`) inquadra quelli già comparsi con le etichette intere. Le etichette si accorciano solo
   se toccherebbero altro, mai negli indirizzi (`frameScene`); prove in `test/traffic.test.ts`.
 - Autovalutazione e destinazioni delle verifiche restano in `localStorage`, separate per contesto (rete, demo); l'App le unisce
-  allo `Scan` prima dell'analisi e delle esportazioni. Il MAC del router di ogni rete è ricordato per segnalare un cambio.
+  allo `Scan` prima dell'analisi e delle esportazioni. Il MAC del router di ogni rete è ricordato per segnalare un cambio, e distingue
+  una rete dall'altra (`reteDi`) nelle destinazioni, nei servizi, nelle spunte dei passi e, fuori da un dominio, nell'autovalutazione:
+  il portatile del tecnico non deve portare da un cliente all'altro quello che ha segnato.
+- `localStorage` è diviso per porta: la finestra usa sempre la stessa (`portaFinestra` in `cmd/lanterna/main.go`: 28737, 28738 da
+  amministratore, che ha anche una cartella di dati sua). Se è occupata, per esempio da un'altra finestra di Polaris, ne prende una
+  libera, e quella volta la pagina parte senza le preferenze salvate. La pagina si serve con `Cache-Control: no-cache`.
 
 Accessibilità: navigazione completa da tastiera (scorciatoie `1`…`9` e `/`, ignorate mentre si scrive; frecce nei selettori a
 segmenti e nei gruppi di risposte; collegamento "Vai al contenuto"), ruoli e stati ARIA su schede espandibili, interruttori e caselle, tabelle scorrevoli

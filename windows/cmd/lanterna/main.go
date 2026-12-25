@@ -377,6 +377,9 @@ func startServer(port int, finestra bool) (*server.Server, string, error) {
 		return nil, "", errors.New("questa build non include l'interfaccia web (usa scripts/build-windows.sh)")
 	}
 	ln, err := server.Listen(port)
+	if err != nil && finestra { // è di un'altra finestra o di un altro programma: una qualsiasi, senza le preferenze salvate
+		ln, err = server.Listen(0)
+	}
 	if err != nil {
 		return nil, "", fmt.Errorf("porta %d non disponibile: %w", port, err)
 	}
@@ -1043,8 +1046,17 @@ func runServe(args []string) error {
 	return nil
 }
 
+// portaFinestra è sempre la stessa: la pagina ricorda tema, spunte e mappa del Wi-Fi in localStorage, che è diviso per porta.
+// Da amministratore è un'altra, come la cartella dei dati (gui.Run): le due finestre possono stare aperte insieme.
+func portaFinestra() int {
+	if winapi.Elevated() {
+		return 28738
+	}
+	return 28737
+}
+
 func runWindow(pagina string) error {
-	srv, url, err := startServer(0, true)
+	srv, url, err := startServer(portaFinestra(), true)
 	if err != nil {
 		return err
 	}

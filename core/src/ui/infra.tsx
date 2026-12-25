@@ -10,7 +10,7 @@ import { download, inventoryStatus, runInventory, runReach } from './api';
 import { onReachProposal } from './reachbus';
 import type { InventoryProgress } from './api';
 import { SevIcon, Stat, TableWrap, fmtNum, sevColor, useOpenGuide, useToast } from './components';
-import { useLocalState } from './hooks';
+import { reteDi, useLocalState } from './hooks';
 import { toCsv } from './monitor';
 import { cascade, ease, rise, spring } from './motion';
 import type { ViewProps } from './views';
@@ -452,7 +452,7 @@ export function ReachCard({ scan, live, source, setInfra }: ViewProps) {
   const toast = useToast();
   const reach = scan.infra?.reach;
   // Le destinazioni dipendono dalla zona: si ricordano per rete (gateway), separate dalla demo.
-  const storeKey = `polaris.reach.${live ? (scan.gateway?.ip ?? 'senza-gateway') : `demo-${scan.agent.host ?? ''}`}`;
+  const storeKey = `polaris.reach.${live ? reteDi(scan) : `demo-${scan.agent.host ?? ''}`}`;
   const initial = useMemo<ReachTarget[]>(() => reach?.results.map(({ label, host, port, expect }) => ({ label, host, port, expect })) ?? [], [reach]);
   const [saved, setSaved] = useLocalState<ReachTarget[] | null>(storeKey, null);
   const seq = useRef(0);

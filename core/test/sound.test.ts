@@ -108,7 +108,7 @@ describe('interruttore e riproduzione', () => {
     expect(again.soundOn()).toBe(false);
   });
 
-  // Nella finestra di Polaris la porta è diversa a ogni avvio, e localStorage è diviso per porta.
+  // Se la porta della finestra è occupata Polaris ne prende un'altra, e localStorage è diviso per porta.
   it('la scelta vale anche al prossimo avvio, su un’altra porta', async () => {
     let biscotti = '';
     vi.stubGlobal('document', {

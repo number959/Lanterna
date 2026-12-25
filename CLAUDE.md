@@ -42,8 +42,9 @@ Ha una storia sua: non va unito agli altri branch. Si apre in una cartella a par
 
 STARNET Polaris è l'app di diagnostica di PC e rete di Giovanni, per Windows 10 e 11 a 64 bit. Lo stesso
 programma fa da finestra (`Polaris.exe`, con WebView2) e da riga di comando (`polaris-cli.exe report`, `serve`,
-`bench`, `speedtest`, `win11` e altri). L'interfaccia è servita su `127.0.0.1`, su una porta libera (`serve`
-usa la 8737 se manca `--port`). I dati restano sul PC, salvo il test di velocità con M-Lab e
+`bench`, `speedtest`, `win11` e altri). L'interfaccia è servita su `127.0.0.1`: la finestra usa sempre la porta 28737
+(28738 da amministratore), perché `localStorage` è diviso per porta, e una libera se è occupata; `serve`
+usa la 8737 se manca `--port`. I dati restano sul PC, salvo il test di velocità con M-Lab e
 il caricamento di una copia su MEGA, che sceglie l'utente.
 
 Principio (`docs/ARCHITETTURA.md`): **le sonde misurano, il nucleo interpreta.** L'agente Go (`windows/`)
@@ -250,8 +251,6 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   ESP32-C5, che ordina lui, con un piano suo.
 - **La v0.13.1 pubblicata può aprirsi con la finestra vuota, o chiudersi da sola**: a volte, non sempre (`docs/VERIFICHE.md` §23). Corretto il 23/12/2026 nelle
   versioni di sviluppo; una versione corretta da pubblicare la decide Giovanni.
-- **Difetto trovato il 22/12/2026, non corretto:** nella finestra `localStorage` riparte vuoto a ogni avvio (la porta cambia): si perdono
-  tema, spunte del piano, mappa del Wi-Fi. Da decidere con Giovanni (`docs/VERIFICHE.md` §20).
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la
   funzione non c'è. In che versione: da decidere con lui (`docs/PIANO.md:18` dà alla 0.14.0 altro).
 - **Mai provato** (`docs/VERIFICHE.md` §5, «Da sapere» delle note): hardware e reti vere, un Windows in
