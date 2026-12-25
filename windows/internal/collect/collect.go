@@ -4,10 +4,12 @@
 package collect
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -161,6 +163,10 @@ var stepDefs = []Step{
 	{ID: "procs", Label: "Computer: processi, firme e connessioni"},
 }
 
+// soloPC sono i passi che leggono un PC Windows. Sul telefono non esistono: «lan» compreso, perché Android non dà alle
+// app la tabella dei vicini.
+var soloPC = []string{"firewall", "lan", "pc", "autoruns", "load", "procs"}
+
 // procsTimeout limita la fase "procs" (la lettura stessa si ferma a 25 s e
 // dichiara il risultato parziale).
 const procsTimeout = 30 * time.Second
@@ -216,6 +222,24 @@ type Collector struct {
 	Net      Network
 	Opt      Options
 	Version  string
+	Sistema  string        // agent.platform; "" = windows. Con un altro valore i passi soloPC non esistono
+	Host     func() string // agent.host; nil = il nome di questo PC
+}
+
+func (c *Collector) sulPC() bool { return c.Sistema == "" }
+
+// Agente dà il sistema e il nome che vanno in agent.platform e agent.host.
+func (c *Collector) Agente() (sistema, host string) {
+	if c.Host != nil {
+		host = c.Host()
+	} else {
+		host, _ = os.Hostname()
+	}
+	return cmp.Or(c.Sistema, "windows"), host
+}
+
+func (c *Collector) passi() []Step {
+	return slices.DeleteFunc(slices.Clone(stepDefs), func(s Step) bool { return !c.sulPC() && slices.Contains(soloPC, s.ID) })
 }
 
 type errList struct {
@@ -236,19 +260,21 @@ func (e *errList) add(probe string, err error) {
 // misurare finisce in Scan.Errors.
 func (c *Collector) Run(ctx context.Context, progress Progress) *scan.Scan {
 	start := time.Now()
-	tr := &tracker{steps: append([]Step(nil), stepDefs...), cb: progress}
+	tr := &tracker{steps: c.passi(), cb: progress}
 	for i := range tr.steps {
 		tr.steps[i].State = "pending"
 	}
-	host, _ := os.Hostname()
+	sistema, host := c.Agente()
 	s := &scan.Scan{
 		Schema:   scan.SchemaVersion,
-		Agent:    scan.AgentInfo{Name: "STARNET Polaris", Version: c.Version, Platform: "windows", Host: host, OS: c.Platform.OS(), StartedAt: start.UTC().Format(time.RFC3339)},
+		Agent:    scan.AgentInfo{Name: "STARNET Polaris", Version: c.Version, Platform: sistema, Host: host, OS: c.Platform.OS(), StartedAt: start.UTC().Format(time.RFC3339)},
 		Adapters: []scan.Adapter{},
 	}
-	el := c.Platform.Elevated()
-	s.Agent.Elevated = &el
-	s.Agent.Domain = c.Platform.Domain()
+	if c.sulPC() {
+		el := c.Platform.Elevated()
+		s.Agent.Elevated = &el
+		s.Agent.Domain = c.Platform.Domain()
+	}
 	errs := &errList{}
 	step := func(id string, fn func() error) {
 		tr.set(id, "running")
@@ -263,9 +289,14 @@ func (c *Collector) Run(ctx context.Context, progress Progress) *scan.Scan {
 	// 1. Schede di rete: servono a sapere qual è il router e quali DNS usare.
 	var gw, localIP string
 	var dnsServers []string
+	senzaRete := false
 	step("adapters", func() error {
 		ads, err := c.Platform.Adapters()
 		if err != nil {
+			if !c.sulPC() { // il telefono sa dire le schede anche quando nessuna si può misurare
+				senzaRete = true
+				s.Adapters = append(s.Adapters, ads...)
+			}
 			return err
 		}
 		s.Adapters = ads
@@ -278,6 +309,13 @@ func (c *Collector) Run(ctx context.Context, progress Progress) *scan.Scan {
 
 	var wg sync.WaitGroup
 	run := func(id string, fn func() error) {
+		if !c.sulPC() && slices.Contains(soloPC, id) {
+			return
+		}
+		if senzaRete && id != "wifi" {
+			tr.set(id, "error") // il motivo è già nell'errore di «adapters»
+			return
+		}
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -356,7 +394,9 @@ func (c *Collector) Run(ctx context.Context, progress Progress) *scan.Scan {
 	})
 
 	inet := &scan.InternetData{Targets: make([]scan.PingStats, len(InternetTargets))}
-	s.Internet = inet
+	if !senzaRete {
+		s.Internet = inet
+	}
 	run("internet", func() error {
 		var iwg sync.WaitGroup
 		for i, t := range InternetTargets {
@@ -504,6 +544,10 @@ func (c *Collector) Run(ctx context.Context, progress Progress) *scan.Scan {
 		s.PC.Autoruns = autorunsData
 	}
 
+	if !c.sulPC() {
+		return chiudi(s, errs, start)
+	}
+
 	// 3. Tabella dei vicini per ultima: dopo ping e UPnP è più completa.
 	step("lan", func() error {
 		n, err := c.Platform.Neighbors()
@@ -574,6 +618,11 @@ func (c *Collector) Run(ctx context.Context, progress Progress) *scan.Scan {
 		})
 	}
 
+	return chiudi(s, errs, start)
+}
+
+// chiudi mette in ordine gli errori e la durata.
+func chiudi(s *scan.Scan, errs *errList, start time.Time) *scan.Scan {
 	s.Errors = errs.list
 	if s.Errors == nil {
 		s.Errors = []scan.ProbeError{}
@@ -616,7 +665,7 @@ func anyOpen(ports []scan.PortCheck, which ...int) bool {
 // gateway IPv4 (Adapters le restituisce già in ordine di preferenza).
 func pickPrimary(ads []scan.Adapter) (gw, localIP string, dns []string) {
 	for _, a := range ads {
-		if !a.Up || a.Kind == "loopback" {
+		if !a.Up || a.Kind == "loopback" || a.Kind == "mobile" {
 			continue
 		}
 		for _, g := range a.Gateways {
