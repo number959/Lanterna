@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Marchio: brand/LEGGIMI.md. -->
+    <color name="blu">#022D62</color>
+    <color name="ciano">#00B9FE</color>
+    <!-- Gli sfondi dei due temi della pagina: core/index.html. -->
+    <color name="notte">#020A18</color>
+    <color name="giorno">#F3F7FC</color>
+</resources>

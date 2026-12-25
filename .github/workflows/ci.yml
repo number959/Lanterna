@@ -48,6 +48,8 @@ jobs:
           # si controlla anche per Windows su ARM64 e a 32 bit, che la CI non compila per intero.
           GOOS=windows GOARCH=arm64 go vet ./...
           GOOS=windows GOARCH=386 go vet ./...
+          # E per i telefoni: l'agente dell'app Android è lo stesso codice.
+          GOOS=android GOARCH=arm64 CGO_ENABLED=0 go vet ./...
           go test -race ./...
       - name: Test di go-mega con le modifiche di STARNET
         working-directory: windows/third_party/go-mega
@@ -58,6 +60,40 @@ jobs:
         with:
           name: STARNET-Polaris-windows-amd64
           path: build/STARNET-Polaris/
+
+  apk-android:
+    name: APK Android (prova)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: core/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: windows/go.mod
+          cache-dependency-path: windows/go.sum
+      - name: Java 21, già nella macchina
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: build/cache-android
+          key: android-${{ hashFiles('scripts/android/pezzi.sh') }}
+      - name: APK, firmato con una chiave che nasce e muore qui
+        run: scripts/build-android.sh
+      - name: Prove del guscio (Android 10, 13 e 16) con l'agente vero
+        run: |
+          (cd windows && go build -o ../build/agente ./telefono)
+          AGENTE=build/agente scripts/android/prove.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: STARNET-Polaris-android-prova
+          path: build/STARNET-Polaris-*-android-prova.apk*
+          retention-days: 7
 
   windows-smoke:
     name: Collaudo su Windows reale
