@@ -5,6 +5,12 @@ windows/internal/assets/dist/*
 !windows/internal/assets/dist/.gitkeep
 build/
 *.exe
+*.apk
+# Chiavi di firma: mai nel repository.
+*.p12
+*.pfx
+*.jks
+*.keystore
 .wine/
 test-results/
 /windows/cmd/lanterna/rsrc_windows_*.syso
