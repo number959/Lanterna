@@ -28,6 +28,7 @@ const (
 	noFinita   = "Android non ha finito la ricerca delle reti: l'elenco è quello di prima"
 	noNuove    = "Android ha finito la ricerca senza sentire nessuna rete, e ha ridato quelle di prima"
 	noRisposta = "Android non ha risposto alla richiesta di cercare le reti"
+	noDavanti  = "il Wi-Fi si legge solo con l'app aperta davanti"
 	noLetture  = "Android non manda più le letture del Wi-Fi: chiudi l'app e riaprila"
 
 	attesaCerca = 12 * time.Second
@@ -292,9 +293,6 @@ func (g *guscio) Wifi(ctx context.Context, rifai bool) (*scan.WifiData, error) {
 	reti := g.vicine()
 	g.mu.Lock()
 	perche, c := g.perche(), g.wifi.Collegata
-	if a := g.scelta(); c != nil && a != nil && a.Kind == "wifi" {
-		d.Connected = &scan.WifiConnection{Interface: a.Description}
-	}
 	g.mu.Unlock()
 	if perche != "" {
 		d.Error = perche
@@ -310,15 +308,11 @@ func (g *guscio) Wifi(ctx context.Context, rifai bool) (*scan.WifiData, error) {
 		d.Error = fmt.Sprintf("%s. Le reti qui sotto sono dell'ultima ricerca riuscita.", d.Error)
 	}
 	if c == nil {
-		d.Connected = nil
 		return d, nil
 	}
-	if d.Connected == nil {
-		d.Connected = &scan.WifiConnection{Interface: "Wi-Fi"}
-	}
-	k := d.Connected
-	k.SSID, k.BSSID, k.RssiDbm, k.RxMbps, k.TxMbps = c.SSID, c.BSSID, dbm(c.Rssi), max(c.Rx, 0), max(c.Tx, 0)
-	k.Phy, k.Auth = standard(c.Standard, c.Freq), wlan.AuthNames[protezione[c.Sicurezza]]
+	k := &scan.WifiConnection{Interface: "Wi-Fi", SSID: c.SSID, BSSID: c.BSSID, RssiDbm: dbm(c.Rssi), RxMbps: max(c.Rx, 0), TxMbps: max(c.Tx, 0),
+		Phy: standard(c.Standard, c.Freq), Auth: wlan.AuthNames[protezione[c.Sicurezza]]}
+	d.Connected = k
 	if c.Freq > 0 {
 		k.Channel, k.Band = wlan.ChannelOf(c.Freq), wlan.BandOf(c.Freq)
 	}
@@ -382,6 +376,9 @@ func (r *radio) Link() (survey.Link, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if time.Since(g.wifiAlle) > ferma {
+		if g.sfondo {
+			return survey.Link{}, errors.New(noDavanti)
+		}
 		return survey.Link{}, errors.New(noLetture)
 	}
 	c := g.wifi.Collegata

@@ -258,7 +258,7 @@ func (g *guscio) giro(ctx context.Context, ips []net.IP, fatti func(int)) ([]inf
 	passato := cronometro.Parte()
 	leggi := func() {
 		arrivi(fd, passato, func(a arrivo) {
-			i, n := int(a.seq&1023), int(a.seq>>10)
+			i, n := int(a.seq&1023), int(a.seq>>10) // infra.Plan si ferma a una /22: 1022 indirizzi
 			if i >= len(voci) || n >= voci[i].invii {
 				return
 			}

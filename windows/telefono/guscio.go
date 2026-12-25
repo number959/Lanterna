@@ -270,31 +270,19 @@ func (g *guscio) Adapters() ([]scan.Adapter, error) {
 	g.mu.Lock()
 	ads := slices.Clone(g.rete.Schede)
 	mia, predefinita, vpn := g.scelta(), g.rete.Predefinita, g.rete.VPN
-	nome := ""
-	if mia != nil {
-		nome = mia.Name
-	}
 	g.mu.Unlock()
-	if nome == "" {
+	if mia == nil {
 		return ads, errSenza
 	}
-	slices.SortStableFunc(ads, func(a, b scan.Adapter) int {
-		return cmp.Compare(btoi(b.Name == nome), btoi(a.Name == nome))
-	})
-	if g.siLega(nome) || predefinita == nome || predefinita == "" {
+	i := slices.IndexFunc(ads, func(a scan.Adapter) bool { return a.Name == mia.Name })
+	ads = slices.Insert(slices.Delete(ads, i, i+1), 0, *mia)
+	if g.siLega(mia.Name) || predefinita == mia.Name || predefinita == "" {
 		return ads, nil
 	}
 	if vpn {
 		return ads, errConVPN
 	}
 	return ads, errMobile
-}
-
-func btoi(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // gateway è il router IPv4 della scheda scelta, "" se non c'è.

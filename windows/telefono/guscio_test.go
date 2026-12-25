@@ -400,6 +400,10 @@ func TestGuarda(t *testing.T) {
 	if _, err := a.Link(); err == nil || err.Error() != noLetture {
 		t.Errorf("letture ferme: %v", err)
 	}
+	dici(t, g, `{"tipo":"sfondo","si":true}`)
+	if _, err := a.Link(); err == nil || err.Error() != noDavanti {
+		t.Errorf("app in secondo piano: %v", err)
+	}
 	a.Close()
 	a.Close()
 	if v := s.righe(); len(v) != 1 || v[0] != `{"ogniMs":1000,"tipo":"guarda"}` {

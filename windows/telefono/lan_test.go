@@ -339,6 +339,41 @@ func TestPing(t *testing.T) {
 	}
 	defer p.Close()
 	ip := func(h byte) net.IP { return net.IPv4(192, 168, 77, h) }
+
+	// Tutto esce dalla scheda del Wi-Fi, anche se per il telefono la strada predefinita è un'altra.
+	rete.Control = g.lega
+	legata := func(fd int) string {
+		s, _ := unix.GetsockoptString(fd, unix.SOL_SOCKET, unix.SO_BINDTODEVICE)
+		return s
+	}
+	if s := legata(p.(*ping).fd); s != "lan0" {
+		t.Errorf("il ping esce da %q", s)
+	}
+	c, err := rete.DialContext(context.Background(), "udp", "192.168.77.1:53")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	rc, _ := c.(*net.UDPConn).SyscallConn()
+	_ = rc.Control(func(fd uintptr) {
+		if s := legata(int(fd)); s != "lan0" {
+			t.Errorf("le connessioni escono da %q", s)
+		}
+	})
+	dici(t, g, strings.Replace(suLan0, `"predefinita":"lan0"`, `"predefinita":"rmnet0"`, 1))
+	if ads, err := g.Adapters(); err != nil || ads[0].Name != "lan0" {
+		t.Errorf("Wi-Fi senza Internet e socket legati: %v, %+v", err, ads)
+	}
+	if _, err := os.Stat("/proc/net/if_inet6"); err == nil { // un router che dà come DNS il suo indirizzo locale IPv6
+		dici(t, g, strings.Replace(suLan0, `"dns":["192.168.77.1"]`, `"dns":["fe80::1%lan0"]`, 1))
+		if c, err := g.dialDNS(context.Background(), "udp", ""); err != nil {
+			t.Errorf("DNS IPv6: %v", err)
+		} else {
+			c.Close()
+		}
+	}
+	dici(t, g, suLan0)
+
 	if r := p.Echo(ip(1), 64, 32, false, time.Second); r.Status != winapi.EchoOK || r.TTL != 64 || r.RTT < 5*time.Millisecond || r.RTT > 500*time.Millisecond || !r.From.Equal(ip(1)) {
 		t.Errorf("chi risponde: %+v", r)
 	}
@@ -560,14 +595,23 @@ func TestAgenteInRete(t *testing.T) {
 	a.dici(reti[0], suLan0, reti[2])
 	a.entra()
 	go func() { // il guscio: risponde a «guarda» e a «cerca»
-		for v := range a.righe {
-			switch v["tipo"] {
-			case "cerca":
-				a.dici(fmt.Sprintf(`{"tipo":"cercata","id":%v,"partita":true}`, v["id"]), reti[3])
-			case "guarda":
-				if v["ogniMs"].(float64) > 0 {
-					a.dici(reti[2])
+		var ogni <-chan time.Time
+		for {
+			select {
+			case v, ok := <-a.righe:
+				if !ok {
+					return
 				}
+				switch v["tipo"] {
+				case "cerca":
+					a.dici(fmt.Sprintf(`{"tipo":"cercata","id":%v,"partita":true}`, v["id"]), reti[3])
+				case "guarda":
+					if ogni = nil; v["ogniMs"].(float64) > 0 {
+						ogni = time.Tick(time.Duration(v["ogniMs"].(float64)) * time.Millisecond)
+					}
+				}
+			case <-ogni:
+				a.dici(reti[2])
 			}
 		}
 	}()
@@ -617,6 +661,29 @@ func TestAgenteInRete(t *testing.T) {
 	a.chiedi("GET", "/api/wifi/diretta", "", &d)
 	if len(d.Letture) < 2 || d.Letture[0].RssiDbm == nil || *d.Letture[0].RssiDbm != -54 || len(d.Reti) != 5 || d.CercaNo != "" || d.Motivo != "" {
 		t.Errorf("diretta: %+v", d)
+	}
+
+	var stanza struct {
+		Seconds int
+		Running bool
+		Error   string
+		Result  *scan.SurveySample
+	}
+	if n := a.chiedi("POST", "/api/wifi/survey", `{"room":"Cucina"}`, &stanza); n != 202 || stanza.Seconds != 30 {
+		t.Errorf("misura di una stanza: %d, %+v", n, stanza)
+	}
+	misura := func() {
+		stanza.Running = true
+		for inizio = time.Now(); stanza.Running && time.Since(inizio) < time.Minute; time.Sleep(200 * time.Millisecond) {
+			a.chiedi("GET", "/api/wifi/survey", "", &stanza)
+		}
+	}
+	a.chiedi("DELETE", "/api/wifi/survey", "", nil)
+	misura()
+	stanza.Error, stanza.Result = "", nil
+	a.chiedi("POST", "/api/wifi/survey", `{"room":"Cucina","seconds":10}`, nil)
+	if misura(); stanza.Error != "" || stanza.Result == nil || stanza.Result.SSID != "Casa" || stanza.Result.Scan == nil || stanza.Result.Scan.Error != "" {
+		t.Errorf("stanza: %+v %+v", stanza, stanza.Result)
 	}
 	a.chiudi()
 	if e := a.errori.String(); e != "" {
