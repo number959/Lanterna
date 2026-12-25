@@ -557,6 +557,31 @@ func (a *agente) chiudi() {
 	}
 }
 
+// localStorage è diviso per porta: tema, preferenze e mappa delle stanze si ritrovano solo se la porta è la stessa a ogni avvio.
+func TestPorta(t *testing.T) {
+	if !comeSulTelefono(t) {
+		return
+	}
+	nuovaLan(t)
+	apri := func() (*agente, string) {
+		a := avvia(t)
+		a.entra()
+		return a, a.base[strings.LastIndex(a.base, ":")+1:]
+	}
+	uno, prima := apri()
+	due, insieme := apri() // con l'altro ancora acceso
+	uno.chiudi()
+	due.chiudi()
+	tre, dopo := apri()
+	tre.chiudi()
+	if prima != "28737" || dopo != prima || insieme == prima {
+		t.Errorf("porte: %s, poi %s; insieme alla prima %s", prima, dopo, insieme)
+	}
+	if !strings.Contains(due.errori.String(), "28737") || uno.errori.String()+tre.errori.String() != "" {
+		t.Errorf("stderr: %q, %q, %q", uno.errori.String(), due.errori.String(), tre.errori.String())
+	}
+}
+
 // L'eseguibile vero con i soli dati mobili: non tocca nessuna rete, quindi gira dappertutto.
 func TestAgente(t *testing.T) {
 	a := avvia(t)
