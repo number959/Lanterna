@@ -224,18 +224,23 @@ func TestNomi(t *testing.T) {
 	}()
 	portaDNS = uint16(c.LocalAddr().(*net.UDPAddr).Port)
 	defer func() { portaDNS = 53 }()
-	g, _ := nuovo(t, `{"tipo":"rete","schede":[{"name":"wlan0","kind":"wifi","up":true,"ipv4":["192.168.1.23/24"],"dns":["non un indirizzo","127.0.0.1","127.0.0.2"]}],"wifi":"wlan0","predefinita":"wlan0"}`)
-	r := &net.Resolver{PreferGo: true, Dial: g.dialDNS}
-	for range 2 {
-		ctx, stop := context.WithTimeout(context.Background(), 4*time.Second)
-		ips, err := r.LookupIP(ctx, "ip4", "stampante.prova.lan.")
-		stop()
-		if err != nil || len(ips) != 1 || ips[0].String() != "192.0.2.7" {
-			t.Fatalf("nome: %v, %v", ips, err)
+	r := &net.Resolver{PreferGo: true}
+	var g *guscio
+	// Un server sbagliato per volta: Go ritenta almeno due volte, di più dipende da /etc/resolv.conf (che sul telefono non c'è: quattro).
+	for _, primo := range []string{"non un indirizzo", "127.0.0.1"} {
+		g, _ = nuovo(t, `{"tipo":"rete","schede":[{"name":"wlan0","kind":"wifi","up":true,"ipv4":["192.168.1.23/24"],"dns":["`+primo+`","127.0.0.2"]}],"wifi":"wlan0","predefinita":"wlan0"}`)
+		r.Dial = g.dialDNS
+		for range 2 {
+			ctx, stop := context.WithTimeout(context.Background(), 4*time.Second)
+			ips, err := r.LookupIP(ctx, "ip4", "stampante.prova.lan.")
+			stop()
+			if err != nil || len(ips) != 1 || ips[0].String() != "192.0.2.7" {
+				t.Fatalf("nome, con %q primo: %v, %v", primo, ips, err)
+			}
 		}
 	}
-	if n := domande.Load(); n != 2 {
-		t.Errorf("domande al server buono: %d, attese 2 (una per nome)", n)
+	if n := domande.Load(); n != 4 {
+		t.Errorf("domande al server buono: %d, attese 4 (una per nome)", n)
 	}
 	// Il primo server c'è ma tace: il secondo si chiede in tempo anche nei 0,9 secondi che ha il nome di un apparecchio.
 	muto, err := net.ListenPacket("udp4", fmt.Sprintf("127.0.0.3:%d", portaDNS))
