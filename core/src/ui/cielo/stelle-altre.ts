@@ -5,6 +5,7 @@ import type { ReteInventario, RigaInv, StatoInventario } from '../api';
 import type { Scansione } from '../inventario';
 import { giornoOra, nomiDoppi, ora as alle, salvatiOggi } from '../inventario-dialoghi';
 import { PER_STRADA, percentile, SERIE, type MonitorEvent, type MonitorSession, type Serie } from '../monitor';
+import { TELEFONO } from '../telefono';
 import { quantita } from '../trasferimento/comuni';
 import type { Avanzamento, InfoTrasferimento, StatoCopia, StatoMega, StatoRitorno } from '../trasferimento/tipi';
 import { cl } from './lib';
@@ -51,11 +52,11 @@ export function quadroPiano(a: Analysis | null, fatti: readonly string[], gruppo
     };
   });
   const da = a.plan.filter((p) => fatti.indexOf(p.action.id) < 0), gia = a.plan.length - da.length, di = (s: string) => da.filter((p) => p.severity === s).length;
-  if (!da.length) return { stelle, misura: '', fare: '', ...(gia ? { frase: 'Non c’è più niente da fare.', perche: 'Rifai l’analisi per esserne sicuro.' } : { frase: 'Non c’è niente da sistemare.', perche: 'L’analisi non ha trovato niente da correggere.' }) };
+  if (!da.length) return { stelle, misura: '', fare: '', ...(gia ? { frase: 'Non c’è più niente da fare.', perche: 'Rifai l’analisi per esserne sicuro.' } : a.senzaVoto ? { frase: 'Non c’è ancora un piano.', perche: bello(a.headline) } : { frase: 'Non c’è niente da sistemare.', perche: 'L’analisi non ha trovato niente da correggere.' }) };
   const consigli = di('info'), male = da.length - consigli, segnate = gia ? `Segnate come fatte: ${gia}.` : '';
   if (!male) {
     const uno = consigli === 1;
-    return { stelle, fare: '', misura: segnate, frase: uno ? 'Resta un consiglio.' : `Restano ${consigli} consigli.`, perche: `Di guasto non c’è${gia ? ' più' : ''} niente: ${uno ? 'è una cosa' : 'sono cose'} che si ${uno ? 'può' : 'possono'} fare meglio, con calma.` };
+    return { stelle, fare: '', misura: segnate, frase: uno ? 'Resta un consiglio.' : `Restano ${consigli} consigli.`, perche: a.senzaVoto ? bello(a.headline) : `Di guasto non c’è${gia ? ' più' : ''} niente: ${uno ? 'è una cosa' : 'sono cose'} che si ${uno ? 'può' : 'possono'} fare meglio, con calma.` };
   }
   const pesi = [conta(di('crit'), 'grave', 'gravi'), conta(di('warn'), 'da migliorare', 'da migliorare'), conta(consigli, 'consiglio', 'consigli')].filter((x) => x.charAt(0) !== '0');
   return {
@@ -70,7 +71,7 @@ type Guaio = 'giu' | 'perde' | 'piano';
 /** Le quattro linee: che cosa sono, con che soglie si giudicano, che cosa si dice quando non vanno. */
 const LINEE: Record<Serie, { nome: string; soglie: string; e: string; verso: string; ignoto?: string } & Record<Guaio, string>> = {
   inet: { nome: 'Sito', soglie: 'net.latency', e: 'Un sito fuori dalla tua rete, 1.1.1.1. La sua risposta passa da tutto il resto: qui si sente ogni guasto.', verso: 'il sito', giu: 'Il sito non risponde.', perde: 'Il sito ogni tanto non risponde.', piano: 'Il sito risponde piano.' },
-  dns: { nome: 'Nomi (DNS)', soglie: 'dns.time', e: 'Chi traduce i nomi dei siti in indirizzi. Se è lento, ogni pagina parte in ritardo.', verso: 'i nomi', giu: 'I nomi non rispondono.', perde: 'I nomi ogni tanto non rispondono.', piano: 'I nomi rispondono piano.', ignoto: 'Nell’ultima analisi nessun DNS di questo PC ha risposto.' },
+  dns: { nome: 'Nomi (DNS)', soglie: 'dns.time', e: 'Chi traduce i nomi dei siti in indirizzi. Se è lento, ogni pagina parte in ritardo.', verso: 'i nomi', giu: 'I nomi non rispondono.', perde: 'I nomi ogni tanto non rispondono.', piano: 'I nomi rispondono piano.', ignoto: TELEFONO ? 'L’analisi non ha ancora trovato un DNS che risponde: collega il telefono al Wi-Fi e rifalla.' : 'Nell’ultima analisi nessun DNS di questo PC ha risposto.' },
   op: { nome: 'Operatore', soglie: 'net.latency', e: 'Il primo nodo fuori dalla tua rete. Se è lento lui, il problema è sulla linea.', verso: 'l’operatore', giu: 'L’operatore non risponde.', perde: 'L’operatore ogni tanto sparisce.', piano: 'L’operatore risponde piano.', ignoto: 'Il percorso dell’ultima analisi non mostra il suo primo nodo: molti operatori lo tengono nascosto.' },
   gw: { nome: 'Router', soglie: 'lan.gwlatency', e: 'Il primo passo di ogni risposta. Se è lento lui, il problema è nella tua rete: Wi-Fi, cavo o il router stesso.', verso: 'il router', giu: 'Il router non risponde.', perde: 'Il router ogni tanto sparisce.', piano: 'Il router risponde piano.', ignoto: 'Lo trova l’analisi: falla partire e il monitor lo segue.' },
 };

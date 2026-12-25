@@ -61,8 +61,9 @@ describe('frasi', () => {
     expect(fraseIntera(f('pc.encryption', 'warn', 'C: cifrato (XTS-AES 128), protezione attiva'))).toBe('Manca la chiave di ripristino');
     expect(fraseIntera(f('pc.encryption', 'warn', 'C: cifrato, protezione mai attivata'))).toBe('Il disco si può leggere');
     expect(fraseIntera(f('infra.cert.nas:5001', 'crit', `${certExpiryText(-3)} · TLS 1.2`))).toBe('Un certificato è scaduto');
-    // I tre casi riconosciuti dal verdetto (disco caldo, disco consumato, SNMPv3 debole) li prova stelle.test.ts con il motore vero.
-    expect(CASI.length).toBe(11);
+    // I tre casi riconosciuti dal verdetto (disco caldo, disco consumato, SNMPv3 debole) li prova stelle.test.ts con il motore vero; l'apparato che risponde per tutti telefono-parole.test.ts.
+    caso('net.http', 'pagina di accesso', 'C’è una pagina di accesso da completare');
+    expect(CASI.length).toBe(13);
   });
 
   it('ogni avviso e ogni problema delle due dimostrazioni ha la sua risposta', () => {

@@ -16,7 +16,7 @@ import { analyzeSpeed } from './speedtest';
 import { ACTIONS } from './kb/actions';
 import { METRICS } from './kb/metrics';
 import { azioneTelefono, soloPC, SUL_TELEFONO } from './kb/telefono';
-import { datiMobili, qui } from './dispositivo';
+import { dietroPortale, FUORI, fuoriRete, qui } from './dispositivo';
 import { scoreAssessment } from './kb/assessment';
 import { analyzePc } from './pc';
 import type {
@@ -190,7 +190,7 @@ function analyzeWifi(scan: Scan, c: Collector, primary?: Adapter) {
         verdict: `Non è stato possibile leggere lo stato del Wi-Fi: ${wifi.error.replace(/\.$/, '')}.`,
       });
     }
-    if (reti.length || tel) networksFinding(c, reti, tel, wifi.error);
+    if (reti.length || tel) networksFinding(c, reti, tel, false, wifi.error);
     return;
   }
 
@@ -420,7 +420,7 @@ function analyzeWifi(scan: Scan, c: Collector, primary?: Adapter) {
   }
 
   // Sicurezza della rete collegata.
-  const sec = me?.security;
+  const sec = me?.security ?? (tel ? dettaDaAndroid(conn.auth) : undefined);
   if (sec) {
     const p = sec.protocol;
     const tkip = sec.pairwise.includes('TKIP');
@@ -448,7 +448,9 @@ function analyzeWifi(scan: Scan, c: Collector, primary?: Adapter) {
       verdict = enterprise
         ? `${label} (802.1X): ogni utente o dispositivo si autentica con credenziali o certificati propri tramite un server RADIUS, senza una password condivisa. I dispositivi devono verificare il certificato del server.`
         : p === 'wpa2'
-          ? 'WPA2 con AES: sicuro, a patto di usare una password lunga e non banale.'
+          ? !sec.pairwise.length && tel
+            ? 'La rete è protetta da una password, di solito con WPA2. Il tipo esatto di cifratura sta nell\'elenco delle reti, che Android dà solo con il permesso di posizione.'
+            : 'WPA2 con AES: sicuro, a patto di usare una password lunga e non banale.'
           : `${label}: protezione moderna.`;
     }
     const akm = sec.akm.length ? ` · ${sec.akm.join('/')}` : '';
@@ -495,7 +497,7 @@ function analyzeWifi(scan: Scan, c: Collector, primary?: Adapter) {
   }
 
   if (me) analyzeOwnNetwork(c, me, wifi.networks, chi);
-  networksFinding(c, reti, tel, wifi.error);
+  networksFinding(c, reti, tel, true, wifi.error);
 }
 
 // ---------------------------------------------------------------- Rete con più access point
@@ -665,7 +667,15 @@ function analyzeOwnNetwork(c: Collector, me: Bss, networks: Bss[], chi: ReturnTy
   }
 }
 
-function networksFinding(c: Collector, nets: Bss[], tel: boolean, errore?: string) {
+/** Senza il permesso di posizione la rete collegata non è nell'elenco, ma Android ne dice lo stesso la protezione; non la cifratura. */
+const PROTEZIONI: [RegExp, SecurityProtocol][] = [[/^Aperta/, 'open'], [/^WEP/, 'wep'], [/^OWE/, 'owe'], [/^WPA3/, 'wpa3'], [/^WPA2/, 'wpa2']];
+function dettaDaAndroid(auth = ''): WifiSecurity | undefined {
+  const p = PROTEZIONI.find(([re]) => re.test(auth));
+  return p && { protocol: p[1], akm: auth.indexOf('Enterprise') > 0 ? ['802.1X'] : [], pairwise: [] };
+}
+
+function networksFinding(c: Collector, nets: Bss[], tel: boolean, collegato: boolean, errore?: string) {
+  const motivo = errore ? `${errore.charAt(0).toUpperCase()}${errore.slice(1).replace(/\.$/, '')}.` : '';
   // Android risponde con un elenco vuoto anche quando manca il permesso: non vuol dire che intorno non ci sia niente.
   if (tel && !nets.length) {
     c.add({
@@ -676,8 +686,9 @@ function networksFinding(c: Collector, nets: Bss[], tel: boolean, errore?: strin
       value: 'non lette',
       severity: 'unknown',
       verdict:
-        `Android non ha dato l'elenco delle reti${errore ? `: ${errore.replace(/\.$/, '')}` : ''}. Per il nome della rete, l'access point e le reti vicine servono il Wi-Fi acceso, il permesso di posizione precisa per Polaris e la posizione accesa: ` +
-        'poi ripeti l\'analisi. Il segnale e la velocità si leggono anche senza.',
+        (motivo || 'Android non ha dato l\'elenco delle reti: servono il Wi-Fi acceso, il permesso di posizione precisa per Polaris e la posizione accesa.') +
+        (/ripeti|riprova/.test(motivo) ? '' : ' Poi ripeti l\'analisi.') +
+        (collegato ? ' Il segnale e la velocità si leggono lo stesso.' : ''),
     });
     return;
   }
@@ -697,34 +708,29 @@ function networksFinding(c: Collector, nets: Bss[], tel: boolean, errore?: strin
       (hidden ? ` ${hidden} ${hidden === 1 ? 'nascosta' : 'nascoste'}.` : '') +
       (insecure ? ` ${insecure} con protezione assente o obsoleta: se non sono tue, non collegarti.` : '') +
       (by('2.4') > 15 ? ' Ambiente radio molto affollato sul 2,4 GHz.' : '') +
-      (tel ? ` Quelle a 6 GHz possono mancare: Android non le cerca su tutti i canali.${errore ? ` ${errore.charAt(0).toUpperCase()}${errore.slice(1)}` : ''}` : ''),
+      (tel ? ` Quelle a 6 GHz possono mancare: Android non le cerca su tutti i canali.${motivo && ` ${motivo.replace('Le reti qui sotto sono', 'Le reti contate sono')}`}` : ''),
   });
 }
 
 // ---------------------------------------------------------------- LAN
 
 function analyzeLan(scan: Scan, c: Collector, primary?: Adapter, corp?: CorporateDomain) {
-  const chi = qui(scan), tel = chi === 'telefono';
+  const chi = qui(scan), tel = chi === 'telefono', fuori = fuoriRete(scan);
   if (!primary) {
     c.add({
       id: 'lan.address',
       metric: 'lan.address',
       category: 'lan',
-      ...(datiMobili(scan)
-        ? {
-            title: 'Collegato solo ai dati mobili',
-            value: 'dati mobili',
-            severity: 'unknown',
-            verdict: 'Il telefono non è collegato al Wi-Fi: non è un guasto della rete, ma così non si può misurare. Collegalo al Wi-Fi da controllare e ripeti l\'analisi.',
-          }
+      ...(fuori
+        ? { title: FUORI[fuori].titolo, value: FUORI[fuori].valore, severity: 'unknown', verdict: FUORI[fuori].perche }
         : {
             title: 'Connessione di rete',
-            value: 'nessuna',
+            value: tel ? 'nessun indirizzo' : 'nessuna',
             severity: 'crit',
             verdict: tel
-              ? 'Il telefono non è collegato a nessuna rete. Accendi il Wi-Fi e scegli la rete da controllare: se non si collega, controlla la password.'
+              ? 'Il telefono è collegato al Wi-Fi ma non ha un indirizzo IP: il router non gliel\'ha dato.'
               : 'Nessuna scheda di rete attiva con un indirizzo IP: il PC non è collegato a nessuna rete.',
-            actions: tel ? ['restart-network'] : ['restart-network', 'check-dhcp'],
+            actions: tel ? ['check-dhcp', 'restart-network'] : ['restart-network', 'check-dhcp'],
           }),
     });
     return;
@@ -770,17 +776,8 @@ function analyzeLan(scan: Scan, c: Collector, primary?: Adapter, corp?: Corporat
       actions: ['plan-segmentation'],
     });
   }
-  if (datiMobili(scan)) {
-    c.add({
-      id: 'lan.gateway',
-      metric: 'lan.gateway',
-      category: 'lan',
-      title: 'Misure uscite dai dati mobili',
-      value: 'non misurato',
-      severity: 'unknown',
-      verdict:
-        'Il telefono è collegato al Wi-Fi ma sta usando i dati mobili, quindi router, Internet e DNS di questa rete non si possono giudicare. Spegni i dati mobili e ripeti l\'analisi. Android fa così quando il Wi-Fi non arriva a Internet: se succede ancora a dati mobili spenti, il guasto è lì.',
-    });
+  if (fuori) {
+    c.add({ id: 'lan.gateway', metric: 'lan.gateway', category: 'lan', title: FUORI[fuori].titolo, value: FUORI[fuori].valore, severity: 'unknown', verdict: FUORI[fuori].perche });
   } else if (!gwIp) {
     c.add({
       id: 'lan.gateway',
@@ -1003,7 +1000,7 @@ function sharedMacs(scan: Scan): { mac: string; ips: string[] }[] {
 function analyzeInternet(scan: Scan, c: Collector, primary?: Adapter, corp?: CorporateDomain) {
   const net = scan.internet;
   if (!net) return;
-  const tel = qui(scan) === 'telefono';
+  const tel = qui(scan) === 'telefono', portale = dietroPortale(scan);
   const gwAvg = scan.gateway?.ping?.received ? scan.gateway.ping.avgMs : undefined;
   const httpOk = net.http?.some((h) => h.ok);
   const answered = net.targets.filter((t) => t.received > 0);
@@ -1015,14 +1012,16 @@ function analyzeInternet(scan: Scan, c: Collector, primary?: Adapter, corp?: Cor
         metric: 'net.latency',
         category: 'internet',
         title: 'Raggiungibilità di Internet',
-        value: 'nessuna risposta',
-        severity: httpOk ? 'info' : 'crit',
-        verdict: httpOk
+        value: portale ? 'non misurata' : 'nessuna risposta',
+        severity: httpOk ? 'info' : portale ? 'unknown' : 'crit',
+        verdict: portale
+          ? 'Prima va completata la pagina di accesso: finché non si entra molte reti bloccano il ping, quindi la risposta di Internet non si può giudicare.'
+          : httpOk
           ? 'I server pubblici non rispondono al ping ma il web funziona: la rete (aziendale, hotel o firewall) blocca i ping. Latenza non misurabile.'
           : tel
             ? 'Nessun server pubblico risponde dal Wi-Fi: questa rete non arriva a Internet. Se sul telefono i siti si aprono lo stesso, sta usando i dati mobili.'
             : 'Nessun server pubblico risponde: Internet non è raggiungibile.',
-        actions: httpOk ? [] : ['restart-network', 'contact-isp'],
+        actions: httpOk || portale ? [] : ['restart-network', 'contact-isp'],
       });
     } else {
       const best = answered.reduce((a, b) => ((a.avgMs ?? 1e9) <= (b.avgMs ?? 1e9) ? a : b));
@@ -1169,15 +1168,13 @@ function analyzeInternet(scan: Scan, c: Collector, primary?: Adapter, corp?: Cor
     const ok = net.http.filter((h) => h.ok);
     const t = ok.length ? Math.min(...ok.map((h) => h.timeMs ?? 0)) : undefined;
     // Una sola richiesta "a freddo" (DNS, TCP, TLS, risposta): sotto 800 ms è normale.
-    const sev: Severity = !ok.length ? 'crit' : (t ?? 0) <= 800 ? 'ok' : 'warn';
-    // Chi risponde al posto del sito di prova (un altro codice, un certificato non suo) è di solito una pagina di accesso.
-    const portale = tel && !ok.length && net.http.some((h) => h.status || /x509|certificat/i.test(h.error ?? ''));
+    const sev: Severity = portale ? 'warn' : !ok.length ? 'crit' : (t ?? 0) <= 800 ? 'ok' : 'warn';
     c.add({
       id: 'net.http',
       metric: 'net.http',
       category: 'internet',
       title: 'Navigazione web',
-      value: t !== undefined ? ms(t) : 'fallita',
+      value: t !== undefined ? ms(t) : portale ? 'pagina di accesso' : 'fallita',
       numeric: t,
       severity: sev,
       verdict: portale
@@ -1187,7 +1184,7 @@ function analyzeInternet(scan: Scan, c: Collector, primary?: Adapter, corp?: Cor
         : sev === 'ok'
           ? 'Una richiesta HTTPS completa (DNS, connessione, cifratura, risposta) va a buon fine rapidamente.'
           : 'La navigazione funziona ma è lenta a rispondere.',
-      actions: portale ? [] : !ok.length ? ['restart-network', 'contact-isp'] : sev === 'warn' ? [corp ? 'internal-dns' : 'change-dns', 'reduce-load'] : [],
+      actions: portale ? ['portal-login'] : !ok.length ? ['restart-network', 'contact-isp'] : sev === 'warn' ? [corp ? 'internal-dns' : 'change-dns', 'reduce-load'] : [],
     });
   }
   void primary;
@@ -1409,7 +1406,7 @@ function analyzeInfra(scan: Scan, c: Collector) {
     const named = others.filter((h) => h.name || h.netbios).length;
     const unnamed = others.length - named;
     const random = others.filter((h) => h.randomMac).length;
-    const capacity = inv.scanned + 1; // più il PC stesso
+    const capacity = inv.scanned + 1, tel = qui(scan) === 'telefono'; // più il PC stesso
     // Sottorete esaminata per intero e quasi piena: il DHCP può esaurire gli indirizzi.
     const full = !inv.note && capacity >= 6 && inv.hosts.length >= 0.85 * capacity;
     c.add({
@@ -1421,13 +1418,18 @@ function analyzeInfra(scan: Scan, c: Collector) {
       numeric: others.length,
       severity: full ? 'warn' : 'info',
       verdict:
-        `Nella sottorete ${inv.subnet} ${others.length === 1 ? 'c\'è 1 dispositivo' : `ci sono ${others.length} dispositivi`} oltre a questo ${qui(scan)}: ` +
-        `${num(pinged, 'risponde', 'rispondono')} al ping, ${qui(scan) === 'PC' ? `${num(others.length - pinged, 'è stato visto', 'sono stati visti')} solo tramite ARP` : `${num(others.length - pinged, 'c\'è ma tace', 'ci sono ma tacciono')}`}. ` +
-        `${num(named, 'ha', 'hanno')} un nome (DNS o NetBIOS)${unnamed ? `, ${num(unnamed, 'è senza nome e va identificato', 'sono senza nome e vanno identificati')}` : ''}.` +
+        (tel && !others.length
+          ? `Nella sottorete ${inv.subnet} non ha risposto nessun altro apparecchio, nemmeno il router.`
+          : `Nella sottorete ${inv.subnet} ${others.length === 1 ? 'c\'è 1 dispositivo' : `ci sono ${others.length} dispositivi`} oltre a questo ${qui(scan)}: ` +
+            `${num(pinged, 'risponde', 'rispondono')} al ping, ${tel ? `${num(others.length - pinged, 'c\'è ma tace', 'ci sono ma tacciono')}` : `${num(others.length - pinged, 'è stato visto', 'sono stati visti')} solo tramite ARP`}. ` +
+            `${num(named, 'ha', 'hanno')} un nome (DNS o NetBIOS)${unnamed ? `, ${num(unnamed, 'è senza nome e va identificato', 'sono senza nome e vanno identificati')}` : ''}.`) +
+        (tel && others.length < 2 ? ' La rete può isolare gli apparecchi tra loro, come fanno le reti ospiti: per vederli collega il telefono alla rete principale.' : '') +
         (random ? ` ${num(random, 'usa', 'usano')} un MAC casuale o virtuale: telefoni e PC con indirizzo privato, macchine virtuali.` : '') +
-        (full ? ` La sottorete è quasi piena (${inv.hosts.length} indirizzi occupati su ${capacity}): il DHCP rischia di esaurire gli indirizzi.` : '') +
+        (!full ? ''
+        : tel ? ` Risponde quasi tutta la sottorete (${inv.hosts.length} indirizzi su ${capacity}): può essere un apparato che risponde al posto degli altri, e allora l'elenco non è affidabile. Confrontalo con quello del router.`
+        : ` La sottorete è quasi piena (${inv.hosts.length} indirizzi occupati su ${capacity}): il DHCP rischia di esaurire gli indirizzi.`) +
         (inv.note ? ` ${inv.note}` : ''),
-      actions: [...(unnamed ? ['identify-devices'] : []), ...(full ? ['dhcp-capacity'] : [])],
+      actions: [...(unnamed ? ['identify-devices'] : []), ...(full && !tel ? ['dhcp-capacity'] : [])],
     });
   }
 
@@ -1603,18 +1605,19 @@ function headline(score: number, findings: Finding[], cats: CategoryScore[], fai
 }
 
 export function analyze(intero: Scan): Analysis {
-  const tel = qui(intero) === 'telefono', mobili = datiMobili(intero);
-  // Quello che è passato dai dati mobili parla dell'operatore del telefono, non della rete da controllare.
-  const scan: Scan = mobili ? { ...intero, gateway: undefined, internet: undefined, dns: undefined } : intero;
+  const tel = qui(intero) === 'telefono', fuori = fuoriRete(intero), portale = !fuori && dietroPortale(intero);
+  // Quello che è passato dai dati mobili o da una VPN non parla della rete da controllare.
+  const scan: Scan = fuori ? { ...intero, gateway: undefined, internet: undefined, dns: undefined } : intero;
   const c = new Collector(tel);
-  const primary = primaryAdapter(scan);
+  // Senza Wi-Fi né cavo non c'è una scheda da giudicare: quella che resta è della VPN o dell'operatore.
+  const primary = fuori && FUORI[fuori].valore !== 'non misurato' ? undefined : primaryAdapter(scan);
   const corp = corporateDomain(scan, primary);
   analyzeWifi(scan, c, primary);
   // Mappa del Wi-Fi per stanza: un giudizio per stanza misurata.
   analyzeSurvey(scan, (f) => c.add(f));
   analyzeLan(scan, c, primary, corp);
   analyzeInternet(scan, c, primary, corp);
-  analyzeSpeed(intero, (f) => c.add(f), mobili ? undefined : primary);
+  analyzeSpeed(intero, (f) => c.add(f), fuori ? undefined : primary);
   analyzeDns(scan, c, corp);
   analyzeRouter(scan, c);
   analyzeFirewall(scan, c);
@@ -1657,11 +1660,11 @@ export function analyze(intero: Scan): Analysis {
     engineVersion: ENGINE_VERSION,
     score,
     grade,
-    ...(mobili === 'solo' && { senzaVoto: true as const }),
-    headline: mobili
-      ? mobili === 'solo'
-        ? 'Rete non misurata: il telefono è collegato solo ai dati mobili. Collegalo al Wi-Fi da controllare e ripeti l\'analisi.'
-        : 'Rete misurata solo in parte: il telefono sta usando i dati mobili. Spegnili e ripeti l\'analisi.'
+    ...((fuori || portale) && { senzaVoto: true as const }),
+    headline: fuori
+      ? FUORI[fuori].sintesi
+      : portale
+      ? 'Rete misurata solo in parte: c\'è una pagina di accesso da completare. Apri un sito nel browser del telefono, entra e ripeti l\'analisi.'
       : headline(score, findings, categories, scan.errors.length, !!scan.pc),
     categories,
     findings,

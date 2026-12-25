@@ -1,10 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { analyze, buildNetworkMap, METRICS, renderDocument, renderText, sampleIssues, stepLine, trafficScenarios } from '../src/engine';
 import type { Analysis } from '../src/engine';
 import { momento, type LetturaWifi, type MomentoVivo } from '../src/engine/diretta';
 import { misuraBase, soloPC } from '../src/engine/kb/telefono';
 import { fraseIntera } from '../src/ui/cielo/frasi';
-import { cambia, CASI, dentro, ECCEZIONI, letti, sbagliate, senzaHtml, TELEFONO } from './telefonocasi';
+import { cambia, CASI, dentro, DICE, ECCEZIONI, letti, SANO, sbagliate, senzaHtml, TELEFONO } from './telefonocasi';
 import { film, MIA, rete, T0, volte } from './wififinto';
 
 // Chi misura è un telefono Android: nessun testo deve chiamarlo PC, né chiedere cose che su un telefono non si possono fare.
@@ -74,6 +75,19 @@ describe('le parole di un telefono', () => {
     expect(sbagliate(testi)).toEqual([]);
   });
 
+  it('Wi-Fi in diretta senza il permesso: niente nomi inventati e niente canale libero', () => {
+    const l = film([...volte(20, { ssid: '', bssid: '' }), ...volte(20, { ssid: '', bssid: '', canale: 44, rssiDbm: -50 })]);
+    const guarda = (chi?: 'telefono') => { let v: MomentoVivo | undefined; for (let i = 1; i <= l.length; i++) v = momento(l.slice(0, i), [], undefined, v, chi); return v!; };
+    const v = guarda('telefono'), voce = (x: MomentoVivo, id: string) => x.risposte.flatMap((r) => r.valori).find((y) => y.id === id)!;
+    expect(voce(v, 'ap').numero).toBeFalsy();
+    expect(voce(v, 'ap').perche).toMatch(/permesso di posizione/);
+    expect(dentro([v.risposte, v.frase]).join(' ')).not.toMatch(/\bAP [A-Z]\b/);
+    expect(voce(v, 'reti').che).toBe('Sul canale si parla uno alla volta.');
+    // Sul PC resta com'era.
+    expect(voce(guarda(), 'ap').numero).toBe('AP A');
+    expect(voce(guarda(), 'reti').che).toContain('nessun altro che arrivi forte');
+  });
+
   it('ogni eccezione serve davvero', () => {
     const tutto = letti.join('\n');
     for (const [re, perche] of ECCEZIONI) expect(tutto.search(re), perche).toBeGreaterThan(-1);
@@ -88,8 +102,10 @@ describe('i casi che ha solo un telefono', () => {
     for (const caso of ['permesso negato', 'posizione spenta']) {
       const f = trova(di(caso), 'wifi.networks');
       expect([f.severity, f.value]).toEqual(['unknown', 'non lette']);
-      expect(f.verdict).toContain(CASI[caso].wifi!.error);
-      expect(f.verdict).toMatch(/permesso di posizione precisa.*posizione accesa/);
+      // Il motivo dell'agente c'è, e una volta sola.
+      expect(f.verdict.toLowerCase()).toContain(CASI[caso].wifi!.error!.toLowerCase());
+      expect(f.verdict.match(/permesso/g)).toHaveLength(1);
+      expect(f.verdict).toMatch(/ripeti l'analisi\. Il segnale e la velocità si leggono lo stesso\.$/);
       expect(casi(caso, 'wifi.rssi')).toEqual(['ok', '-58 dBm (84%)'].map((x) => (x === 'ok' ? 'ok' : expect.stringContaining('-58'))));
     }
   });
@@ -110,12 +126,72 @@ describe('i casi che ha solo un telefono', () => {
     expect(a.findings.some((f) => f.id === 'net.latency' || f.id === 'dns.time')).toBe(false);
   });
 
+  it('le parole che il motore riconosce sono ancora quelle dell’agente', () => {
+    const go = ['guscio.go', 'wifi.go'].map((f) => readFileSync(new URL(`../../windows/telefono/${f}`, import.meta.url), 'utf8')).join('');
+    for (const t of Object.values(DICE)) expect(go).toContain(`"${t}"`);
+  });
+
+  it('con una VPN accesa la rete non è in buona salute: non è misurata', () => {
+    const a = di('VPN accesa'), f = trova(a, 'lan.gateway');
+    expect([f.severity, f.value, f.actions]).toEqual(['unknown', 'non misurato', []]);
+    expect(f.verdict).toContain('Spegni la VPN e ripeti l\'analisi');
+    expect(a.headline).toMatch(/^Rete misurata solo in parte: .*VPN/);
+    for (const caso of ['VPN accesa', 'misura uscita dai dati mobili']) expect(di(caso).senzaVoto, caso).toBe(true);
+  });
+
+  it('senza nessuna rete non accusa la rete e non fa riavviare il router del cliente', () => {
+    for (const caso of ['niente rete', 'Wi-Fi spento', 'Android non ha ancora detto']) {
+      const a = di(caso), f = trova(a, 'lan.address');
+      expect([f.severity, f.actions, a.plan, a.senzaVoto], caso).toEqual(['unknown', [], [], true]);
+      expect(a.headline, caso).toMatch(/^Rete non misurata/);
+    }
+    expect(trova(di('niente rete'), 'lan.address').verdict).toMatch(/scegli il Wi-Fi da controllare.*controlla la password/);
+    expect(trova(di('Android non ha ancora detto'), 'lan.address').verdict).toContain('tra qualche secondo');
+    // Col Wi-Fi spento non si legge niente, nemmeno il segnale.
+    const reti = trova(di('Wi-Fi spento'), 'wifi.networks').verdict;
+    expect(reti).toBe('Il Wi-Fi del telefono è spento: accendilo e ripeti.');
+  });
+
+  it('senza il permesso la protezione della rete si giudica lo stesso: Android la dice', () => {
+    const con = (auth?: string) => trova(analyze(cambia(SANO, (s) => { s.wifi!.connected!.auth = auth; })), 'wifi.security');
+    const f = con('Aperta');
+    expect([f.severity, f.value, f.actions]).toEqual(['crit', 'Aperta (nessuna cifratura)', ['upgrade-security']]);
+    expect(con('WEP condivisa').severity).toBe('crit');
+    expect(con('OWE').severity).toBe('info');
+    for (const x of ['WPA2-Personal', 'WPA2-Enterprise', 'WPA3-Personal', 'WPA3-Enterprise', 'WPA3-Enterprise 192']) expect([x, con(x).severity]).toEqual([x, 'ok']);
+    // Android non distingue la cifratura: niente «con AES».
+    expect(con('WPA2-Personal').verdict).not.toContain('AES');
+    expect(con(undefined)).toBeUndefined();
+    expect(trova(analyze(cambia(SANO, (s) => { s.agent.platform = 'windows'; s.wifi!.connected!.auth = 'Aperta'; })), 'wifi.security')).toBeUndefined();
+  });
+
+  it('un apparato che risponde per tutti, e una rete che nasconde gli apparecchi', () => {
+    const tutti = trova(di('uno risponde per tutti'), 'infra.inventory');
+    expect([tutti.severity, tutti.actions.indexOf('dhcp-capacity')]).toEqual(['warn', -1]);
+    expect(tutti.verdict).toMatch(/risponde al posto degli altri.*l'elenco non è affidabile/);
+    expect(tutti.verdict).not.toContain('DHCP');
+    expect(fraseIntera(tutti)).toBe('Risponde quasi tutta la rete');
+    const nessuno = trova(di('nessun apparecchio'), 'infra.inventory').verdict;
+    expect(nessuno).toMatch(/isolare gli apparecchi tra loro, come fanno le reti ospiti/);
+    expect(nessuno).not.toMatch(/(^| )0 /);
+    // Sul PC resta il giudizio di sempre.
+    const pc = trova(analyze(cambia(CASI['uno risponde per tutti'], (s) => { s.agent.platform = 'windows'; })), 'infra.inventory');
+    expect([pc.severity, pc.actions.indexOf('dhcp-capacity') >= 0]).toEqual(['warn', true]);
+  });
+
   it('Wi-Fi senza Internet, e portale di accesso', () => {
     expect(casi('Wi-Fi senza Internet', 'net.latency')).toEqual(['crit', 'nessuna risposta']);
     expect(trova(di('Wi-Fi senza Internet'), 'net.latency').verdict).toContain('sta usando i dati mobili');
-    const p = trova(di('portale di accesso'), 'net.http');
+    const a = di('portale di accesso'), p = trova(a, 'net.http');
     expect(p.verdict).toMatch(/pagina di accesso.*completa l'accesso/);
-    expect(p.actions).toEqual([]);
+    expect([p.severity, p.value, p.actions]).toEqual(['warn', 'pagina di accesso', ['portal-login']]);
+    // I portali bloccano il ping finché non si entra: non è un guasto, e non si chiama l'operatore.
+    const f = trova(a, 'net.latency');
+    expect([f.severity, f.actions]).toEqual(['unknown', []]);
+    expect(a.headline).toContain('pagina di accesso');
+    const sola = analyze(cambia(SANO, (s) => { s.internet!.targets[0].received = 0; s.internet!.http = CASI['portale di accesso'].internet!.http; }));
+    expect(sola.plan.map((x) => x.action.id)).toEqual(['portal-login']);
+    expect(sola.plan[0].action.steps[0]).toContain('browser del telefono');
   });
 
   it('senza DHCP non inventa chi ha dato l’indirizzo', () => {
@@ -171,7 +247,5 @@ describe('i casi che ha solo un telefono', () => {
       expect(doc).not.toMatch(/Situazione (ottima|critica)|\/100/);
     }
     expect(analyze(CASI.completo).senzaVoto).toBeUndefined();
-    // Senza nessuna rete prima ci si collega: il DHCP del router non c'entra ancora.
-    expect(trova(analyze(CASI['niente rete']), 'lan.address').actions).toEqual(['restart-network']);
   });
 });

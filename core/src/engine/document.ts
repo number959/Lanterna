@@ -204,7 +204,7 @@ export function documentParts(scan: Scan, a: Analysis, opts: DocOptions = {}): {
     `<section><h2>Da sistemare per primo</h2>${
       top.length
         ? `<ol class="pd-top">${top.map((p) => `<li>${sev(p.severity)} <b>${esc(p.action.title)}</b><span>${esc(p.action.why)}</span></li>`).join('')}</ol>`
-        : '<p class="pd-muted">Nessuna azione necessaria: tutto è nella norma.</p>'
+        : `<p class="pd-muted">${a.senzaVoto ? 'Prima va misurata la rete: il piano nasce da lì.' : 'Nessuna azione necessaria: tutto è nella norma.'}</p>`
     }</section>`,
   );
 
