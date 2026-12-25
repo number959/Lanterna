@@ -1,6 +1,6 @@
 import { certWhere, primaryAdapter, scoreAssessment, spectrum, switchPort, type Analysis, type Bss, type Finding, type Scan } from '../../engine';
 import { cochannel } from '../../engine/wifi';
-import { datiMobili, qui } from '../../engine/dispositivo';
+import { qui } from '../../engine/dispositivo';
 import { LOCATION_MARK, NO_WIFI } from '../../tools';
 import { TELEFONO } from '../telefono';
 import type { Aria } from './corpi';
@@ -230,9 +230,13 @@ function manca(id: StellaId, s: Scan): [titolo: string, perche: string] {
   if (id === 'separazione') return ['Da provare', 'Scrivi quali reti devono restare separate: Polaris prova ad arrivarci.'];
   if (id === 'servizi') return ['Da provare', 'Scrivi quali servizi devono rispondere: Polaris li prova uno per uno.'];
   if (id === 'autovalutazione') return ['Da compilare', 'Sono domande sull’organizzazione: le risposte le dai tu.'];
-  const mobili = datiMobili(s);
-  if (mobili && (id === 'porte' || id === 'upnp' || id === 'risposta')) return [NM, mobili === 'solo' ? 'Questo PC non è collegato al Wi-Fi.' : 'Questo PC sta usando i dati mobili.'];
-  if (id === 'porte' || id === 'upnp' || id === 'risposta') return [NM, s.gateway ? 'Il router non ha dato questo dato.' : 'Il router non è stato trovato.'];
+  if (id === 'porte' || id === 'upnp' || id === 'risposta') {
+    // Dal telefono il router può non entrarci: le misure sono uscite da un'altra strada (lo dice l'agente, in guscio.go) o il Wi-Fi non c'è.
+    const altrove = daTelefono(s) && s.errors.find((e) => /usando i dati mobili|usando una VPN|non ha ancora detto/.test(e.message));
+    if (altrove) return [NM, frasetta(altrove.message.split(':')[0])];
+    if (daTelefono(s) && !s.adapters.some((a) => a.up && (a.kind === 'wifi' || a.kind === 'ethernet'))) return [NM, 'Questo PC non è collegato al Wi-Fi.'];
+    return [NM, s.gateway ? 'Il router non ha dato questo dato.' : 'Il router non è stato trovato.'];
+  }
   if (id === 'sito' || id === 'percorso' || id === 'nomi') return [NM, 'In questo rapporto la misura verso Internet non c’è.'];
   if (id === 'apparecchi') return [NM, 'In questo rapporto non ci sono i dispositivi della rete.'];
   return [NM, s.pc ? 'Windows non ha dato questo dato.' : 'In questo rapporto non ci sono i dati del computer.'];
