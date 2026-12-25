@@ -339,6 +339,20 @@ const list: Action[] = [
     impact: 'medio',
   },
   {
+    // Solo dal telefono: sul PC la pagina di accesso si apre da sé, e l'elenco della Guida non la mostra.
+    id: 'portal-login',
+    title: 'Completa la pagina di accesso',
+    why: 'Le reti di alberghi, bar e sale d\'attesa fanno passare il traffico solo dopo una pagina di accesso. Finché non si entra, Internet sembra guasta e non lo è.',
+    steps: [
+      'Apri un sito qualunque nel browser del telefono, oppure tocca la notifica di Android che chiede di accedere alla rete.',
+      'Accetta le condizioni, o scrivi il codice che dà la struttura.',
+      'Quando i siti si aprono, torna in Polaris e ripeti l\'analisi.',
+    ],
+    check: 'Ripeti l\'analisi: la navigazione web deve andare a buon fine.',
+    effort: 'facile',
+    impact: 'alto',
+  },
+  {
     id: 'contact-isp',
     title: 'Segnala il problema al tuo operatore',
     why: 'Se la rete di casa è sana (gateway veloce e senza perdite) ma la latenza o le perdite compaiono dai primi salti dopo il router, il problema è sulla linea o nella rete dell\'operatore.',

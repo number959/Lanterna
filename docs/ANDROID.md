@@ -46,13 +46,13 @@ scripts/android/prove.sh      # il guscio in Robolectric, senza telefono (JDK 21
 | MAC e produttore degli apparecchi | non ci sono | da Android 10 le app non leggono `/proc/net/arp`; con `targetSdk` 32 o più è chiuso anche `RTM_GETNEIGH` |
 | Rumore, margine sul rumore, invii ripetuti | non misurati | le API sono solo per le app di sistema |
 | Modalità monitor | impossibile | vuole root e una radio che lo permetta: è il lavoro del sensore ESP32 |
-| Nome della rete, access point, reti vicine | con la posizione **precisa** concessa e **accesa** | vale anche con `NEARBY_WIFI_DEVICES`, che quindi non si chiede. Segnale, canale e velocità si leggono anche senza |
+| Nome della rete, access point, reti vicine | con la posizione **precisa** concessa e **accesa** | vale anche con `NEARBY_WIFI_DEVICES`, che quindi non si chiede. Segnale, canale e velocità si leggono anche senza; da Android 12 anche se la rete è aperta o protetta |
 | Segnale | circa ogni 3 secondi, solo a schermo acceso | è il ritmo del sistema. Con Android 17 la velocità cambia solo oltre il 20 % |
 | Ricerca delle reti | 4 ogni 2 minuti | limite del sistema; quelle a 6 GHz possono mancare |
-| Ping | sì, come sul PC | ICMP senza privilegi (`SOCK_DGRAM`): il comando `ping` non serve. `IP_RECVERR` distingue chi tace da chi non c'è |
+| Ping | sì, come sul PC | ICMP senza privilegi (`SOCK_DGRAM`): il comando `ping` non serve. `IP_RECVERR` distingue chi tace da chi non c'è. Nell'analisi partono ogni 100 ms, non ogni 250, così la radio non si addormenta; una serie con perdite si ripete una volta |
 | MTU del percorso | sì, come sul PC | dagli errori ICMP dello stesso socket. Quella della scheda può mancare: Android dà 0 |
 | Wi-Fi senza Internet | misurato lo stesso | Android manderebbe tutto sui dati mobili: le connessioni si legano al Wi-Fi (`SO_BINDTODEVICE`). Se non riesce, l'app chiede di spegnere i dati mobili |
-| Server DHCP | da Android 11 | prima il sistema non lo dice |
+| Server DHCP | da Android 11 | su Android 10 Polaris non lo legge ancora: lo darebbe `WifiManager.getDhcpInfo()` |
 | Attendibilità dei certificati | non verificata | la dice Windows. Scadenza, nomi, emittente e TLS si leggono |
 | Computer, Inventario tecnico, Trasferimento dati | non ci sono | leggono Windows |
 
