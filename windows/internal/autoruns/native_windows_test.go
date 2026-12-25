@@ -248,7 +248,7 @@ func TestCmdWindows(t *testing.T) {
 		`/c .\a.cmd (x) & .\b.cmd`,
 		`/c "D\a" x`,
 		`/c start /b "" "D\a.cmd"`,
-		`/c start "" /b /D "D" "D\a.cmd"`,
+		`/c start "" /b /D "D\." "D\a.cmd"`,
 		`/c cd.. & "D\a.cmd"`,
 		`/c %ComSpec% /c .\a.cmd & .\b.cmd`,
 		`/c call "D\a.cmd" & .\b.cmd`,
@@ -259,12 +259,16 @@ func TestCmdWindows(t *testing.T) {
 		c.Dir = dir
 		c.SysProcAttr = &windows.SysProcAttr{CmdLine: "cmd.exe " + args}
 		out, _ := c.Output() // le forme che non trovano il programma escono con un errore
-		ran := strings.Fields(string(out))
-		read := []string{}
+		ran, read := []string{}, []string{}
+		for _, x := range strings.Fields(string(out)) {
+			if x == "a" || x == "b" { // start /b lascia aperto un altro cmd, che scrive anche dov'è
+				ran = append(ran, x)
+			}
+		}
 		targets, _ := ProxyTargets("cmd.exe", args)
 		for _, x := range targets {
-			if extOf(x) == ".cmd" || extOf(x) == "" && x != "" {
-				read = append(read, stem(x))
+			if n := stem(x); n == "a" || n == "b" { // «con», il pezzo prima dello spazio, cmd lo cerca e non lo trova
+				read = append(read, n)
 			}
 		}
 		if !reflect.DeepEqual(ran, read) {
