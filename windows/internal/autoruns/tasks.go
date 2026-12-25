@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"slices"
 	"strings"
 	"time"
 
@@ -316,12 +315,11 @@ func (rd reader) taskItems(t psTask, loc *time.Location, com func(string) string
 		file := strings.TrimSpace(strings.Trim(prog, `"`))
 		raw, proxy := ProxyTargets(file, args)
 		wd := strings.TrimRight(strings.TrimSpace(x.WD), `\`)
-		// Un programma senza cartella che non sta in quelle di sistema, o il
-		// file relativo che un interprete esegue, si cerca nella cartella di
-		// lavoro: con le variabili di un altro utente anche quella non si
-		// può espandere.
-		otherWD := !own && usesUserVars(wd) && (proxy && slices.ContainsFunc(raw, relativeName) || !strings.ContainsAny(file, `\/`) && !rd.res.exists(rd.res.Locate(file, false)))
-		if !own && usesUserVars(prog+" "+args) || otherWD {
+		// Un programma senza cartella che non sta in quelle di sistema si cerca
+		// nella cartella di lavoro: con le variabili di un altro utente anche
+		// quella non si può espandere.
+		otherWD := !own && usesUserVars(wd)
+		if !own && usesUserVars(prog) || otherWD && !strings.ContainsAny(file, `\/`) && !rd.res.exists(rd.res.Locate(file, false)) {
 			// Il percorso si mostra come è scritto, senza espanderlo e senza
 			// verificarlo.
 			it := item{entry: e, unverified: true, file: file}
@@ -338,7 +336,11 @@ func (rd reader) taskItems(t psTask, loc *time.Location, com func(string) string
 		// (powershell -File update.ps1, wscript x.vbs, cmd /c avvio.bat).
 		for i, a := range append([]item{it}, it.others...) {
 			a.others = nil
-			if wd != "" {
+			// Lo stesso per ogni programma eseguito da un interprete: chi ha il
+			// percorso completo si verifica.
+			if r := raw[i]; proxy && !own && (usesUserVars(r) || r == "" && usesUserVars(args) || otherWD && relativeName(r)) {
+				a.unverified, a.interpreted, a.file, a.target = true, false, file, r
+			} else if wd != "" {
 				if !strings.ContainsAny(file, `\/`) {
 					if p := rd.res.Locate(wd+`\`+file, false); rd.res.exists(p) {
 						a.file = p

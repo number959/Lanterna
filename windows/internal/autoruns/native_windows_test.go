@@ -246,6 +246,11 @@ func TestCmdWindows(t *testing.T) {
 		`/c if exist .\a.cmd (.\a.cmd & .\b.cmd) else (.\b.cmd)`,
 		`/c for %i in (.) do @(.\a.cmd & .\b.cmd)`,
 		`/c .\a.cmd (x) & .\b.cmd`,
+		`/c "D\a" x`,
+		`/c start /b "" "D\a.cmd"`,
+		`/c start "" /b /D "D" "D\a.cmd"`,
+		`/c cd.. & "D\a.cmd"`,
+		`/c %ComSpec% /c .\a.cmd & .\b.cmd`,
 		`/c call "D\a.cmd" & .\b.cmd`,
 		`/c @.\a.cmd&@.\b.cmd`,
 	} {
@@ -258,7 +263,7 @@ func TestCmdWindows(t *testing.T) {
 		read := []string{}
 		targets, _ := ProxyTargets("cmd.exe", args)
 		for _, x := range targets {
-			if extOf(x) == ".cmd" {
+			if extOf(x) == ".cmd" || extOf(x) == "" && x != "" {
 				read = append(read, stem(x))
 			}
 		}

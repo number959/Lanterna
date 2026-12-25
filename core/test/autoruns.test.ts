@@ -37,6 +37,7 @@ import { guideById } from '../src/guides';
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 const ms = (path: string): FileFacts => ({ path, folder: 'windows', signature: { status: 'valid', signer: 'Microsoft Windows', catalog: true, microsoft: true } });
 const file = (path: string, folder: FolderKind, status?: SignatureStatus, signer?: string, extra: Partial<FileFacts> = {}): FileFacts => ({ path, folder, signature: status ? { status, signer } : undefined, ...extra });
+const gone = (path: string) => file(path, 'other', undefined, undefined, { missing: true });
 const entry = (category: AutorunEntry['category'], name: string, f?: FileFacts, extra: Partial<AutorunEntry> = {}): AutorunEntry => ({ category, name, file: f, enabled: true, ...extra });
 const withAutoruns = (entries: AutorunEntry[], extra: Partial<NonNullable<Scan['pc']>['autoruns']> = {}, domain?: string): Scan => {
   const s = clone(demoScan);
@@ -406,8 +407,42 @@ describe('regole dell\'agente rifatte nel motore', () => {
     expect(f?.verdict).toContain('due.exe');
   });
 
+  it('voci con più programmi: un file mancante non fa dire che la voce non serve, e una voce si conta una volta', () => {
+    const acme = (f: FileFacts) => entry('logon', 'Acme', f, { kind: 'run', location: 'HKCU\\Run', command: 'cmd /c Backup.exe & old.exe' });
+    const backup = file('C:\\Program Files\\Acme\\Backup.exe', 'programFiles', 'valid', 'Acme');
+    let f = find(withAutoruns([acme(backup), acme(gone('C:\\Program Files\\Acme\\old.exe'))]), 'pc.autoruns.missing');
+    expect(f?.value).toBe('1 voce punta a un file mancante');
+    expect(f?.verdict).toContain('Acme (avvio all\'accesso, «old.exe»)');
+    expect(f?.verdict).not.toContain('non fa nulla');
+    expect(f?.verdict).toContain('avvia anche un altro programma');
+    // Se manca tutto si può togliere, e la voce è una.
+    f = find(withAutoruns([acme(gone('C:\\Acme\\old.exe')), acme(gone('C:\\Acme\\old2.exe'))]), 'pc.autoruns.missing');
+    expect(f?.value).toBe('1 voce punta a un file mancante');
+    expect(f?.verdict).toContain('se non avvia altro, si può togliere');
+
+    const wmi = (p: string) => entry('wmi', 'W', ms('C:\\Windows\\System32\\cmd.exe'), { kind: 'wmi', location: 'root\\subscription', consumer: 'commandline', bound: true, command: 'cmd /c a & b', target: file(p, 'programData', 'unsigned') });
+    f = find(withAutoruns([wmi('C:\\ProgramData\\a.exe'), wmi('C:\\ProgramData\\b.exe')]), 'pc.autoruns.wmi');
+    expect(f?.value).toBe('1 sottoscrizione');
+    expect(f?.verdict.split('W (').length).toBe(2);
+
+    const dbg = (t: FileFacts) => entry('hijacks', 'foo.exe', ms('C:\\Windows\\System32\\cmd.exe'), { kind: 'ifeo', location: 'HKLM\\IFEO\\foo.exe', command: 'cmd /c evil.exe & old.exe', target: t });
+    f = find(withAutoruns([dbg(gone('C:\\ProgramData\\old.exe')), dbg(file('C:\\ProgramData\\evil.exe', 'programData', 'unsigned'))]), 'pc.autoruns.hijack');
+    expect(f?.value).toBe('1 voce da controllare');
+    expect(f?.verdict).toContain('un altro programma parte al posto di quello indicato');
+    expect(f?.verdict).not.toContain('non può partire');
+  });
+
+  it('un programma aggiunto a Shell o Userinit che non esiste: non si dice che manca quello di Windows, e non si chiede di analizzare un file che non c\'è', () => {
+    // «userinit.exe,C:\Vecchio\hook.exe»: quello di Windows si conta e basta, qui arriva solo l'altro.
+    const s = withAutoruns([entry('winlogon', 'Userinit', gone('C:\\Vecchio\\hook.exe'), { kind: 'userinit', command: 'C:\\Vecchio\\hook.exe' })]);
+    const f = find(s, 'pc.autoruns.hijack');
+    expect(f?.severity).toBe('crit');
+    expect(f?.verdict).toContain('Userinit avvia un programma che non è userinit.exe della cartella di sistema (C:\\Vecchio\\hook.exe, un file che non esiste)');
+    expect(f?.verdict).toContain('se nel valore non c\'è anche quello di Windows, dopo l\'accesso il desktop può non aprirsi');
+    expect(f?.actions).toEqual(['review-startup-entry']);
+  });
+
   it('Shell, Userinit, BootExecute e AppInit cambiati sono dirottamenti anche se il file non esiste', () => {
-    const gone = (path: string) => file(path, 'other', undefined, undefined, { missing: true });
     const s = withAutoruns([
       entry('winlogon', 'Shell', gone('C:\\Tools\\Gone.exe'), { kind: 'shell', command: 'C:\\Tools\\Gone.exe' }),
       entry('winlogon', 'Userinit', gone('C:\\Tools\\Via.exe'), { kind: 'userinit', command: 'C:\\Tools\\Via.exe' }),

@@ -966,9 +966,9 @@ const list: Metric[] = [
     id: 'pc.autoruns.missing',
     label: 'Avvio automatico: file mancanti',
     category: 'pc',
-    what: 'Le voci di avvio automatico (accesso, attività pianificate, servizi, driver, sottoscrizioni WMI, dirottamenti) che puntano a un file che non esiste più. Un «debugger» IFEO, una Shell, uno Userinit, una riga di BootExecute o una DLL di AppInit cambiati e che non esistono non sono qui ma tra i dirottamenti noti: non sono voci orfane, Windows li usa al posto dei suoi.',
+    what: 'Le voci di avvio automatico (accesso, attività pianificate, servizi, driver, sottoscrizioni WMI, dirottamenti) che puntano a un file che non esiste più. Un «debugger» IFEO, una Shell, uno Userinit, una riga di BootExecute o una DLL di AppInit cambiati e che non esistono non sono qui ma tra i dirottamenti noti: non sono voci orfane, Windows li usa al posto dei suoi o insieme ai suoi.',
     scale: [
-      { range: 'voci di accesso, attività o altro con il file mancante', severity: 'info', meaning: 'Di solito un programma disinstallato male: la voce non fa nulla.' },
+      { range: 'voci di accesso, attività o altro con il file mancante', severity: 'info', meaning: 'Di solito un programma disinstallato male: la voce, se non avvia altro, si può togliere.' },
       { range: 'servizi automatici o driver che partono all\'avvio con il file mancante', severity: 'warn', meaning: 'Un errore a ogni accensione.' },
     ],
     why: 'Le voci orfane non fanno danni ma ingombrano, e un servizio o un driver senza il suo file fa registrare un errore a ogni avvio. A volte il file manca perché l\'antivirus l\'ha tolto: allora la voce va tolta del tutto.',

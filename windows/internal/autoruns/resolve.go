@@ -593,6 +593,9 @@ const manyTargets = "|"
 
 func proxyTarget(file, args string, depth int) (string, bool) {
 	name := stem(strings.Trim(strings.TrimSpace(file), `"`))
+	if name == "%comspec%" {
+		name = "cmd"
+	}
 	if !proxies[name] {
 		return "", false
 	}
@@ -891,7 +894,7 @@ func cmdTarget(args string, t []token, depth int) string {
 	commands, writes := cmdCommands(cmdUnquote(rest, strip))
 	for _, c := range commands {
 		word := strings.ToLower(tokens(c)[0].text)
-		if word == "cd" || word == "chdir" || word == "pushd" || len(word) == 2 && word[1] == ':' {
+		if cmdCd.MatchString(word) {
 			moved = true
 			continue
 		}
@@ -910,13 +913,17 @@ func cmdTarget(args string, t []token, depth int) string {
 	return strings.Join(out, manyTargets)
 }
 
+// cmdCd è un cambio di cartella, anche attaccato a quello che segue («cd\x»,
+// «cd/d», «cd..»), o di unità («D:»).
+var cmdCd = regexp.MustCompile(`^((cd|chdir|pushd)($|[\\/]|\.\.)|[a-z]:$)`)
+
 // cmdIdle sono i comandi interni di cmd che non eseguono e non cambiano
 // niente.
 var cmdIdle = map[string]bool{"exit": true, "rem": true, "cls": true, "title": true, "ver": true, "pause": true, "setlocal": true, "endlocal": true, "popd": true}
 
 // cmdUnquote toglie la prima e l'ultima virgoletta di ciò che segue /c, come
 // fa cmd (cmd /?): restano solo se sono proprio due, senza /s, attorno al
-// percorso di un programma con spazi e senza caratteri speciali.
+// nome di un file con spazi e senza caratteri speciali.
 func cmdUnquote(rest string, strip bool) string {
 	rest = strings.TrimSpace(rest)
 	last := strings.LastIndexByte(rest, '"')
@@ -924,10 +931,23 @@ func cmdUnquote(rest string, strip bool) string {
 		return rest
 	}
 	in := rest[1:last]
-	if !strip && strings.Count(rest, `"`) == 2 && hasExecExt(in) && strings.Contains(in, " ") && !strings.ContainsAny(in, "&<>()@^|") {
+	if !strip && strings.Count(rest, `"`) == 2 && cmdFile(in) && !strings.ContainsAny(in, "&<>()@^|") {
 		return rest
 	}
 	return in + rest[last+1:]
+}
+
+// cmdFile dice se s, con spazi, è il nome di un file (con qualunque
+// estensione, o senza) e non un comando con i suoi argomenti: cmd guarda se il
+// file esiste, qui si guarda com'è scritto.
+func cmdFile(s string) bool {
+	first, _, spaces := strings.Cut(s, " ")
+	for i := range s {
+		if s[i] == ' ' && (hasExecExt(s[:i]) || argumentStart(s[i+1:])) {
+			return false
+		}
+	}
+	return spaces && (hasExecExt(s) || strings.Contains(first, `\`))
 }
 
 // cmdRedirect è una deviazione di cmd con il suo file: «>nul», «>> a.txt»,
@@ -1007,13 +1027,27 @@ func cmdProgram(rest string, depth int) string {
 	}
 	if len(in) > 0 && strings.EqualFold(in[0].text, "start") {
 		in = in[1:]
-		// Il primo argomento fra virgolette di start è il titolo della finestra.
-		if len(in) > 1 && in[0].quoted {
-			in = in[1:]
+		// Prima del programma: il titolo della finestra, che è il primo
+		// argomento fra virgolette, e le opzioni; /D, /AFFINITY e /NODE hanno
+		// un valore.
+		title, dir := false, false
+		for ; len(in) > 1; in = in[1:] {
+			o := strings.ToLower(in[0].text)
+			if strings.HasPrefix(o, "/") {
+				dir = dir || strings.HasPrefix(o, "/d")
+				if o == "/d" || o == "/affinity" || o == "/node" {
+					in = in[1:]
+				}
+			} else if in[0].quoted && !title {
+				title = true
+			} else {
+				break
+			}
 		}
-		for len(in) > 0 && strings.HasPrefix(in[0].text, "/") {
-			in = in[1:]
+		if f := runTarget(rest, in, depth); !dir || !relativeName(f) {
+			return f
 		}
+		return "" // sta nella cartella di /D
 	}
 	return runTarget(rest, in, depth)
 }

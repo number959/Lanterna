@@ -342,7 +342,8 @@ function hijackIssue(e: AutorunEntry, secureBoot?: boolean): AutorunIssue | unde
       if (!home || !(shell ? isDefaultShell(cmd) : isDefaultUserinit(cmd)))
         return issue(
           'crit',
-          `${shell ? 'la shell di Windows non è explorer.exe della cartella di Windows' : 'Userinit non è userinit.exe della cartella di sistema'} (${shown})${gone ? ': dopo l\'accesso il desktop può non aprirsi' : ''}`,
+          // Shell e Userinit sono elenchi, e il programma di Windows, se c'è, non arriva fin qui.
+          `${shell ? 'Shell avvia un programma che non è explorer.exe della cartella di Windows' : 'Userinit avvia un programma che non è userinit.exe della cartella di sistema'} (${shown})${gone ? ': se nel valore non c\'è anche quello di Windows, dopo l\'accesso il desktop può non aprirsi' : ''}`,
         );
       // Il programma di Windows, ma con il file cambiato dopo la firma o il certificato revocato.
       const s = f && f.signature;
@@ -380,6 +381,15 @@ function hijackIssue(e: AutorunEntry, secureBoot?: boolean): AutorunIssue | unde
   return undefined;
 }
 
+/** Uguale per i programmi della stessa voce («cmd /c A & B», un'attività con due azioni): l'elenco ne ha uno per riga. */
+const voice = (e: AutorunEntry) => [e.category, e.kind, e.scope, e.location, e.name, e.category === 'tasks' ? '' : e.command].join('|');
+/** Un altro programma della stessa voce, che c'è. */
+const alive = (e: AutorunEntry, all: AutorunEntry[]) =>
+  all.some((x) => {
+    const f = entryFile(x);
+    return voice(x) === voice(e) && !!f && !f.missing;
+  });
+
 /** Tutte le voci da guardare, ciascuna con il giudizio a cui appartiene. */
 export function autorunIssues(scan: Scan): AutorunIssue[] {
   const data = scan.pc && scan.pc.autoruns;
@@ -395,6 +405,8 @@ export function autorunIssues(scan: Scan): AutorunIssue[] {
     // Dirottamenti noti e componenti di sistema (Winlogon, IFEO, BootExecute, AppInit, LSA, stampa, rete). Prima dei file mancanti: una Shell
     // sostituita con un file che non esiste resta sostituita, e un debugger IFEO che non esiste blocca il programma.
     if (e.category === 'winlogon' || e.category === 'hijacks' || e.category === 'lsa' || e.category === 'print' || e.category === 'network') {
+      // Un debugger IFEO con due comandi blocca il programma solo se non parte nessuno dei due.
+      if (e.kind === 'ifeo' && f && f.missing && alive(e, data.entries)) continue;
       const h = hijackIssue(e, secureBoot);
       if (h) out.push(h);
       if (h || !f || !f.missing) continue;
@@ -402,7 +414,7 @@ export function autorunIssues(scan: Scan): AutorunIssue[] {
     // File mancante (tutte le categorie tranne le estensioni).
     if (e.category !== 'browser' && f && f.missing) {
       const svc = (e.category === 'services' || e.category === 'drivers') && ACTIVE_START(e);
-      push(e, 'missing', svc ? 'warn' : 'info', `file mancante${e.scope === 'machine32' ? ' (voce a 32 bit: da verificare anche in Program Files (x86))' : ''}`);
+      push(e, 'missing', svc ? 'warn' : 'info', `«${fileName(f.path)}»: file mancante${e.scope === 'machine32' ? ' (voce a 32 bit: da verificare anche in Program Files (x86))' : ''}`);
       continue;
     }
     if (e.category === 'wmi') {
@@ -505,10 +517,15 @@ export function analyzeAutoruns(scan: Scan, add: Add) {
   const denied = data.denied || [];
   const elevated = !!data.elevated;
   const of = (k: AutorunIssueKind) => byWorst(issues.filter((x) => x.kind === k));
+  /** Come of, con una voce sola quando il giudizio riguarda la voce e non i suoi programmi. */
+  const voices = (k: AutorunIssueKind) => {
+    const seen: { [k: string]: boolean } = {};
+    return of(k).filter((x) => !seen[voice(x.entry)] && (seen[voice(x.entry)] = true));
+  };
   const partial = data.partial ? ' La lettura non è finita in tempo: l\'elenco può essere incompleto.' : '';
 
   // File mancanti.
-  const miss = of('missing');
+  const miss = voices('missing');
   if (miss.length) {
     const sev = worstOf(miss);
     add({
@@ -522,11 +539,13 @@ export function analyzeAutoruns(scan: Scan, add: Add) {
       verdict:
         `${miss
           .slice(0, 4)
-          .map((x) => `${x.entry.name} (${categoryShort(x.entry.category)})`)
+          .map((x) => `${x.entry.name} (${categoryShort(x.entry.category)}, «${fileName((entryFile(x.entry) as FileFacts).path)}»)`)
           .join('; ')}${more(miss.length, 4)}. ` +
         (sev === 'warn'
           ? 'Un servizio automatico o un driver che parte all\'avvio senza il suo file provoca un errore a ogni accensione: di solito è un programma disinstallato male.'
-          : 'Di solito è un programma disinstallato male: la voce resta ma non fa nulla, e si può togliere.'),
+          : miss.some((x) => alive(x.entry, data.entries))
+            ? 'Di solito è un programma disinstallato male. La stessa voce avvia anche un altro programma, che c\'è: non toglierla senza controllare.'
+            : 'Di solito è un programma disinstallato male: la voce, se non avvia altro, si può togliere.'),
       actions: ['review-startup-entry'],
     });
   }
@@ -570,7 +589,7 @@ export function analyzeAutoruns(scan: Scan, add: Add) {
   }
 
   // Dirottamenti noti.
-  const hij = of('hijack');
+  const hij = voices('hijack');
   const hijDenied = deniedText(denied, ['winlogon', 'hijacks', 'lsa', 'print', 'network'], elevated);
   {
     const sev: Severity = hij.length ? worstOf(hij) : hijDenied ? 'info' : 'ok';
@@ -590,12 +609,13 @@ export function analyzeAutoruns(scan: Scan, add: Add) {
               ? 'Sono punti di Windows usati anche da programmi legittimi (antivirus, strumenti di disco o di diagnostica), ma raramente: ogni voce va riconosciuta, da un tecnico.'
               : 'Sono voci da conoscere in punti delicati di Windows, come un controllo del disco programmato da Windows, un «debugger» firmato da Microsoft o le DLL di altri produttori che usano alcuni antivirus, VPN e stampanti: da controllare se non le riconosci.')
         : `Shell e Userinit di Winlogon sono quelli di Windows; nessun debugger IFEO, BootExecute diverso da quello di Windows o AppInit attivo, e nessuna DLL senza firma nei pacchetti di sicurezza, nella stampa o nei provider di rete.${hijDenied ? ` ${hijDenied}` : ''}`,
-      actions: sev === 'crit' || sev === 'warn' ? ['review-startup-entry', 'defender-scan-file'] : hij.length ? ['review-startup-entry'] : [],
+      // Un file che non c'è non si può analizzare.
+      actions: (sev === 'crit' || sev === 'warn') && hij.some((x) => !(entryFile(x.entry) || { missing: false }).missing) ? ['review-startup-entry', 'defender-scan-file'] : hij.length ? ['review-startup-entry'] : [],
     });
   }
 
   // Sottoscrizioni WMI permanenti.
-  const wmi = of('wmi');
+  const wmi = voices('wmi');
   if (wmi.length || denied.indexOf('wmi') >= 0) {
     const sev: Severity = wmi.length ? worstOf(wmi) : 'unknown';
     add({

@@ -383,6 +383,23 @@ func TestProxyTarget(t *testing.T) {
 		{`cmd.exe`, `/c echo x > C:\x\y.bat & C:\x\a.exe`, `|C:\x\a.exe`, true},
 		{`cmd.exe`, `/c (echo x) > C:\x\y.bat & C:\x\a.exe`, `|C:\x\a.exe`, true},
 		{`cmd.exe`, `/c C:\x\a.exe & ""`, `C:\x\a.exe|`, true},
+		// Fra due virgolette c'è un file, con qualunque estensione o senza, o
+		// un comando con i suoi argomenti.
+		{`cmd.exe`, `/c "C:\Script aziendali\monitor.py" --sync`, `C:\Script aziendali\monitor.py`, true},
+		{`cmd.exe`, `/c "C:\Program Files\nodejs\node" C:\app\s.js`, `C:\Program Files\nodejs\node`, true},
+		{`cmd.exe`, `/c "powershell -File C:\x\a.ps1"`, `C:\x\a.ps1`, true},
+		{`cmd.exe`, `/c "C:\x\a.exe /q C:\x\b c.txt"`, `C:\x\a.exe`, true},
+		{`%ComSpec%`, `/c C:\ProgramData\Bad.exe`, `C:\ProgramData\Bad.exe`, true},
+		{`cmd.exe`, `/c %COMSPEC% /c C:\ProgramData\Bad.exe`, `C:\ProgramData\Bad.exe`, true},
+		// Le opzioni di start, con il loro valore, prima o dopo il titolo.
+		{`cmd.exe`, `/c start /min "" "C:\Program Files\App\a.exe" /q`, `C:\Program Files\App\a.exe`, true},
+		{`cmd.exe`, `/c start "" /affinity 3 "C:\Program Files\App\a.exe"`, `C:\Program Files\App\a.exe`, true},
+		{`cmd.exe`, `/c start "" /D "C:\Program Files\App" /b C:\x\a.exe`, `C:\x\a.exe`, true},
+		{`cmd.exe`, `/c start "" /D "C:\Program Files\App" a.exe`, ``, true},
+		// cd attaccato a quello che segue.
+		{`cmd.exe`, `/c cd\App & avvia.bat`, ``, true},
+		{`cmd.exe`, `/c cd/d C:\App & a.bat`, ``, true},
+		{`cmd.exe`, `/c cd.. & C:\x\a.bat`, `C:\x\a.bat`, true},
 		{`cmd.exe`, `/c C:\Società\a.exe & C:\Città\b.exe`, `C:\Società\a.exe|C:\Città\b.exe`, true},
 	} {
 		targets, proxy := ProxyTargets(c.file, c.args)

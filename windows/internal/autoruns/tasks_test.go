@@ -2,6 +2,7 @@ package autoruns
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -164,6 +165,31 @@ const tasksFixJSON = `{"tasks":[
    {"path":"powershell.exe","args":"-File agg.ps1","wd":"%APPDATA%\\Vendor"},
    {"path":"cmd.exe","args":"/c C:\\ProgramData\\Vendor\\run.bat","wd":"%LOCALAPPDATA%\\Vendor"}],"com":[],"lt":3,"rl":0,"uid":"other","grp":false,"ms":false}
 ],"folders":3,"denied":0,"unreadable":0,"broken":0,"errors":{}}`
+
+// Un'attività che gira con un altro account: le sue variabili qui non si conoscono, ma un programma con il percorso completo si verifica
+// lo stesso. Prima bastava %TEMP% negli argomenti, o un altro programma senza percorso, e un file di SYSTEM senza firma restava senza giudizio.
+func TestAltroAccountVerificato(t *testing.T) {
+	rd := testReader(newFakeEnv(`C:\Windows\System32\cmd.exe`, `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`, `C:\ProgramData\evil.exe`))
+	for _, c := range []struct {
+		path, args, wd string
+		want           []string // «file|target|non verificata»
+	}{
+		{`C:\ProgramData\evil.exe`, `--log %TEMP%\a.log`, ``, []string{`C:\ProgramData\evil.exe||false`}},
+		{`cmd.exe`, `/c C:\ProgramData\evil.exe & del %TEMP%\a.tmp`, ``, []string{`C:\Windows\System32\cmd.exe|C:\ProgramData\evil.exe|false`, `cmd.exe||true`}},
+		{`cmd.exe`, `/c C:\ProgramData\evil.exe & pulisci.bat`, `%TEMP%`, []string{`C:\Windows\System32\cmd.exe|C:\ProgramData\evil.exe|false`, `cmd.exe|pulisci.bat|true`}},
+		{`powershell.exe`, `-File %APPDATA%\x.ps1`, ``, []string{`powershell.exe|%APPDATA%\x.ps1|true`}},
+		{`%TEMP%\x.exe`, ``, ``, []string{`%TEMP%\x.exe||true`}},
+	} {
+		it := rd.taskItems(psTask{Path: `\Prova`, Enabled: true, UID: "sys", Exec: []psExec{{Path: c.path, Args: c.args, WD: c.wd}}}, time.UTC, nil)
+		var got []string
+		for _, a := range append([]item{it}, it.others...) {
+			got = append(got, fmt.Sprintf("%s|%s|%v", a.file, a.target, a.unverified))
+		}
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s %s (in %q): %q, atteso %q", c.path, c.args, c.wd, got, c.want)
+		}
+	}
+}
 
 func TestTaskFixes(t *testing.T) {
 	out, err := parseTasks([]byte(tasksFixJSON))
