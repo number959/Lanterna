@@ -64,6 +64,8 @@ describe('computer: sistema operativo', () => {
     ['Windows 10 Home', '22H2', 19045, 'Core', '2026-06-01', 'warn'],
     ['Windows 10 Home', '22H2', 19045, 'Core', '2026-12-25', 'warn'], // Microsoft ha allungato l'ESU dei privati al 12/10/2027
     ['Windows 10 Home', '22H2', 19045, 'Core', '2027-10-15', 'crit'],
+    ['Windows 10 Home', '21H2', 19044, 'Core', '2026-12-25', 'crit'], // l'ESU accetta solo la 22H2
+    ['Windows 10 Pro', '20H2', 19042, 'Professional', '2026-12-25', 'crit'],
     ['Windows 10 Enterprise LTSC 2021', '21H2', 19044, 'EnterpriseS', '2026-10-15', 'info'],
     ['Windows 8.1', '', 9600, 'Core', '2026-10-15', 'crit'],
     ['Windows 11 Home', '26H1', 28000, 'Core', '2028-03-20', 'warn'],

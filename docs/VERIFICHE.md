@@ -2385,7 +2385,8 @@ correzioni e tutti corretti con una prova che prima falliva:
 **Date del supporto di Windows** (25/12/2026). Il giudizio sul sistema operativo usava ancora la vecchia fine degli aggiornamenti estesi (ESU) di Windows 10 per i privati, 13/10/2026:
 un PC con Windows 10 Home iscritto e aggiornato risultava «critico». Nel 2026 Microsoft li ha allungati al 12/10/2027, e ci si iscrive ancora. Rilette quel giorno tutte le date sulle pagine
 ufficiali (ciclo di vita di Windows 11 Home/Pro ed Enterprise/Education, «release information», fine del supporto ed ESU di Windows 10): le altre erano giuste, mancavano le versioni 26H1 e
-26H2. Corretti giudizio, scala, guida e spiegazione dei requisiti, con cinque prove che prima fallivano.
+26H2. Corretti giudizio, scala, guida e spiegazione dei requisiti. ChatGPT e Gemini hanno confermato le date e trovato che un Windows 10 più vecchio della 22H2, che nel programma non può
+entrare, sarebbe sceso da «critico» ad «attenzione»: adesso è «critico» per tutte le edizioni, LTSC a parte. In tutto sette prove che prima fallivano.
 
 **La penna.** L'inventario sta in `Inventario`, accanto a `Polaris.exe`. Letto il codice del launcher della penna: aggiornando Polaris sposta nella versione nuova ogni file e cartella
 che il pacchetto non contiene, quindi anche questa. Provato lì con un rapporto salvato accanto a Polaris, non con una cartella `Inventario`.

@@ -99,6 +99,9 @@ function analyzeOs(pc: PcData, now: number, add: Add) {
     if (!ended) {
       sev = 'info';
       verdict = `Il supporto di Windows 10 termina ${on(WIN10_EOS, 'il')}: pianifica il passaggio a Windows 11.`;
+    } else if (build < 19045) {
+      sev = 'crit';
+      verdict = 'Questa versione di Windows 10 non riceve più aggiornamenti di sicurezza: il programma ESU accetta solo la 22H2, l\'ultima. Passa a Windows 11 o, se il PC non lo permette, alla 22H2 e poi all\'ESU.';
     } else if (isHome(os.edition) && esuOver) {
       sev = 'crit';
       verdict = `Windows 10 Home non riceve più aggiornamenti di sicurezza: il supporto è terminato ${on(WIN10_EOS, 'il')} e il programma ESU per i privati ${on(WIN10_ESU_CONSUMER, 'il')}. Ogni vulnerabilità scoperta da allora resta aperta.`;
