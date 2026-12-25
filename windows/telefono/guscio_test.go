@@ -396,7 +396,8 @@ func TestCerca(t *testing.T) {
 		t.Errorf("con il limite: %+v", d)
 	}
 	n++
-	rispondi(t, g, s, n, `{"tipo":"cercata","id":ID,"partita":false,"perche":"limite"}`, fresche("600000"))
+	// L'elenco va dato prima del rifiuto: dopo, l'analisi può aver già letto quello di prima.
+	rispondi(t, g, s, n, fresche("600000"), `{"tipo":"cercata","id":ID,"partita":false,"perche":"limite"}`)
 	if d, _ := g.Wifi(ctx, true); len(d.Networks) != 0 || d.Error != noLimite {
 		t.Errorf("reti di dieci minuti fa: %+v", d)
 	}
