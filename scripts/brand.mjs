@@ -2,6 +2,7 @@
 // (uso: node scripts/brand.mjs, dalla radice del progetto). I tracciati sono
 // copiati così come sono: l'interfaccia li ricompone senza modificarne forme
 // o proporzioni, come chiede la guida del marchio.
+// Scrive anche android/res/drawable/simbolo.xml, il simbolo bianco dell'app Android.
 import fs from 'node:fs';
 
 const root = new URL('../', import.meta.url);
@@ -52,3 +53,24 @@ export const LETTERS: readonly string[] = ${q(letters.map((k) => paths.get(k)))}
 `;
 fs.writeFileSync(new URL('core/src/ui/brand-paths.ts', root), out);
 console.log(`Scritto core/src/ui/brand-paths.ts (${out.length} caratteri, ${letters.length} lettere)`);
+
+// App Android: il simbolo bianco, per l'icona (sul blu profondo) e per la schermata d'avvio. Il riquadro è quello delle icone adattive,
+// 108dp: resta sempre visibile solo un cerchio di 66dp al centro, e a questa scala il simbolo ci sta dentro (54dp di altezza).
+const bianco = fs.readFileSync(new URL('brand/STARNET_22_Simbolo_Bianco.svg', root), 'utf8');
+const [bx, by, bl, bh] = attr(/<svg [^>]*>/.exec(bianco)[0], 'viewBox').split(' ').map(Number);
+const parti = [...bianco.matchAll(/<path id="[^"]+" d="([^"]+)" fill="#FFFFFF" fill-rule="evenodd"\/>/g)].map((m) => m[1]);
+if (parti.length !== 3) throw new Error('simbolo bianco inatteso');
+const SCALA = 0.0765;
+const vettore = `<?xml version="1.0" encoding="utf-8"?>
+<!-- Il simbolo STARNET bianco. Generato da scripts/brand.mjs a partire da brand/STARNET_22_Simbolo_Bianco.svg: non modificare a mano. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="${SCALA}" android:scaleY="${SCALA}"
+        android:translateX="${+(54 - (bx + bl / 2) * SCALA).toFixed(4)}" android:translateY="${+(54 - (by + bh / 2) * SCALA).toFixed(4)}">
+${parti.map((d) => `        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="${d}" />`).join('\n')}
+    </group>
+</vector>
+`;
+fs.mkdirSync(new URL('android/res/drawable/', root), { recursive: true });
+fs.writeFileSync(new URL('android/res/drawable/simbolo.xml', root), vettore);
+console.log('Scritto android/res/drawable/simbolo.xml');

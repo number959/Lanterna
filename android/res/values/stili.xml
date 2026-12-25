@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Polaris" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">@color/ciano</item>
+        <item name="android:windowBackground">@drawable/avvio</item>
+        <item name="android:statusBarColor">@color/notte</item>
+        <item name="android:navigationBarColor">@color/notte</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+    </style>
+</resources>

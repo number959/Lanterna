@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Da Android 12 la schermata d'avvio la disegna il sistema. -->
+    <style name="Polaris" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">@color/ciano</item>
+        <item name="android:windowBackground">@color/notte</item>
+        <item name="android:statusBarColor">@color/notte</item>
+        <item name="android:navigationBarColor">@color/notte</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:windowSplashScreenBackground">@color/notte</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/simbolo</item>
+    </style>
+</resources>
