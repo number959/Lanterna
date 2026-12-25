@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CERT_MAX_TARGETS, CERT_TRUST_TEXT, certExpiryText, certFailHint, certIssues, certNormalize, certSeverity, certWhere, dateIt } from '../engine';
 import type { CertData, CertResult, CertTarget, Scan, Severity } from '../engine';
 import { simulatedCerts } from '../demo/simulate';
-import { lastCerts, runCerts } from './api';
+import { copia, lastCerts, runCerts } from './api';
 import { SevIcon, thousands, useToast } from './components';
 import { reteDi, useLocalState } from './hooks';
 import { ease, rise } from './motion';
@@ -406,7 +406,7 @@ function CertItem({ r }: { r: CertResult }) {
   const copy = async () => {
     if (!r.fingerprint) return;
     try {
-      await navigator.clipboard.writeText(fingerprintText(r.fingerprint));
+      await copia(fingerprintText(r.fingerprint));
       toast('Impronta copiata negli appunti');
     } catch {
       toast("Copia non riuscita: seleziona l'impronta e usa Ctrl+C", 'error');

@@ -8,6 +8,7 @@ import { useSound } from '../sound';
 import './apertura.css';
 import { Danza } from './danza';
 import { musica, type Musica } from './musica';
+import { TELEFONO, useIndietro } from '../telefono';
 import { CHIUSO, copioneVero, LARGO, prosegui, SCENDE, type Posto } from './regia';
 
 // L'apertura dentro l'app: copre l'analisi che parte all'avvio e ne segue i passi veri, poi la sua stella scende su quella
@@ -149,12 +150,13 @@ export function Apertura({ stato, passi, cielo, onFase }: { stato: StatoApertura
     };
   }, [cielo]);
 
+  useIndietro(() => setVia('via'));
   const misura = incorso(passi);
   return (
     <div className={`apertura ${via}`}>
       <canvas ref={tela} aria-hidden="true" />
       <p className="sr-only" role="status">
-        {stato === 'attesa' ? `Analisi di PC e rete in corso${misura ? `: ${misura}` : ''}` : 'Analisi completata'}
+        {stato === 'attesa' ? `Analisi ${TELEFONO ? 'della rete' : 'di PC e rete'} in corso${misura ? `: ${misura}` : ''}` : 'Analisi completata'}
       </p>
       <p className="apertura-testo" aria-hidden="true">
         {didascalia(stato, passi)}

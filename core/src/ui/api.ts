@@ -3,6 +3,7 @@ import type { ADSubnets, CrashData, L2Discovery, OpzioniMappa, ProcessesData, Sn
 import type { LetturaWifi } from '../engine/diretta';
 import type { Anteprima, VistoInRete } from '../engine/inventario';
 import type { Tono } from './cielo/figure';
+import { aSchermoAcceso, salvaSulTelefono, TELEFONO } from './telefono';
 import type { AccessoMega, Albero, Conteggio, Elenco, Impostazioni, InfoMega, InfoRitorno, InfoTrasferimento, LetturaCopia, PianoRitorno, RichiestaCopia, RichiestaRitorno, RispostaMega, UnitaECopie } from './trasferimento/tipi';
 
 // Comunicazione con l'agente locale (Polaris.exe serve / finestra).
@@ -33,14 +34,16 @@ async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   return (await r.json()) as T;
 }
 
-export async function agentInfo(): Promise<AgentInfo | null> {
+/** `perche`: il motivo, quando l'agente non c'è. Sul telefono c'è sempre, ma appena aperta l'app può tardare. */
+export async function agentInfo(perche?: (motivo: string) => void): Promise<AgentInfo | null> {
   try {
     const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), 1500);
+    const t = setTimeout(() => ctl.abort(), TELEFONO ? 8000 : 1500);
     const info = await getJson<AgentInfo>('api/info', { signal: ctl.signal });
     clearTimeout(t);
     return info?.name ? info : null;
-  } catch {
+  } catch (e) {
+    perche?.(e instanceof Error ? e.message : String(e));
     return null;
   }
 }
@@ -59,7 +62,8 @@ export async function lastScan(): Promise<Scan | null> {
  * altro 409 (test della CPU o del disco, misura del Wi-Fi, test di Internet)
  * è un rifiuto, con il messaggio dell'agente.
  */
-export async function runScan(onProgress: (p: Progress) => void): Promise<Scan> {
+export const runScan = (onProgress: (p: Progress) => void) => aSchermoAcceso(() => analisi(onProgress));
+async function analisi(onProgress: (p: Progress) => void): Promise<Scan> {
   const start = await fetch('api/scan', { method: 'POST' });
   if (start.status === 409) {
     let body: { error?: string; busy?: string } = {};
@@ -127,7 +131,8 @@ export const inventoryStatus = () => getJson<InventoryProgress>('api/inventory')
  * fine riportando l'avanzamento reale. `resume` riprende un inventario già
  * in corso senza avviarne un altro.
  */
-export async function runInventory(
+export const runInventory: typeof inventario = (...a) => aSchermoAcceso(() => inventario(...a));
+async function inventario(
   onProgress: (p: InventoryProgress) => void,
   opts: { resume?: boolean; signal?: AbortSignal; subnet?: string } = {},
 ): Promise<Inventory> {
@@ -322,7 +327,8 @@ export async function stopSurvey(): Promise<void> {
  * la scansione); `resume` segue una misura già avviata. 409 se è in corso
  * un'altra misura, un'analisi o un inventario.
  */
-export async function runSurvey(req: SurveyRequest, onProgress: (st: SurveyState) => void, opts: { resume?: boolean } = {}): Promise<SurveySample> {
+export const runSurvey: typeof misuraStanza = (...a) => aSchermoAcceso(() => misuraStanza(...a));
+async function misuraStanza(req: SurveyRequest, onProgress: (st: SurveyState) => void, opts: { resume?: boolean } = {}): Promise<SurveySample> {
   if (!opts.resume) await postJson<{ started: boolean }>('api/wifi/survey', req);
   for (;;) {
     await new Promise((r) => setTimeout(r, 400));
@@ -497,7 +503,8 @@ export async function stopSpeed(): Promise<void> {
  * riportando l'avanzamento. 409 se c'è già un test o un'analisi, 429 se è
  * troppo presto: il messaggio dell'agente dice quanto aspettare.
  */
-export async function runSpeed(onProgress: (st: SpeedState) => void, opts: { resume?: boolean } = {}): Promise<SpeedTest> {
+export const runSpeed: typeof misuraVelocita = (...a) => aSchermoAcceso(() => misuraVelocita(...a));
+async function misuraVelocita(onProgress: (st: SpeedState) => void, opts: { resume?: boolean } = {}): Promise<SpeedTest> {
   if (!opts.resume) await postJson<{ started: boolean }>('api/speedtest', { consent: true });
   for (;;) {
     await new Promise((r) => setTimeout(r, 400));
@@ -865,6 +872,7 @@ export const salvaRete = (sottorete: string, inizio: string) => chiedi<StatoInve
 export const reteInventario = () => chiedi<ReteInventario>('api/inventario/rete');
 
 export function download(name: string, content: string, type: string) {
+  if (TELEFONO) return salvaSulTelefono(name, type, content);
   const blob = new Blob([content], { type });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -875,6 +883,24 @@ export function download(name: string, content: string, type: string) {
     URL.revokeObjectURL(a.href);
     a.remove();
   }, 0);
+}
+
+/** Copia negli appunti. In una WebView gli appunti nuovi possono essere vietati: allora si copia una casella selezionata, come si è sempre fatto. */
+export async function copia(testo: string): Promise<void> {
+  try {
+    return await navigator.clipboard.writeText(testo);
+  } catch (e) {
+    const casella = document.createElement('textarea'), prima = document.activeElement as HTMLElement | null;
+    casella.value = testo;
+    casella.readOnly = true; // niente tastiera sullo schermo
+    casella.style.cssText = 'position:fixed;top:0;opacity:0';
+    document.body.appendChild(casella);
+    casella.select();
+    const riuscita = document.execCommand('copy');
+    casella.remove();
+    prima?.focus({ preventScroll: true });
+    if (!riuscita) throw e;
+  }
 }
 
 export function isScan(x: unknown): x is Scan {

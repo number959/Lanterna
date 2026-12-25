@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode, ReactPortal } from 'react';
 import { createPortal } from 'react-dom';
 import { spring } from './motion';
+import { useIndietro } from './telefono';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -73,6 +74,7 @@ export function Modale({ titolo, onChiudi, children, className, clicFuori = true
   const id = useId();
   // Preso al primo rendering: dopo, il fuoco può già essere su un campo con autoFocus del dialogo.
   const [prev] = useState(() => document.activeElement as HTMLElement | null);
+  useIndietro(onChiudi);
 
   useEffect(() => {
     const root = document.getElementById('root');
