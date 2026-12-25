@@ -102,7 +102,7 @@ func (g *guscio) dialDNS(ctx context.Context, network, _ string) (net.Conn, erro
 		return nil, err
 	}
 	if u, ok := c.(*net.UDPConn); ok {
-		return &domanda{UDPConn: u, no: func() { g.prossimoDNS(n) }}, nil
+		return &domanda{UDPConn: u, no: func() { g.prossimoDNS(n) }, solo: len(dns) == 1}, nil
 	}
 	return c, nil
 }
@@ -120,7 +120,16 @@ func (g *guscio) prossimoDNS(n int) {
 // capisce che non deve scrivere la lunghezza davanti come in TCP.
 type domanda struct {
 	*net.UDPConn
-	no func()
+	no   func()
+	solo bool // non c'è un altro server a cui chiedere
+}
+
+// SetDeadline accorcia l'attesa: il tempo che resta deve bastare per chiedere anche al prossimo server.
+func (d *domanda) SetDeadline(t time.Time) error {
+	if !d.solo {
+		t = time.Now().Add(min(2*time.Second, time.Until(t)/2))
+	}
+	return d.UDPConn.SetDeadline(t)
 }
 
 func (d *domanda) Read(b []byte) (int, error) {

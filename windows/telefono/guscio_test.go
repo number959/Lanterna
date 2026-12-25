@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net"
@@ -166,6 +167,26 @@ func TestLega(t *testing.T) {
 	}
 }
 
+// Un errore del socket che non passa non deve far girare la lettura senza fine.
+func TestArriviConIlSocketRotto(t *testing.T) {
+	r, w, err := os.Pipe() // non è un socket: ogni lettura è un errore
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	defer w.Close()
+	fine := make(chan struct{})
+	go func() {
+		arrivi(int(r.Fd()), func() time.Duration { return 0 }, func(arrivo) { t.Error("arrivato qualcosa") })
+		close(fine)
+	}()
+	select {
+	case <-fine:
+	case <-time.After(2 * time.Second):
+		t.Fatal("la lettura non finisce")
+	}
+}
+
 // I nomi si chiedono solo ai DNS della rete; chi non risponde lascia il posto al prossimo.
 func TestNomi(t *testing.T) {
 	c, err := net.ListenPacket("udp4", "127.0.0.2:0")
@@ -182,10 +203,14 @@ func TestNomi(t *testing.T) {
 				return
 			}
 			domande.Add(1)
-			// La risposta è la domanda, con i bit di risposta, e un indirizzo.
+			// La risposta è la domanda, con i bit di risposta, e un indirizzo; per un indirizzo (tipo 12), un nome.
 			r := append([]byte(nil), b[:n]...)
 			fine := 12 + bytes.IndexByte(r[12:], 0) + 5
-			r = append(r[:fine:fine], 0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 192, 0, 2, 7)
+			tipo, dati := r[fine-3], []byte{192, 0, 2, 7}
+			if tipo == 12 {
+				dati = []byte("\x03nas\x00")
+			}
+			r = append(append(r[:fine:fine], 0xc0, 12, 0, tipo, 0, 1, 0, 0, 0, 60, 0, byte(len(dati))), dati...)
 			r[2], r[3], r[6], r[7], r[8], r[9], r[10], r[11] = 0x81, 0x80, 0, 1, 0, 0, 0, 0
 			_, _ = c.WriteTo(r, da)
 		}
@@ -204,6 +229,19 @@ func TestNomi(t *testing.T) {
 	}
 	if n := domande.Load(); n != 2 {
 		t.Errorf("domande al server buono: %d, attese 2 (una per nome)", n)
+	}
+	// Il primo server c'è ma tace: il secondo si chiede in tempo anche nei 0,9 secondi che ha il nome di un apparecchio.
+	muto, err := net.ListenPacket("udp4", fmt.Sprintf("127.0.0.3:%d", portaDNS))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer muto.Close()
+	g, _ = nuovo(t, `{"tipo":"rete","schede":[{"name":"wlan0","kind":"wifi","up":true,"ipv4":["192.168.1.23/24"],"dns":["127.0.0.3","127.0.0.2"]}],"wifi":"wlan0","predefinita":"wlan0"}`)
+	r.Dial = g.dialDNS
+	ctx, stop := context.WithTimeout(context.Background(), 900*time.Millisecond)
+	defer stop()
+	if nomi, err := r.LookupAddr(ctx, "192.168.1.9"); err != nil || len(nomi) != 1 || nomi[0] != "nas." {
+		t.Errorf("con il primo DNS spento: %v, %v", nomi, err)
 	}
 	dici(t, g, soloMobile)
 	if _, err := r.LookupIP(context.Background(), "ip4", "stampante.prova.lan."); err == nil || !strings.Contains(err.Error(), errSenzaDNS.Error()) {
