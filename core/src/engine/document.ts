@@ -1,3 +1,4 @@
+import { qui } from './dispositivo';
 import { BRAND_CYAN, BRAND_NAVY, CYAN_FRAME, CYAN_STAR, FRAME, LETTERS, LOGO_VIEWBOX, STAR_LEFT, STAR_RIGHT } from '../ui/brand-paths';
 import { ENGINE_VERSION } from './analyze';
 import { certExpiryText, certSeverity, certWhere } from './certs';
@@ -169,7 +170,8 @@ function scoreHex(score: number, s: Severity): string {
 export function documentParts(scan: Scan, a: Analysis, opts: DocOptions = {}): { title: string; css: string; body: string } {
   const pc = scan.pc;
   const f = (id: string) => a.findings.find((x) => x.id === id);
-  const host = scan.agent.host || 'questo computer';
+  const chi = qui(scan);
+  const host = scan.agent.host || (chi === 'PC' ? 'questo computer' : 'questo telefono');
   const title = `${pc ? 'Stato del computer' : 'Stato della rete'} · ${host} · ${dateIt(scan.agent.startedAt)}`;
   const out: string[] = [];
 
@@ -182,7 +184,7 @@ export function documentParts(scan: Scan, a: Analysis, opts: DocOptions = {}): {
   // Riepilogo: punteggio, frase di sintesi e aree.
   const cats = a.categories.filter((c) => c.score !== null);
   out.push(
-    `<section class="pd-summary">${scoreHex(a.score, GRADE_SEV[a.grade])}<div><p class="pd-grade">Situazione ${esc(a.grade)}</p><p class="pd-headline">${t(a.headline)}</p>` +
+    `<section class="pd-summary">${a.senzaVoto ? '' : scoreHex(a.score, GRADE_SEV[a.grade])}<div>${a.senzaVoto ? '' : `<p class="pd-grade">Situazione ${esc(a.grade)}</p>`}<p class="pd-headline">${t(a.headline)}</p>` +
       `<table class="pd-cats"><tbody>${cats
         .map(
           (c) =>
@@ -692,7 +694,7 @@ export function documentParts(scan: Scan, a: Analysis, opts: DocOptions = {}): {
             `<td>${t(issuer)}</td><td>${esc(r.tlsVersion || '—')}${r.starttls ? '<br><span class="pd-small">STARTTLS</span>' : ''}</td><td>${sev(certSeverity(r))}</td></tr>`
           );
         })
-        .join('')}</tbody></table><p class="pd-muted pd-small">Controllo del ${esc(dateIt(scan.infra?.certs?.checkedAt ?? ''))}. Attendibilità valutata da Windows su questo PC, senza controllo della revoca.</p></section>`,
+        .join('')}</tbody></table><p class="pd-muted pd-small">Controllo del ${esc(dateIt(scan.infra?.certs?.checkedAt ?? ''))}. ${chi === 'PC' ? 'Attendibilità valutata da Windows su questo PC, senza controllo della revoca.' : 'Dal telefono non si verifica se un certificato è attendibile o revocato.'}</p></section>`,
     );
 
   // Reti e VLAN scoperte, con le fonti: solo se c'è stata almeno una lettura
@@ -709,12 +711,12 @@ export function documentParts(scan: Scan, a: Analysis, opts: DocOptions = {}): {
       }<table class="pd-table"><thead><tr><th>Rete</th><th>Indirizzi</th><th>Fonti</th><th>Dispositivi noti</th></tr></thead><tbody>${nets
         .map(
           (n) =>
-            `<tr><td><b>${t(n.vlan || n.name ? netLabel(n) : (n.prefix ?? 'Rete'))}</b>${n.local ? '<br><span class="pd-small">rete di questo PC</span>' : ''}${n.site ? `<br><span class="pd-small">sito ${t(n.site)}</span>` : ''}</td>` +
+            `<tr><td><b>${t(n.vlan || n.name ? netLabel(n) : (n.prefix ?? 'Rete'))}</b>${n.local ? `<br><span class="pd-small">rete di questo ${chi}</span>` : ''}${n.site ? `<br><span class="pd-small">sito ${t(n.site)}</span>` : ''}</td>` +
             `<td>${esc(n.prefix ?? '—')}${n.contains ? `<br><span class="pd-small">comprende ${n.contains} reti</span>` : n.guessed ? '<br><span class="pd-small">/24 presunta</span>' : ''}</td>` +
             `<td class="pd-small">${t(n.sources.join(', '))}</td>` +
             `<td>${n.hosts.length + n.servers.length || '—'}</td></tr>`,
         )
-        .join('')}</tbody></table><p class="pd-muted pd-small">Reti note senza scansioni a tappeto: rotte del PC, annunci dello switch ascoltati senza trasmettere, Active Directory, letture SNMP in sola lettura con le credenziali del tecnico (mai salvate) e inventari attraverso il router fatti su richiesta. Descrizioni delle porte e numeri di serie non si leggono.</p></section>`,
+        .join('')}</tbody></table><p class="pd-muted pd-small">Reti note senza scansioni a tappeto: ${chi === 'PC' ? 'rotte del PC, annunci dello switch ascoltati senza trasmettere, Active Directory, ' : ''}letture SNMP in sola lettura con le credenziali del tecnico (mai salvate) e inventari attraverso il router fatti su richiesta. Descrizioni delle porte e numeri di serie non si leggono.</p></section>`,
     );
   }
 
@@ -723,7 +725,7 @@ export function documentParts(scan: Scan, a: Analysis, opts: DocOptions = {}): {
   const survey = scan.wifi?.survey;
   if (survey?.rooms?.length) {
     const al = surveyAliases(survey);
-    const rooms = surveyRooms(survey, al);
+    const rooms = surveyRooms(survey, al, chi);
     out.push(
       `<section><h2>Mappa del Wi-Fi per stanza</h2><table class="pd-table"><thead><tr><th>Stanza</th><th>Segnale</th><th>Radio</th><th>Router</th><th>Esito</th></tr></thead><tbody>${rooms
         .map((r) => {
@@ -738,7 +740,7 @@ export function documentParts(scan: Scan, a: Analysis, opts: DocOptions = {}): {
             `<td>${sev(r.severity)}${notes.length ? `<br><span class="pd-small">${esc(notes.join(', '))}</span>` : ''}</td></tr>`
           );
         })
-        .join('')}</tbody></table><p class="pd-muted pd-small">Misure fatte con questo PC, fermo nel punto in cui si lavora, circa 15 secondi per punto; con più punti in una stanza conta il peggiore. I valori valgono per questo dispositivo: un altro, con altre antenne, riceve in modo diverso. Gli access point sono indicati come AP A, AP B; delle reti vicine si riporta solo il numero.${
+        .join('')}</tbody></table><p class="pd-muted pd-small">Misure fatte con questo ${chi}, fermo nel punto in cui si lavora, circa ${chi === 'PC' ? 15 : 30} secondi per punto; con più punti in una stanza conta il peggiore. I valori valgono per questo dispositivo: un altro, con altre antenne, riceve in modo diverso. Gli access point sono indicati come AP A, AP B; delle reti vicine si riporta solo il numero.${
         rooms.some((r) => r.worst.estimated)
           ? ` Dove la scheda non fornisce i dBm, i valori sono stimati dalla qualità del segnale di Windows (da 0 a 100, cioè da -100 a ${QUALITY_TOP_DBM} dBm); la stima non supera ${QUALITY_TOP_DBM} dBm, che quindi indica un segnale di almeno ${QUALITY_TOP_DBM} dBm.`
           : ''
@@ -765,7 +767,7 @@ export function documentParts(scan: Scan, a: Analysis, opts: DocOptions = {}): {
   out.push(
     `<div class="pd-foot">Generato da STARNET Polaris${opts.version ? ` ${esc(opts.version)}` : ''} (motore di analisi ${ENGINE_VERSION})${opts.generated ? ` il ${esc(opts.generated)}` : ''}. ` +
       `Il documento descrive il ${pc ? 'computer' : 'collegamento'} al momento dell'analisi. Non contiene numeri di serie, indirizzi MAC, l'indirizzo IP pubblico né percorsi personali. ` +
-      `Date di fine supporto di Windows e soglie dei test sono indicative: verificale sulle fonti ufficiali.</div>`,
+      `${chi === 'PC' ? 'Date di fine supporto di Windows e soglie dei test sono indicative: verificale sulle fonti ufficiali.' : 'Le soglie dei test sono indicative.'}</div>`,
   );
 
   return { title, css: DOC_CSS, body: out.join('') };

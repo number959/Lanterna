@@ -1,3 +1,4 @@
+import { qui } from './dispositivo';
 import { fmt } from './fmt';
 import type { Finding, Scan, Severity, SurveyAlt, SurveyPing, SurveyRoom, SurveySample, WifiSurvey } from './types';
 
@@ -168,9 +169,10 @@ function bestAlt(s: SurveySample, bands: string[]): SurveyAlt | undefined {
 /**
  * Che cosa c'è da sapere su un punto misurato, dal più grave. `alias`
  * sostituisce i BSSID nei testi (che finiscono nei rapporti); `answering`
- * sono i router che hanno risposto ai ping in altre misure (pingAnswerers).
+ * sono i router che hanno risposto ai ping in altre misure (pingAnswerers);
+ * `chi` ha misurato.
  */
-export function sampleIssues(s: SurveySample, alias: SurveyAliases = () => 'AP', answering: string[] = []): SurveyIssue[] {
+export function sampleIssues(s: SurveySample, alias: SurveyAliases = () => 'AP', answering: string[] = [], chi: ReturnType<typeof qui> = 'PC'): SurveyIssue[] {
   const out: SurveyIssue[] = [];
   const med = s.medianDbm;
   const m = dbmText(med);
@@ -212,7 +214,10 @@ export function sampleIssues(s: SurveySample, alias: SurveyAliases = () => 'AP',
       id: 'stuck',
       severity: 'info',
       short: 'valori fermi',
-      text: `Windows ha restituito sempre lo stesso valore (${s.minDbm} dBm): la scheda forse non aggiorna il segnale ogni secondo, quindi cali e instabilità non si possono valutare. Ripeti la misura; se succede ancora, confronta con un altro PC.`,
+      text:
+        chi === 'telefono'
+          ? `Android ha dato sempre lo stesso valore (${s.minDbm} dBm). Da fermi può succedere: il telefono rilegge il segnale circa ogni 3 secondi, e solo a schermo acceso. I cali brevi non si vedono: guarda le perdite verso il router.`
+          : `Windows ha restituito sempre lo stesso valore (${s.minDbm} dBm): la scheda forse non aggiorna il segnale ogni secondo, quindi cali e instabilità non si possono valutare. Ripeti la misura; se succede ancora, confronta con un altro PC.`,
       actions: [],
     });
   else if (s.spreadDb > SURVEY_SPREAD_DB)
@@ -230,7 +235,7 @@ export function sampleIssues(s: SurveySample, alias: SurveyAliases = () => 'AP',
       id: 'roam',
       severity: 'warn',
       short: s.roams.length === 1 ? 'cambio di access point da fermo' : `${s.roams.length} cambi di access point da fermo`,
-      text: `Durante la misura, da fermo, il PC è passato da un access point all'altro (${path}): qui due access point si ricevono in modo simile, oppure il PC cambia troppo facilmente. Ogni passaggio può interrompere per un attimo chiamate e applicazioni.`,
+      text: `Durante la misura, da fermo, il ${chi} è passato da un access point all'altro (${path}): qui due access point si ricevono in modo simile, oppure il ${chi} cambia troppo facilmente. Ogni passaggio può interrompere per un attimo chiamate e applicazioni.`,
       actions: ['fix-roaming', 'plan-ap-channels'],
     });
   }
@@ -243,7 +248,7 @@ export function sampleIssues(s: SurveySample, alias: SurveyAliases = () => 'AP',
       id: 'sticky',
       severity: 'warn',
       short: 'access point più forte disponibile',
-      text: `Un altro access point della stessa rete (${alias(same.bssid)}, ${bandText(same.band)} canale ${same.channel}) si riceve a ${same.rssiDbm} dBm, ${Math.round(same.rssiDbm - ref)} dB meglio di quello collegato: il PC resta agganciato all'access point più debole.`,
+      text: `Un altro access point della stessa rete (${alias(same.bssid)}, ${bandText(same.band)} canale ${same.channel}) si riceve a ${same.rssiDbm} dBm, ${Math.round(same.rssiDbm - ref)} dB meglio di quello collegato: il ${chi} resta agganciato all'access point più debole.`,
       actions: ['fix-roaming'],
     });
 
@@ -254,7 +259,7 @@ export function sampleIssues(s: SurveySample, alias: SurveyAliases = () => 'AP',
       id: 'band',
       severity: 'info',
       short: 'banda veloce disponibile',
-      text: `Il PC usa i 2,4 GHz, ma qui la stessa rete si riceve anche a ${bandText(fast.band)} a ${fast.rssiDbm} dBm: sulla banda più veloce la connessione andrebbe meglio.`,
+      text: `Il ${chi} usa i 2,4 GHz, ma qui la stessa rete si riceve anche a ${bandText(fast.band)} a ${fast.rssiDbm} dBm: sulla banda più veloce la connessione andrebbe meglio.`,
       actions: ['band-steering', 'use-5ghz'],
     });
 
@@ -264,7 +269,7 @@ export function sampleIssues(s: SurveySample, alias: SurveyAliases = () => 'AP',
       id: 'loss',
       severity: 'crit',
       short: 'nessuna risposta dal router',
-      text: `Il router non ha risposto a nessuno dei ${g.sent} ping, mentre in altre misure risponde: qui i dati non passano, anche se il PC risulta collegato. Se nel frattempo si è attivata una VPN o un firewall che blocca la rete locale, ripeti la misura senza.`,
+      text: `Il router non ha risposto a nessuno dei ${g.sent} ping, mentre in altre misure risponde: qui i dati non passano, anche se il ${chi} risulta collegato. Se nel frattempo si è attivata una VPN o un firewall che blocca la rete locale, ripeti la misura senza.`,
       actions: on24 ? ['survey-place-ap', 'avoid-24-interference'] : ['survey-place-ap'],
     });
   else if (g && pingMeasured(g, answering)) {
@@ -275,7 +280,7 @@ export function sampleIssues(s: SurveySample, alias: SurveyAliases = () => 'AP',
         id: 'loss',
         severity: sev,
         short: `perdite al router ${fmt(g.lossPct, g.lossPct < 10 ? 1 : 0)} %`,
-        text: `Persi ${lost} ping su ${g.sent} verso il router (${fmt(g.lossPct, 1)} %): ${sev === 'crit' ? 'chiamate e video si interrompono' : 'oltre l\'1 % chiamate e video peggiorano'}. Le perdite rivelano anche un segnale debole nella direzione dal PC all'access point, che la misura in dBm non vede.`,
+        text: `Persi ${lost} ping su ${g.sent} verso il router (${fmt(g.lossPct, 1)} %): ${sev === 'crit' ? 'chiamate e video si interrompono' : 'oltre l\'1 % chiamate e video peggiorano'}. Le perdite rivelano anche un segnale debole nella direzione dal ${chi} all'access point, che la misura in dBm non vede.`,
         actions: on24 ? ['survey-place-ap', 'avoid-24-interference'] : ['survey-place-ap'],
       });
     }
@@ -373,7 +378,7 @@ export interface RoomResult {
 }
 
 /** Le stanze con il loro giudizio, dalla più debole alla più forte. */
-export function surveyRooms(survey?: WifiSurvey, alias?: SurveyAliases): RoomResult[] {
+export function surveyRooms(survey?: WifiSurvey, alias?: SurveyAliases, chi: ReturnType<typeof qui> = 'PC'): RoomResult[] {
   const al = alias ?? surveyAliases(survey);
   const answering = pingAnswerers(survey);
   const seen: { [slug: string]: number } = {};
@@ -383,7 +388,7 @@ export function surveyRooms(survey?: WifiSurvey, alias?: SurveyAliases): RoomRes
     if (!worst) continue;
     const slug = roomSlug(room.name);
     seen[slug] = (seen[slug] || 0) + 1;
-    const issues = sampleIssues(worst, al, answering);
+    const issues = sampleIssues(worst, al, answering, chi);
     out.push({
       room,
       id: `wifi.room.${slug}${seen[slug] > 1 ? `-${seen[slug]}` : ''}`,
@@ -429,7 +434,7 @@ export function gatewayText(s: SurveySample, answering: string[] = []): string {
 export function analyzeSurvey(scan: Scan, add: (f: Omit<Finding, 'actions'> & { actions?: string[] }) => void) {
   const survey = scan.wifi?.survey;
   if (!survey?.rooms?.length) return;
-  for (const r of surveyRooms(survey)) {
+  for (const r of surveyRooms(survey, undefined, qui(scan))) {
     const s = r.worst;
     // Il livello del segnale apre sempre il giudizio, anche quando il problema è altrove.
     const lead = r.issues.some((i) => i.id === 'signal')

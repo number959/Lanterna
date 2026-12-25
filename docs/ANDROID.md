@@ -1,51 +1,73 @@
-# STARNET Polaris per Android: progetto
+# STARNET Polaris per Android
 
-Stato: **progettato, non ancora realizzato**. Obiettivo: la stessa analisi e la stessa interfaccia della versione Windows, con le
-misure che Android consente a un'app normale (senza root).
+**Stato (25/12/2026): costruita e mai provata su un telefono.** Si installa dal file APK, senza Play Store e senza root, su
+Android 10 o successivo a 64 bit (arm64). Contratti e scelte: [progetto](superpowers/specs/2026-12-25-app-android-design.md).
+Fatti, fonti e misure: `superpowers/specs/2026-12-25-ricerche/` (`android-rete.md`, `android-wifi.md`, `riuso.md`; dove
+`verifiche.md` dice altro, vale `verifiche.md`).
 
-## Architettura
+## Dove sta che cosa
 
-- Un'app a singola Activity con una `WebView` che carica il bundle di `core/dist` dagli asset tramite `WebViewAssetLoader`
-  (`https://appassets.androidplatform.net/`).
-- Le chiamate dell'interfaccia a `api/*` vengono intercettate in `shouldInterceptRequest` e servite da un modulo Kotlin con **la
-  stessa API dell'agente Windows** (`/api/info`, `/api/scan`, `/api/progress`, `/api/ping`). L'interfaccia non cambia di una riga.
-- Il modulo Kotlin produce lo stesso `Scan` JSON; motore di analisi, spiegazioni e piano d'azione restano quelli di `core/`.
-- Decodifica degli Information Element 802.11: porting in Kotlin di `windows/internal/ie`, collaudato con **gli stessi vettori di
-  test** costruiti byte per byte (da estrarre in un file JSON condiviso).
+| Parte | Dove | Che cosa fa |
+|---|---|---|
+| Guscio | `android/` (Java 11, senza AndroidX) | finestra con la pagina, permessi, stato del Wi-Fi e della rete, salvataggio dei file; avvia l'agente |
+| Agente | `windows/telefono/` | lo stesso agente Go del PC, compilato per Android: nell'APK è `lib/arm64-v8a/libpolaris.so` e gira come processo |
+| Rete dal Wi-Fi | `windows/internal/rete/` | ogni connessione dell'agente passa da qui e resta legata al Wi-Fi |
+| Pagina | `core/src/ui/`, ponte in `telefono.ts` | la stessa del PC, adattata allo schermo e al tocco |
+| Motore | `core/src/engine/`: `dispositivo.ts`, `kb/telefono.ts` | gli stessi giudizi; dice «telefono» e propone solo quello che su un telefono si può fare |
+| Guida | `core/src/guides/telefono.ts` | cinque articoli per chi usa l'app |
 
-## Da dove arrivano i dati
+Il guscio e l'agente si parlano con righe JSON (progetto, §4): il guscio manda quello che solo Android sa, cioè schede, Wi-Fi e
+reti vicine; l'agente misura e serve la pagina su `127.0.0.1`, con una chiave nell'indirizzo che diventa un cookie. Senza
+risponde 403, così le altre app del telefono non leggono niente. Lo Scan è quello di sempre, con `agent.platform` = `android`.
 
-| Misura | API Android | Note |
-| --- | --- | --- |
-| Reti visibili | `WifiManager.getScanResults()` → `ScanResult` | dBm (`level`), frequenza, `channelWidth`, `centerFreq0/1`; con Android 11+ `getWifiStandard()` e `getInformationElements()` (IE grezzi, quindi stessa decodifica di Windows) |
-| Connessione | `WifiInfo` | `getRssi()`, `getRxLinkSpeedMbps()`/`getTxLinkSpeedMbps()` (10+), `getWifiStandard()` (11+), `getCurrentSecurityType()` (12+) |
-| Indirizzi, gateway, DNS, MTU | `ConnectivityManager.getLinkProperties()` | rotte → gateway; `getMtu()` (10+); DNS privato |
-| Ping | socket ICMP "ping" (`Os.socket(AF_INET, SOCK_DGRAM, IPPROTO_ICMP)`) | consentiti alle app senza privilegi; riserva TCP come su Windows |
-| Traceroute | `/system/bin/ping -c 1 -t TTL` | output di toybox (inglese, stabile) |
-| DNS, UPnP, porte del router, HTTPS | socket standard | per SSDP acquisire un `WifiManager.MulticastLock`; HTTP in chiaro verso il router consentito solo per indirizzi privati (network security config) |
-| Firewall | — | non esiste un equivalente: l'area *Sicurezza* valuta solo il Wi-Fi e il router |
-| Dispositivi in rete | — | `/proc/net/arp` non è leggibile da Android 10; si possono elencare i dispositivi che si annunciano via mDNS (`NsdManager`) e SSDP |
+**Chi aggiunge una frase** al motore o alle pagine usa `qui(scan)` o `QUI`, che valgono «PC» o «telefono». Una metrica spiegata in
+un altro modo sul telefono sta in `kb/telefono.ts`, con `@telefono` in fondo al nome. `core/test/telefono-parole.test.ts` e
+`telefono-pagine.test.ts` cercano in tutti i testi le parole che su un telefono sono sbagliate; le eccezioni sono poche e scritte
+con il motivo in `telefonocasi.ts`.
 
-## Permessi e limiti
+## Costruire e provare
 
-- **Posizione**: per i risultati della scansione serve `ACCESS_FINE_LOCATION` con la localizzazione attiva; da Android 13 si può
-  usare `NEARBY_WIFI_DEVICES` con `neverForLocation` per la scansione. SSID e BSSID della rete collegata restano legati al permesso
-  di posizione: l'interfaccia deve spiegarlo prima di chiederlo (sul Play Store è obbligatoria un'informativa evidente).
-- **Limite di scansioni**: da Android 9 un'app in primo piano può avviare 4 scansioni ogni 2 minuti. L'interfaccia deve mostrare
-  quando è disponibile la prossima, oppure usare i risultati recenti già in cache del sistema.
-- Niente socket raw: nessun MTU con bit DF affidabile (si può omettere la misura, il motore la segnalerà come non eseguita).
-- Velocità della porta Ethernet: non pertinente sulla maggior parte dei telefoni.
+```sh
+scripts/build-android.sh      # Linux con Go, Node.js, JDK 17 o più, Python 3 e curl
+scripts/android/prove.sh      # il guscio in Robolectric, senza telefono (JDK 21)
+```
 
-## Hardware consigliato
+- Non serve l'SDK di Google: gli strumenti si scaricano a versione fissa e si controllano con SHA-256.
+- Esce `build/STARNET-Polaris-<versione>-android.apk`, con il suo `.sha256`, se `CHIAVE_FILE` e `CHIAVE_PW` indicano la chiave di
+  STARNET. Senza, si usa una chiave di prova che nasce e muore lì: il file finisce in `-android-prova.apk`, e per passare alla
+  versione definitiva l'app va disinstallata.
+- **La chiave di STARNET nasce una volta sola, sul PC di Giovanni, e non entra mai nel repository.** Chi la perde non può più
+  aggiornare l'app sui telefoni che l'hanno già.
 
-- Minimo Android 10 (API 29); consigliato **Android 11+** per IE grezzi e standard Wi-Fi.
-- Un telefono **Wi-Fi 6E/7** per vedere anche la banda 6 GHz.
-- Utile un tablet economico dedicato come "strumento da tecnico", da portare stanza per stanza per mappare la copertura.
+## I limiti di Android, e perché
 
-## Lavoro stimato
+| Che cosa | Sul telefono | Perché |
+|---|---|---|
+| MAC e produttore degli apparecchi | non ci sono | da Android 10 le app non leggono `/proc/net/arp`; con `targetSdk` 32 o più è chiuso anche `RTM_GETNEIGH` |
+| Rumore, margine sul rumore, invii ripetuti | non misurati | le API sono solo per le app di sistema |
+| Modalità monitor | impossibile | vuole root e una radio che lo permetta: è il lavoro del sensore ESP32 |
+| Nome della rete, access point, reti vicine | con la posizione **precisa** concessa e **accesa** | vale anche con `NEARBY_WIFI_DEVICES`, che quindi non si chiede. Segnale, canale e velocità si leggono anche senza |
+| Segnale | circa ogni 3 secondi, solo a schermo acceso | è il ritmo del sistema. Con Android 17 la velocità cambia solo oltre il 20 % |
+| Ricerca delle reti | 4 ogni 2 minuti | limite del sistema; quelle a 6 GHz possono mancare |
+| Ping | sì, come sul PC | ICMP senza privilegi (`SOCK_DGRAM`): il comando `ping` non serve. `IP_RECVERR` distingue chi tace da chi non c'è |
+| MTU del percorso | sì, come sul PC | dagli errori ICMP dello stesso socket. Quella della scheda può mancare: Android dà 0 |
+| Wi-Fi senza Internet | misurato lo stesso | Android manderebbe tutto sui dati mobili: le connessioni si legano al Wi-Fi (`SO_BINDTODEVICE`). Se non riesce, l'app chiede di spegnere i dati mobili |
+| Server DHCP | da Android 11 | prima il sistema non lo dice |
+| Attendibilità dei certificati | non verificata | la dice Windows. Scadenza, nomi, emittente e TLS si leggono |
+| Computer, Inventario tecnico, Trasferimento dati | non ci sono | leggono Windows |
 
-1. Progetto Android (Kotlin, `minSdk 29`) con WebView e caricamento del bundle.
-2. Modulo sonde con API compatibile e test strumentali.
-3. Porting dei decoder IE con vettori di test condivisi.
-4. Flusso dei permessi con spiegazioni in italiano.
-5. Funzione specifica per mobile: *percorso di copertura* (misure ripetute mentre ci si sposta, con la mappa delle stanze).
+## Da provare sul telefono, in quest'ordine
+
+1. L'app si apre.
+2. Analisi e scansione degli indirizzi (per una /24 ci aspettiamo 5-10 secondi, mai misurati).
+3. La stessa cosa con il Wi-Fi senza Internet e i dati mobili accesi.
+4. Wi-Fi in diretta camminando: ritmo dei 3 secondi e cambio di access point.
+5. Installazione su un Samsung con il «Blocco automatico».
+
+Se qualcosa non riesce, il motivo è nella Panoramica, tra le «Misure non riuscite», o nella schermata d'errore del guscio: basta
+una foto.
+
+## Fuori da questa versione
+
+Piantina con la copertura, velocità verso il PC nella stessa rete, telefoni a 32 bit, condivisione diretta dei rapporti,
+aggiornamenti automatici, Play Store, collegamento al sensore ESP32.

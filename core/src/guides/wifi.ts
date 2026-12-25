@@ -316,6 +316,7 @@ export const wifi: Guide[] = [
     tags: ['diretta', 'in diretta', 'tempo reale', 'monitor wi-fi', 'dbm', 'segnale', 'canale occupato', 'invii ripetuti', 'retry', 'jitter', 'perle', 'bande', 'scia', 'sensore', 'rumore', 'deauth', 'beacon', 'icona della posizione'],
     blocks: [
       { t: 'p', text: 'Con la pagina **Wi-Fi** aperta Polaris legge la scheda del PC una volta al secondo e manda cinque prove al secondo al router. Le quattro stelle, la frase in alto e i valori seguono quello che succede adesso, non l\'ultima analisi. La lettura parte da sola quando apri la pagina e si ferma quando la lasci; si spegne e si riaccende con **In diretta**. Dopo un\'ora si spegne da sola.' },
+      { t: 'note', kind: 'tip', title: 'Dal telefono', text: 'Android rilegge il segnale circa ogni 3 secondi, solo a schermo acceso: la linea va a gradini. Gli invii ripetuti non ci sono, perché Android non li dà alle app. Come misurare camminando: [[telefono-wifi]].' },
       { t: 'h', text: 'Che cosa si vede' },
       { t: 'table', caption: 'La costellazione dell\'antenna', head: ['Che cosa si vede', 'Che cosa vuol dire'], rows: [
         ['le tre bande di polvere', 'quanto arriva forte il segnale. Come nel simbolo del Wi-Fi, quando cala si spengono per prime quelle più lontane dall\'antenna'],
@@ -373,6 +374,7 @@ export const wifi: Guide[] = [
     tags: ['mappa', 'stanza', 'stanze', 'copertura', 'misura', 'dbm', 'percentile', 'cali', 'roaming', 'jitter', 'perdite', 'muri', 'solai', 'attenuazione', 'itu-r p.1238', 'band steering', 'bss load', 'site survey', 'posizione'],
     blocks: [
       { t: 'p', text: 'La **mappa del Wi-Fi per stanza** (sezione Wi-Fi) mostra come arriva il Wi-Fi nei punti in cui si lavora. In ogni stanza dai un nome al punto e premi **Misura qui**: per circa 15 secondi Polaris legge una volta al secondo il segnale che il PC riceve e l\'access point a cui è collegato, e intanto manda un ping al router ogni 200 ms. Alla fine, se lo lasci attivo, fa una sola scansione delle reti. Le stanze vengono ordinate dalla più debole alla più forte.' },
+      { t: 'note', kind: 'tip', title: 'Dal telefono', text: 'La misura dura 30 secondi, il telefono va tenuto sempre allo stesso modo e si confrontano solo misure dello stesso telefono. I passi sono in [[telefono-wifi]].' },
       { t: 'h', text: 'Come si misura' },
       { t: 'list', ordered: true, items: [
         'Usa sempre lo **stesso PC** e collegalo all\'alimentatore se puoi: a batteria il risparmio energetico del Wi-Fi può far crescere i tempi di risposta.',

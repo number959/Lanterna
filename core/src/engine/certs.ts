@@ -1,3 +1,4 @@
+import { qui } from './dispositivo';
 import { thousands } from './fmt';
 import { dateIt } from './pc';
 import type { CertResult, CertTrust, Finding, Scan, Severity } from './types';
@@ -351,7 +352,7 @@ export function analyzeCerts(scan: Scan, add: (f: Omit<Finding, 'actions'> & { a
       ].filter(Boolean);
       const fine =
         trust === ''
-          ? 'Certificato valido, con una versione di TLS attuale; l\'attendibilità su questo PC non è stata verificata.'
+          ? `Certificato valido, con una versione di TLS attuale; l'attendibilità su questo ${qui(scan)} non è stata verificata.`
           : 'Certificato valido e attendibile su questo PC, con una versione di TLS attuale: nulla da fare fino al rinnovo.';
       verdict = `${issues.length ? issues.map((i) => i.text).join(' ') : fine} ${where}: ${facts.join('; ')}.`;
     }

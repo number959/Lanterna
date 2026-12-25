@@ -5,6 +5,7 @@ import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { buildNetworkMap, KIND_LABEL, packetTime, trafficScenarios, trafficSize } from '../engine';
 import type { Analysis, DeviceKind, MapNode, NetworkMap, PacketProto, Scan, TrafficPacket, TrafficScenario, TrafficStep } from '../engine';
 import { useWidth } from './hooks';
+import { QUI } from './telefono';
 import { IsoDevice, isoTop } from './isoart';
 import {
   advance,
@@ -61,6 +62,9 @@ export const PROTO_COLOR: Record<PacketProto, string> = {
 const CAT_OF: Record<string, 'rete' | 'app' | 'sicurezza'> = { web: 'app', print: 'app', dhcp: 'rete', ping: 'rete', trace: 'rete', services: 'sicurezza' };
 const CAT_LABEL = { tutte: 'Tutte', rete: 'Rete', app: 'Applicazioni', sicurezza: 'Sicurezza' } as const;
 type Cat = keyof typeof CAT_LABEL;
+
+/** Il nodo di chi ha misurato: nella mappa un telefono è un telefono. */
+const io = (n: MapNode) => (n.kind === 'phone' ? 'Questo telefono' : 'Questo PC');
 
 export function TrafficExplorer({ scan, analysis }: { scan: Scan; analysis: Analysis }) {
   const map = useMemo(() => buildNetworkMap(scan, analysis), [scan, analysis]);
@@ -177,7 +181,7 @@ function Explorer({ map, scenarios }: { map: NetworkMap; scenarios: TrafficScena
   };
   const endNode = pkt ? node(pkt.hops[reachOf(pkt)]) : undefined;
   const note = pkt ? packetNote(pkt) : undefined;
-  const nameOf = (n: MapNode | undefined, fallback: string) => (n ? (n.self ? 'Questo PC' : n.label) : fallback);
+  const nameOf = (n: MapNode | undefined, fallback: string) => (n ? (n.self ? io(n) : n.label) : fallback);
 
   return (
     <div className="tx">
@@ -387,7 +391,7 @@ function Explorer({ map, scenarios }: { map: NetworkMap; scenarios: TrafficScena
       </div>
       <p className="tx-note faint">
         Ricostruzione didattica: indirizzi e tempi vengono da questa analisi (router, DNS, Internet, verifiche); i pacchetti sono quelli che il protocollo prevede, con le dimensioni
-        tipiche. Polaris non registra il traffico del PC e per questa scena non invia nulla.
+        tipiche. Polaris non registra il traffico del {QUI} e per questa scena non invia nulla.
       </p>
     </div>
   );
@@ -479,7 +483,7 @@ function IsoView({
   const ids = [...scene.places.keys()].filter((id) => node(id) && revealed(scene, id, at, hopAt));
   const info = (id: string): IsoInfo => {
     const n = node(id)!;
-    return { name: n.self ? 'Questo PC' : n.label, sub: subOf(n), top: isoTop(n.kind) };
+    return { name: n.self ? io(n) : n.label, sub: subOf(n), top: isoTop(n.kind) };
   };
   const bubble = site && scene.root && ids.indexOf(scene.root) >= 0 ? { id: scene.root, text: site } : undefined;
   const key = `${ids.join(',')}|${bubble ? bubble.text : ''}`;
@@ -565,7 +569,7 @@ function IsoView({
   const names = sc.lanes
     .map((l) => node(l))
     .filter((n): n is MapNode => !!n)
-    .map((n) => (n.self ? 'questo PC' : n.label));
+    .map((n) => (n.self ? (n.kind === 'phone' ? 'questo telefono' : 'questo PC') : n.label));
   const byDepth = [...placed.entries()].sort((x, y) => x[1].p.y - y[1].p.y);
   const arrow = (pts: Pt[], cls: string, style?: CSSProperties) => {
     const p0 = pts[pts.length - 2];
@@ -786,7 +790,7 @@ function SequenceView({ step, pkt, prog, node, width }: { step: TrafficStep; pkt
               <IsoGlyph kind={nd.kind} />
             </g>
             <text x={x(id)} y={78} textAnchor="middle" className="tx-node-name">
-              {clip(nd.self ? 'Questo PC' : nd.label, chars)}
+              {clip(nd.self ? io(nd) : nd.label, chars)}
             </text>
             <line x1={x(id)} x2={x(id)} y1={88} y2={h - 8} className="tx-life" />
           </g>

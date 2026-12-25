@@ -1,3 +1,4 @@
+import { qui } from './dispositivo';
 import { primaryAdapter } from './adapters';
 import { fmt, more, num, thousands } from './fmt';
 import { cidrText, inCidr, ipNum, parseCidr, privateKind } from './cidr';
@@ -149,6 +150,7 @@ const snmpLabel = (r: SnmpResult) => `SNMP ${r.system?.name ?? r.target}`;
  * e sottorete (un'interfaccia letta via SNMP) le voci si uniscono.
  */
 export function discoveredNets(scan: Scan, primary: Adapter | undefined = primaryAdapter(scan)): DiscoveredNet[] {
+  const chi = qui(scan);
   const nets: DiscoveredNet[] = [];
   const byKey = new Map<string, DiscoveredNet>();
   const cidrs = new Map<DiscoveredNet, Cidr>();
@@ -203,7 +205,7 @@ export function discoveredNets(scan: Scan, primary: Adapter | undefined = primar
   // Rete del PC.
   const local = parseCidr(primary?.ipv4[0]);
   if (local) {
-    const n = byPrefix(local, 'rete di questo PC');
+    const n = byPrefix(local, `rete di questo ${chi}`);
     n.local = true;
   }
   const wired = primary?.kind === 'ethernet';
@@ -235,7 +237,7 @@ export function discoveredNets(scan: Scan, primary: Adapter | undefined = primar
   for (const rt of scan.lan?.routes ?? []) {
     const c = parseCidr(rt.prefix);
     if (!usable(c) || !rt.nextHop || !local || !inCidr(rt.nextHop, local)) continue;
-    byPrefix(c!, rt.origin === 'dhcp' ? 'rotta ricevuta dal DHCP' : 'tabella di instradamento del PC');
+    byPrefix(c!, rt.origin === 'dhcp' ? 'rotta ricevuta dal DHCP' : `tabella di instradamento del ${chi}`);
   }
 
   // Active Directory.
@@ -289,8 +291,8 @@ export function discoveredNets(scan: Scan, primary: Adapter | undefined = primar
   // Server DNS e DHCP del PC in altre reti: se nessuna rete nota li contiene,
   // si ipotizza la loro /24.
   const servers: [string, string][] = [];
-  for (const d of primary?.dns ?? []) servers.push([d, 'server DNS del PC']);
-  if (primary?.dhcpServer) servers.push([primary.dhcpServer, 'server DHCP del PC']);
+  for (const d of primary?.dns ?? []) servers.push([d, `server DNS del ${chi}`]);
+  if (primary?.dhcpServer) servers.push([primary.dhcpServer, `server DHCP del ${chi}`]);
   for (const [ip, src] of servers) {
     if (ipNum(ip) === undefined || privateKind(ip) !== 'private' || (local && inCidr(ip, local))) continue;
     let n = containing(ip);
@@ -403,6 +405,7 @@ const speedText = (mbps: number) => (mbps >= 1000 ? `${fmt(mbps / 1000, mbps % 1
 const STP_DEFAULT_PRIORITY = 32768;
 
 export function analyzeDiscovery(scan: Scan, add: Add, primary: Adapter | undefined = primaryAdapter(scan)) {
+  const chi = qui(scan);
   const disc = scan.infra?.discovery;
   const l2 = disc?.l2;
 
@@ -566,9 +569,9 @@ export function analyzeDiscovery(scan: Scan, add: Add, primary: Adapter | undefi
       numeric: others.length,
       severity: 'info',
       verdict:
-        `Attraverso il router, ${others.length === 1 ? 'un dispositivo della rete risponde' : `${others.length} dispositivi della rete rispondono`} al ping da questo PC.` +
+        `Attraverso il router, ${others.length === 1 ? 'un dispositivo della rete risponde' : `${others.length} dispositivi della rete rispondono`} al ping da questo ${chi}.` +
         (others.length
-          ? ' Se questa rete dovrebbe essere isolata da quella del PC è già un segnale da verificare con il test di segmentazione.'
+          ? ` Se questa rete dovrebbe essere isolata da quella del ${chi} è già un segnale da verificare con il test di segmentazione.`
           : ' Nessuna risposta: la rete è vuota, oppure le regole tra le zone bloccano il ping da qui.') +
         (inv.note ? ` ${inv.note}` : ''),
       actions: others.length ? ['test-segmentation'] : [],
@@ -581,7 +584,7 @@ export function analyzeDiscovery(scan: Scan, add: Add, primary: Adapter | undefi
   if (hasDiscovery && known.length) {
     const vlans = nets.filter((n) => n.vlan).length;
     const sources: string[] = [];
-    for (const n of nets) for (const s of n.sources) if (s !== 'rete di questo PC') pushU(sources, s.replace(/ \(.*\)$/, ''));
+    for (const n of nets) for (const s of n.sources) if (s !== `rete di questo ${chi}`) pushU(sources, s.replace(/ \(.*\)$/, ''));
     const localNet = nets.find((n) => n.local);
     const list = known.slice(0, 6).map((n) => (n.prefix && n.vlan ? `${netLabel(n)} (${n.prefix})` : n.prefix ?? netLabel(n)));
     const missing = netsWithoutTargets(nets).length;
@@ -594,7 +597,7 @@ export function analyzeDiscovery(scan: Scan, add: Add, primary: Adapter | undefi
       numeric: known.length,
       severity: 'info',
       verdict:
-        `Oltre alla rete del PC${localNet?.prefix ? ` (${localNet.prefix}${localNet.vlan ? `, VLAN ${localNet.vlan}` : ''})` : ''} sono note ${num(known.length, 'altra rete', 'altre reti')}: ${list.join('; ')}${more(known.length, 6)}. ` +
+        `Oltre alla rete del ${chi}${localNet?.prefix ? ` (${localNet.prefix}${localNet.vlan ? `, VLAN ${localNet.vlan}` : ''})` : ''} sono note ${num(known.length, 'altra rete', 'altre reti')}: ${list.join('; ')}${more(known.length, 6)}. ` +
         `Fonti: ${sources.join(', ')}. ` +
         'Il test di segmentazione verifica che da qui passino solo i flussi previsti' +
         (missing ? `; per ${num(missing, 'rete', 'reti')} non si conosce ancora nessun dispositivo da provare (serve l'inventario attraverso il router o la lettura SNMP).` : '.'),

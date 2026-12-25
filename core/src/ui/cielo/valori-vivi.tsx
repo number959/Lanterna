@@ -1,5 +1,6 @@
 import { SCALE, type MomentoVivo } from '../../engine/diretta';
 import { useOpenGuide } from '../components';
+import { TELEFONO } from '../telefono';
 import { ScalaVista } from './scala';
 import { Segno } from './segno';
 import type { Scala } from './stelle';
@@ -36,7 +37,9 @@ export function ValoriVivi({ i, momenti, tecnico, agente }: { i: number; momenti
           {tecnico && v.numero && <p className="misura">Da dove viene: {v.da}.</p>}
         </div>
       ))}
-      {agente && <p className="che">Mentre legge, Windows può tenere accesa l’icona della posizione vicino all’orologio: la mostra a chi legge le reti Wi-Fi. Polaris la posizione non la usa.</p>}
+      {i === 1 && ora.cercaNo && <p className="che">L’elenco delle reti è quello di prima: {ora.cercaNo}.</p>}
+      {agente && TELEFONO && <p className="che">Android rilegge il segnale circa ogni 3 secondi, solo a schermo acceso: la linea va a gradini, ed è giusto così.</p>}
+      {agente && !TELEFONO && <p className="che">Mentre legge, Windows può tenere accesa l’icona della posizione vicino all’orologio: la mostra a chi legge le reti Wi-Fi. Polaris la posizione non la usa.</p>}
       {apriGuida && (
         <button type="button" className="tasto" onClick={() => apriGuida(GUIDA)}>
           Come si leggono questi valori

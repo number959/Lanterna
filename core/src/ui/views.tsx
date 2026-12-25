@@ -3,6 +3,8 @@ import { m, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { apCount, ownRadios, phyLabel, primaryAdapter, secFamily, stepOpens, windowsMajor } from '../engine';
+import { qui } from '../engine/dispositivo';
+import { TELEFONO } from './telefono';
 import type { Action, Analysis, AnswerValue, Band, Bss, CertData, CpuBench, DiskBench, InfraData, PlanItem, RamTest, PcData, Scan, Severity, SpaceReport, SpeedTest, SurveySample, WifiSurvey } from '../engine';
 import { openTool } from './api';
 import { ACTION_TOOLS, LOCATION_MARK } from '../tools';
@@ -353,7 +355,7 @@ export function WifiFermo({ scan: { wifi }, live }: ViewProps) {
   return (
     <div className="notice">
       <span>{!wifi ? 'Questa sonda non ha raccolto dati Wi-Fi.' : wifi.error ? `Wi-Fi non disponibile: ${wifi.error}` : 'Il dispositivo non è collegato a una rete Wi-Fi.'}</span>
-      {live && wifi?.error?.includes(LOCATION_MARK) && <OpenLocation />}
+      {live && !TELEFONO && wifi?.error?.includes(LOCATION_MARK) && <OpenLocation />}
     </div>
   );
 }
@@ -365,12 +367,12 @@ export function Collegamento({ scan, analysis: a }: ViewProps) {
   return (
     <section className="card">
       <div className="card-head">
-        <h2>{conn.ssid}</h2>
+        <h2>{conn.ssid || (qui(scan) === 'telefono' && 'Nome della rete non letto')}</h2>
         <span className="sub mono">{conn.bssid}</span>
       </div>
       <div className="stats">
         <Stat k="Segnale" v={bello(f('wifi.rssi')?.value ?? '—')} sev={f('wifi.rssi')?.severity} />
-        <Stat k="Qualità (Windows)" v={conn.signalQuality !== undefined ? `${conn.signalQuality} %` : '—'} />
+        {qui(scan) === 'PC' && <Stat k="Qualità (Windows)" v={conn.signalQuality !== undefined ? `${conn.signalQuality} %` : '—'} />}
         <Stat k="Velocità radio" v={bello(f('wifi.linkrate')?.value ?? '—')} sev={f('wifi.linkrate')?.severity} />
         <Stat k="Banda / canale" v={bello(f('wifi.band')?.value ?? '—')} sev={f('wifi.band')?.severity} />
         <Stat k="Larghezza" v={bello(f('wifi.width')?.value ?? '—')} sev={f('wifi.width')?.severity} />
@@ -434,7 +436,7 @@ export const Mappa = ({ scan, analysis }: ViewProps) => (
   <section className="card netmap-card">
     <div className="card-head">
       <span className="sub">
-        {scan.infra?.inventory ? "dall'inventario della sottorete" : "dai dispositivi visti dal PC: l'inventario (Rete locale, Apparecchi) li trova tutti"}
+        {scan.infra?.inventory ? "dall'inventario della sottorete" : `dai dispositivi visti dal ${qui(scan)}: l'inventario (Rete locale, Apparecchi) li trova tutti`}
       </span>
     </div>
     <NetMap scan={scan} analysis={analysis} />
@@ -443,7 +445,7 @@ export const Mappa = ({ scan, analysis }: ViewProps) => (
 export const Traffico = ({ scan, analysis }: ViewProps) => (
   <section className="card tx-card">
     <div className="card-head">
-      <span className="sub">che cosa passa in rete quando il PC apre un sito, riceve l'indirizzo, fa un ping o stampa</span>
+      <span className="sub">che cosa passa in rete quando il {qui(scan)} apre un sito, riceve l'indirizzo, fa un ping o stampa</span>
     </div>
     <TrafficExplorer scan={scan} analysis={analysis} />
   </section>
@@ -466,7 +468,7 @@ export function SchedaInUso({ scan }: ViewProps) {
           {scan.agent.domain && (<><dt>Dominio</dt><dd>{scan.agent.domain}</dd></>)}
           <dt>DHCP</dt><dd>{primary.dhcp === undefined ? '—' : primary.dhcp ? 'sì' : 'no (statico)'}</dd>
           {primary.dhcpServer && (<><dt>Server DHCP</dt><dd>{primary.dhcpServer}</dd></>)}
-          <dt>MAC</dt><dd>{primary.mac ?? '—'}</dd>
+          {qui(scan) === 'PC' && (<><dt>MAC</dt><dd>{primary.mac ?? '—'}</dd></>)}
           {primary.mtu ? (<><dt>MTU</dt><dd>{primary.mtu}</dd></>) : null}
           {primary.linkMbps ? (<><dt>Velocità link</dt><dd>{primary.linkMbps} Mbit/s</dd></>) : null}
         </dl>
@@ -499,11 +501,11 @@ export function TrattoRouter({ scan, analysis: a }: ViewProps) {
 }
 
 export function SchedeDiRete({ scan }: ViewProps) {
-  const primary = primaryAdapter(scan);
+  const primary = primaryAdapter(scan), conMac = qui(scan) === 'PC';
   return (
     <TableWrap label="Schede di rete">
       <table>
-        <thead><tr><th>Nome</th><th>Tipo</th><th>Stato</th><th>IPv4</th><th>Gateway</th><th>Velocità</th><th>MAC</th></tr></thead>
+        <thead><tr><th>Nome</th><th>Tipo</th><th>Stato</th><th>IPv4</th><th>Gateway</th><th>Velocità</th>{conMac && <th>MAC</th>}</tr></thead>
         <tbody>
           {scan.adapters.map((ad) => (
             <tr key={ad.name} className={ad === primary ? 'mine' : ''}>
@@ -513,7 +515,7 @@ export function SchedeDiRete({ scan }: ViewProps) {
               <td className="mono">{ad.ipv4.join(', ') || '—'}</td>
               <td className="mono">{ad.gateways.join(', ') || '—'}</td>
               <td className="mono">{ad.linkMbps ? `${ad.linkMbps} Mbit/s` : '—'}</td>
-              <td className="mono faint">{ad.mac ?? '—'}</td>
+              {conMac && <td className="mono faint">{ad.mac ?? '—'}</td>}
             </tr>
           ))}
         </tbody>
@@ -746,7 +748,8 @@ export function PassiAzione({ azione, scan, live, go }: { azione: Action } & Pic
       .catch((e) => toast(e instanceof Error ? e.message : String(e), 'error'));
   // Strumenti dell'azione non già aperti da un passo.
   const inSteps = stepOpens(azione), guide = guidesForAction(azione.id).slice(0, 3);
-  const extra = (ACTION_TOOLS[azione.id] ?? []).filter((id) => !inSteps.includes(id)).map((id) => toolFor(id, windowsMajor(scan))).filter((w) => !!w);
+  // Quelli di Windows: sul telefono non ce n'è nessuno da aprire.
+  const extra = (qui(scan) === 'PC' ? ACTION_TOOLS[azione.id] ?? [] : []).filter((id) => !inSteps.includes(id)).map((id) => toolFor(id, windowsMajor(scan))).filter((w) => !!w);
   return (
     <div className="passi">
       <PlanSteps action={azione} scan={scan} live={live} />
@@ -831,7 +834,7 @@ export function PlanView({ analysis: a, focus, scan, live, go, rescan }: ViewPro
             <AnimatedNumber value={n} /> di {a.plan.length} azioni completate
           </b>
           <div className="faint" style={{ fontSize: 14 }}>
-            Ordinate per gravità, impatto e facilità. {planWinNote(windowsMajor(scan), live)} Dopo le modifiche esegui una nuova analisi.
+            Ordinate per gravità, impatto e facilità. {qui(scan) === 'PC' && planWinNote(windowsMajor(scan), live)} Dopo le modifiche esegui una nuova analisi.
           </div>
         </div>
         {live && rescan && (
@@ -928,7 +931,7 @@ export function MonitorView({ scan, monitor }: ViewProps) {
         <p className="faint">Nessun picco né interruzione finora. Picco: oltre 2,5 volte il valore di solito; interruzione: almeno tre risposte perse di fila.</p>
       )}
       <p className="muted">
-        La sessione continua anche mentre consulti le altre pagine (fino a 12 ore). Usala mentre riproduci il problema, per esempio una videochiamata che scatta: se i picchi compaiono anche sulla linea del router il
+        La sessione continua anche mentre consulti le altre pagine (fino a 12 ore{TELEFONO && ', con Polaris aperta davanti e lo schermo acceso'}). Usala mentre riproduci il problema, per esempio una videochiamata che scatta: se i picchi compaiono anche sulla linea del router il
         problema è nella tua rete (Wi-Fi, cavo o router); se compaiono solo dalle altre in poi è sulla linea o dall’operatore; se cede solo il DNS, di solito basta cambiarlo. Con «Salva CSV» ogni riga ha l’ora e le quattro risposte.
       </p>
     </m.section>

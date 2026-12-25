@@ -3,6 +3,7 @@ import { AnimatePresence, m } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CERT_MAX_TARGETS, CERT_TRUST_TEXT, certExpiryText, certFailHint, certIssues, certNormalize, certSeverity, certWhere, dateIt } from '../engine';
 import type { CertData, CertResult, CertTarget, Scan, Severity } from '../engine';
+import { qui } from '../engine/dispositivo';
 import { simulatedCerts } from '../demo/simulate';
 import { lastCerts, runCerts } from './api';
 import { SevIcon, thousands, useToast } from './components';
@@ -148,7 +149,7 @@ let restoreTried = false;
 
 export function CertsCard({ scan, live, source, addCerts }: ViewProps) {
   const toast = useToast();
-  const certs = scan.infra?.certs;
+  const certs = scan.infra?.certs, telefono = qui(scan) === 'telefono';
   // I servizi dipendono dalla rete: si ricordano per rete (gateway), separati dalla demo.
   const storeKey = `polaris.certs.${live ? reteDi(scan) : `demo-${scan.agent.host ?? ''}`}`;
   const fromResults = useMemo<CertTarget[] | null>(
@@ -235,13 +236,12 @@ export function CertsCard({ scan, live, source, addCerts }: ViewProps) {
     <m.section variants={rise} className="card certs-card">
       <p className="muted" style={{ marginTop: 0 }}>
         Indica i servizi della rete locale che usano una connessione cifrata (gestionale, PACS, NAS, pannello del router, posta): Polaris si collega, legge il
-        certificato durante la negoziazione TLS e chiude, senza inviare dati né credenziali. Vedi scadenza, nomi, emittente, versione di TLS e se questo PC lo
-        considera attendibile. Solo indirizzi privati, al massimo {CERT_MAX_TARGETS} servizi; la revoca non si controlla.
+        certificato durante la negoziazione TLS e chiude, senza inviare dati né credenziali. Vedi scadenza, nomi, emittente{telefono ? ' e versione di TLS' : ', versione di TLS e se questo PC lo considera attendibile'}. Solo indirizzi privati, al massimo {CERT_MAX_TARGETS} servizi; la revoca non si controlla.
       </p>
 
       {source === 'file' ? (
         <div className="notice">
-          <span>Rapporto importato: qui si consultano i certificati controllati allora. Il controllo si esegue dall'agente, dalla rete in cui si trova il PC.</span>
+          <span>Rapporto importato: qui si consultano i certificati controllati allora. Il controllo si esegue dall'agente, dalla rete in cui si trova il {qui(scan)}.</span>
         </div>
       ) : (
         <>
@@ -377,12 +377,14 @@ export function CertsCard({ scan, live, source, addCerts }: ViewProps) {
           </h3>
           <ul className="cert-list">
             {certs.results.map((r, i) => (
-              <CertItem key={`${certKey(r)}-${i}`} r={r} />
+              <CertItem key={`${certKey(r)}-${i}`} r={r} chi={qui(scan)} />
             ))}
           </ul>
           <p className="faint" style={{ fontSize: 14, marginBottom: 0 }}>
-            Attendibilità come la vede Windows su questo PC e per questo utente, con i soli certificati già presenti: il controllo non scarica nulla. Prima di
-            rendere attendibile un certificato, confronta l'impronta con quella che ti dà l'amministratore del dispositivo.
+            {telefono
+              ? 'Se il certificato è attendibile lo dice solo Polaris per Windows: sul telefono non si verifica.'
+              : 'Attendibilità come la vede Windows su questo PC e per questo utente, con i soli certificati già presenti: il controllo non scarica nulla.'}{' '}
+            Prima di rendere attendibile un certificato, confronta l'impronta con quella che ti dà l'amministratore del dispositivo.
           </p>
         </div>
       ) : null}
@@ -396,7 +398,7 @@ const fmtWhen = (iso?: string) => {
   return isNaN(d.getTime()) ? iso : d.toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
 };
 
-function CertItem({ r }: { r: CertResult }) {
+function CertItem({ r, chi }: { r: CertResult; chi: ReturnType<typeof qui> }) {
   const toast = useToast();
   const sev = certSeverity(r);
   const issues = certIssues(r).filter((x) => x.id !== 'failed');
@@ -477,7 +479,7 @@ function CertItem({ r }: { r: CertResult }) {
               </dd>
             </div>
             <div>
-              <dt>Su questo PC</dt>
+              <dt>Su questo {chi}</dt>
               <dd>{r.selfSigned && trust === 'trusted' ? 'attendibile (autofirmato, aggiunto ai certificati attendibili di questo PC)' : CERT_TRUST_TEXT[trust] ?? CERT_TRUST_TEXT['']}</dd>
             </div>
             {r.fingerprint && (

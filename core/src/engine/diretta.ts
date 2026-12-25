@@ -1,4 +1,5 @@
 import { OWN_OVERLAP_DBM, secLabel } from './analyze';
+import type { qui } from './dispositivo';
 import {
   SURVEY_CRIT_DBM, SURVEY_GREAT_DBM, SURVEY_INFO_DBM, SURVEY_JITTER_CRIT, SURVEY_JITTER_WARN, SURVEY_LOSS_CRIT, SURVEY_LOSS_WARN, SURVEY_OK_DBM, SURVEY_RTT_CRIT, SURVEY_RTT_WARN,
   SURVEY_STICKY_DB,
@@ -95,6 +96,8 @@ export interface FraseViva {
 
 /** Quello che si sa adesso: il secondo di adesso, gli ultimi 15 per il router, l'ultimo elenco delle reti. */
 export interface Campione {
+  /** Chi misura, se è un telefono: Android rilegge il segnale circa ogni 3 secondi e certe cose non le dà. */
+  chi?: 'telefono';
   collegato: boolean;
   /** dBm; a PC scollegato, gli ultimi letti. */
   rssi: number;
@@ -181,6 +184,8 @@ export interface MomentoVivo {
   risposte: RispostaViva[];
   frase: FraseViva;
   memoria: Memoria;
+  /** Perché l'ultima ricerca delle reti non è riuscita: l'elenco è quello di prima. Lo mette la pagina, sul telefono. */
+  cercaNo?: string;
 }
 
 /** Oltre, l'elenco delle reti è vecchio e non si giudica più. */
@@ -195,6 +200,8 @@ export const SENZA_GATEWAY = 'la scheda Wi-Fi non ha un gateway IPv4';
 /** Appena collegato l'indirizzo arriva dopo qualche secondo: prima di queste letture non è un guasto. */
 const SI_APRE = 10;
 const PROVE = 'cinque prove al secondo verso il router';
+/** Un telefono collegato che non dice l'access point: Android lo tace senza il permesso o con la posizione spenta. */
+const SERVE_POSIZIONE = 'Android lo dice solo con il permesso di posizione precisa e la posizione accesa';
 
 export const SCALE: Record<string, ScalaViva> = {
   segnale: { da: -90, a: -40, su: true, unita: 'dBm', g: [[SURVEY_GREAT_DBM, 'ottimo', 'ok'], [SURVEY_OK_DBM, 'buono', 'ok'], [SURVEY_INFO_DBM, 'sufficiente', 'info'], [SURVEY_CRIT_DBM, 'debole', 'attenzione'], [-Infinity, 'molto debole', 'problema']] },
@@ -281,18 +288,19 @@ export const piuForte = (c: Campione): number | undefined => (c.migliore !== und
 
 /** Le quattro risposte. `vista`: il PC era collegato fino a poco fa, quindi stare senza rete è un guasto. */
 export function leggi(c: Campione, vista: boolean): RispostaViva[] {
-  const su = c.collegato, se = <T>(x: T) => (su ? x : undefined), no = (x: string | undefined) => (su ? x : 'il PC non è collegato');
+  const { chi = 'PC' } = c, tel = !!c.chi, sistema = tel ? 'Android' : 'Windows', scheda = tel ? 'telefono, circa ogni 3 secondi' : 'scheda del PC, ogni secondo', schedaReti = `${tel ? '' : 'scheda del '}${chi} ed elenco delle reti`;
+  const su = c.collegato, se = <T>(x: T) => (su ? x : undefined), no = (x: string | undefined) => (su ? x : `il ${chi} non è collegato`);
   const vicini = c.vicini ?? [], nostri = c.nostri ?? [], insieme = vicini.length + nostri.length, muto = c.persi === 100, perde = !!c.persi && !c.unaSola, senza = su && c.senza;
   const vero = [0.5, 0.67].map((q) => (c.rx ?? 0) * q).map((x) => (x < 20 ? Math.round(x) : Math.round(x / 10) * 10));
   const lenta = c.risposta === undefined ? undefined : gradino('risposta', c.risposta);
 
   const segnale = voce({
-    id: 'segnale', nome: 'Segnale', da: 'scheda del PC, ogni secondo', v: se(c.rssi), numero: se(meno(c.rssi)), unita: 'dBm', no: no(''),
+    id: 'segnale', nome: 'Segnale', da: scheda, v: se(c.rssi), numero: se(meno(c.rssi)), unita: 'dBm', no: no(''),
     che: `Quanto forte arriva l’access point. Più è vicino a zero, meglio è: tre dB in meno sono metà della potenza.${c.stimato ? ' Questa scheda non dà i dBm: il numero è stimato dalla qualità che dice Windows.' : ''}`,
     fare: 'Avvicinati, togli ostacoli o sposta l’access point. Se il posto è questo, qui ne serve un altro.',
   });
   const rumore = voce({
-    id: 'rumore', nome: 'Rumore', da: 'sensore, ogni secondo', v: c.rumore, numero: c.rumore === undefined ? undefined : meno(c.rumore), unita: 'dBm', no: 'Windows non lo dice, serve il sensore',
+    id: 'rumore', nome: 'Rumore', da: 'sensore, ogni secondo', v: c.rumore, numero: c.rumore === undefined ? undefined : meno(c.rumore), unita: 'dBm', no: `${sistema} non lo dice, serve il sensore`,
     che: 'Il fruscio di fondo sul canale: microonde, telecamere senza fili, motori. Più è basso, meglio è.',
     fare: 'Spegni un apparecchio alla volta finché scende, oppure cambia canale o banda.',
   });
@@ -300,13 +308,13 @@ export function leggi(c: Campione, vista: boolean): RispostaViva[] {
     segnale,
     rumore,
     voce({
-      id: 'margine', nome: 'Margine sul rumore', da: 'segnale meno rumore', v: c.rumore === undefined ? undefined : se(c.rssi - c.rumore), unita: 'dB', no: no('Windows non dice il rumore, serve il sensore'),
+      id: 'margine', nome: 'Margine sul rumore', da: 'segnale meno rumore', v: c.rumore === undefined ? undefined : se(c.rssi - c.rumore), unita: 'dB', no: no(`${sistema} non dice il rumore, serve il sensore`),
       che: 'Di quanto il segnale esce dal fruscio. È questo che decide la velocità, non il segnale da solo.',
       fare: 'O alzi il segnale, avvicinandoti, o abbassi il rumore, togliendo il disturbo.',
     }),
     voce({
-      id: 'ap', nome: 'Access point', da: 'scheda del PC ed elenco delle reti', numero: se(c.ap), no: no(''),
-      che: `Quello a cui il PC è collegato.${
+      id: 'ap', nome: 'Access point', da: schedaReti, numero: se(c.ap), no: no(''),
+      che: `Quello a cui il ${chi} è collegato.${
         c.no.reti ? ''
         : c.piu === undefined ? ' Da qui non se ne sentono altri della stessa rete su questa banda.'
         : c.piu >= SURVEY_STICKY_DB ? ` All’ultima ricerca un altro della stessa rete arrivava più forte di ${Math.round(c.piu)} dB${c.rssi < SURVEY_OK_DBM ? '.' : ', ma il segnale di adesso basta.'}`
@@ -322,13 +330,13 @@ export function leggi(c: Campione, vista: boolean): RispostaViva[] {
   });
   const altri = [
     voce({
-      id: 'canale', nome: 'Il tuo canale', da: 'scheda del PC ed elenco delle reti', numero: se(c.canale)?.toString(), unita: `a ${ghz(c.banda)} GHz${c.largo ? `, largo ${c.largo} MHz` : ''}`, no: no('la scheda Wi-Fi non lo dice'),
+      id: 'canale', nome: 'Il tuo canale', da: schedaReti, numero: se(c.canale)?.toString(), unita: `a ${ghz(c.banda)} GHz${c.largo ? `, largo ${c.largo} MHz` : ''}`, no: no(`${tel ? 'Android' : 'la scheda Wi-Fi'} non lo dice`),
       che: `Il posto nell’aria in cui parla l’access point. Più è largo, più si corre, ma più facilmente ci si sovrappone agli altri.${radar(c.banda, c.canale) ? ' Questo è un canale radar: se l’access point sente un radar deve spostarsi, e la rete resta muta per un minuto o più.' : ''}`,
     }),
     voce({
-      id: 'reti', nome: 'Reti sul tuo canale', da: 'elenco delle reti di Windows, con una ricerca al minuto', v: c.vicini && (vicini.length || nostri.length), no: no(c.no.reti),
+      id: 'reti', nome: 'Reti sul tuo canale', da: `elenco delle reti di ${sistema}, con una ricerca al minuto`, v: c.vicini && (vicini.length || nostri.length), no: no(c.no.reti),
       unita: [vicini.length || !nostri.length ? (vicini.length === 1 ? 'altra rete' : 'altre reti') : '', !nostri.length ? '' : vicini.length ? `e ${nostri.length === 1 ? 'un altro' : `altri ${nostri.length}`} access point della tua` : `${nostri.length === 1 ? 'altro' : 'altri'} access point della tua rete`].filter((x) => !!x).join(', '),
-      che: `Sul canale si parla uno alla volta${insieme ? ': più siete, più si aspetta.' : '. Qui non c’è nessun altro che arrivi forte.'}${vicini.length ? ` La rete più forte è ${vicini[0].ssid || 'una nascosta'}, ${meno(vicini[0].rssiDbm)} dBm.` : ''}${nostri.length ? ' Gli access point della tua rete sullo stesso canale si dividono il tempo come se fossero uno solo.' : ''}`,
+      che: `Sul canale si parla uno alla volta${insieme ? ': più siete, più si aspetta.' : '. Qui non c’è nessun altro che arrivi forte.'}${vicini.length ? ` La rete più forte è ${vicini[0].ssid || 'una nascosta'}, ${meno(vicini[0].rssiDbm)} dBm.` : ''}${nostri.length ? ' Gli access point della tua rete sullo stesso canale si dividono il tempo come se fossero uno solo.' : ''}${tel && c.banda === '6' ? ' A 6 GHz può mancarne qualcuna: Android non cerca su tutti i canali.' : ''}`,
       fare: sposta(c),
       g: insieme > 3 ? ['affollato', c.occupato !== undefined && c.occupato <= 40 ? 'info' : 'attenzione'] : insieme ? ['condiviso', 'info'] : ['libero', 'ok'],
     }),
@@ -338,12 +346,12 @@ export function leggi(c: Campione, vista: boolean): RispostaViva[] {
 
   const router = no(c.no.persi ?? 'il router non risponde più');
   const velocita = voce({
-    id: 'velocita', nome: 'Velocità del collegamento', da: 'scheda del PC, ogni secondo', v: c.rx, numero: c.rx === undefined ? undefined : `${Math.round(c.rx)}${c.tx ? ` / ${Math.round(c.tx)}` : ''}`, unita: 'Mbit/s', no: no('la scheda Wi-Fi non la dice'),
-    che: `La velocità a cui il PC e l’access point si parlano, in ricezione e in invio: la più alta degli ultimi 15 secondi, perché a riposo la scheda la abbassa da sola. ${c.rx ? `Quella vera di un file sta tra la metà e due terzi: qui da ${vero[0]} a ${vero[1]} Mbit/s.` : 'Quella vera di un file sta tra la metà e due terzi.'}`,
+    id: 'velocita', nome: 'Velocità del collegamento', da: scheda, v: c.rx, numero: c.rx === undefined ? undefined : `${Math.round(c.rx)}${c.tx ? ` / ${Math.round(c.tx)}` : ''}`, unita: 'Mbit/s', no: no(`${tel ? 'Android' : 'la scheda Wi-Fi'} non la dice`),
+    che: `La velocità a cui il ${chi} e l’access point si parlano, in ricezione e in invio: la più alta degli ultimi 15 secondi, perché a riposo ${tel ? 'il telefono la abbassa da solo. Da Android 17 il numero cambia solo quando varia di almeno il 20 %' : 'la scheda la abbassa da sola'}. ${c.rx ? `Quella vera di un file sta tra la metà e due terzi: qui da ${vero[0]} a ${vero[1]} Mbit/s.` : 'Quella vera di un file sta tra la metà e due terzi.'}`,
     fare: 'Scarica qualcosa e guarda se sale. Se no, guarda prima il segnale, poi chi altro parla sul canale.',
   });
   const risponde = voce(senza ? {
-    id: 'risposta', nome: 'Risposta del router', da: PROVE, numero: 'nessun router', g: ['manca', 'attenzione'], che: 'La rete non ha dato al PC l’indirizzo IPv4 di un router (il gateway). Di solito chi assegna gli indirizzi, il DHCP, non risponde.', fare: RICOLLEGATI,
+    id: 'risposta', nome: 'Risposta del router', da: PROVE, numero: 'nessun router', g: ['manca', 'attenzione'], che: `La rete non ha dato al ${chi} l’indirizzo IPv4 di un router (il gateway). Di solito chi assegna gli indirizzi, il DHCP, non risponde.`, fare: RICOLLEGATI,
   } : {
     id: 'risposta', nome: 'Risposta del router', da: PROVE, v: c.risposta, unita: 'ms', no: router,
     che: 'Quanto ci mette il router a rispondere: in Wi-Fi bastano pochi millesimi. Da solo un tempo alto non è un guasto, perché il router risponde quando ha tempo. Conta se intanto si perde qualcosa.',
@@ -362,13 +370,13 @@ export function leggi(c: Campione, vista: boolean): RispostaViva[] {
     g: c.unaSola ? ['una sola', 'info'] : undefined,
   });
   const ripetuti = voce({
-    id: 'ripetuti', nome: 'Invii ripetuti', da: 'contatori della scheda, se il driver li tiene', v: c.ripetuti, unita: '%', no: no(c.no.ripetuti ?? 'il driver di questa scheda non li conta'),
-    che: 'Quante volte il PC ha dovuto rispedire la stessa cosa. Qualcuna è normale; tante vogliono dire disturbi o segnale debole.',
+    id: 'ripetuti', nome: 'Invii ripetuti', da: tel ? 'contatori della scheda, che Android tiene per sé' : 'contatori della scheda, se il driver li tiene', v: c.ripetuti, unita: '%', no: no(c.no.ripetuti ?? 'il driver di questa scheda non li conta'),
+    che: `Quante volte il ${chi} ha dovuto rispedire la stessa cosa. Qualcuna è normale; tante vogliono dire disturbi o segnale debole.`,
     fare: 'Se il segnale è buono, il problema è nell’aria: rumore o canale affollato.',
   });
   const corre = [
     velocita, risponde, varia, persi, ripetuti,
-    voce({ id: 'annunci', nome: 'Annunci arrivati', da: 'sensore', v: c.annunci, unita: 'su 10', no: 'Windows mostra solo l’ultimo, per contarli serve il sensore', che: 'L’access point si annuncia dieci volte al secondo. Se ne mancano, qualcosa li copre.', g: [(c.annunci ?? 10) < 8 ? 'ne mancano' : 'tutti o quasi', 'niente'] }),
+    voce({ id: 'annunci', nome: 'Annunci arrivati', da: 'sensore', v: c.annunci, unita: 'su 10', no: `${sistema} mostra solo l’ultimo, per contarli serve il sensore`, che: 'L’access point si annuncia dieci volte al secondo. Se ne mancano, qualcosa li copre.', g: [(c.annunci ?? 10) < 8 ? 'ne mancano' : 'tutti o quasi', 'niente'] }),
   ];
 
   const s = c.sicurezza, conPmf = !!s && ['wpa2', 'wpa2/wpa3', 'wpa3'].indexOf(s.protocol) >= 0, firma = conPmf && s.pmf ? PMF[s.pmf] : undefined;
@@ -383,7 +391,7 @@ export function leggi(c: Campione, vista: boolean): RispostaViva[] {
     fare: 'Attivala sull’access point: di solito la voce è «PMF» o «802.11w».',
   });
   const ordini = voce({
-    id: 'ordini', nome: 'Ordini di disconnessione (deauth)', da: 'sensore', v: c.ordini, unita: 'in 10 secondi', no: 'Windows vede solo le proprie disconnessioni, per sentirli tutti serve il sensore',
+    id: 'ordini', nome: 'Ordini di disconnessione (deauth)', da: 'sensore', v: c.ordini, unita: 'in 10 secondi', no: `${sistema} vede solo le proprie disconnessioni, per sentirli tutti serve il sensore`,
     che: 'I messaggi che dicono ai dispositivi «scollegati». Uno ogni tanto è normale, a raffica no.',
     fare: 'Attiva la PMF o passa a WPA3: gli ordini falsi smettono di valere.',
     g: (c.ordini ?? 0) > 20 ? ['a raffica', 'problema'] : ['normali', 'ok'],
@@ -391,7 +399,7 @@ export function leggi(c: Campione, vista: boolean): RispostaViva[] {
   const protetta = [sicurezza, pmf, ordini];
 
   if (!su) {
-    const spenta = (v: ValoreVivo[]) => risposta(vista ? 'In attesa' : 'Non in uso', 'il PC non è collegato al Wi-Fi', vista ? 'in attesa' : 'non in uso', v, 'niente');
+    const spenta = (v: ValoreVivo[]) => risposta(vista ? 'In attesa' : 'Non in uso', `il ${chi} non è collegato al Wi-Fi`, vista ? 'in attesa' : 'non in uso', v, 'niente');
     return [
       vista ? risposta('Non arriva', 'nessun collegamento', 'scollegato', arriva, 'problema') : spenta(arriva),
       spenta(altri),
@@ -430,6 +438,7 @@ const parolaDi = (rssi: number) => gradino('segnale', rssi)[0];
 
 /** I fatti vincono sempre, in quest'ordine. */
 function fatto(c: Campione, storia: readonly Passo[]): FraseViva | undefined {
+  const { chi = 'PC' } = c;
   const passi = storia.slice(-60), collegati = passi.filter((x) => x.collegato), ultimo = collegati[collegati.length - 1]?.rssi ?? c.rssi;
   const via = passi.slice(-12).reduce<Passo['passaggio']>((a, x) => x.passaggio ?? a, undefined);
   // Una caduta sono tre letture di fila senza collegamento, o una più corta segnalata da Windows. Di ognuna conta il segnale che c'era prima.
@@ -450,8 +459,8 @@ function fatto(c: Campione, storia: readonly Passo[]): FraseViva | undefined {
       ? dico('cade', 'problema', frase, `${nonDistanza(ultima)} Chi ha chiuso, da qui non si vede.`, 'Per sapere se è un attacco serve il sensore. Senza, guarda i registri dell’access point.')
       : dico('cade', 'problema', frase, `${nonDistanza(ultima)} Ordini di disconnessione non ne arrivano: non sembra un attacco.`, 'Guarda l’access point: riavvii, alimentazione, cavo.');
   }
-  if (!collegati.length) return dico('spento', 'info', 'Il PC non è collegato al Wi-Fi.', 'La lettura va avanti: appena si collega, la pagina si accende da sola.', 'Scegli una rete dall’icona del Wi-Fi, vicino all’orologio.');
-  if (!c.collegato) return dico('giu', 'problema', 'Il PC si è appena scollegato.', ultimo < LIMITE ? `${sceso(ultimo)}: qui il Wi-Fi non arriva più.` : nonDistanza(ultimo), `${ultimo < LIMITE ? 'Torna indietro di qualche passo' : 'Aspetta qualche secondo'}: di solito si ricollega da solo.`);
+  if (!collegati.length) return dico('spento', 'info', `Il ${chi} non è collegato al Wi-Fi.`, 'La lettura va avanti: appena si collega, la pagina si accende da sola.', c.chi ? 'Scegli una rete nelle impostazioni Wi-Fi del telefono.' : 'Scegli una rete dall’icona del Wi-Fi, vicino all’orologio.');
+  if (!c.collegato) return dico('giu', 'problema', `Il ${chi} si è appena scollegato.`, ultimo < LIMITE ? `${sceso(ultimo)}: qui il Wi-Fi non arriva più.` : nonDistanza(ultimo), `${ultimo < LIMITE ? 'Torna indietro di qualche passo' : 'Aspetta qualche secondo'}: di solito si ricollega da solo.`);
 
   // Una caduta finita da poco resta scritta: chi guardava altrove deve poterla leggere.
   const giu = passi.map((x) => x.collegato).lastIndexOf(false);
@@ -459,37 +468,38 @@ function fatto(c: Campione, storia: readonly Passo[]): FraseViva | undefined {
   while (prima >= 0 && !passi[prima].collegato) prima--;
   const lunga = passi.length - 1 - giu < 12 && prima >= 0 && giu - prima > 2, attimo = passi.slice(-11).some((x) => x.attimo);
   if (lunga || attimo)
-    return dico('tornato', 'attenzione', `Il PC si è scollegato per ${lunga ? `${giu - prima} secondi` : 'un attimo'}, poi è tornato.`, ultima < LIMITE ? `${sceso(ultima)}.` : `${nonDistanza(ultima)} Chi ha chiuso, da qui non si vede.`, 'Se ricapita, guarda l’access point: riavvii, alimentazione, cavo.');
+    return dico('tornato', 'attenzione', `Il ${chi} si è scollegato per ${lunga ? `${giu - prima} secondi` : 'un attimo'}, poi è tornato.`, ultima < LIMITE ? `${sceso(ultima)}.` : `${nonDistanza(ultima)} Chi ha chiuso, da qui non si vede.`, 'Se ricapita, guarda l’access point: riavvii, alimentazione, cavo.');
   if (via?.banda) {
     const [da, a] = via.banda, sale = Number(a) > Number(da);
-    return dico('passaggio', 'info', `Il PC è passato dai ${ghz(da)} ai ${ghz(a)} GHz.`, `I ${ghz(a)} GHz ${sale ? 'corrono di più, ma arrivano meno lontano' : 'arrivano più lontano, ma corrono meno'}.`, sale ? 'Niente da fare.' : `Se succede da fermo, qui il segnale a ${ghz(da)} GHz è al limite: avvicina l’access point.`);
+    return dico('passaggio', 'info', `Il ${chi} è passato dai ${ghz(da)} ai ${ghz(a)} GHz.`, `I ${ghz(a)} GHz ${sale ? 'corrono di più, ma arrivano meno lontano' : 'arrivano più lontano, ma corrono meno'}.`, sale ? 'Niente da fare.' : `Se succede da fermo, qui il segnale a ${ghz(da)} GHz è al limite: avvicina l’access point.`);
   }
   if (via) {
-    const db = via.db ?? 0, quanto = db > 2 ? `Qui arriva più forte di ${db} dB.` : db < -2 ? `Qui arriva più debole di ${-db} dB: ha deciso il PC, o l’access point.` : 'Qui i due arrivano forte uguale.';
+    const db = via.db ?? 0, quanto = db > 2 ? `Qui arriva più forte di ${db} dB.` : db < -2 ? `Qui arriva più debole di ${-db} dB: ha deciso il ${chi}, o l’access point.` : 'Qui i due arrivano forte uguale.';
     const ritardo = via.ritardo === 'persa' ? ' Nel cambio si è persa qualche risposta del router.' : via.ritardo ? ' Nel cambio il router ha risposto in ritardo per un attimo.' : '';
-    return dico('passaggio', 'info', `Il PC è passato da ${via.da} ad ${via.a}.`, quanto + ritardo, 'Se succede camminando è giusto così. Se succede da fermo, i due access point si coprono troppo: abbassa la potenza di uno.');
+    return dico('passaggio', 'info', `Il ${chi} è passato da ${via.da} ad ${via.a}.`, quanto + ritardo, 'Se succede camminando è giusto così. Se succede da fermo, i due access point si coprono troppo: abbassa la potenza di uno.');
   }
   return undefined;
 }
 
 /** Le cause, in ordine: a parità di gravità vince la prima. */
 function cause(c: Campione, storia: readonly Passo[]): FraseViva[] {
+  const { chi = 'PC' } = c;
   const out: FraseViva[] = [], n = c.vicini?.length ?? 0, k = c.nostri?.length ?? 0, [parola, tono] = gradino('segnale', c.rssi);
   // Prima di un cambio il segnale era di un altro access point, e i dBm stimati non si confrontano con quelli veri.
   const qui = storia.slice(Math.max(0, storia.map((x) => !!x.passaggio).lastIndexOf(true)));
   const prima = mediana(qui.slice(-26, -14).filter((x) => x.collegato && !x.stimato === !c.stimato).map((x) => x.rssi)) ?? c.rssi;
-  if (c.senza) out.push(dico('senza', 'attenzione', 'Il PC è collegato, ma la rete non gli ha dato un router.', 'Di solito chi assegna gli indirizzi (DHCP) non risponde, e da qui a Internet non si arriva.', RICOLLEGATI));
+  if (c.senza) out.push(dico('senza', 'attenzione', `Il ${chi} è collegato, ma la rete non gli ha dato un router.`, 'Di solito chi assegna gli indirizzi (DHCP) non risponde, e da qui a Internet non si arriva.', RICOLLEGATI));
   if (c.rumore !== undefined && c.rumore > -85) {
     const quieto = mediana(storia.slice(-40, -20).map((x) => x.rumore).filter((x): x is number => x !== undefined)) ?? c.rumore;
     out.push(dico('rumore', 'problema', 'C’è un disturbo che non sembra Wi-Fi.', `Il segnale è ${meno(c.rssi)} dBm, ma il rumore ${c.rumore - quieto > 5 ? `è salito da ${meno(quieto)}` : 'è'} a ${meno(c.rumore)}: il segnale ne esce solo di ${Math.round(c.rssi - c.rumore)} dB.`, c.banda === '2.4' ? 'Cerca un forno a microonde, una telecamera senza fili o un ripetitore video qui vicino. A 5 GHz di solito non si sentono.' : 'Cerca un ripetitore video o un ponte radio qui vicino, o cambia canale.'));
   }
   if (c.rssi < SURVEY_OK_DBM) {
     if (piuForte(c) !== undefined)
-      out.push(dico('lontano', peggiore([tono, 'attenzione']), 'Il PC è rimasto attaccato all’access point lontano.', `Quello che usa arriva a ${meno(c.rssi)} dBm. Un altro della stessa rete, all’ultima ricerca, arrivava a ${meno(c.migliore!)}.`, 'Spegni e riaccendi il Wi-Fi: si ricollega a quello vicino. Se ricapita, attiva 802.11k e 802.11v sugli access point.'));
+      out.push(dico('lontano', peggiore([tono, 'attenzione']), `Il ${chi} è rimasto attaccato all’access point lontano.`, `Quello che usa arriva a ${meno(c.rssi)} dBm. Un altro della stessa rete, all’ultima ricerca, arrivava a ${meno(c.migliore!)}.`, 'Spegni e riaccendi il Wi-Fi: si ricollega a quello vicino. Se ricapita, attiva 802.11k e 802.11v sugli access point.'));
     out.push(dico('debole', tono, prima - c.rssi > 6 ? `Il segnale sta calando: era ${meno(prima)}, adesso è ${meno(c.rssi)} dBm.` : `Il segnale è ${parola}: ${meno(c.rssi)} dBm.`, c.rssi >= SURVEY_INFO_DBM ? 'Posta e navigazione vanno, una videochiamata è al limite.' : c.rssi >= SURVEY_CRIT_DBM ? 'A questo livello una videochiamata si interrompe.' : 'Qui il collegamento può cadere da un momento all’altro.', 'Avvicinati, o togli quello che c’è in mezzo. Se il posto di lavoro è questo, qui serve un altro access point.'));
   }
   if (c.occupato !== undefined && c.occupato > 40)
-    out.push(dico('affollato', gradino('occupato', c.occupato)[1], `Il canale ${c.canale} è occupato ${Math.round(c.occupato)} secondi su 100.`, n + k ? `Sul canale si parla uno alla volta, e ${k ? `qui ci sono anche ${compagnia(c)}` : `qui siete ${quanteReti(n + 1)}`}: il PC aspetta il suo turno. Nel conto c’è anche il traffico della tua rete.${tono === 'ok' ? ` Il segnale invece è ${parola}.` : ''}` : `Da qui non si sentono altre reti forti. Di solito allora sono i dispositivi di questa rete${c.dispositivi ? `, che adesso ne ha ${c.dispositivi}` : ''}.`, sposta(c)));
+    out.push(dico('affollato', gradino('occupato', c.occupato)[1], `Il canale ${c.canale} è occupato ${Math.round(c.occupato)} secondi su 100.`, n + k ? `Sul canale si parla uno alla volta, e ${k ? `qui ci sono anche ${compagnia(c)}` : `qui siete ${quanteReti(n + 1)}`}: il ${chi} aspetta il suo turno. Nel conto c’è anche il traffico della tua rete.${tono === 'ok' ? ` Il segnale invece è ${parola}.` : ''}` : `Da qui non si sentono altre reti forti. Di solito allora sono i dispositivi di questa rete${c.dispositivi ? `, che adesso ne ha ${c.dispositivi}` : ''}.`, sposta(c)));
   else if (c.occupato === undefined && n + k > 3)
     out.push(dico('affollato', 'attenzione', `Sul canale ${c.canale} ci sono ${k ? `${n + k + 1} access point, contando il tuo` : `${quanteReti(n + 1)}, contando la tua`}.`, 'Si parla uno alla volta. Quanto parlano gli altri, da qui non si vede: questo access point non lo dichiara.', sposta(c)));
   return out;
@@ -498,7 +508,7 @@ function cause(c: Campione, storia: readonly Passo[]): FraseViva[] {
 /** I sintomi, dal più importante. Senza una causa in vista la frase è la loro; con una causa meno grave diventano il perché. */
 const SINTOMI: Record<string, (c: Campione) => string> = {
   persi: (c) => (c.persi === 100 ? 'Il router ha smesso di rispondere.' : `Il router non risponde a ${Math.max(2, Math.round(c.persi!))} prove su 100.`),
-  ripetuti: (c) => `Il PC deve rispedire ${Math.round(c.ripetuti!)} invii su 100.`,
+  ripetuti: (c) => `Il ${c.chi ?? 'PC'} deve rispedire ${Math.round(c.ripetuti!)} invii su 100.`,
   varia: (c) => `Il router risponde a singhiozzo: da una prova all’altra cambia di ${Math.round(c.varia!)} millesimi.`,
   risposta: (c) => `Il router ci mette ${Math.round(c.risposta!)} millesimi a rispondere, e qualcosa si perde.`,
   velocita: (c) => `Il collegamento va piano: ${Math.round(c.rx!)} Mbit/s.`,
@@ -516,8 +526,8 @@ function spiega(x: ValoreVivo, c: Campione, rumore: ValoreVivo): [perche: string
   if (x.id === 'ripetuti') return c.rumore === undefined ? [`${aposto}: qualcosa disturba. Che cosa, da qui non si vede: Windows non misura il rumore.`, `Con il sensore si vede. Intanto prova ${altrove}.`] : [`${aposto}.`, `Prova ${altrove} e aggiorna il driver della scheda Wi-Fi.`];
   if (x.id === 'varia' || x.id === 'risposta') return [`${aposto}: di solito è il router occupato, o qualcuno che scarica.${cieco}`, 'Metti in pausa download e backup e guarda se cambia.'];
   // A riposo certe schede dicono la velocità dell'ultimo messaggio di servizio, che è bassa.
-  const riposo = 'Se il PC è a riposo, scarica qualcosa e guarda se sale. Se no,';
-  if (x.id === 'velocita') return c.banda === '2.4' ? ['Il segnale è buono, ma a 2,4 GHz i canali sono stretti: si corre poco anche da vicino.', `${riposo} passa ai 5 GHz.`] : [`Il segnale è buono: di solito il limite è la scheda del PC, o come è impostato l’access point.${cieco}`, `${riposo} guarda la larghezza del canale e aggiorna il driver della scheda Wi-Fi.`];
+  const riposo = `Se il ${c.chi ?? 'PC'} è a riposo, scarica qualcosa e guarda se sale. Se no,`;
+  if (x.id === 'velocita') return c.banda === '2.4' ? ['Il segnale è buono, ma a 2,4 GHz i canali sono stretti: si corre poco anche da vicino.', `${riposo} passa ai 5 GHz.`] : [`Il segnale è buono: di solito il limite è ${c.chi ? 'il telefono' : 'la scheda del PC'}, o come è impostato l’access point.${cieco}`, `${riposo} guarda la larghezza del canale${c.chi ? '' : ' e aggiorna il driver della scheda Wi-Fi'}.`];
   return [x.che, x.fare];
 }
 
@@ -546,7 +556,7 @@ export function racconta(c: Campione, storia: readonly Passo[]): FraseViva {
   const canale = !c.vicini ? '' : ` e il canale ${c.canale} è ${!n ? 'libero' : c.occupato !== undefined ? 'condiviso, ma scorre' : `condiviso con ${compagnia(c)}`}`;
   const manca = senza + (tutte ? '' : !s ? ` La protezione non si legge: ${mia ?? 'l’access point non la dice'}.` : s.protocol === 'unknown' ? ' La protezione non è tra quelle che Polaris riconosce.' : '');
   if (manca)
-    return dico('parziale', 'info', 'Quello che si misura va bene.', `${arriva}${canale}.${manca}`, persi ? 'Se Internet va, non c’è niente da fare. Se non va, guarda il router.' : reti ? 'Tocca «Cerca le reti» per riprovare.' : 'Guarda la protezione nelle impostazioni dell’access point.');
+    return dico('parziale', 'info', 'Quello che si misura va bene.', `${arriva}${canale}.${manca}`, persi ? 'Se Internet va, non c’è niente da fare. Se non va, guarda il router.' : reti ? (reti === SERVE_POSIZIONE ? 'Dai a Polaris il permesso di posizione precisa e accendi la posizione.' : 'Tocca «Cerca le reti» per riprovare.') : 'Guarda la protezione nelle impostazioni dell’access point.');
   return dico('bene', 'ok', 'Va tutto bene.', `${arriva}${canale}.`, 'Niente da fare.');
 }
 
@@ -562,7 +572,7 @@ function consiglia(io: Bss, altre: Bss[]): string | undefined {
 /** Senza i dBm si stimano dalla qualità. */
 const dbmDi = (l: LetturaWifi) => l.rssiDbm ?? (l.qualita === undefined ? undefined : qualityToDbm(l.qualita));
 
-function campione(l: LetturaWifi, rssi: number, letture: readonly LetturaWifi[], reti: readonly Bss[], cercato: number | undefined, m: Memoria): Campione {
+function campione(l: LetturaWifi, rssi: number, letture: readonly LetturaWifi[], reti: readonly Bss[], cercato: number | undefined, m: Memoria, chi?: 'telefono'): Campione {
   const no: Campione['no'] = {};
   // Le ultime 15 letture di questa rete, senza quelle fatte mentre Windows cercava; indietro oltre 25 secondi non si va.
   const valide = letture.slice(-25).filter((x) => x.n >= m.da && x.collegato && !x.cerca && !x.errore).slice(-15);
@@ -588,18 +598,20 @@ function campione(l: LetturaWifi, rssi: number, letture: readonly LetturaWifi[],
     inviati += a;
     ripetuti += b;
   });
-  if (l.trasmessi === undefined || l.ripetuti === undefined || (coppie >= 5 && !inviati && prove(0).length)) no.ripetuti = 'il driver di questa scheda non li conta';
+  if (chi) no.ripetuti = 'Android non li dà alle app';
+  else if (l.trasmessi === undefined || l.ripetuti === undefined || (coppie >= 5 && !inviati && prove(0).length)) no.ripetuti = 'il driver di questa scheda non li conta';
   else if (ripetuti > inviati) no.ripetuti = 'il driver di questa scheda li conta in un altro modo';
   else if (inviati < 50) no.ripetuti = coppie < 5 ? APPENA : 'troppo poco traffico per dirlo';
 
   const veloci = [...valide.filter((x) => x.bssid === l.bssid), l], massima = (f: (x: LetturaWifi) => number | undefined) => Math.max(0, ...veloci.map((x) => f(x) ?? 0)) || undefined;
 
   const mia = reti.find((b) => b.bssid === l.bssid), banda = l.banda ?? mia?.band, canale = l.canale ?? mia?.channel, eta = cercato === undefined ? undefined : l.quando - cercato;
-  if (eta === undefined || (eta > VECCHIO_MS && l.cerca)) no.reti = l.cerca || l.n - m.da < 3 ? CERCO : 'Windows non è riuscito a cercare le reti';
+  if (chi && !l.bssid) no.reti = SERVE_POSIZIONE;
+  else if (eta === undefined || (eta > VECCHIO_MS && l.cerca)) no.reti = l.cerca || l.n - m.da < 3 ? CERCO : `${chi ? 'Android' : 'Windows'} non è riuscito a cercare le reti`;
   else if (eta > VECCHIO_MS) no.reti = `l’ultima ricerca delle reti è di ${Math.round(eta / 60_000)} minuti fa`;
   else if (!mia) no.reti = FUORI;
-  else if (!banda || !canale) no.reti = 'la scheda Wi-Fi non dice su che canale è';
-  if (!mia) no.mia = eta === undefined ? no.reti : FUORI;
+  else if (!banda || !canale) no.reti = `${chi ? 'Android' : 'la scheda Wi-Fi'} non dice su che canale è`;
+  if (!mia) no.mia = eta === undefined || no.reti === SERVE_POSIZIONE ? no.reti : FUORI;
   let aria: Partial<Campione> = {};
   if (!no.reti) {
     const io: Bss = mia!.channel === canale ? mia! : { ssid: l.ssid ?? '', bssid: l.bssid ?? '', rssiDbm: rssi, freqMhz: 0, channel: canale!, band: banda!, widthMhz: 20 };
@@ -613,7 +625,7 @@ function campione(l: LetturaWifi, rssi: number, letture: readonly LetturaWifi[],
     };
   }
   return {
-    collegato: true, rssi, stimato: l.rssiDbm === undefined, rx: massima((x) => x.rxMbps), tx: massima((x) => x.txMbps), ...router, ripetuti: no.ripetuti ? undefined : Math.min(100, (100 * ripetuti) / inviati),
+    chi, collegato: true, rssi, stimato: l.rssiDbm === undefined, rx: massima((x) => x.rxMbps), tx: massima((x) => x.txMbps), ...router, ripetuti: no.ripetuti ? undefined : Math.min(100, (100 * ripetuti) / inviati),
     banda, canale, largo: mia?.widthMhz, ap: m.ora!.nome, mia, reti, ...aria, sicurezza: mia?.security, senza: senza && no.persi === SENZA_GATEWAY, no,
   };
 }
@@ -639,9 +651,10 @@ function incontra(l: LetturaWifi, rssi: number, m: Memoria): Memoria {
 
 /**
  * Il momento dell'ultima lettura. Si chiama una volta per lettura, in ordine, passando il momento di prima.
- * Vuoto finché Windows non ha dato una lettura buona.
+ * Vuoto finché il sistema non ha dato una lettura buona.
  */
-export function momento(letture: readonly LetturaWifi[], reti: readonly Bss[], cercato: number | undefined, prima?: MomentoVivo): MomentoVivo | undefined {
+export function momento(letture: readonly LetturaWifi[], reti: readonly Bss[], cercato: number | undefined, prima?: MomentoVivo, misura: ReturnType<typeof qui> = 'PC'): MomentoVivo | undefined {
+  const chi = misura === 'telefono' ? misura : undefined;
   const l = letture[letture.length - 1], dbm = dbmDi(l);
   if (l.errore || (l.collegato && dbm === undefined)) return prima; // non dice niente: resta quello che c'era
   const sua = prima?.memoria, stessa = !!sua && (!l.collegato || l.ssid === sua.ssid), v = stessa && Math.abs(l.quando - prima!.quando) <= SEGUITO_MS ? prima : undefined;
@@ -652,7 +665,7 @@ export function momento(letture: readonly LetturaWifi[], reti: readonly Bss[], c
     // Una o due letture senza collegamento possono essere un cambio di access point: resta tutto com'era.
     if (v && m.passi.slice(-3).some((x) => x.collegato)) return { ...v, quando: l.quando, memoria: m };
   }
-  const c: Campione = l.collegato ? campione(l, dbm!, letture, reti, cercato, m) : { collegato: false, rssi: m.ora?.rssi ?? -100, ap: '', no: {} };
+  const c: Campione = l.collegato ? campione(l, dbm!, letture, reti, cercato, m, chi) : { chi, collegato: false, rssi: m.ora?.rssi ?? -100, ap: '', no: {} };
 
   // Le parole non ballano: una novità deve reggere due letture, e quello che si diceva prima esserci da almeno tre secondi.
   // Da fermi il segnale va e viene di un paio di dB: appena sopra un gradino il giudizio migliora solo dopo dieci letture di fila.

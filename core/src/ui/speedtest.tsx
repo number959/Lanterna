@@ -4,7 +4,9 @@ import type { ReactNode, RefObject } from 'react';
 import { BLOAT_LABEL, mbpsText, primaryAdapter, SPEED_LEGAL_NOTE, speedBloat, speedBytes, speedCaveats, speedErr, speedLoadedText, speedMs, speedWhere } from '../engine';
 import type { Scan, SpeedDir, SpeedServer, SpeedTest } from '../engine';
 import { simulatedSpeed } from '../demo/simulate';
+import { datiMobili, qui } from '../engine/dispositivo';
 import { lossText } from '../engine/speedtest';
+import { QUI, TELEFONO } from './telefono';
 import { Caricamento } from './anim';
 import { Modale } from './modale';
 import { runSpeed, speedStatus, stopSpeed } from './api';
@@ -29,7 +31,7 @@ export const CONSENT_CHECK = 'Ho letto e accetto che il risultato e il mio indir
 export const CONSENT_TEXT: string[] = [
   'Il test dura circa 30 secondi. Polaris misura prima la latenza, poi scarica e invia dati per circa 20 secondi verso un server di Measurement Lab (M-Lab), un progetto senza scopo di lucro, scelto vicino a te (di solito in Italia).',
   'Il test può consumare molti dati: fino a circa 250 MB in download e 250 MB in upload. Evitalo su connessioni a consumo o sull\'hotspot del telefono.',
-  'M-Lab registra e pubblica per sempre, in un archivio aperto e senza restrizioni, il risultato del test insieme all\'indirizzo IP pubblico della tua connessione, alla data e all\'ora e al nome del programma (STARNET Polaris). Non riceve il tuo nome né altri dati del computer; dall\'indirizzo IP si può risalire in modo approssimativo alla zona e all\'operatore.',
+  'M-Lab registra e pubblica per sempre, in un archivio aperto e senza restrizioni, il risultato del test insieme all\'indirizzo IP pubblico della tua connessione, alla data e all\'ora e al nome del programma (STARNET Polaris). Non riceve il tuo nome né altri dati del computer; dall\'indirizzo IP si può risalire in modo approssimativo alla zona e all\'operatore.'.replace('computer', TELEFONO ? 'telefono' : 'computer'),
   'Se la connessione ha un indirizzo IP fisso (studi, aziende, strutture sanitarie), il risultato resta pubblico e collegato a quell\'indirizzo: verifica che le regole interne lo consentano.',
   `Titolare di questi dati è M-Lab: informativa su ${PRIVACY_URL} e regole d'uso su ${AUP_URL}. Polaris non salva e non stampa il tuo indirizzo IP nei referti. Il test non è adatto a minori di 16 anni.`,
 ];
@@ -384,7 +386,7 @@ export function SpeedCard({ scan, live, source, addSpeed }: ViewProps) {
       </p>
       {readOnly ? (
         <div className="notice" style={{ marginBottom: 14 }}>
-          <span>Rapporto importato: qui si consulta il test fatto allora. Il test si esegue dall'agente, sul PC e nella rete da misurare.</span>
+          <span>Rapporto importato: qui si consulta il test fatto allora. Il test si esegue dall'agente, sul {QUI} e nella rete da misurare.</span>
         </div>
       ) : (
         !live && (
@@ -430,7 +432,7 @@ export function SpeedCard({ scan, live, source, addSpeed }: ViewProps) {
           {error}
         </p>
       )}
-      {result && <SpeedResult r={result} wifi={wifi} headRef={resultHead} />}
+      {result && <SpeedResult r={result} wifi={wifi} scan={scan} headRef={resultHead} />}
       {!result && readOnly && <p className="muted">Questo rapporto non contiene un test di velocità.</p>}
       {asking && (
         <ConsentDialog
@@ -510,11 +512,11 @@ function SpeedProgressBox({ run, onStop, autoFocus }: { run: SpeedRun; onStop: (
 
 // ---------------------------------------------------------------- Esito
 
-function SpeedResult({ r, wifi, headRef }: { r: SpeedTest; wifi: boolean; headRef: RefObject<HTMLHeadingElement> }) {
+function SpeedResult({ r, wifi, scan, headRef }: { r: SpeedTest; wifi: boolean; scan: Scan; headRef: RefObject<HTMLHeadingElement> }) {
   const b = speedBloat(r);
   const d = r.download;
   const u = r.upload;
-  const caveats = speedCaveats(r, wifi);
+  const caveats = speedCaveats(r, wifi, qui(scan), !!datiMobili(scan));
   const ok = (x?: SpeedDir) => !!x && x.bytes > 0 && x.mbps > 0;
   // Con le sonde senza risposta anche quando manca la mediana (coda oltre l'attesa).
   const loaded = (x?: SpeedDir) => speedLoadedText(r, x) || '—';
