@@ -119,6 +119,7 @@ type Options struct {
 	PingCount    int
 	PingInterval time.Duration
 	PingTimeout  time.Duration
+	Riprova      bool // una serie con qualche perdita si rifà una volta, e vale la seconda se è pulita
 	Rescan       bool
 	UpnpWait     time.Duration
 	MaxHops      int

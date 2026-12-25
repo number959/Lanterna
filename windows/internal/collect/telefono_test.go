@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -12,6 +13,7 @@ import (
 
 	"lanterna/internal/rete"
 	"lanterna/internal/scan"
+	"lanterna/internal/winapi"
 )
 
 // telefono è una piattaforma senza le misure di un PC: chiamarle è un errore della prova.
@@ -22,7 +24,7 @@ type telefono struct {
 }
 
 func (p *telefono) Adapters() ([]scan.Adapter, error) { return p.adapters, p.errRete }
-func (p *telefono) OS() string                        { return "Android 16 (API 36)" }
+func (p *telefono) OS() string { return "Android 16 (API 36)" }
 func (p *telefono) Neighbors() ([]scan.Neighbor, error) {
 	p.t.Error("letta la tabella dei vicini: Android la vieta")
 	return nil, nil
@@ -106,6 +108,45 @@ func TestTelefonoSenzaWifi(t *testing.T) {
 	for _, p := range *ultimi.Load() {
 		if voluto := map[bool]string{true: "done", false: "error"}[p.ID == "wifi"]; p.State != voluto {
 			t.Errorf("passo %s: %s", p.ID, p.State)
+		}
+	}
+}
+
+// perde è un telefono che non sente la risposta agli echo con questi numeri, contati dall'inizio.
+type perde struct {
+	telefono
+	persi []int
+	fatti int
+}
+
+func (p *perde) NewPinger() (winapi.Pinger, error) { return p, nil }
+func (p *perde) Close()                            {}
+func (p *perde) Echo(dst net.IP, _, _ int, _ bool, _ time.Duration) winapi.EchoResult {
+	if p.fatti++; slices.Contains(p.persi, p.fatti) {
+		return winapi.EchoResult{Status: winapi.EchoTimeout}
+	}
+	return winapi.EchoResult{Status: winapi.EchoOK, From: dst, RTT: time.Millisecond}
+}
+
+// Una risposta persa su 20 è già «critico», e su un telefono capita: la serie si rifà una volta, e vale la seconda se è pulita.
+func TestSerieRifatta(t *testing.T) {
+	for nome, v := range map[string]struct {
+		persi                []int
+		unaVolta             bool
+		fatti, ricevuti, chi int // chi è il campione che deve mancare, 0 se nessuno
+	}{
+		"pulita":                     {fatti: 6, ricevuti: 6},
+		"una persa, poi pulita":      {persi: []int{3}, fatti: 12, ricevuti: 6},
+		"perse tutte e due le volte": {persi: []int{3, 8, 9}, fatti: 12, ricevuti: 5, chi: 3},
+		"poi non risponde più":       {persi: []int{3, 7, 8, 9, 10}, fatti: 10, ricevuti: 5, chi: 3},
+		"sul PC non si rifà":         {persi: []int{3}, unaVolta: true, fatti: 6, ricevuti: 5, chi: 3},
+	} {
+		p := &perde{persi: v.persi}
+		c := daTelefono(t, &p.telefono)
+		c.Platform, c.Opt.Riprova = p, !v.unaVolta
+		st := c.pingSeries(context.Background(), "192.168.1.1", "Router", []int{80})
+		if st.Method != "icmp" || st.Sent != 6 || st.Received != v.ricevuti || p.fatti != v.fatti || v.chi > 0 && st.Samples[v.chi-1] != nil {
+			t.Errorf("%s: %d echo, %+v", nome, p.fatti, st)
 		}
 	}
 }

@@ -78,6 +78,8 @@ const porta = 28737
 // nuovoServer collega le misure del PC alle letture del telefono.
 func nuovoServer(g *guscio, dati string) *server.Server {
 	c := &collect.Collector{Platform: g, Net: collect.RealNetwork, Opt: collect.DefaultOptions, Version: version, Sistema: "android", Host: g.modello}
+	// Tra un ping e l'altro la radio di un telefono si addormenta: più vicini la tengono sveglia, e non si perdono risposte per questo.
+	c.Opt.PingInterval, c.Opt.Riprova = 100*time.Millisecond, true
 	p := infra.Native()
 	p.NewPinger, p.Giro, p.Neighbors = g.NewPinger, g.giro, nil
 	ritmo := infra.Prudent
