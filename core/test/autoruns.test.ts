@@ -394,9 +394,9 @@ describe('regole dell\'agente rifatte nel motore', () => {
     ]);
     const got = autorunIssues(s);
     expect(got.map((x) => [x.kind, x.severity, x.why.split(':')[0]])).toEqual([
-      ['tasks', 'crit', 'uno.exe'],
-      ['tasks', 'crit', 'due.exe'],
-      ['unsigned', 'warn', 'b.exe'],
+      ['tasks', 'crit', '«uno.exe»'],
+      ['tasks', 'crit', '«due.exe»'],
+      ['unsigned', 'warn', '«b.exe»'],
     ]);
     const f = find(s, 'pc.autoruns.tasks');
     expect(f?.value).toBe('1 attività da controllare');

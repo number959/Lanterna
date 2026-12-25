@@ -2328,7 +2328,27 @@ Polaris; le liste salvate con `serve`, che si cercano sotto un nome nuovo.
 
 **Da provare.** La mappa del Wi-Fi (quel PC è via cavo: usa la stessa memoria) e la finestra da amministratore.
 
-**Trovato da ChatGPT leggendo il codice, da decidere con Giovanni** (verificato sul codice, non corretto):
-- «Avvio automatico»: un'attività con più programmi si giudica solo da uno, e un comando `cmd` che ne avvia più di uno solo dal primo; una shell di Winlogon il cui file non c'è
-  finisce tra i file mancanti, mentre la scheda dei dirottamenti dice che è quella di Windows;
-- «Inventario»: «Cambia struttura» perde senza avvisare i nomi scritti nella tabella e non ancora salvati.
+**Trovati da ChatGPT leggendo il codice**: quattro difetti dell'«Avvio automatico» e dell'«Inventario», corretti lo stesso giorno (§25).
+
+## 25. Avvio automatico: tutti i programmi di una voce. Inventario: i nomi non salvati
+
+**Che cosa è cambiato** (25/12/2026, commit f91cef5 e seguenti). I quattro difetti del §24, che Giovanni ha chiesto di correggere; ognuno ha una prova che prima falliva.
+- *Attività pianificate con più azioni.* Se ne mostrava e se ne giudicava una sola. Ora c'è una riga per ogni programma che non è di Windows; nel giudizio l'attività si conta una volta.
+- *Comandi `cmd` che avviano più programmi* (`cmd /c A & B`), nelle chiavi Run, nei servizi e nelle attività. Si guardava solo il primo, e se era di Windows la voce spariva
+  dall'elenco. Ora si guardano tutti, anche fra parentesi e dopo `start`, `call`, `if` e `for`, con le virgolette lette come fa `cmd`.
+- *Shell, Userinit, BootExecute e AppInit sostituiti con un file che non esiste.* Finivano tra i file mancanti, e la scheda dei dirottamenti diceva che erano quelli di Windows. Ora
+  sono dirottamenti, e si legge che il file non c'è.
+- *«Cambia struttura»* cancellava senza avvisare i nomi scritti nella tabella e non ancora salvati. Ora finché ce ne sono è spento, e accanto c'è scritto che cosa fare.
+
+Il giudizio su una voce dice anche di quale file parla. Un programma scritto con il percorso ma senza estensione non risulta più mancante.
+
+**Provato.**
+- `TestCmdWindows` fa eseguire al vero `cmd` ventitré righe con virgolette, separatori, parentesi e deviazioni diverse, e controlla che Polaris legga proprio i programmi che partono. Riuscita sul
+  PC di Giovanni; la CI la rifà a ogni commit. Un milione e mezzo di righe a caso, senza un arresto.
+- Sul PC di Giovanni l'analisi di prima e quella di adesso elencano le stesse voci, nessuna in più.
+- I quattro casi, con dati finti, nella pagina vera in Chromium.
+
+**Revisione di ChatGPT e Gemini** sul codice pubblicato. Accolti: il programma senza estensione; le parentesi seguite da una deviazione, come in `(A & B) > log.txt`; `pause >nul` contato come
+comando da guardare. Smentito dalla prova: un arresto con le virgolette vuote.
+
+**Da provare.** Un'attività di Windows vera con più programmi non di Windows: sul PC di Giovanni non ce ne sono, e Polaris non ne crea.

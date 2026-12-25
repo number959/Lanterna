@@ -242,7 +242,7 @@ const ACTIVE_START = (e: AutorunEntry) => e.enabled && (e.start === 'auto' || e.
 
 const sigWhy = (f: FileFacts) => `${lc1(signatureLabel(f.signature).text)}, ${folderLabel(f.folder)}`;
 /** Con il nome del file: una voce può avviare più programmi, e il giudizio è su uno. */
-const fileWhy = (f: FileFacts) => `${fileName(f.path)}: ${sigWhy(f)}`;
+const fileWhy = (f: FileFacts) => `«${fileName(f.path)}»: ${sigWhy(f)}`;
 
 /**
  * Il programma e gli argomenti di un comando di Winlogon, come Split
