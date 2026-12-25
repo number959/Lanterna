@@ -119,8 +119,15 @@ func TestSchede(t *testing.T) {
 		t.Errorf("con la VPN: %v", err)
 	}
 	dici(t, g, strings.Replace(wifiSenza, `"predefinita":"rmnet0"`, `"predefinita":"wlan9"`, 1))
-	if ads, err = g.Adapters(); err != nil || ads[0].Name != "wlan9" {
+	if ads, err = g.Adapters(); err != nil || ads[0].Name != "wlan9" || ads[0].LinkMbps != 0 {
 		t.Errorf("Wi-Fi predefinito: %v, %+v", err, ads)
+	}
+	// La velocità segue l'ultima lettura del Wi-Fi, anche quando le reti non cambiano; 0 vuol dire che Android non la sa.
+	for _, tx := range []int64{6, 866, 0} {
+		dici(t, g, fmt.Sprintf(`{"tipo":"wifi","acceso":true,"collegata":{"ssid":"Casa","tx":%d}}`, tx))
+		if ads, err = g.Adapters(); err != nil || ads[0].LinkMbps != tx {
+			t.Errorf("velocità %d: %v, %d", tx, err, ads[0].LinkMbps)
+		}
 	}
 	dici(t, g, `{"tipo":"rete","schede":[{"name":"eth0","kind":"ethernet","up":true,"ipv4":["192.168.1.24/24"]}],"wifi":"","predefinita":"eth0"}`)
 	if ads, err = g.Adapters(); err != nil || ads[0].Name != "eth0" {

@@ -53,7 +53,7 @@ Il guscio lo avvia così: `libpolaris.so --dati <filesDir>` con le variabili `TZ
 
 ```json
 {"tipo":"telefono","modello":"Samsung SM-S918B","android":"16","api":36}
-{"tipo":"rete","schede":[{"name":"wlan0","description":"Wi-Fi","kind":"wifi","up":true,"ipv4":["192.168.1.23/24"],"ipv6":[],"gateways":["192.168.1.1"],"dns":["192.168.1.1"],"mtu":1500,"linkMbps":866,"dnsSuffix":"","dhcpServer":"192.168.1.1"}],
+{"tipo":"rete","schede":[{"name":"wlan0","description":"Wi-Fi","kind":"wifi","up":true,"ipv4":["192.168.1.23/24"],"ipv6":[],"gateways":["192.168.1.1"],"dns":["192.168.1.1"],"mtu":1500,"dnsSuffix":"","dhcpServer":"192.168.1.1"}],
  "wifi":"wlan0","predefinita":"wlan0","internet":true,"portale":false,"misurata":false,"vpn":false}
 {"tipo":"wifi","acceso":true,"posizione":"precisa","posizioneAccesa":true,"limite":true,
  "collegata":{"ssid":"Casa","bssid":"aa:bb:cc:dd:ee:ff","rssi":-54,"freq":5180,"tx":866,"rx":780,"maxTx":1200,"maxRx":1200,"standard":6,"sicurezza":4}}
@@ -81,7 +81,8 @@ Il guscio lo avvia così: `libpolaris.so --dati <filesDir>` con le variabili `TZ
 ```
 
 - `pronto`: la pagina da aprire. La chiave vale una volta sola e diventa un cookie: **senza cookie ogni `/api/` risponde 403**, perché su Android la porta la vedono tutte le app.
-- `cerca`: chiede `startScan()`. `guarda`: vuole `{"tipo":"wifi"}` ogni tot millisecondi; 0 = basta così.
+- `cerca`: chiede `startScan()`. `guarda`: vuole `{"tipo":"wifi"}` ogni tot millisecondi; 0 = basta così. A riposo, con l'app davanti, `wifi` arriva ogni 2 secondi se è cambiato: è lui che dice la velocità
+  del collegamento (`tx`), perché `rete` parte solo quando cambiano le reti e quel numero sarebbe vecchio.
 
 ## 5. Contratto guscio ⇄ pagina
 
@@ -115,7 +116,8 @@ Il tasto indietro: il guscio chiama `window.polarisIndietro?.()`; se la pagina r
 
 - `scripts/build-android.sh` fa tutto su Linux con Java 17 o più e Go, senza SDK: aapt2 9.5.3, R8 9.6.1, apksig 9.5.3, le classi di Android da Robolectric (`android-all` 17), ognuno con la sua impronta SHA-256.
   Esce `build/STARNET-Polaris-<versione>-android.apk` con il suo `.sha256`.
-- Firma v2 e v3 con la chiave indicata da `CHIAVE_FILE` e `CHIAVE_PW`. Senza, una **chiave di prova** nata in quel momento: l'APK si installa, ma per passare alla versione definitiva va disinstallato.
+- Firma v2 e v3 con la chiave indicata da `CHIAVE_FILE` e `CHIAVE_PW`. Senza, una **chiave di prova**: l'APK si installa, ma per passare alla versione definitiva va disinstallato. Nasce in quel momento, oppure
+  resta nel file indicato da `CHIAVE_PROVA`, così ogni prova si installa sopra quella di prima e non si perdono stanze e storico.
   La chiave definitiva nasce una volta sola sul PC di Giovanni, mai nel repository.
 - CI: `GOOS=android GOARCH=arm64 CGO_ENABLED=0 go vet ./...` con gli altri; un lavoro a parte che costruisce l'APK di prova e lo carica come artefatto.
 - Prove senza telefono: l'agente su una /24 finta; il guscio vero in Robolectric con l'agente vero per Linux; la pagina vera in Chromium a 390×844 e 412×915 con il tocco.

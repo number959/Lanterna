@@ -277,9 +277,14 @@ func (g *guscio) Adapters() ([]scan.Adapter, error) {
 		return ads, errSenza
 	}
 	altra := g.altraStrada(mia.Name)
+	scheda := *mia
+	// La velocità del Wi-Fi cambia di continuo: la dice «wifi», che arriva a ogni cambiamento, non «rete».
+	if scheda.Name == g.rete.Wifi && g.wifi != nil && g.wifi.Collegata != nil {
+		scheda.LinkMbps = int64(g.wifi.Collegata.Tx)
+	}
 	g.mu.Unlock()
 	i := slices.IndexFunc(ads, func(a scan.Adapter) bool { return a.Name == mia.Name })
-	ads = slices.Insert(slices.Delete(ads, i, i+1), 0, *mia)
+	ads = slices.Insert(slices.Delete(ads, i, i+1), 0, scheda)
 	if g.siLega(mia.Name) {
 		return ads, nil
 	}
