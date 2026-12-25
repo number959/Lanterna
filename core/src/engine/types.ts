@@ -53,7 +53,8 @@ export interface ProbeError {
   message: string;
 }
 
-export type AdapterKind = 'wifi' | 'ethernet' | 'loopback' | 'virtual' | 'other';
+/** «mobile»: la rete dell'operatore, solo sul telefono. */
+export type AdapterKind = 'wifi' | 'ethernet' | 'mobile' | 'loopback' | 'virtual' | 'other';
 
 export interface Adapter {
   name: string;

@@ -457,7 +457,7 @@ export function SchedaInUso({ scan }: ViewProps) {
         <dl className="kv">
           <dt>Nome</dt><dd>{primary.name}</dd>
           {primary.description && primary.description !== primary.name && (<><dt>Hardware</dt><dd>{primary.description}</dd></>)}
-          <dt>Tipo</dt><dd>{{ wifi: 'Wi-Fi', ethernet: 'Ethernet (cavo)', other: 'altro', virtual: 'virtuale', loopback: 'loopback' }[primary.kind]}</dd>
+          <dt>Tipo</dt><dd>{{ wifi: 'Wi-Fi', ethernet: 'Ethernet (cavo)', mobile: 'rete mobile', other: 'altro', virtual: 'virtuale', loopback: 'loopback' }[primary.kind]}</dd>
           <dt>IPv4</dt><dd>{primary.ipv4.join(', ') || '—'}</dd>
           <dt>IPv6</dt><dd>{primary.ipv6.join(', ') || '—'}</dd>
           <dt>Gateway</dt><dd>{primary.gateways.join(', ') || '—'}</dd>

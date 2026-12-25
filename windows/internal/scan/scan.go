@@ -46,7 +46,7 @@ type ProbeError struct {
 type Adapter struct {
 	Name        string   `json:"name"`
 	Description string   `json:"description,omitempty"`
-	Kind        string   `json:"kind"` // wifi | ethernet | loopback | virtual | other
+	Kind        string   `json:"kind"` // wifi | ethernet | mobile (solo telefono) | loopback | virtual | other
 	MAC         string   `json:"mac,omitempty"`
 	Up          bool     `json:"up"`
 	IPv4        []string `json:"ipv4"`
