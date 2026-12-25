@@ -20,8 +20,8 @@ def dump(*cosa):
 
 
 with zipfile.ZipFile(apk) as z, open(apk, "rb") as f:
-    # Solo quello che serve: niente chiavi, niente file di prova.
-    attesi = {"AndroidManifest.xml", "classes.dex", "resources.arsc", AGENTE}
+    # Solo quello che serve, con le licenze dei componenti: niente chiavi, niente file di prova.
+    attesi = {"AndroidManifest.xml", "classes.dex", "resources.arsc", "assets/THIRD_PARTY_NOTICES.md", AGENTE}
     altri = [n for n in z.namelist() if n not in attesi and not (n.startswith("res/") and n.endswith(".xml"))]
     vuole(not altri, f"file che non ci devono stare: {altri}")
     vuole(attesi <= set(z.namelist()), f"mancano dei file: {attesi - set(z.namelist())}")
