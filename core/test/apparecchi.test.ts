@@ -65,11 +65,13 @@ describe('la scheda sul telefono', () => {
   };
 
   it('righe al posto della tabella: niente MAC, e chi tace lo dice', async () => {
-    const inv = simulatedInventory(demoScan), html = await disegna(scanTelefono({ ...demoScan, infra: { inventory: inv } }));
+    const inv = simulatedInventory(demoScan), zitto = inv.hosts.find((h) => !h.self && !h.gateway)!.ip;
+    inv.hosts = inv.hosts.map((h) => (h.ip === zitto ? { ...h, rttMs: undefined } : h));
+    const html = await disegna(scanTelefono({ ...demoScan, infra: { inventory: inv } }));
     expect(html).not.toContain('<table');
     expect(html).not.toMatch(/MAC casual|Solo ARP|Produttore|questo PC|del PC/);
     expect(html.match(/class="appa"/g)).toHaveLength(inv.hosts.length);
-    expect(html).toContain('non risponde al ping');
+    expect(html.match(/non risponde al ping/g)).toHaveLength(1);
     expect(html).toContain('questo telefono');
   });
 });

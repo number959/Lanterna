@@ -462,6 +462,7 @@ function agente(stato) {
       vero(`${qui} niente MAC e niente tabella`, await p.evaluate(() => !document.querySelector('#foglio-inventario table') && !/([0-9a-f]{2}[:-]){5}[0-9a-f]{2}/i.test(document.querySelector('#foglio-inventario').innerText)));
       await p.locator('#foglio-inventario select').selectOption('tempo');
       await p.locator('#foglio-inventario .appa-riga', { hasText: 'router' }).first().click();
+      vero(`${qui} i dettagli stanno uno sotto l’altro, larghi quanto la riga`, await p.evaluate(() => { const d = document.querySelector('.appa-dentro').getBoundingClientRect().width; return [...document.querySelectorAll('.appa-dentro dd')].every((x) => x.getBoundingClientRect().width > d * 0.9); }));
       vero(`${qui} il router ha «Apri nel browser»`, /^https?:\/\/192\.168\.1\.1\/$/.test(await p.locator('#foglio-inventario a.btn').first().getAttribute('href')));
       // La mappa: nella pagina il dito fa scorrere la pagina, a tutto schermo muove la mappa.
       await vai(p, 'lan');

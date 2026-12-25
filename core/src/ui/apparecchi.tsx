@@ -100,7 +100,7 @@ export function ElencoApparecchi({ hosts, kinds, scan }: { hosts: InventoryHost[
               {su && (
                 <div className="appa-dentro">
                   {tace(h) && <p>C’è, ma non risponde al ping: di solito è un firewall, o un apparecchio che dorme.</p>}
-                  <dl className="kv">
+                  <dl>
                     {(
                       [
                         ['Nome DNS', h.name],
