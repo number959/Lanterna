@@ -21,9 +21,17 @@ type telefono struct {
 	fakePlatform
 	t       *testing.T
 	errRete error
+	poi     func() ([]scan.Adapter, error) // quello che si legge dalla seconda volta in poi; nil = lo stesso
+	letto   bool
 }
 
-func (p *telefono) Adapters() ([]scan.Adapter, error) { return p.adapters, p.errRete }
+func (p *telefono) Adapters() ([]scan.Adapter, error) {
+	if p.letto && p.poi != nil {
+		return p.poi()
+	}
+	p.letto = true
+	return p.adapters, p.errRete
+}
 func (p *telefono) OS() string { return "Android 16 (API 36)" }
 func (p *telefono) Neighbors() ([]scan.Neighbor, error) {
 	p.t.Error("letta la tabella dei vicini: Android la vieta")
@@ -147,6 +155,36 @@ func TestSerieRifatta(t *testing.T) {
 		st := c.pingSeries(context.Background(), "192.168.1.1", "Router", []int{80})
 		if st.Method != "icmp" || st.Sent != 6 || st.Received != v.ricevuti || p.fatti != v.fatti || v.chi > 0 && st.Samples[v.chi-1] != nil {
 			t.Errorf("%s: %d echo, %+v", nome, p.fatti, st)
+		}
+	}
+}
+
+// Se la rete cambia a metà le misure sono di due reti, o di nessuna: non restano nel rapporto, e il motivo è scritto.
+func TestReteCambiataDuranteLAnalisi(t *testing.T) {
+	altra := slices.Clone(homeAdapters)
+	altra[0].IPv4, altra[0].Gateways = []string{"10.0.0.7/24"}, []string{"10.0.0.1"}
+	for nome, poi := range map[string]struct {
+		ads  []scan.Adapter
+		err  error
+		dice string
+	}{
+		"caduto":     {nil, ErrScollegato, "collega il telefono al Wi-Fi"},
+		"altra rete": {altra, nil, "ripeti l'analisi"},
+	} {
+		p := &telefono{fakePlatform: fakePlatform{adapters: homeAdapters}, poi: func() ([]scan.Adapter, error) { return poi.ads, poi.err }}
+		c := daTelefono(t, p)
+		var ultimi atomic.Pointer[[]Step]
+		s := c.Run(context.Background(), func(st []Step) { ultimi.Store(&st) })
+		if len(s.Errors) != 1 || !strings.Contains(s.Errors[0].Message, "durante l'analisi la rete è cambiata") || !strings.Contains(s.Errors[0].Message, poi.dice) {
+			t.Errorf("%s: errori %+v", nome, s.Errors)
+		}
+		if s.Gateway != nil || s.Internet != nil || s.DNS != nil || s.Wifi == nil || s.Adapters == nil || len(s.Adapters) != len(poi.ads) {
+			t.Errorf("%s: %+v", nome, s)
+		}
+		for _, x := range *ultimi.Load() {
+			if voluto := map[bool]string{true: "done", false: "error"}[x.ID == "wifi"]; x.State != voluto {
+				t.Errorf("%s, passo %s: %s", nome, x.ID, x.State)
+			}
 		}
 	}
 }

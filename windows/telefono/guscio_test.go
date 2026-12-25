@@ -145,8 +145,24 @@ func TestLega(t *testing.T) {
 	if _, err = rete.ListenUDP("udp4", nil); err == nil || !strings.Contains(err.Error(), "wlan9") {
 		t.Errorf("scheda sparita: %v", err)
 	}
-	if err := g.legato(os.ErrPermission, "wlan9"); err != nil || !g.nonSiLega {
-		t.Errorf("rifiuto: %v, nonSiLega=%v", err, g.nonSiLega)
+	// Se Android non lascia scegliere, si va avanti solo quando il telefono esce già dal Wi-Fi: se no la diagnosi è di un'altra rete.
+	for esce, vuole := range map[string]error{`"wlan9"`: nil, `"rmnet0"`: errMobile, `"tun0","vpn":true`: errConVPN, `""`: errNessuna} {
+		dici(t, g, strings.Replace(wifiSenza, `"predefinita":"rmnet0"`, `"predefinita":`+esce, 1))
+		if err := g.legato(os.ErrPermission, "wlan9"); err != vuole || !g.nonSiLega {
+			t.Errorf("rifiuto, si esce da %s: %v, nonSiLega=%v", esce, err, g.nonSiLega)
+		}
+		if _, err := g.Adapters(); err != vuole {
+			t.Errorf("schede, si esce da %s: %v", esce, err)
+		}
+	}
+	// Senza una scheda da misurare un socket uscirebbe dai dati mobili.
+	dici(t, g, soloMobile)
+	if _, err := rete.ListenUDP("udp4", nil); !errors.Is(err, errSenza) {
+		t.Errorf("Wi-Fi caduto: %v", err)
+	}
+	rete.Control = nuovoGuscio(io.Discard).lega
+	if _, err := rete.ListenUDP("udp4", nil); !errors.Is(err, errMuto) {
+		t.Errorf("senza «rete»: %v", err)
 	}
 }
 

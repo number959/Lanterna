@@ -1,7 +1,9 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,16 +12,19 @@ import (
 	"testing"
 	"time"
 
+	"lanterna/internal/collect"
 	"lanterna/internal/scan"
+	"lanterna/internal/speedtest"
 	"lanterna/internal/storico"
 )
 
 type retiFinte struct {
 	stubPlatform
 	ads []scan.Adapter
+	err error
 }
 
-func (p retiFinte) Adapters() ([]scan.Adapter, error) { return p.ads, nil }
+func (p retiFinte) Adapters() ([]scan.Adapter, error) { return p.ads, p.err }
 
 func telServer(t *testing.T) (*Server, http.Handler, string) {
 	t.Helper()
@@ -67,6 +72,50 @@ func TestTelefonoVuoleIlCookie(t *testing.T) {
 	}
 	if r := do(t, h, "GET", "/?k=0000", nil); len(r.Result().Cookies()) != 0 {
 		t.Error("una chiave sbagliata dà il cookie")
+	}
+}
+
+// Fuori dalla rete da controllare non si misura niente: un «non risponde» sembrerebbe un guasto del cliente. Per il monitor, però,
+// un Wi-Fi che c'era ed è caduto è una risposta persa.
+func TestTelefonoFuoriDallaRete(t *testing.T) {
+	s, h, cookie := telServer(t)
+	partito := false
+	s.Ping = func(context.Context, string, []int, bool) *float64 { return nil }
+	s.SpeedLimit = speedtest.NewLimiter()
+	s.SpeedTest = func(context.Context, func(speedtest.Progress)) (*scan.SpeedTest, error) {
+		partito = true
+		return nil, errors.New("no")
+	}
+	chiedi := func(q string) (int, string) {
+		metodo, percorso, _ := strings.Cut(q, " ")
+		var e struct{ Error string }
+		r := do(t, h, metodo, percorso, map[string]string{"Cookie": cookie})
+		_ = json.Unmarshal(r.Body.Bytes(), &e)
+		return r.Code, e.Error
+	}
+	mobile := errors.New("spegni i dati mobili")
+	for _, err := range []error{mobile, collect.ErrScollegato} {
+		s.Collector.Platform = retiFinte{err: err}
+		for _, q := range []string{"GET /api/ping?target=internet", "POST /api/speedtest", "POST /api/reach", "POST /api/certs", "POST /api/discover/snmp"} {
+			if n, detto := chiedi(q); n != 422 || detto != err.Error() {
+				t.Errorf("%s con «%v»: %d %q", q, err, n, detto)
+			}
+		}
+	}
+	if _, resta := s.SpeedLimit.Status(); partito || resta != speedtest.NewLimiter().PerDay {
+		t.Errorf("il test di velocità è partito (%v) o ha consumato un tentativo: ne restano %d", partito, resta)
+	}
+	s.gateway = "192.168.1.1"
+	if n, _ := chiedi("GET /api/ping?target=internet"); n != 200 {
+		t.Errorf("il Wi-Fi è caduto dopo l'analisi: %d, atteso 200 con la risposta persa", n)
+	}
+	s.Collector.Platform = retiFinte{err: mobile}
+	if n, _ := chiedi("GET /api/ping?target=gateway"); n != 422 {
+		t.Errorf("dati mobili dopo l'analisi: %d", n)
+	}
+	s.Collector.Platform = retiFinte{}
+	if n, _ := chiedi("GET /api/ping?target=gateway"); n != 200 {
+		t.Errorf("sulla rete giusta: %d", n)
 	}
 }
 

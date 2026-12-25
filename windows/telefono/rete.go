@@ -31,14 +31,17 @@ func (g *guscio) lega(_, indirizzo string, c syscall.RawConn) error {
 	return no
 }
 
-// legaFd lega un socket alla scheda scelta. Un rifiuto di Android non è un errore: il socket funziona lo stesso, solo che la
-// strada la sceglie il sistema (lo dice Adapters, se la strada è un'altra).
+// legaFd lega un socket alla scheda scelta. Senza una scheda, o se Android rifiuta e il telefono esce da un'altra parte, il socket
+// non parte: misurerebbe i dati mobili.
 func (g *guscio) legaFd(fd int) error {
 	g.mu.Lock()
 	a := g.scelta()
 	if a == nil {
-		g.mu.Unlock()
-		return nil
+		defer g.mu.Unlock()
+		if g.rete == nil {
+			return errMuto
+		}
+		return errSenza
 	}
 	nome := a.Name
 	g.mu.Unlock()
@@ -53,8 +56,11 @@ func (g *guscio) legato(err error, nome string) error {
 		log.Print("Android non lascia scegliere la scheda di rete: la strada la decide il telefono")
 	}
 	g.nonSiLega = vietato
-	if err == nil || vietato {
+	switch {
+	case err == nil:
 		return nil
+	case vietato:
+		return g.altraStrada(nome)
 	}
 	return fmt.Errorf("la scheda di rete %s non si può usare: %w", nome, err)
 }

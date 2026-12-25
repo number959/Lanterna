@@ -846,9 +846,33 @@ func (s *Server) HandlerTelefono() http.Handler {
 				writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "Questa funzione sul telefono non c'è."})
 				return
 			}
+			if err := s.fuoriRete(rotta); err != nil {
+				writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": err.Error()})
+				return
+			}
 		}
 		mux.ServeHTTP(w, r)
 	}))
+}
+
+// daRete sono le API che misurano la rete senza controllare prima, come fanno analisi e inventario, se è quella giusta.
+var daRete = []string{"GET /api/ping", "POST /api/speedtest", "POST /api/reach", "POST /api/certs", "POST /api/discover/snmp"}
+
+// fuoriRete dice perché adesso non si può misurare: un «non risponde» sembrerebbe un guasto della rete. Se però il telefono c'era ed è
+// caduto, per il monitor è proprio una risposta persa.
+func (s *Server) fuoriRete(rotta string) error {
+	if !slices.Contains(daRete, rotta) {
+		return nil
+	}
+	_, err := s.Collector.Platform.Adapters()
+	if rotta == "GET /api/ping" && errors.Is(err, collect.ErrScollegato) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.gateway != "" {
+			return nil
+		}
+	}
+	return err
 }
 
 // comuni sono le pagine e le API uguali su PC e telefono; quelle senza la loro funzione rispondono 501.
