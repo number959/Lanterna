@@ -127,7 +127,7 @@ describe('i casi che ha solo un telefono', () => {
   });
 
   it('le parole che il motore riconosce sono ancora quelle dell’agente', () => {
-    const go = ['guscio.go', 'wifi.go'].map((f) => readFileSync(new URL(`../../windows/telefono/${f}`, import.meta.url), 'utf8')).join('');
+    const go = ['telefono/guscio.go', 'telefono/wifi.go', 'internal/collect/collect.go'].map((f) => readFileSync(new URL(`../../windows/${f}`, import.meta.url), 'utf8')).join('');
     for (const t of Object.values(DICE)) expect(go).toContain(`"${t}"`);
   });
 
@@ -137,6 +137,16 @@ describe('i casi che ha solo un telefono', () => {
     expect(f.verdict).toContain('Spegni la VPN e ripeti l\'analisi');
     expect(a.headline).toMatch(/^Rete misurata solo in parte: .*VPN/);
     for (const caso of ['VPN accesa', 'misura uscita dai dati mobili']) expect(di(caso).senzaVoto, caso).toBe(true);
+  });
+
+  it('le misure non partite, o scartate perché la rete è cambiata, non danno una rete in buona salute', () => {
+    for (const [caso, perche] of [['Android non dice da dove esce', /Android non ha detto da quale rete esce/], ['rete cambiata a metà', /durante l'analisi il telefono ha cambiato rete/]] as const) {
+      const a = di(caso), f = trova(a, 'lan.gateway');
+      expect([f.severity, f.value, f.actions, a.senzaVoto], caso).toEqual(['unknown', 'non misurato', [], true]);
+      expect(a.headline, caso).toMatch(/^Rete misurata solo in parte: /);
+      expect(a.headline, caso).toMatch(perche);
+      expect(f.verdict, caso).toContain('ripeti l\'analisi');
+    }
   });
 
   it('senza nessuna rete non accusa la rete e non fa riavviare il router del cliente', () => {

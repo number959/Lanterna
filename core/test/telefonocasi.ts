@@ -16,12 +16,14 @@ const stanza = (room: string, altro: Partial<SurveySample> = {}): SurveySample =
   rxMbps: 520, txMbps: 390, bssids: ['aa:bb:cc:00:00:10'], roams: [], gateway: { target: '192.168.1.1', sent: 150, received: 150, lossPct: 0, medianMs: 4, p95Ms: 9, jitterMs: 2 }, ...altro,
 });
 
-/** Le parole esatte dell'agente (windows/telefono/guscio.go e wifi.go): da lì il motore riconosce i dati mobili, la VPN e la rete che non c'è. */
+/** Le parole esatte dell'agente (guscio.go e wifi.go in windows/telefono, internal/collect/collect.go): da lì il motore riconosce i dati mobili, la VPN e la rete che non c'è o che cambia. */
 export const DICE = {
   muto: 'Android non ha ancora detto come è collegato il telefono: riprova tra qualche secondo',
   senza: 'il telefono non è collegato a una rete locale: collega il telefono al Wi-Fi e ripeti l\'analisi',
   mobili: 'Il telefono sta usando i dati mobili: spegnili e ripeti l\'analisi',
   vpn: 'Il telefono sta usando una VPN: spegnila e ripeti l\'analisi',
+  ignota: 'Android non dice da quale rete esce il telefono: aspetta qualche secondo e ripeti l\'analisi',
+  cambiata: 'durante l\'analisi la rete è cambiata: resta collegato alla stessa e ripeti l\'analisi',
   permesso: 'manca il permesso di posizione: senza, Android nasconde il nome della rete, gli access point e le reti vicine',
   approssimativa: 'il permesso di posizione è solo approssimativo: serve quello della posizione precisa, se no Android nasconde il nome della rete e le reti vicine',
   posizione: 'la posizione del telefono è spenta: oltre al permesso di posizione va accesa, se no Android nasconde il nome della rete e le reti vicine',
@@ -117,6 +119,8 @@ export const CASI: Record<string, Scan> = {
   'Wi-Fi spento': senzaRete([], DICE.senza, { error: DICE.spento }),
   'Android non ha ancora detto': senzaRete([], DICE.muto),
   'VPN accesa': fuori(DICE.vpn),
+  'Android non dice da dove esce': fuori(DICE.ignota),
+  'rete cambiata a metà': fuori(DICE.cambiata),
   'rete aperta senza permesso': cambia(SANO, (s) => { s.wifi!.connected!.auth = 'Aperta'; }),
   'posizione approssimativa': cambia(SANO, (s) => { s.wifi!.error = DICE.approssimativa; }),
   'ricerca negata': cambia(TELEFONO, (s) => { s.wifi!.error = `${DICE.limite}. Le reti qui sotto sono dell'ultima ricerca riuscita.`; }),
