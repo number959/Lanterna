@@ -92,7 +92,7 @@ Provati il 23/12/2026 su Linux, tutti riusciti:
 |---|---|
 | `cd core && npm ci` | 113 pacchetti |
 | `npm run typecheck` | ok |
-| `npm test` | 65 file, 1313 test |
+| `npm test` | 65 file, 1314 test (25/12) |
 | `npm run build` | `dist/` e `dist-engine/engine.js` (Vite avvisa per il blocco da 2,5 MB) |
 | `cd windows && go mod verify` | all modules verified |
 | `go vet ./...`, poi con `GOOS=windows` e `GOARCH` amd64, arm64 e 386 | ok (le 4 varianti della CI) |
@@ -249,6 +249,8 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   rapporti, in `storico.json` o in localStorage, e Polaris non trasmette niente di suo. Il progetto non è ancora stato letto da Giovanni; mai provato con una
   scheda vera collegata e con la posizione accesa. Revisione indipendente fatta: 25 difetti, corretti (punti segnati «[revisione, 23/12]» nel progetto). Seconda consegna: il sensore XIAO
   ESP32-C5, che ordina lui, con un piano suo.
+- **Trovato il 25/12/2026, da decidere con Giovanni** (`docs/VERIFICHE.md` §24): tre casi dell'«Avvio automatico» in cui una voce da guardare non viene
+  segnalata, e i nomi non salvati dell'Inventario che si perdono con «Cambia struttura».
 - **La v0.13.1 pubblicata può aprirsi con la finestra vuota, o chiudersi da sola**: a volte, non sempre (`docs/VERIFICHE.md` §23). Corretto il 23/12/2026 nelle
   versioni di sviluppo; una versione corretta da pubblicare la decide Giovanni.
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la

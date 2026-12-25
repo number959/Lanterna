@@ -2117,7 +2117,7 @@ accorciati a dieci secondi: prima una misura al minuto, ora una al secondo per t
 
 **Trovato, da decidere con Giovanni.** Nella finestra `localStorage` riparte vuoto a ogni avvio, perché cambia la porta: non restano il
 tema, la grafica leggera, le guide lette, le spunte del piano e la mappa del Wi-Fi, che la guida dà per salvati sul PC. Corretto solo per i
-suoni, che servivano alla musica.
+suoni, che servivano alla musica. *Giovanni ha detto di sì, e il 25/12/2026 è stato corretto per tutto: §24.*
 
 **Da provare.** Un PC lento o vecchio, e uno schermo ad alta frequenza. La musica è misurata, non ascoltata: come suona lo dice Giovanni.
 
@@ -2301,3 +2301,34 @@ privilegi elevati, rete via cavo a 2,5 Gbit/s, posizione spenta e Wi-Fi scollega
 
 **Da provare.** Il Wi-Fi in diretta con la scheda collegata e la posizione accesa (§22): Giovanni l'ha rimandato. «Riavvia come amministratore» con la domanda di Windows. Un PC
 lento, o con lo schermo ad alta frequenza. La musica è misurata, non ascoltata.
+
+## 24. Le scelte restano da un avvio all'altro
+
+**Che cosa è cambiato** (25/12/2026, commit 0ec12fa). La finestra prendeva una porta a caso, e `localStorage` è diviso per porta. Ora usa sempre la 28737 (28738 da
+amministratore, che ha anche una cartella di dati sua). Se è occupata ne prende una libera: quella volta la pagina parte senza le scelte salvate e quelle nuove si
+perdono. Restano tema, grafica leggera, guide lette, spunte dei passi, mappa del Wi-Fi, cronologia dei test, autovalutazione, destinazioni e servizi salvati. La spunta
+«Fatto» di un'azione vale fino all'analisi dopo, come prima.
+
+Quello che riguarda una rete, ora che resta, non deve seguire il portatile del tecnico da un cliente all'altro: destinazioni, servizi, spunte dei passi e, fuori da un
+dominio, autovalutazione si salvano per MAC del router. Senza MAC vale l'indirizzo, e due reti con lo stesso indirizzo si confondono. L'avviso «Il MAC del router è cambiato»
+dice che dopo un'altra rete è normale: con il cavo Polaris non sa distinguere un cliente nuovo da un router sostituito.
+
+**Provato nella finestra vera, sul PC di Giovanni** (Windows 11, WebView2 159, utente senza privilegi elevati). Quattro aperture di fila:
+- tema scuro e un passo spuntato, e la finestra chiusa subito dopo: alla riapertura, un istante dopo, la porta è la stessa, il tema è scuro già al primo disegno e il passo è spuntato;
+- spunta tolta e tema chiaro, e Polaris fermato di colpo, come fa «Riavvia come amministratore»: alla riapertura c'erano anche queste;
+- rimesso tutto com'era.
+
+Con due finestre insieme la seconda si apre lo stesso, su un'altra porta. Prove automatiche: la porta chiesta, quella occupata, `serve` che dice che è occupata, la pagina con
+`no-cache` (dopo un aggiornamento non deve comparire quella di prima) e le chiavi per rete; prima della correzione fallivano.
+
+**Revisione di ChatGPT e Gemini**, chiesta da Giovanni, sul solo testo della modifica. Accolti: le spunte e l'autovalutazione che sarebbero passate da un cliente all'altro, e il MAC
+vuoto. Smentiti dalla prova: le scelte perse chiudendo subito, e la porta ancora occupata riaprendo subito. Lasciati com'erano, perché rari e senza danni: due utenti di Windows con
+Polaris aperto insieme e una porta che Windows tiene per sé (quella volta si parte senza le scelte salvate); la vecchia scheda di un browser, dove manca WebView2, che torna a parlare con
+Polaris; le liste salvate con `serve`, che si cercano sotto un nome nuovo.
+
+**Da provare.** La mappa del Wi-Fi (quel PC è via cavo: usa la stessa memoria) e la finestra da amministratore.
+
+**Trovato da ChatGPT leggendo il codice, da decidere con Giovanni** (verificato sul codice, non corretto):
+- «Avvio automatico»: un'attività con più programmi si giudica solo da uno, e un comando `cmd` che ne avvia più di uno solo dal primo; una shell di Winlogon il cui file non c'è
+  finisce tra i file mancanti, mentre la scheda dei dirottamenti dice che è quella di Windows;
+- «Inventario»: «Cambia struttura» perde senza avvisare i nomi scritti nella tabella e non ancora salvati.
