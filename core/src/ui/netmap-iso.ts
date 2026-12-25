@@ -793,9 +793,12 @@ export function primaVista(map: NetworkMap, scene: Scene, fit: View, w: number, 
     prova('y', 'y0', 'y1');
     prova('x', 'x0', 'x1');
     prova('y', 'y0', 'y1');
-    return frameView(union([tieni, ...interi(v)]), area, v.k, v.k);
+    const centro = frameView(union(interi(v)), area, v.k, v.k);
+    return intero(tieni, centro) ? centro : frameView(union([tieni, ...interi(v)]), area, v.k, v.k);
   };
-  const strade = [via, via.slice(0, -1)].filter((ids) => ids.length > 1).map((ids) => routeBounds(map, scene, ids));
+  // Dalla strada più lunga alla più corta, che finisce al router: in mezzo può esserci l'operatore.
+  const router = via.findIndex((id) => scene.nodes.some((s) => s.n.id === id && s.n.gateway));
+  const strade = via.map((_, i) => via.slice(0, via.length - i)).filter((ids) => ids.length > Math.max(1, router)).map((ids) => routeBounds(map, scene, ids));
   const b = [...strade, ...(loro.length > 1 ? [union(loro)] : [])].find((x) => frameView(x, area, 0.2, LEGGIBILE).k >= LEGGIBILE);
   if (b) return riempi(b);
   return loro.map(riempi).sort((x, y) => interi(y).length - interi(x).length)[0] ?? fit;

@@ -401,7 +401,13 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis, opzioni?: Opzio
   let apNode: MapNode | undefined;
   if (conn && connBssid) {
     const gwNear = gwNode?.mac && nearBssid(gwNode.mac, [connBssid]);
-    if (gwNode && (gwNear || gwNode.mac?.toLowerCase() === connBssid.toLowerCase())) {
+    // Android non dà i MAC: un access point a parte sarebbe inventato dove il Wi-Fi lo fa il router. Se fra gli apparecchi se ne riconosce uno solo, è lui.
+    const alBuio = chi === 'telefono' && !!gwNode && !gwNode.mac, visti = alBuio ? nodes.filter((n) => n.segment === localSeg.id && n.kind === 'ap') : [];
+    if (alBuio && visti.length < 2 && (visti.length || gwNode!.kind !== 'firewall')) {
+      apNode = visti[0] ?? gwNode!;
+      apNode.roles.push(`Wi-Fi «${conn.ssid}»`);
+      apNode.reasons = [...apNode.reasons, `trasmette la rete Wi-Fi «${conn.ssid}» del telefono (BSSID ${connBssid}). Ma può essere ${visti.length ? 'il router' : 'un access point separato'}: dal telefono non si distingue`];
+    } else if (gwNode && (gwNear || gwNode.mac?.toLowerCase() === connBssid.toLowerCase())) {
       apNode = gwNode;
       gwNode.roles.push(`Wi-Fi «${conn.ssid}»`);
       gwNode.reasons = [...gwNode.reasons, `trasmette anche la rete Wi-Fi «${conn.ssid}» del ${chi}`];
@@ -415,7 +421,7 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis, opzioni?: Opzio
           mac: conn.bssid,
           names: [],
           confidence: 'alta',
-          reasons: [`il ${chi} è collegato alla rete Wi-Fi «${conn.ssid}» trasmessa da qui (BSSID ${conn.bssid})`],
+          reasons: [`il ${chi} è collegato alla rete Wi-Fi «${conn.ssid}» trasmessa da qui (BSSID ${conn.bssid})${visti.length ? ': è uno degli access point trovati, ma dal telefono non si distingue quale' : ''}`],
           segment: localSeg.id,
           inferred: true,
           roles: [],
@@ -751,6 +757,14 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis, opzioni?: Opzio
   const ids = new Set([...nodes.map((n) => n.id), ...segments.map((s) => s.id)]);
   const map: NetworkMap = { nodes, segments, links: inventario ? links.filter((l) => ids.has(l.from) && ids.has(l.to)) : links, flows, width: 0, height: 0, notes, counts, fromInventory: !!inv };
   layoutMap(map);
+  if (chi === 'telefono' && gwNode) {
+    // Sul telefono si vede un pezzo di mappa per volta: access point e telefono prendono i posti più vicini al router, gli altri restano in fila.
+    const zona = nodes.filter((n) => n.segment === localSeg.id).sort((a, b) => a.y - b.y || a.x - b.x), primi = [apNode, self].filter((n): n is MapNode => !!n && zona.indexOf(n) >= 0);
+    const posti = zona.map((n) => ({ x: n.x, y: n.y })), via = (p: { x: number; y: number }) => Math.hypot(p.x - gwNode.x, p.y - gwNode.y);
+    const vicini = posti.slice().sort((a, b) => via(a) - via(b)).slice(0, primi.length), altri = posti.filter((p) => vicini.indexOf(p) < 0);
+    primi.forEach((n, i) => Object.assign(n, vicini[i]));
+    zona.filter((n) => primi.indexOf(n) < 0).forEach((n, i) => Object.assign(n, altri[i]));
+  }
   return map;
 }
 
