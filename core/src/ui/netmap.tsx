@@ -1147,7 +1147,7 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
               </m.aside>
             )}
           </AnimatePresence>
-          {!compact && <p className="nm-hint faint">Trascina per spostarti, Ctrl + rotella o due dita per lo zoom, tocca un dispositivo per i dettagli</p>}
+          {!compact && <p className="nm-hint faint">Trascina per spostarti, {TELEFONO ? 'due dita' : 'Ctrl + rotella o due dita'} per lo zoom, tocca un dispositivo per i dettagli</p>}
         </div>
       )}
 

@@ -34,8 +34,9 @@ scripts/android/prove.sh      # il guscio in Robolectric, senza telefono (JDK 21
 
 - Non serve l'SDK di Google: gli strumenti si scaricano a versione fissa e si controllano con SHA-256.
 - Esce `build/STARNET-Polaris-<versione>-android.apk`, con il suo `.sha256`, se `CHIAVE_FILE` e `CHIAVE_PW` indicano la chiave di
-  STARNET. Senza, si usa una chiave di prova che nasce e muore lì: il file finisce in `-android-prova.apk`, e per passare alla
-  versione definitiva l'app va disinstallata.
+  STARNET. Senza, si usa una chiave di prova: il file finisce in `-android-prova.apk`, e per passare alla versione definitiva
+  l'app va disinstallata. La chiave di prova nasce e muore lì, tranne con `CHIAVE_PROVA=<file .p12>`, che la conserva: così ogni
+  prova si installa sopra quella di prima.
 - **La chiave di STARNET nasce una volta sola, sul PC di Giovanni, e non entra mai nel repository.** Chi la perde non può più
   aggiornare l'app sui telefoni che l'hanno già.
 
