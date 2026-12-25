@@ -1,7 +1,7 @@
 import { clinicScan } from '../src/demo/clinic';
 import { demoScan } from '../src/demo/sample';
 import { ASSESS_QUESTIONS } from '../src/engine';
-import type { Adapter, Scan, SurveySample } from '../src/engine';
+import type { Adapter, CertResult, Scan, SurveySample } from '../src/engine';
 import { rete, sicura, volte } from './wififinto';
 
 // Analisi fatte da un telefono Android, inventate, e le parole che su un telefono non devono comparire.
@@ -15,6 +15,9 @@ const stanza = (room: string, altro: Partial<SurveySample> = {}): SurveySample =
   room, startedAt: '2026-12-25T15:00:00+01:00', durationMs: 30000, seconds: 30, ssid: 'Studio', band: '5', channel: 36, widthMhz: 80, phy: '802.11ac', rssi: volte(10, -58), medianDbm: -58, minDbm: -60, maxDbm: -56, p10Dbm: -60, spreadDb: 4,
   rxMbps: 520, txMbps: 390, bssids: ['aa:bb:cc:00:00:10'], roams: [], gateway: { target: '192.168.1.1', sent: 150, received: 150, lossPct: 0, medianMs: 4, p95Ms: 9, jitterMs: 2 }, ...altro,
 });
+
+/** Fuori da Windows l'agente non verifica se un certificato è attendibile: il campo manca. */
+const senzaFiducia = ({ trust: _t, ...r }: CertResult): CertResult => r;
 
 /** Un'analisi intera fatta dal telefono, inventata: niente MAC, niente rumore, niente ripetizioni. */
 export const TELEFONO: Scan = {
@@ -64,7 +67,7 @@ export const TELEFONO: Scan = {
       ],
     },
     reach: clona(clinicScan.infra!.reach!),
-    certs: clona(clinicScan.infra!.certs),
+    certs: { ...clona(clinicScan.infra!.certs!), results: clinicScan.infra!.certs!.results!.map(senzaFiducia) },
   },
   errors: [],
 } as Scan;
@@ -88,7 +91,7 @@ export const CASI: Record<string, Scan> = {
     s.internet!.speed!.download!.bloatMs = 600;
     s.infra!.inventory!.hosts.push(...volte(240, 0).map((_, i) => ({ ip: `192.168.1.${i + 2}`, rttMs: 9 })));
     s.infra!.assessment = { answers: Object.fromEntries(ASSESS_QUESTIONS.map((q, i) => [q.id, i % 4 ? 'no' : 'partial'])) };
-    s.infra!.certs!.results = [{ ...s.infra!.certs!.results![0], ok: true, daysLeft: -5, trust: 'untrusted-root', nameMatch: false, tlsVersion: 'TLS 1.0' }];
+    s.infra!.certs!.results = [{ ...s.infra!.certs!.results![0], ok: true, daysLeft: -5, nameMatch: false, tlsVersion: 'TLS 1.0' }];
   }),
   'cavo': cambia(TELEFONO, (s) => { s.adapters = [{ ...wlan(), name: 'eth0', kind: 'ethernet', linkMbps: 100 }]; delete s.wifi!.connected; }),
 };
@@ -103,6 +106,7 @@ for (const [nome, base] of [['Casa', demoScan], ['Clinica', clinicScan]] as cons
     if (!x.adapters.length) x.adapters = [wlan()];
     if (x.gateway) delete x.gateway.mac;
     for (const i of [x.infra?.inventory, ...(x.infra?.remote ?? [])]) for (const h of i?.hosts ?? []) { delete h.mac; delete h.vendor; delete h.randomMac; }
+    if (x.infra?.certs?.results) x.infra.certs.results = x.infra.certs.results.map(senzaFiducia);
     if (x.infra?.discovery) { delete x.infra.discovery.l2; delete x.infra.discovery.ad; }
   });
   CASI[nome] = s;
@@ -115,7 +119,7 @@ export const VIETATE = /\bPC\b|computer|Windows|PowerShell|Gestione dispositivi|
 /** Dove la parola è giusta: parla di altri apparecchi della rete, o di chi non è il telefono. */
 export const ECCEZIONI: [RegExp, string][] = [
   [/\b(?:i|ai|dei|sui|un) PC\b|\bPC, ospiti|server, PC e\b/gi, 'gli altri PC della rete, o un PC da prendere apposta: mai chi misura'],
-  [/PC collegato al modem con il cavo/g, 'la misura certificata AGCOM (Ne.Me.Sys.) si fa solo da un PC'],
+  [/PC collegato al modem con il cavo|Polaris per Windows/g, 'quello che si fa solo da un PC: la misura certificata AGCOM (Ne.Me.Sys.) e l’attendibilità di un certificato'],
   [/Condivisione file Windows legacy/g, 'il servizio che il router espone si chiama così'],
   [/postazione Windows \(NetBIOS\)|tipico di Windows|produttore di PC o di schede di rete per PC|scheda di rete virtuale|telefono o un portatile/g, 'perché un altro apparecchio è riconosciuto come computer'],
   [/(?:righe|tabella) ARP|MAC per porta|Produttore \(dal MAC\)|MAC casuale(?: \(privacy\))?/g, 'li danno router e switch con la lettura SNMP del tecnico, non il telefono'],

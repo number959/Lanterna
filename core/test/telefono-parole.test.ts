@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { analyze, buildNetworkMap, METRICS, renderDocument, renderText, sampleIssues, stepLine, trafficScenarios } from '../src/engine';
-import type { Analysis, Scan } from '../src/engine';
+import type { Analysis } from '../src/engine';
 import { momento, type LetturaWifi, type MomentoVivo } from '../src/engine/diretta';
 import { misuraBase, soloPC } from '../src/engine/kb/telefono';
 import { fraseIntera } from '../src/ui/cielo/frasi';
-import { cambia, CASI, dentro, ECCEZIONI, letti, sbagliate, senzaHtml, TELEFONO } from './telefonofinto';
+import { cambia, CASI, dentro, ECCEZIONI, letti, sbagliate, senzaHtml, TELEFONO } from './telefonocasi';
 import { film, MIA, rete, T0, volte } from './wififinto';
 
 // Chi misura è un telefono Android: nessun testo deve chiamarlo PC, né chiedere cose che su un telefono non si possono fare.
@@ -129,11 +129,11 @@ describe('i casi che ha solo un telefono', () => {
     expect(f.verdict).toContain('il limite è questo telefono, non la rete');
   });
 
-  it('una CA interna, che il telefono non può conoscere, è un’informazione', () => {
-    const s = cambia(TELEFONO, (x) => { x.infra!.certs!.results = [{ ...x.infra!.certs!.results![0], host: 'gestionale.lan', port: 443, ok: true, daysLeft: 300, lifetimeDays: 365, trust: 'untrusted-root', selfSigned: false, issuer: 'CA Studio', nameMatch: true, legacyOnly: false, legacyToo: false, weakSig: false, cnOnly: false, clientCert: false, keyType: 'EC', keyBits: 256 }]; });
-    const cert = (x: Scan) => analyze(x).findings.find((f) => f.id.startsWith('infra.cert.'))!.severity;
-    expect(cert(s)).toBe('info');
-    expect(cert(cambia(s, (x) => { x.agent.platform = 'windows'; }))).toBe('warn');
+  it('un certificato: quello che si legge, senza dirlo attendibile', () => {
+    const f = analyze(cambia(TELEFONO, (x) => { x.infra!.certs!.results = [{ label: 'Gestionale', host: 'gestionale.lan', port: 443, ok: true, daysLeft: 300, lifetimeDays: 365, notAfter: '2027-10-20T00:00:00Z', issuer: 'CA Studio', nameMatch: true, tlsVersion: 'TLS 1.3', keyType: 'EC', keyBits: 256 }]; })).findings.find((x) => x.metric === 'infra.cert@telefono')!;
+    expect(f.severity).toBe('ok');
+    expect(f.verdict).toContain('l\'attendibilità su questo telefono non è stata verificata');
+    expect(dentro(METRICS['infra.cert@telefono']).join(' ')).not.toMatch(/catena incompleta|CA non riconosciuta|come Windows/);
   });
 
   it('niente di quello che su un telefono non esiste: né voto, né «non misurato», né passi', () => {

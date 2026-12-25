@@ -23,7 +23,7 @@ risponde 403, così le altre app del telefono non leggono niente. Lo Scan è que
 **Chi aggiunge una frase** al motore o alle pagine usa `qui(scan)` o `QUI`, che valgono «PC» o «telefono». Una metrica spiegata in
 un altro modo sul telefono sta in `kb/telefono.ts`, con `@telefono` in fondo al nome. `core/test/telefono-parole.test.ts` e
 `telefono-pagine.test.ts` cercano in tutti i testi le parole che su un telefono sono sbagliate; le eccezioni sono poche e scritte
-con il motivo in `telefonofinto.ts`.
+con il motivo in `telefonocasi.ts`.
 
 ## Costruire e provare
 
@@ -53,7 +53,7 @@ scripts/android/prove.sh      # il guscio in Robolectric, senza telefono (JDK 21
 | MTU del percorso | sì, come sul PC | dagli errori ICMP dello stesso socket. Quella della scheda può mancare: Android dà 0 |
 | Wi-Fi senza Internet | misurato lo stesso | Android manderebbe tutto sui dati mobili: le connessioni si legano al Wi-Fi (`SO_BINDTODEVICE`). Se non riesce, l'app chiede di spegnere i dati mobili |
 | Server DHCP | da Android 11 | prima il sistema non lo dice |
-| Certificati interni | «non riconosciuti» | l'agente conosce solo le autorità pubbliche del telefono |
+| Attendibilità dei certificati | non verificata | la dice Windows. Scadenza, nomi, emittente e TLS si leggono |
 | Computer, Inventario tecnico, Trasferimento dati | non ci sono | leggono Windows |
 
 ## Da provare sul telefono, in quest'ordine

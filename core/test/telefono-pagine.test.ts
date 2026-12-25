@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { analyze, type Scan } from '../src/engine';
 import { momento, type MomentoVivo } from '../src/engine/diretta';
 import type { ViewProps } from '../src/ui/views';
-import { cambia, CASI, sbagliate, senzaHtml, TELEFONO } from './telefonofinto';
+import { cambia, CASI, sbagliate, senzaHtml, TELEFONO } from './telefonocasi';
 import { film, MIA, T0, volte } from './wififinto';
 
 // La stessa pagina dentro l'app Android: con il ponte del telefono al suo posto le schede dicono «telefono», e non chiedono cose che là non si possono fare.

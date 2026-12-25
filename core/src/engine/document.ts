@@ -691,10 +691,10 @@ export function documentParts(scan: Scan, a: Analysis, opts: DocOptions = {}): {
           const issuer = r.selfSigned ? 'autofirmato' : r.issuer || r.issuerOrg || '—';
           return (
             `<tr><td>${svc}</td><td>${r.notAfter ? dateIt(r.notAfter) : '—'}<br><span class="pd-small">${esc(certExpiryText(r.daysLeft))}</span></td>` +
-            `<td>${t(issuer)}</td><td>${esc(r.tlsVersion || '—')}${r.starttls ? '<br><span class="pd-small">STARTTLS</span>' : ''}</td><td>${sev(certSeverity(r, chi))}</td></tr>`
+            `<td>${t(issuer)}</td><td>${esc(r.tlsVersion || '—')}${r.starttls ? '<br><span class="pd-small">STARTTLS</span>' : ''}</td><td>${sev(certSeverity(r))}</td></tr>`
           );
         })
-        .join('')}</tbody></table><p class="pd-muted pd-small">Controllo del ${esc(dateIt(scan.infra?.certs?.checkedAt ?? ''))}. Attendibilità valutata ${chi === 'PC' ? 'da Windows su questo PC' : 'dal telefono, che conosce solo le autorità pubbliche'}, senza controllo della revoca.</p></section>`,
+        .join('')}</tbody></table><p class="pd-muted pd-small">Controllo del ${esc(dateIt(scan.infra?.certs?.checkedAt ?? ''))}. ${chi === 'PC' ? 'Attendibilità valutata da Windows su questo PC, senza controllo della revoca.' : 'Dal telefono non si verifica se un certificato è attendibile o revocato.'}</p></section>`,
     );
 
   // Reti e VLAN scoperte, con le fonti: solo se c'è stata almeno una lettura

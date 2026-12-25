@@ -49,9 +49,9 @@ const PER_TELEFONO: Record<string, (m: Metric) => Partial<Metric>> = {
   }),
   'infra.seg': (m) => scambia(m, 'what'),
   'infra.cert': (m) => ({
-    what: m.what.replace('come Windows lo valuta su questo PC', 'se le autorità pubbliche che Android conosce lo garantiscono'),
-    scale: m.scale?.map((s) => ({ ...s, range: s.range.replace('certificato bloccato da Windows o revocato', 'certificato revocato').replace('; CA non riconosciuta da questo PC', '').replace('richiesta di un certificato client', 'CA interna, che il telefono non conosce; richiesta di un certificato client').replace(/\bPC\b/g, 'telefono') })),
-    limits: m.limits?.replace(/L'attendibilità è quella[^.]*\./, 'Il telefono conosce solo le autorità pubbliche: una CA interna della struttura risulta sempre non riconosciuta, anche quando le postazioni la accettano. Qui è un\'informazione, non un difetto.'),
+    what: m.what.replace(', richiesta di un certificato client e come Windows lo valuta su questo PC', ' e richiesta di un certificato client'),
+    scale: m.scale?.map((s) => ({ ...s, range: s.range.replace(/, attendibile su questo PC| non attendibile su questo PC|; catena incompleta.*|; firma non valida.*/, '') })),
+    limits: m.limits?.replace(/L'attendibilità è quella[^.]*\./, 'Dal telefono non si verifica se il certificato è attendibile, né la firma e la catena: lo dice Polaris su un PC della struttura.'),
   }),
   'lan.vlans': () => ({
     what: 'Le altre reti e VLAN che Polaris conosce senza che tu le scriva: letture SNMP di router e switch fatte con le tue credenziali, inventari eseguiti attraverso il router, server DNS e DHCP in altre reti. Ogni rete riporta le fonti da cui risulta.',
@@ -122,7 +122,7 @@ const PASSI: Record<string, (a: Action) => Partial<Action>> = {
   'trust-internal-ca': (a) => ({
     why: 'Sui dispositivi interni i certificati autofirmati o di una CA privata sono normali, ma se le postazioni non li riconoscono gli utenti vedono un avviso a ogni accesso e imparano ad accettarlo: così non si accorgerebbero di un servizio contraffatto. La fiducia va decisa una volta, da chi gestisce la rete, non a ogni clic.',
     steps: [a.steps[0], 'Distribuisci alle postazioni il certificato della CA interna, o quello autofirmato del dispositivo: con un dominio si fa con i Criteri di gruppo, senza dominio una postazione alla volta.', ...a.steps.slice(3)],
-    check: 'Su una postazione il browser non deve più mostrare l\'avviso. Il telefono conosce solo le autorità pubbliche e continuerà a dire «non riconosciuta».',
+    check: 'Su una postazione il browser non deve più mostrare l\'avviso. Dal telefono l\'attendibilità non si verifica.',
   }),
   'check-cable': (a) => ({ steps: senzaPC(a) }),
 };

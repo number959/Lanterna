@@ -569,7 +569,7 @@ function IsoView({
   const names = sc.lanes
     .map((l) => node(l))
     .filter((n): n is MapNode => !!n)
-    .map((n) => (n.self ? io(n).replace('Q', 'q') : n.label));
+    .map((n) => (n.self ? (n.kind === 'phone' ? 'questo telefono' : 'questo PC') : n.label));
   const byDepth = [...placed.entries()].sort((x, y) => x[1].p.y - y[1].p.y);
   const arrow = (pts: Pt[], cls: string, style?: CSSProperties) => {
     const p0 = pts[pts.length - 2];

@@ -129,7 +129,7 @@ function infraDetails(scan: Scan, out: string[], W: number, verbose: boolean) {
     out.push('');
     out.push(wrap(`Certificati dei servizi, ${inf.certs?.checkedAt ?? ''}`, W - 2, ' '));
     for (const r of cs) {
-      out.push(` ${TAG[certSeverity(r, chi)]} ${cut(`${r.label ? `${r.label} ` : ''}${certWhere(r)}`, W - 8).trimEnd()}`);
+      out.push(` ${TAG[certSeverity(r)]} ${cut(`${r.label ? `${r.label} ` : ''}${certWhere(r)}`, W - 8).trimEnd()}`);
       out.push(wrap(certSummary(r), W - 9, '        '));
     }
   }
