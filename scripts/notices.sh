@@ -34,6 +34,14 @@ OUT="$ROOT/THIRD_PARTY_NOTICES.md"
       echo
     fi
   done
+  echo "## Go: runtime e libreria standard"
+  echo
+  echo "Nell'app per Android ci sono anche i dati dei fusi orari della IANA (time/tzdata), che sono di pubblico dominio."
+  echo
+  echo '```'
+  cat "$(go env GOROOT)/LICENSE"
+  echo '```'
+  echo
   # Interfaccia: solo i pacchetti npm effettivamente inclusi (JavaScript dal bundle,
   # fogli di stile e font dai sorgenti), elencati da scripts/bundled-packages.mjs.
   cd "$ROOT/core"
