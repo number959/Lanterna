@@ -153,7 +153,23 @@ func Inventory(ctx context.Context, req InventoryRequest, p Prims, opt Options, 
 	var done int32
 	total := len(targets)
 	report("ping", 0, total)
-	for w := 0; w < opt.Workers; w++ {
+	var muti []net.IP
+	var errGiro error
+	lavoratori := opt.Workers
+	if p.Giro != nil {
+		lavoratori = 0
+		var esiti []Esito
+		esiti, errGiro = p.Giro(ctx, targets, func(n int) { report("ping", n, total) })
+		for _, e := range esiti {
+			if e.Tace {
+				muti = append(muti, e.IP)
+				continue
+			}
+			v := ms(e.RTT)
+			found[e.IP.String()] = &scan.InventoryHost{IP: e.IP.String(), RttMs: &v, TTL: e.TTL}
+		}
+	}
+	for w := 0; w < lavoratori; w++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -184,7 +200,7 @@ func Inventory(ctx context.Context, req InventoryRequest, p Prims, opt Options, 
 	}
 	pc := newPacer(opt.Interval)
 	for _, ip := range targets {
-		if !pc.wait(ctx) {
+		if lavoratori == 0 || !pc.wait(ctx) {
 			break
 		}
 		select {
@@ -198,6 +214,16 @@ func Inventory(ctx context.Context, req InventoryRequest, p Prims, opt Options, 
 	<-discovered
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("inventario interrotto: %w", err)
+	}
+	if errGiro != nil {
+		return nil, fmt.Errorf("la ricerca dei dispositivi non è riuscita: %w", errGiro)
+	}
+	if p.Giro != nil && !req.Remote { // oltre il router chi tace non prova niente: risponde o no il router
+		if nota := aggiungiMuti(found, muti, total, req.Gateway); note == "" {
+			note = nota
+		} else if nota != "" {
+			note += " " + nota
+		}
 	}
 
 	// 2. Tabella ARP letta dopo il giro di ping, quando è più completa.
@@ -287,4 +313,21 @@ func Inventory(ctx context.Context, req InventoryRequest, p Prims, opt Options, 
 		inv.Hosts[i] = *h
 	}
 	return inv, nil
+}
+
+// aggiungiMuti mette in elenco chi c'è ma non risponde al ping e dà la nota per il tecnico, se la rete ne merita una.
+func aggiungiMuti(found map[string]*scan.InventoryHost, muti []net.IP, total int, gateway string) string {
+	if len(muti) >= 8 && len(muti)*10 >= (total-len(found))*9 {
+		return fmt.Sprintf("%d indirizzi non rispondono al ping ma sembrano occupati: di solito è il router o l'access point che risponde per tutti, non sono %[1]d dispositivi. Ci sono solo quelli che hanno risposto.", len(muti))
+	}
+	for _, ip := range muti {
+		found[ip.String()] = &scan.InventoryHost{IP: ip.String()}
+	}
+	switch {
+	case len(found) == 0:
+		return "Nessuno ha risposto, nemmeno il router: la rete potrebbe bloccare il ping o tenere separati i dispositivi collegati al Wi-Fi."
+	case len(found) == 1 && found[gateway] != nil:
+		return "Ha risposto solo il router: la rete Wi-Fi potrebbe tenere separati i dispositivi collegati, come fanno le reti per gli ospiti."
+	}
+	return ""
 }

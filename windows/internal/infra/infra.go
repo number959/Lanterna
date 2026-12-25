@@ -29,7 +29,10 @@ import (
 
 // Prims sono le operazioni di rete usate dalle analisi, sostituibili nei test.
 type Prims struct {
-	NewPinger  func() (winapi.Pinger, error)
+	NewPinger func() (winapi.Pinger, error)
+	// Giro cerca chi c'è fra tutti gli indirizzi con un socket solo, al posto dei lavoratori: è la scansione del telefono, che
+	// non può leggere la tabella ARP. nil = i lavoratori. fatti(n) dice quanti indirizzi sono a posto.
+	Giro       func(ctx context.Context, ips []net.IP, fatti func(n int)) ([]Esito, error)
 	Neighbors  func() ([]scan.Neighbor, error)
 	LookupAddr func(ctx context.Context, ip string) ([]string, error)
 	LookupHost func(ctx context.Context, host string) ([]string, error)
@@ -40,6 +43,14 @@ type Prims struct {
 	// ("224.0.0.251:5353" per mDNS, "239.255.255.250:1900" per SSDP)
 	// dall'indirizzo IPv4 local della scheda esaminata.
 	Multicast func(local net.IP, group string) (MulticastConn, error)
+}
+
+// Esito è un indirizzo occupato trovato da Giro. Chi non c'è non compare.
+type Esito struct {
+	IP   net.IP
+	RTT  time.Duration
+	TTL  int
+	Tace bool // sulla rete c'è, ma non risponde al ping
 }
 
 // MulticastConn è il socket UDP con cui l'inventario invia una domanda a un
