@@ -2346,7 +2346,9 @@ Il giudizio su una voce dice anche di quale file parla. Un programma scritto con
 - `TestCmdWindows` fa eseguire al vero `cmd` ventitré righe con virgolette, separatori, parentesi e deviazioni diverse, e controlla che Polaris legga proprio i programmi che partono. Riuscita sul
   PC di Giovanni; la CI la rifà a ogni commit. Un milione e mezzo di righe a caso, senza un arresto.
 - Sul PC di Giovanni l'analisi di prima e quella di adesso elencano le stesse voci, nessuna in più.
-- I quattro casi, con dati finti, nella pagina vera in Chromium.
+- «Cambia struttura» nella finestra vera, sul PC di Giovanni, con una copia di Polaris e un inventario di prova: spento con un nome cambiato e non salvato, acceso di nuovo dopo
+  «Annulla le modifiche» e dopo «Salva le modifiche», e nella tabella c'è il nome giusto. L'inventario di prova è stato tolto.
+- Gli altri tre casi, con dati finti, nella pagina vera in Chromium.
 
 **Revisione di ChatGPT e Gemini** sul codice pubblicato. Accolti: il programma senza estensione; le parentesi seguite da una deviazione, come in `(A & B) > log.txt`; `pause >nul` contato come
 comando da guardare. Smentito dalla prova: un arresto con le virgolette vuote.
