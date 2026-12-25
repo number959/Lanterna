@@ -766,6 +766,32 @@ export function visibleArea(w: number, h: number, panel: 'right' | 'bottom' | 'n
   return { x0: 16, y0: 16, x1: w - 16, y1: h - 16 };
 }
 
+/** A questa grandezza il carattere più piccolo della mappa, quello degli indirizzi (11 px), si legge sul telefono. */
+const LEGGIBILE = 1.1;
+
+/**
+ * La prima vista a tutto schermo: tutta la mappa, se i nomi si leggono. Se no la parte importante: da chi misura fino a
+ * Internet, o almeno fino al router, o il solo router.
+ */
+export function primaVista(map: NetworkMap, scene: Scene, fit: View, w: number, h: number): View {
+  if (fit.k >= 1) return fit;
+  const area = visibleArea(w, h, 'none');
+  const via = map.flows.find((f) => f.kind === 'internet')?.path ?? [];
+  for (const ids of [via, via.slice(0, -1)]) {
+    const v = ids.length > 1 ? frameView(routeBounds(map, scene, ids), area, 0.2, LEGGIBILE) : fit;
+    if (v.k >= 1) return v;
+  }
+  const c = scene.nodes.find((s) => s.n.gateway) ?? scene.nodes.find((s) => s.n.self) ?? scene.nodes[0];
+  return c ? frameView(c.box, area, LEGGIBILE, LEGGIBILE) : fit;
+}
+
+/** Quanti apparecchi non si vedono in questa inquadratura. */
+export const fuoriVista = (nodes: SceneNode[], v: View, w: number, h: number) =>
+  nodes.filter((s) => {
+    const [x, y] = toScreen(v, s.p);
+    return x < 0 || x > w || y < 0 || y > h;
+  }).length;
+
 // ---------------------------------------------------------------- entrata in scena
 
 export const ENTER = {

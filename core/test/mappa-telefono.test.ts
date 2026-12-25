@@ -1,0 +1,74 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { clinicScan } from '../src/demo/clinic';
+import { demoScan } from '../src/demo/sample';
+import { simulatedInventory } from '../src/demo/simulate';
+import { analyze, buildNetworkMap } from '../src/engine';
+import type { Scan } from '../src/engine';
+import { isoTop } from '../src/ui/isoart';
+import { buildScene, frameView, fuoriVista, primaVista, spaceMap, toScreen } from '../src/ui/netmap-iso';
+import { scanTelefono } from './telefonofinto';
+
+// La mappa a tutto schermo sul telefono: si apre dove si legge, e dice quanti apparecchi restano fuori.
+
+const telefono = (s: Scan) => scanTelefono({ ...s, infra: { inventory: simulatedInventory(s) } });
+const scena = (s: Scan) => {
+  const map = spaceMap(buildNetworkMap(s, analyze(s)));
+  return { map, scene: buildScene(map, isoTop) };
+};
+
+describe('la prima vista a tutto schermo', () => {
+  for (const [nome, s] of [['casa', demoScan], ['clinica', clinicScan]] as const)
+    for (const [w, h] of [[360, 560], [390, 660], [412, 730], [844, 260]])
+      it(`${nome}, ${w}×${h}: i nomi sono di almeno 11 pixel, e il router si vede`, () => {
+        const { map, scene } = scena(telefono(s)), v = primaVista(map, scene, frameView(scene.bounds, { x0: 14, y0: 14, x1: w - 14, y1: h - 30 }, 0.08, 1.3), w, h);
+        // Il carattere più piccolo della mappa è quello degli indirizzi: 11 pixel a grandezza 1.
+        expect(v.k * 11).toBeGreaterThanOrEqual(11);
+        const router = scene.nodes.find((n) => n.n.gateway)!, [x, y] = toScreen(v, router.p);
+        expect(x > 0 && x < w && y > 0 && y < h).toBe(true);
+        expect(fuoriVista(scene.nodes, v, w, h)).toBeLessThan(scene.nodes.length);
+      });
+  it('se tutto entra a grandezza naturale, si vede tutto', () => {
+    const { map, scene } = scena(telefono(demoScan)), fit = frameView(scene.bounds, { x0: 0, y0: 0, x1: 4000, y1: 4000 }, 0.08, 1.3);
+    expect(primaVista(map, scene, fit, 4000, 4000)).toBe(fit);
+    expect(fuoriVista(scene.nodes, fit, 4000, 4000)).toBe(0);
+  });
+  it('fuori è chi non si vede: spostata la mappa, sono tutti', () => {
+    const { scene } = scena(telefono(demoScan));
+    expect(fuoriVista(scene.nodes, { k: 1, x: 9000, y: 0 }, 390, 600)).toBe(scene.nodes.length);
+  });
+});
+
+describe('la mappa nella pagina del telefono', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.stubGlobal('window', Object.assign(new EventTarget(), { PolarisTelefono: {}, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const disegna = async (props: object) => {
+    const { NetMap } = await import('../src/ui/netmap');
+    return renderToStaticMarkup(createElement(NetMap, props as never));
+  };
+
+  it('il dito fa scorrere la pagina, e c’è il tutto schermo; le frasi dicono «questo telefono»', async () => {
+    const s = telefono(demoScan), html = await disegna({ scan: s, analysis: analyze(s) });
+    expect(html).toMatch(/class="netmap dito"/);
+    expect(html).toContain('A tutto schermo');
+    // Le altre frasi della mappa (il nome della rete, le note) sono del motore, e hanno le loro prove.
+    expect(html).toContain('class="nm-you">questo telefono<');
+    expect(html).not.toMatch(/nm-you">questo PC|\(questo PC\)/);
+  });
+  it('una mappa del PC aperta sul telefono resta quella del PC, e la videoguida non ha comandi', async () => {
+    const html = await disegna({ scan: demoScan, analysis: analyze(demoScan), compact: true });
+    expect(html).toMatch(/class="netmap compact dito"/);
+    expect(html).toContain('questo PC');
+    expect(html).not.toContain('A tutto schermo');
+  });
+  it('sul PC largo non cambia niente', async () => {
+    vi.stubGlobal('window', Object.assign(new EventTarget(), { matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) }));
+    const html = await disegna({ scan: demoScan, analysis: analyze(demoScan) });
+    expect(html).toMatch(/class="netmap"/);
+    expect(html).not.toContain('A tutto schermo');
+  });
+});
