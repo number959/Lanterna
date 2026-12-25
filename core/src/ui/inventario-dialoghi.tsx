@@ -201,7 +201,7 @@ function RigaStato({ id, testo, cls, icona, children }: { id?: string; testo: st
 }
 
 /** « (x)», o "" senza x: per esempio un seriale segnaposto, salvato vuoto. */
-const traParentesi = (x = '') => (x ? ` (${x})` : '');
+export const traParentesi = (x = '') => (x ? ` (${x})` : '');
 
 function fraseEsito(c: ControlloInv): string {
   const a = c.altro;

@@ -1,6 +1,7 @@
 import { AnimatePresence, m } from 'motion/react';
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { FormEvent, ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import type { VistoInRete } from '../engine/inventario';
 import { Caricamento } from './anim';
 import { aggiornaExcel, anteprimaRete, diciSospesi, inventarioStato, reteInventario, runInventory, salvaNomi, salvaPC, salvaRete, scegliStruttura } from './api';
@@ -9,7 +10,7 @@ import { fraseDoppi, pochi } from './cielo/stelle-altre';
 import { SevIcon, TableWrap, useToast } from './components';
 import { readError } from './errors';
 import { TESTO_AUTORIZZAZIONE } from './infra';
-import { ContenutoScelta, DialogoScelta, esitoScrittura, giornoOra, LIMITI, nomiDoppi, ora, salvatiOggi } from './inventario-dialoghi';
+import { ContenutoScelta, DialogoScelta, esitoScrittura, giornoOra, LIMITI, nomiDoppi, ora, salvatiOggi, traParentesi } from './inventario-dialoghi';
 import type { SceltaStruttura } from './inventario-dialoghi';
 import { ease, rise, spring } from './motion';
 import { NetMap } from './netmap';
@@ -30,8 +31,8 @@ export interface Istantanea {
   stato: StatoInventario | null;
   /** Lettura dello stato non riuscita. */
   errore: string;
-  /** Modifiche della tabella non ancora salvate, per PC. */
-  modifiche: Record<string, Partial<Pick<NomiInv, CampoTabella>>>;
+  /** Modifiche della tabella non ancora salvate, per PC. Le note ci sono solo se l'OK del dialogo non è riuscito a scrivere i nomi. */
+  modifiche: Record<string, Partial<NomiInv>>;
   /**
    * Perché l'ultimo «Salva le modifiche» non è riuscito: se ne va alla prima modifica, con «Annulla», un nuovo
    * salvataggio o un'altra struttura. La pagina lo mostra solo con modifiche in sospeso, così sparisce se la rilettura
@@ -53,8 +54,8 @@ export function righeCambiate(pc: RigaInv[], modifiche: Istantanea['modifiche'])
   for (const r of pc) {
     const md = modifiche[r.id];
     if (!md) continue;
-    const nomi = { nome: md.nome ?? r.nome, stanza: md.stanza ?? r.stanza, utente: md.utente ?? r.utente, note: r.note };
-    if (nomi.nome !== r.nome || nomi.stanza !== r.stanza || nomi.utente !== r.utente) out.push({ id: r.id, ...nomi });
+    const nomi = { nome: md.nome ?? r.nome, stanza: md.stanza ?? r.stanza, utente: md.utente ?? r.utente, note: md.note ?? r.note };
+    if (nomi.nome !== r.nome || nomi.stanza !== r.stanza || nomi.utente !== r.utente || nomi.note !== r.note) out.push({ id: r.id, ...nomi });
   }
   return out;
 }
@@ -138,7 +139,7 @@ export function inventario() {
     if (!s || s.corrente.lettura === 'in corso' || s.excel.stato === 'in corso' || Date.now() < fino) void ricarica();
   }
 
-  /** Dice all'agente se ci sono nomi non salvati, solo quando cambia: la finestra lo chiede prima di chiudersi. */
+  /** Dice all'agente se ci sono nomi non salvati, quando cambia: Polaris lo chiede prima di chiudersi. */
   async function avvisa() {
     const si = nonSalvati(snap);
     if (dico || si === detto) return;
@@ -153,6 +154,13 @@ export function inventario() {
       dico = false;
     }
     void avvisa(); // intanto può essere cambiato
+  }
+
+  /** La scheda del browser si chiude: quei nomi non ci sono più, e Polaris non li deve chiedere a vuoto. */
+  function lascia() {
+    if (detto === false && !dico) return;
+    detto = null; // se ci si torna con la cronologia la pagina riparte da dov'era, e lo ridice
+    diciSospesi(false).catch(() => undefined);
   }
 
   async function scegli(s: SceltaStruttura) {
@@ -171,10 +179,10 @@ export function inventario() {
     try {
       const es = await salvaPC(r);
       // Il dialogo partiva da quei nomi (nomiProposti): dopo l'OK, quelli di prima non tornano come modifiche.
-      if (r.sostituisci || r.esito === 'salvato') {
-        const { [r.altro]: _, ...resto } = snap.modifiche;
-        metti({ modifiche: resto });
-      }
+      const modifiche = { ...snap.modifiche };
+      if (r.sostituisci || r.esito === 'salvato') delete modifiche[r.altro];
+      if (es.senzaNomi) modifiche[es.id] = r.nomi; // quelli dell'OK restano da salvare
+      metti({ modifiche });
       return es;
     } finally {
       // Anche dopo un minuto senza risposta: il server può aver scritto lo stesso, la barra lo deve vedere.
@@ -240,11 +248,14 @@ export function inventario() {
       const smetti = ascolta(avvisa);
       const t = setInterval(() => {
         tick();
+        if (detto) detto = null; // il «sì» si ripete: un'altra scheda, appena aperta, può aver detto di no
         void avvisa();
       }, OGNI);
+      addEventListener('pagehide', lascia);
       return () => {
         clearInterval(t);
         smetti();
+        removeEventListener('pagehide', lascia);
       };
     },
     scegli,
@@ -547,6 +558,13 @@ const COLONNE: [CampoTabella, string][] = [
   ['utente', 'Utente'],
 ];
 
+/** Gli avvisi sui nomi doppi vanno e vengono mentre si scrive: la pagina scorre con loro, o il clic dopo finirebbe sul nome di un altro PC. */
+function senzaSpostare(campo: Element, scrivi: () => void) {
+  const y = campo.getBoundingClientRect().top;
+  flushSync(scrivi);
+  scrollBy(0, campo.getBoundingClientRect().top - y);
+}
+
 function Struttura({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; stato: StatoInventario }) {
   const toast = useToast();
   const scelta = stato.scelta!;
@@ -558,6 +576,7 @@ function Struttura({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; st
   const oggi = salvatiOggi(stato.pc), viste = snap.soloOggi ? oggi : stato.pc;
   const nascoste = righe.filter((c) => !viste.some((r) => r.id === c.id)).length;
   const doppi = nomiDoppi(stato.pc, snap.modifiche), id = useId();
+  const altrove = doppi.some((g) => !g.some((x) => viste.some((r) => r.id === x.id))); // un nome di cui qui non si vede nessun PC
   const salvaNomiTabella = async () => {
     setSalvo(true);
     try {
@@ -595,7 +614,7 @@ function Struttura({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; st
             </button>
           </div>
         )}
-        {doppi.length > 0 && <Stato r={{ cls: ' warn', icona: <SevIcon sev="warn" />, testo: fraseDoppi(doppi) }} />}
+        {doppi.length > 0 && <Stato r={{ cls: ' warn', icona: <SevIcon sev="warn" />, testo: fraseDoppi(doppi) + (altrove ? ' Le trovi in «Tutti».' : '') }} />}
         {viste.length ? (
           <TableWrap label="PC salvati nell'inventario">
             <table className="invt-tab">
@@ -613,6 +632,8 @@ function Struttura({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; st
               <tbody>
                 {viste.map((r, i) => {
                   const altri = doppi.find((g) => g.some((x) => x.id === r.id))?.filter((x) => x.id !== r.id);
+                  // Due PC clonati hanno lo stesso nome anche come computer: l'altro si riconosce dalla stanza.
+                  const chi = altri?.map((x) => (x.nomeComputer && x.nomeComputer !== r.nomeComputer ? x.nomeComputer : `un altro PC${traParentesi(x.stanza && `stanza ${x.stanza}`)}`));
                   return (
                     <tr key={r.id} className={r.corrente ? 'mine' : undefined}>
                       {COLONNE.map(([campo, label]) => (
@@ -628,12 +649,12 @@ function Struttura({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; st
                             autoComplete="off"
                             spellCheck={false}
                             disabled={salvo}
-                            onChange={(e) => inv.modifica(r.id, campo, e.target.value)}
+                            onChange={(e) => senzaSpostare(e.target, () => inv.modifica(r.id, campo, e.target.value))}
                           />
                           {campo === 'nome' && altri && (
                             <span id={`${id}-${i}`} className="sev warn">
                               <SevIcon sev="warn" size={14} />
-                              {`Stesso nome di ${pochi(altri.map((x) => x.nomeComputer || 'un altro PC'))}`}
+                              {`Stesso nome di ${pochi([...new Set(chi)])}`}
                             </span>
                           )}
                         </td>

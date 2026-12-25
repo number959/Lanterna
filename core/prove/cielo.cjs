@@ -139,10 +139,10 @@ function agente(stato) {
       }
       if (p === 'api/storico') return corpo(q).then(async (o) => (await sleep(300), json([...STORIA.map(([g, stelle]) => ({ quando: new Date(Date.parse(o.analisi) - g * 864e5).toISOString(), stelle })).slice(0, stato.storia ?? 0), { quando: o.analisi, stelle: o.stelle }])));
       if (p === 'api/inventario') return json(inventario(stato));
-      if (p === 'api/inventario/sospesi') return corpo(q).then((c) => (stato.sospesi?.push(c.sospesi), r.writeHead(204), r.end()));
+      if (p === 'api/inventario/sospesi') return corpo(q).then((c) => (stato.sospesi?.at(-1) !== c.sospesi && stato.sospesi?.push(c.sospesi), r.writeHead(204), r.end())); // finché ce ne sono il «sì» si ripete
       if (p === 'api/inventario/nomi') return corpo(q).then((c) => ((stato.salvati = c.modifiche), json(inventario(stato))));
       if (p === 'api/inventario/rete') return json(RETE);
-      if (p === 'api/inventario/controllo') return json(stato.giro ? CONTROLLO_GIRO : CONTROLLO);
+      if (p === 'api/inventario/controllo') return json(stato.giro && !stato.doppione ? CONTROLLO_GIRO : CONTROLLO);
       if (p.startsWith('api/wifi/diretta')) return wifi(q, u, stato).then(json, (e) => json({ error: e.message }, 404));
       if (p.startsWith('api/trasferimento')) return trasferimento(q, u, stato).then(json, (e) => json({ error: e.message }, 422));
       return json({ error: 'non previsto nella prova' }, 404);
@@ -802,7 +802,7 @@ function agente(stato) {
       await campo('RECEPTION-01').fill('Ingresso');
       await premi(p, 'Salvati oggi (3)', FOGLIO);
       vero('una riga cambiata che non si vede: c’è scritto', /Compresa 1 riga che qui non si vede/.test(await foglio()), await foglio());
-      await detto('i nomi cambiati si dicono una volta sola', 'false,true');
+      await detto('dei nomi cambiati si dice che ci sono', 'false,true');
       await p.reload({ timeout: 3000 }).catch(() => {}); // fermata dalla domanda, la pagina non si ricarica
       vero('ricaricare chiede prima', domande.join() === 'beforeunload' && (await campo('PC-07').inputValue()) === 'Segreteria', domande.join());
       await vai(p, 'trasferimento');
@@ -823,13 +823,45 @@ function agente(stato) {
       await detto('un campo scritto nel dialogo conta', 'false,true,false,true');
       await p.getByRole('dialog').getByRole('button', { name: 'Annulla' }).click();
       await detto('chiuso il dialogo non più', 'false,true,false,true,false');
-      stato.giro = false; // adesso il controllo dice che c'è già un PC con lo stesso nome
+      stato.doppione = true; // adesso il controllo dice che c'è già un PC con lo stesso nome
       await premi(p, 'Salva questo PC…');
       await quando(p, 'finché non si sa se è lo stesso, avvisa', () => /C'è già «Reception 1»/.test(document.querySelector('.invt-nomi .invt-stato')?.textContent));
       await p.getByLabel('Sì, sostituiscilo').check();
       vero('sostituito, non è un doppione di se stesso', !(await p.locator('.invt-nomi .invt-stato').count()));
       await p.reload();
       vero('senza nomi da perdere non chiede niente', domande.length === 1, domande.join());
+      await p.context().close();
+    }
+    // Nel browser: un'altra scheda, appena aperta, dice di no ma i nomi sono ancora qui; chiusa questa non ci sono più.
+    {
+      Object.assign(stato, { doppione: false, sospesi: [] });
+      const p = await apri(1284, 690), detto = async (cosa, attesi) => { for (let i = 0; i < 100 && stato.sospesi.join() !== attesi; i++) await sleep(50); vero(cosa, stato.sospesi.join() === attesi, stato.sospesi.join()); };
+      await vai(p, 'inventario');
+      await p.getByLabel('Nome postazione di PC-07').fill('Segreteria');
+      await detto('un nome da salvare', 'false,true');
+      const altra = await p.context().newPage();
+      await altra.goto(URLO);
+      await detto('un’altra scheda dice di no, e questa lo ridice', 'false,true,false,true');
+      await altra.close();
+      p.on('dialog', (d) => d.accept());
+      await p.close({ runBeforeUnload: true });
+      await detto('chiusa la scheda, non ce ne sono più', 'false,true,false,true,false');
+    }
+    // Scrivendo un nome gli avvisi sui doppi vanno e vengono: il campo resta dov'è, o il clic dopo finisce sul nome di un altro PC.
+    for (const [w, h] of [[1280, 800], [1024, 700], [390, 844]]) {
+      const p = await apri(w, h), fermo = async (dove, campo) => {
+        await campo.click();
+        await p.keyboard.press('End');
+        const guarda = () => campo.evaluate((e) => [Math.round(e.getBoundingClientRect().top), document.getElementById(e.getAttribute('aria-describedby')) ? 'avviso' : 'libero']), prima = await guarda(), poi = [];
+        for (const t of [' ', '2', 'Backspace', 'Backspace']) await p.keyboard.press(t), await sleep(150), poi.push(await guarda());
+        vero(`${w}×${h} ${dove}: l'avviso va e viene, il campo resta dov'è`, prima[1] === 'avviso' && poi.map((x) => x[1]).join() === 'avviso,libero,avviso,avviso' && poi.every((x) => Math.abs(x[0] - prima[0]) < 2), `${prima} → ${poi.join(' ')}`);
+      };
+      await vai(p, 'inventario');
+      await p.evaluate(() => document.getElementById('foglio-pc-salvati').scrollIntoView());
+      await fermo('tabella', p.getByLabel('Nome postazione di PC-07'));
+      await premi(p, 'Salva questo PC…');
+      await quando(p, `${w}×${h} il dialogo avvisa`, () => document.querySelector('.invt-nomi .invt-stato'));
+      await fermo('dialogo', p.getByRole('dialog').getByLabel('Nome', { exact: true }));
       await p.context().close();
     }
   }

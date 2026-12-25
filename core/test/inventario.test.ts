@@ -62,6 +62,8 @@ interface Chiamata {
   metodo: string;
   url: string;
   corpo?: unknown;
+  /** La richiesta arriva anche se la pagina intanto si chiude. */
+  resta?: boolean;
   consegna: () => void;
 }
 
@@ -82,7 +84,7 @@ function agenteFinto(iniziale: StatoInventario) {
     const fissa = a.risposte[`${metodo} ${url}`];
     const r = fissa ? risposta(fissa.status, fissa.body) : url === 'api/inventario/rete' ? risposta(200, rete(a.stato.rete.firma, a.stato.rete.firmaScansioni)) : risposta(200, a.stato);
     return new Promise((res) => {
-      const c: Chiamata = { metodo, url, corpo, consegna: () => res(r) };
+      const c: Chiamata = { metodo, url, corpo, resta: init?.keepalive, consegna: () => res(r) };
       a.chiamate.push(c);
       if (!a.trattieni) c.consegna();
     });
@@ -507,6 +509,26 @@ describe("stato dell'inventario", () => {
     expect(await prova('salvato', false, 409)).toEqual(tutte);
   });
 
+  it('salva: i nomi che Polaris non è riuscito a scrivere restano da salvare nella tabella, note comprese', async () => {
+    const prova = async (esito: RichiestaSalva['esito'], sostituisci: boolean, id: string, nomi = { nome: 'Cassa', stanza: 'Atrio', utente: '', note: 'stampante nuova' }) => {
+      const a = agenteFinto(stato()), inv = inventario();
+      await inv.ricarica();
+      inv.modifica('pc1', 'stanza', 'Atrio');
+      a.risposte['POST api/inventario/salva'] = { status: 200, body: { id, nome: nomi.nome, salvato: '', avviso: 'Nomi non salvati: file in uso', senzaNomi: true } };
+      a.stato.pc.push(riga('pc9'));
+      await inv.salva({ analisi: '2026-12-17T09:00:00Z', esito, altro: 'pc1', sostituisci, nomi });
+      await giro();
+      expect(nonSalvati(inv.leggi())).toBe(true);
+      await inv.salvaModifiche();
+      const mandati = a.chiamate.find((c) => c.url === 'api/inventario/nomi')?.corpo as { modifiche: ({ id: string } & typeof nomi)[] };
+      return mandati.modifiche.map((x) => [x.id, x.nome, x.stanza, x.note]);
+    };
+    expect(await prova('salvato', false, 'pc1')).toEqual([['pc1', 'Cassa', 'Atrio', 'stampante nuova']]);
+    expect(await prova('stesso-nome', true, 'pc9')).toEqual([['pc9', 'Cassa', 'Atrio', 'stampante nuova']]);
+    expect(await prova('stesso-nome', false, 'pc9')).toEqual([['pc1', 'PC1', 'Atrio', 'nota di pc1'], ['pc9', 'Cassa', 'Atrio', 'stampante nuova']]);
+    expect(await prova('salvato', false, 'pc1', { nome: 'PC1', stanza: 'Sala', utente: '', note: 'solo la nota' })).toEqual([['pc1', 'PC1', 'Sala', 'solo la nota']]);
+  });
+
   it('salva: anche un OK non riuscito rilegge lo stato, e lo segue per 30 secondi da allora (F3)', async () => {
     // Dopo un minuto senza risposta il server può aver scritto lo stesso: la barra lo deve vedere.
     vi.useFakeTimers();
@@ -541,13 +563,16 @@ describe('nomi non salvati, detti a Polaris', () => {
   const si = { sospesi: true }, no = { sospesi: false };
   async function segue(s = stato()) {
     vi.useFakeTimers();
+    const pagina = new EventTarget();
+    vi.stubGlobal('addEventListener', pagina.addEventListener.bind(pagina));
+    vi.stubGlobal('removeEventListener', pagina.removeEventListener.bind(pagina));
     const a = agenteFinto(s), inv = inventario();
     const smetti = inv.segui();
     await giro();
-    return { a, inv, smetti };
+    return { a, inv, smetti, chiudiScheda: () => pagina.dispatchEvent(new Event('pagehide')) };
   }
 
-  it('«no» appena caricata, poi solo quando cambia', async () => {
+  it('«no» appena caricata, poi quando cambia; finché ce ne sono il «sì» si ripete a ogni giro', async () => {
     const { a, inv, smetti } = await segue();
     expect(inv.leggi().stato).toEqual(stato()); // legge anche lo stato
     expect(detti(a)).toEqual([no]);
@@ -556,21 +581,46 @@ describe('nomi non salvati, detti a Polaris', () => {
     expect(detti(a)).toEqual([no, si]);
     inv.modifica('pc1', 'stanza', 'Ingresso 2');
     inv.modifica('pc2', 'nome', 'Cassa');
-    await vi.advanceTimersByTimeAsync(10_000);
+    await giro();
     expect(detti(a)).toEqual([no, si]);
+    // Intanto un'altra scheda, appena aperta, può aver detto di no.
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(detti(a)).toEqual([no, si, si, si]);
     inv.modifica('pc1', 'stanza', 'Sala'); // com'era
     inv.modifica('pc2', 'nome', 'PC2');
-    await giro();
-    expect(detti(a)).toEqual([no, si, no]);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(detti(a)).toEqual([no, si, si, si, no]);
     inv.modifica('pc1', 'stanza', 'Ingresso');
     await giro();
     inv.annullaModifiche();
     await giro();
-    expect(detti(a)).toEqual([no, si, no, si, no]);
+    expect(detti(a)).toEqual([no, si, si, si, no, si, no]);
     smetti();
     inv.modifica('pc1', 'stanza', 'Ingresso');
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(detti(a)).toHaveLength(5);
+    expect(detti(a)).toHaveLength(7);
+  });
+
+  it('se la scheda del browser si chiude quei nomi non ci sono più, e Polaris non li chiede a vuoto', async () => {
+    const { a, inv, smetti, chiudiScheda } = await segue();
+    chiudiScheda();
+    expect(detti(a)).toEqual([no]); // lo sapeva già
+    inv.modifica('pc1', 'stanza', 'Ingresso');
+    await giro();
+    chiudiScheda();
+    expect(detti(a)).toEqual([no, si, no]);
+    expect(a.chiamate.at(-1)!.resta).toBe(true);
+    await vi.advanceTimersByTimeAsync(2000); // tornando indietro con la cronologia la pagina riparte da dov'era
+    expect(detti(a)).toEqual([no, si, no, si]);
+    inv.annullaModifiche();
+    await giro();
+    a.trattieni = true;
+    inv.modifica('pc1', 'stanza', 'Ingresso');
+    chiudiScheda(); // con il «sì» ancora in viaggio
+    expect(detti(a)).toEqual([no, si, no, si, no, si, no]);
+    smetti();
+    chiudiScheda();
+    expect(detti(a)).toHaveLength(7);
   });
 
   it('«Salva le modifiche» e un\'altra struttura: non ce ne sono più', async () => {
@@ -613,11 +663,14 @@ describe('nomi non salvati, detti a Polaris', () => {
     await giro();
     expect(detti(a)).toEqual([no, si]);
     expect(inv.leggi()).toMatchObject({ errore: '', erroreNomi: '' });
+    inv.annullaModifiche();
+    await giro();
+    expect(detti(a)).toEqual([no, si, no]);
     delete a.risposte[SOSPESI];
     await vi.advanceTimersByTimeAsync(2000);
-    expect(detti(a)).toEqual([no, si, si]);
+    expect(detti(a)).toEqual([no, si, no, no]);
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(detti(a)).toHaveLength(3);
+    expect(detti(a)).toHaveLength(4);
   });
 
   it("se la risposta si perde non si sa che cosa crede l'agente: si ridice, anche se intanto è tornato com'era", async () => {
@@ -774,6 +827,24 @@ describe('pagina', () => {
     it('in tanti con lo stesso nome la nota resta corta', async () => {
       const cinque = ['pc1', 'pc2', 'pc3', 'pc4', 'pc5'].map((id) => riga(id, { nome: 'Ufficio' }));
       expect(righe(await pagina(stato({ pc: cinque })))[0]).toEqual(['PC1', 'Stesso nome di PC2, PC3 e altri 2']);
+    });
+
+    it('due PC con lo stesso nome del computer: la nota non dice che una postazione si chiama come se stessa', async () => {
+      const clone = (id: string, stanza = '') => riga(id, { nome: 'Ufficio', nomeComputer: 'DESKTOP-1', stanza });
+      const note = async (...pc: RigaInv[]) => righe(await pagina(stato({ pc }))).map(([, nota]) => nota);
+      expect(await note(clone('pc1', 'Ingresso'), clone('pc2'))).toEqual(['Stesso nome di un altro PC', 'Stesso nome di un altro PC (stanza Ingresso)']);
+      expect(await note(clone('pc1'), clone('pc2'), clone('pc3'), riga('pc4', { nome: 'Ufficio' }))).toEqual([
+        'Stesso nome di un altro PC e PC4', 'Stesso nome di un altro PC e PC4', 'Stesso nome di un altro PC e PC4', 'Stesso nome di DESKTOP-1',
+      ]);
+    });
+
+    it('in «Salvati oggi» il riepilogo dice dove sono le postazioni che lì non si vedono', async () => {
+      const s = stato({ pc: [riga('pc1', { nome: 'Reception', salvato: alle(24, 8) }), riga('pc2', { nome: 'Reception', salvato: alle(24, 9) }), riga('pc3', { nome: 'Magazzino', salvato: alle(25, 10) })] });
+      const oggi = () => pagina(s, undefined, (inv) => inv.mostra(true));
+      expect(await pagina(s)).toContain('<span>Due postazioni si chiamano «Reception»: cambiane una.</span>');
+      expect(await oggi()).toContain('<span>Due postazioni si chiamano «Reception»: cambiane una. Le trovi in «Tutti».</span>');
+      s.pc[1].salvato = alle(25, 9); // una si vede: si cambia quella
+      expect(await oggi()).toContain('<span>Due postazioni si chiamano «Reception»: cambiane una.</span>');
     });
 
     it('con un’altra struttura si riparte da tutti i PC', async () => {

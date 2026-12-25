@@ -796,6 +796,8 @@ export interface EsitoSalva {
   salvato: string;
   /** Per esempio l'Excel aperto. */
   avviso: string;
+  /** Il PC è scritto, i nomi no: sono ancora da salvare. */
+  senzaNomi?: boolean;
 }
 
 export type AnteprimaRete = Anteprima;
@@ -811,11 +813,12 @@ export interface ReteInventario {
   firmaScansioni: string;
 }
 
-async function chiedi<T>(url: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
+async function chiedi<T>(url: string, method = 'GET', body?: unknown, signal?: AbortSignal, keepalive?: boolean): Promise<T> {
   const r = await fetch(url, {
     method,
     cache: 'no-store',
     signal,
+    keepalive,
     ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   });
   if (!r.ok) throw await errorOf(r);
@@ -877,8 +880,8 @@ export async function salvaPC(r: RichiestaSalva): Promise<EsitoSalva> {
 }
 /** Nomi cambiati nella tabella, con tutti e quattro i nomi di ogni riga. */
 export const salvaNomi = (modifiche: (NomiInv & { id: string })[]) => chiedi<StatoInventario>('api/inventario/nomi', 'PUT', { modifiche });
-/** Nella pagina ci sono nomi non salvati: solo sì o no, mai quali. Prima di chiudersi Polaris lo chiede. */
-export const diciSospesi = (sospesi: boolean) => chiedi<void>('api/inventario/sospesi', 'PUT', { sospesi });
+/** Nella pagina ci sono nomi non salvati: solo sì o no, mai quali. Prima di chiudersi Polaris lo chiede. Arriva anche se la pagina intanto si chiude. */
+export const diciSospesi = (sospesi: boolean) => chiedi<void>('api/inventario/sospesi', 'PUT', { sospesi }, undefined, true);
 /** Ricostruisce l'Excel in sottofondo. */
 export const aggiornaExcel = () => chiedi<{ started: boolean }>('api/inventario/excel', 'POST', {});
 /** Riepilogo della scansione appena finita, prima dell'OK. */

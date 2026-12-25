@@ -148,18 +148,14 @@ func messaggio(hwnd uintptr, testo string, tipo uint32) int32 {
 
 // Fallback avvisa che WebView2 manca o non parte, apre l'interfaccia nel browser
 // predefinito e tiene vivo il programma finché l'utente non lo chiude. La
-// domanda è quella di Run: con Sì la pagina si riapre nel browser.
-func Fallback(indirizzo, domanda func() string) {
-	for {
-		url := indirizzo()
-		Apri(url)
-		messaggio(0, "Su questo PC il componente Microsoft Edge WebView2 manca o non parte, quindi STARNET Polaris si è aperto nel browser:\n\n"+url+
-			"\n\nPer la finestra integrata installa \"WebView2 Runtime\" dal sito Microsoft (gratuito).\n\nPremi OK per chiudere STARNET Polaris.",
-			windows.MB_OK|windows.MB_ICONINFORMATION|windows.MB_SETFOREGROUND)
-		if testo := domanda(); testo == "" || !chiedi(0, testo) {
-			return
-		}
-	}
+// domanda è quella di Run: con Sì si torna alla pagina. sospesi dice se la
+// pagina ha nomi da salvare.
+func Fallback(indirizzo, domanda func() string, sospesi func() bool) {
+	ripiego(indirizzo, domanda, sospesi, Apri,
+		func(testo string) {
+			messaggio(0, testo, windows.MB_OK|windows.MB_ICONINFORMATION|windows.MB_SETFOREGROUND)
+		},
+		func(testo string) bool { return chiedi(0, testo) })
 }
 
 // Apri apre un indirizzo nel browser predefinito.

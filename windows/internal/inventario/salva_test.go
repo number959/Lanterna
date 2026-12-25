@@ -134,7 +134,7 @@ func TestSalvaNuovo(t *testing.T) {
 	scan := json.RawMessage(`{"schema":1}`)
 	s, err := Salva(dir, Salvataggio{Asset: a, Scan: scan, Versione: "0.14.0", Esito: EsitoNuovo,
 		Nomi: Nomi{Nome: " Reception  1 ", Stanza: "Ingresso"}, Motore: motoreFinto{}})
-	if err != nil || s.ID != idProva || s.Nome != "Reception 1" || s.Avviso != "" {
+	if err != nil || s.ID != idProva || s.Nome != "Reception 1" || s.Avviso != "" || s.SenzaNomi {
 		t.Fatalf("salvataggio: %+v %v", s, err)
 	}
 	var f struct {

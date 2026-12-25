@@ -52,6 +52,8 @@ type Salvato struct {
 	Nome    string `json:"nome"`
 	Salvato string `json:"salvato"`
 	Avviso  string `json:"avviso"`
+	// SenzaNomi: nomi.json non si è scritto, e i nomi dell'OK sono ancora da salvare.
+	SenzaNomi bool `json:"senzaNomi,omitempty"`
 }
 
 // Avviso è l'errore di quello che non riesce dopo la scrittura chiesta dal
@@ -153,7 +155,7 @@ func Salva(dir string, r Salvataggio) (Salvato, error) {
 	if e := segnaAggiornato(dir, salvato); e != nil {
 		avvisi = append(avvisi, e.Error())
 	}
-	return Salvato{ID: id, Nome: nomi.Nome, Salvato: salvato, Avviso: strings.Join(avvisi, "; ")}, nil
+	return Salvato{ID: id, Nome: nomi.Nome, Salvato: salvato, Avviso: strings.Join(avvisi, "; "), SenzaNomi: err != nil}, nil
 }
 
 // ImpostaNomi cambia i nomi di più PC con una sola scrittura di nomi.json. Se

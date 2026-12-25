@@ -100,11 +100,11 @@ Provati il 23/12/2026 su Linux, tutti riusciti:
 |---|---|
 | `cd core && npm ci` | 113 pacchetti |
 | `npm run typecheck` | ok |
-| `npm test` | 73 file, 1451 test (25/12) |
+| `npm test` | 73 file, 1455 test (25/12) |
 | `npm run build` | `dist/` e `dist-engine/engine.js` (Vite avvisa per il blocco da 2,5 MB) |
 | `cd windows && go mod verify` | all modules verified |
 | `go vet ./...`, poi con `GOOS=windows` e `GOARCH` amd64, arm64 e 386 | ok (le 4 varianti della CI, più `GOOS=android GOARCH=arm64`) |
-| `go test -race ./...` | 44 pacchetti ok, 4 senza test, nessuno saltato |
+| `go test -race ./...` | 45 pacchetti ok, 3 senza test, nessuno saltato |
 | `VERSION=0.14.0 STRUMENTI=no scripts/build-windows.sh` | `build/STARNET-Polaris/` e lo zip, senza `strumenti/` |
 | `scripts/notices.sh` | 31 componenti, file identico |
 | `scripts/build-android.sh` (Linux, JDK 17+) | `build/STARNET-Polaris-<versione>-android-prova.apk` e `.sha256` |

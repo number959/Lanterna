@@ -1581,6 +1581,9 @@ tr.proc-ctx td { color: var(--text-3); }
 .invt-nuova { display: grid; gap: 5px; padding-left: 32px; }
 .invt-nuova label, .invt-nome label { font-size: 14px; font-weight: 600; color: var(--text-2); }
 .invt-nomi { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); grid-auto-flow: dense; gap: 10px 14px; }
+/* Il bordo alto del dialogo resta fermo: al centro salirebbe a ogni avviso che compare, e con lui il campo in cui si scrive. In mezzo sta con tutti gli avvisi: 520 punti, 760 nelle finestre strette. */
+.modal-portal:has(.invt-nomi) { align-items: start; padding-top: max(18px, 50vh - 260px); }
+@media (max-width: 640px) { .modal-portal:has(.invt-nomi) { padding-top: max(18px, 50vh - 380px); } }
 /* L'avviso sul nome sta sotto, largo quanto il dialogo: gli altri campi restano accanto al Nome. */
 .invt-nomi > .invt-stato { grid-column: 1 / -1; }
 .invt-nome { display: grid; gap: 5px; min-width: 0; }

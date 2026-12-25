@@ -90,7 +90,8 @@ type inventarioJob struct {
 	firmaRete string // Firma della struttura scelta quando si è calcolato esitoRete
 
 	// Nella pagina ci sono nomi non salvati: solo sì o no, mai quali.
-	// shortcut: uno per tutte le pagine aperte, vale l'ultima che parla; uno per pagina se Polaris si userà in più schede insieme.
+	// shortcut: uno per tutte le schede del browser, vale l'ultima che parla, e chi ha dei nomi lo ripete ogni 2 secondi; uno per scheda
+	// se una messa a dormire dal browser, che non ripete più, farà perdere dei nomi.
 	sospesi bool
 }
 

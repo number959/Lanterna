@@ -167,7 +167,15 @@ func TestChiusuraConUnLavoro(t *testing.T) {
 			}
 			usa(indirizzo, domanda)
 			return nil
-		}, func(indirizzo, domanda func() string) { usa(indirizzo(), domanda) })
+		}, func(indirizzo, domanda func() string, sospesi func() bool) {
+			usa(indirizzo(), func() string {
+				v := domanda()
+				if s := sospesi(); s != (v == domandaChiusura("", true) || v == domandaChiusura("mega", true)) {
+					t.Errorf("nomi da salvare %v, ma chiede %q", s, v)
+				}
+				return v
+			})
+		})
 		if err != nil {
 			t.Error(err)
 		}

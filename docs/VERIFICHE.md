@@ -2401,21 +2401,26 @@ Windows; un'attività vera con più programmi non di Windows; l'ascolto di music
   «Salva le modifiche» salva tutte le righe cambiate, e se qualcuna in quella vista non si vede c'è scritto accanto.
 - *Due postazioni con lo stesso nome.* Polaris confrontava solo il nome del computer e il numero di serie. Ora avvisa nel dialogo di salvataggio, nella tabella, nella stella e nella frase
   in cima, e guarda anche i nomi cambiati e non ancora salvati; maiuscole e spazi in più non contano. È un avviso: si può salvare lo stesso, e per il PC stesso non scatta.
-- *Nomi non salvati.* La pagina dice all'agente solo se ce ne sono (`PUT /api/inventario/sospesi`: sì o no, mai quali), e Polaris lo chiede prima di chiudersi. Se si chiude o si ricarica la
-  scheda di un browser lo chiede il browser. «Riavvia come amministratore» e «Riapri con l'utente di Windows», che chiudono Polaris senza domande, restano spenti finché i nomi non sono
-  salvati o annullati.
+- *Nomi non salvati.* La pagina dice all'agente solo se ce ne sono (`PUT /api/inventario/sospesi`: sì o no, mai quali), e Polaris lo chiede prima di chiudersi. Finché ce ne sono il «sì» si
+  ripete ogni due secondi [revisione, 25/12: il progetto diceva «solo quando cambia»], perché un'altra scheda del browser, appena aperta, dice di no. Se si chiude o si ricarica la scheda di
+  un browser lo chiede il browser. «Riavvia come amministratore» e «Riapri con l'utente di Windows», che chiudono Polaris senza domande, restano spenti finché i nomi non sono salvati o
+  annullati.
 
-**Un difetto che c'era già.** Con la prima schermata alta fra 781 e 805 punti le quattro risposte del Piano non ci stavano tutte. Con il conto dei PC la barra è più bassa, e una pagina di
-1320×880 cade proprio lì: ora le quattro risposte ci stanno. La finestra di partenza non ci cade: 1320×880 è la sua misura con i bordi, e la pagina è circa 1304×841. Nelle pagine larghe da
-1000 a 1280 punti, con la prima schermata alta da 786 a 846, qualche risposta si legge ancora scorrendo, come prima.
+**Un difetto che c'era già.** Con la prima schermata alta fra 781 e 805 punti le quattro risposte del Piano non ci stavano tutte. Con il conto dei PC la barra va su due righe nelle pagine
+larghe da circa 1200 a 1320 punti (misurato con «Studio di prova»): passa da 63 a 97 punti, e la prima schermata si abbassa di 34. In una pagina di 1320×880 scende da 817 a 783, e cade
+proprio lì: ora le quattro risposte ci stanno, e le righe piccole sotto i titoli a quella misura non si vedono più. La finestra di partenza non ci cade: 1320×880 è la sua misura con i
+bordi, e la pagina è circa 1304×841, dove la prima schermata scende da 778 a 744. Nelle pagine larghe da 1000 a 1280 punti, con la prima schermata alta da 786 a 846, qualche risposta si
+legge ancora scorrendo, come prima.
 
 **Provato.**
-- Prove automatiche: 65 file e 1352 prove dell'interfaccia e del motore, 26 nuove, viste fallire prima del codice; `go vet` nelle quattro varianti; `go test ./...`, 42 pacchetti; `-race` su
-  server, inventario e finestra. `TestDomandaChiusura` controlla le frasi, `TestChiusuraConUnLavoro` che la domanda arrivi alla finestra e al browser di riserva.
-- La pagina vera in Chromium con un agente finto (`core/prove/cielo.cjs casi`): 18 controlli nuovi sul giro dal cliente, compresa la domanda del browser quando si ricarica con un nome non
-  salvato, e nessuna domanda quando non c'è niente da perdere. Le altre prove di `cielo.cjs` restano a posto: 350 misure, 104 casi, 156 fogli, 204 gesti, 129 della diretta.
-- La stessa pagina con il server vero in Go, su Linux e con tre PC inventati: due con lo stesso nome, uno cambiato dalla tabella e scritto nel suo file, l'agente che sente «sì» e «no» al
-  momento giusto.
+- Prove automatiche: 65 file e 1356 prove dell'interfaccia e del motore, 30 nuove, viste fallire prima del codice; `go vet` nelle quattro varianti; `go test ./...`, 43 pacchetti; `-race` su
+  server, inventario e finestra. `TestDomandaChiusura` controlla le frasi, `TestChiusuraConUnLavoro` che la domanda arrivi alla finestra e al browser di riserva, `TestRipiego` che con nomi
+  da salvare il browser di riserva non riapra la pagina.
+- La pagina vera in Chromium con un agente finto (`core/prove/cielo.cjs casi`): 30 controlli nuovi sul giro dal cliente. La domanda del browser quando si ricarica con un nome non salvato, e
+  nessuna domanda quando non c'è niente da perdere; un'altra scheda aperta, e la scheda chiusa; il campo che resta fermo mentre l'avviso va e viene, nella tabella e nel dialogo, a 1280×800,
+  1024×700 e 390×844. Le altre prove di `cielo.cjs` restano a posto: 350 misure, 116 casi, 156 fogli, 204 gesti, 129 della diretta.
+- La stessa pagina con il server vero in Go, su Linux e con PC inventati: due con lo stesso nome, uno cambiato dalla tabella e scritto nel suo file, l'agente che sente «sì» e «no» al momento
+  giusto. Con `nomi.json` rovinato, i nomi dell'OK restano nella tabella e si scrivono quando il file torna a posto.
 - Foto a 1280×800 e a 390×844 nei due temi, guardate una per una.
 - La finestra vera sul PC di Giovanni (Windows 11, 25/12/2026), con una copia di Polaris in una cartella di prova poi tolta: con un nome scritto e non salvato la X fa comparire una
   domanda sola; «Sì» torna a Polaris e il nome è ancora nel campo, «No» chiude subito; con «Annulla» al posto del salvataggio Polaris si chiude senza domande. Provato anche riaprendo
@@ -2425,11 +2430,26 @@ Windows; un'attività vera con più programmi non di Windows; l'ascolto di music
 - Se la risposta dell'agente si perdeva, la pagina credeva di non averglielo detto: dopo «Annulla» l'agente poteva restare convinto che ci fossero nomi da salvare.
 - Con «Sì, sostituiscilo», i nomi già cambiati nella tabella per il PC vecchio sparivano senza avviso. Ora il dialogo parte da quelli, anche quando aggiorna un PC già salvato.
 - Dopo l'OK del dialogo, un nome di prima poteva ricomparire nella tabella come modifica da salvare, e coprire quello nuovo.
-- Le altre: due schede del browser aperte insieme (limite già scritto qui sotto), la mezzanotte durante il giro, una rilettura che si corregge da sola in due secondi, casi solo supposti.
+- Le altre: due schede del browser aperte insieme (poi corretto, qui sotto), la mezzanotte durante il giro, una rilettura che si corregge da sola in due secondi, casi solo supposti.
+
+**Revisione di due aiutanti indipendenti sul codice inviato: 9 difetti, tutti corretti**, quelli del programma ognuno con una prova vista fallire.
+- Senza WebView2, con «Sì: torno a Polaris, così li salvi» si apriva una scheda nuova del browser, senza i nomi, e al secondo OK Polaris si chiudeva senza chiedere. Ora con nomi da salvare la
+  pagina non si riapre: il messaggio dice di tornare alla scheda già aperta.
+- Chiusa la scheda del browser, Polaris credeva che ci fossero ancora nomi da salvare e lo chiedeva a vuoto.
+- Se l'OK del dialogo salvava il PC ma non riusciva a scrivere i nomi, quelli appena scritti sparivano. Ora restano nella tabella, note comprese, da salvare.
+- Mentre si scriveva un nome che diventava doppio, o smetteva di esserlo, l'avviso spostava il campo fino a 90 punti nella tabella e a 36 nel dialogo: il clic dopo poteva finire sul nome di
+  un altro PC. Ora nella tabella la pagina scorre con l'avviso, e il dialogo tiene fermo il bordo alto: senza avvisi sta un po' sopra il centro.
+- In «Salvati oggi» il riepilogo diceva «cambiane una» anche se quelle postazioni lì non c'erano: ora aggiunge che si trovano in «Tutti».
+- Due PC clonati, con lo stesso nome anche come computer, risultavano con lo stesso nome di se stessi: ora la nota dice «un altro PC», con la stanza se c'è.
+- Una prova del giro dal cliente cadeva a caso, per colpa dell'agente finto; e il paragrafo sulla barra, qui sopra, diceva il contrario.
 
 **Da provare.**
 - La stessa domanda da amministratore (porta 28738) e su un PC con Windows 10.
-- Con Polaris aperto in più schede del browser vale l'ultima che ha parlato: chiudendo, dei nomi scritti in un'altra può non chiedere niente.
+- Le correzioni dei due aiutanti nella finestra vera, e il messaggio nuovo su un PC senza WebView2: qui sono provati solo in Chromium e con `TestRipiego`, su Linux.
+- Con Polaris aperto in più schede del browser vale l'ultima che ha parlato, e chi ha dei nomi lo ripete ogni due secondi. Ma Chrome ed Edge rallentano una scheda nascosta da più di cinque
+  minuti a un giro al minuto (documentazione di Chrome, non provato), e una messa a dormire non parla più: aperta un'altra scheda, Polaris può chiudersi senza chiedere niente.
+- Da decidere con Giovanni: con un conto più corto («3 oggi» al posto di «3 PC salvati oggi») la barra resterebbe su una riga nella finestra di partenza. Il testo lungo è quello del progetto
+  approvato, e resta.
 - «Salvati oggi» si fida dell'orologio di ogni PC: uno con la data sbagliata resta fuori dal conto.
 
 ## 28. L'app per Android (25/12/2026)
@@ -2440,7 +2460,7 @@ stanza, velocità, piano d'azione e tutta la guida. Come è fatta e quali limiti
 **Mai provata su un telefono.** Tutto quello che segue è stato fatto su Linux e in CI. La prima prova vera è di Giovanni, nell'ordine scritto in `ANDROID.md`.
 
 **Provato.**
-- Prove automatiche: 73 file e 1451 prove dell'interfaccia e del motore; `go vet` nelle cinque varianti e `go test -race ./...`, 44 pacchetti; 119 del guscio in Robolectric, con le
+- Prove automatiche: 73 file e 1455 prove dell'interfaccia e del motore; `go vet` nelle cinque varianti e `go test -race ./...`, 45 pacchetti; 119 del guscio in Robolectric, con le
   classi di Android 10, 13 e 16 e l'agente vero.
 - *La pagina, il server e l'agente insieme in una casa finta*: spazi di rete di Linux con un router, un operatore, otto apparecchi che rispondono al ping e due che tacciono, e un guscio
   finto che parla come quello vero. Un telefono di 390×844 in Chromium fa il giro intero: apertura, analisi (4 secondi), nove pagine, ricerca su 254 indirizzi (10 secondi, trovati tutti
@@ -2450,7 +2470,7 @@ stanza, velocità, piano d'azione e tutta la guida. Come è fatta e quali limiti
   (`qemu-user`): stessi esiti. Le sue chiamate di sistema, registrate una per una, sono tutte fra quelle che Android 10, 12, 15 e 16 permettono alle app. Restano fuori il kernel di un
   telefono, SELinux e la scheda Wi-Fi vera.
 - La pagina con dati dimostrativi a 360×740, 390×844, 412×915 e 740×360 (`core/prove/cielo.cjs telefono`): 116 controlli per ogni schermo, tutti a posto.
-- L'APK si costruisce due volte uguale, byte per byte.
+- L'APK si costruisce due volte uguale, byte per byte, e si costruisce anche su GitHub: il lavoro «APK Android (prova)» rifà lì anche le prove del guscio con l'agente vero.
 
 **Revisione indipendente** di ognuna delle quattro parti, fatta da chi non le aveva scritte: 55 segnalazioni (7 sull'agente, 10 sul guscio, 22 sulle pagine, 16 sui testi), alcune
 doppie. Le più gravi, tutte corrette con una prova vista fallire prima:

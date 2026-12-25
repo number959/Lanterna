@@ -298,7 +298,7 @@ func TestFileRovinati(t *testing.T) {
 		t.Fatalf("nomi rovinati: %v", err)
 	}
 	// Il PC si salva lo stesso, con il nome iniziale; l'errore lo dà lo stato.
-	if s := salvaPC(t, dir, &asset.Asset{NomeComputer: "PC-NUOVO"}, nil); s.ID != "PC-NUOVO" || !strings.Contains(s.Avviso, "nomi.json") {
+	if s := salvaPC(t, dir, &asset.Asset{NomeComputer: "PC-NUOVO"}, nil); s.ID != "PC-NUOVO" || !strings.Contains(s.Avviso, "nomi.json") || !s.SenzaNomi {
 		t.Fatalf("salvataggio con nomi.json rovinato: %+v", s)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "PC", "PC-NUOVO.json")); err != nil {

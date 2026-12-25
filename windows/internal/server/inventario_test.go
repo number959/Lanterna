@@ -749,6 +749,29 @@ func TestInventarioNomiAvvisoAggiornato(t *testing.T) {
 	}
 }
 
+// nomi.json non si scrive (qui è rovinato): il PC è salvato lo stesso, e la
+// pagina sa che i nomi dell'OK sono ancora da salvare.
+func TestInventarioSalvaSenzaNomi(t *testing.T) {
+	s, _ := invServer(t)
+	h := s.Handler()
+	dir := scegli(t, h, `{"nuova":"Clinica Rossi"}`).Scelta.Cartella
+	analisi := analisiFinta(t, s, scanMinimo("2026-12-20T09:00:00Z"))
+	s.WaitInventario()
+	if err := os.WriteFile(filepath.Join(dir, "nomi.json"), []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := salva(t, h, okDialogo{Analisi: analisi, Esito: inventario.EsitoNuovo, Nomi: inventario.Nomi{Nome: "PC 1"}})
+	var es struct {
+		ID, Avviso string
+		SenzaNomi  bool `json:"senzaNomi"` // come in api.ts
+	}
+	if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &es) != nil || es.ID != idFinto || !es.SenzaNomi ||
+		!strings.Contains(es.Avviso, "Nomi non salvati: nomi.json non si legge") {
+		t.Fatalf("OK: %d %s", r.Code, r.Body)
+	}
+	s.WaitInventario()
+}
+
 // La pagina dice se ci sono nomi non salvati, e la finestra lo chiede prima di
 // chiudersi. Un corpo non valido non cambia niente; con un'altra struttura la
 // pagina li butta, e non ci sono più.
