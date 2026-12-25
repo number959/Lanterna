@@ -126,7 +126,7 @@ public final class Principale extends Activity implements Agente.Ascolto {
             return;
         }
         PackageInfo w = WebView.getCurrentWebViewPackage();
-        int versione = Dati.versioneWebView(w == null ? null : w.versionName);
+        int versione = w == null ? 0 : Dati.versioneWebView(WebSettings.getDefaultUserAgent(this));
         if (w == null || versione > 0 && versione < WEBVIEW_MINIMA) {
             mostraGuasto(w == null ? "Manca «Android System WebView»" : "«Android System WebView» è troppo vecchia",
                     "Serve la versione " + WEBVIEW_MINIMA + " o una più nuova.");
@@ -160,9 +160,7 @@ public final class Principale extends Activity implements Agente.Ascolto {
         if (daRicaricare) ricarica();
         agente.davanti(true);
         agente.manda(sfondo(false));
-        // Nelle impostazioni possono essere cambiati permesso, posizione e Wi-Fi.
-        cambiato();
-        esegui(this::batti);
+        esegui(this::batti); // rilegge subito: nelle impostazioni possono essere cambiati permesso, posizione e Wi-Fi
     }
 
     @Override
@@ -272,11 +270,10 @@ public final class Principale extends Activity implements Agente.Ascolto {
     }
 
     private void aggiorna() {
-        // La velocità del Wi-Fi cambia di continuo: da sola non è un cambio di rete.
-        String senza = rete.messaggio(0).toString();
-        if (!senza.equals(ultimaRete)) {
-            ultimaRete = senza;
-            agente.manda(rete.messaggio(wifi.velocita()));
+        JSONObject r = rete.messaggio();
+        if (!r.toString().equals(ultimaRete)) {
+            ultimaRete = r.toString();
+            agente.manda(r);
         }
         JSONObject w = wifi.messaggio();
         if (!w.toString().equals(ultimoWifi)) {
@@ -290,11 +287,17 @@ public final class Principale extends Activity implements Agente.Ascolto {
         }
     }
 
-    /** Le letture del Wi-Fi chieste dall'agente, solo con l'app davanti. */
+    /**
+     * Le letture del Wi-Fi, solo con l'app davanti: tutte, al ritmo chiesto dall'agente, o ogni due secondi quelle cambiate. Del segnale e
+     * della velocità Android non avvisa, e un'analisi direbbe quelli di quando ci si è collegati.
+     */
     private void batti() {
         if (battito != null) battito.cancel(false);
-        battito = ogniMs <= 0 || !visibile ? null : lavoro.scheduleWithFixedDelay(sicuro(() -> agente.manda(wifi.messaggio())),
-                0, Math.max(ogniMs, 200), TimeUnit.MILLISECONDS);
+        int ogni = ogniMs;
+        battito = !visibile ? null : lavoro.scheduleWithFixedDelay(sicuro(() -> {
+            if (ogni > 0) ultimoWifi = "";
+            aggiorna();
+        }), 0, ogni > 0 ? Math.max(ogni, 200) : 2000, TimeUnit.MILLISECONDS);
     }
 
     private void cerca(int id) {
@@ -415,7 +418,7 @@ public final class Principale extends Activity implements Agente.Ascolto {
             Uri u = r.getUrl();
             if (nostra(u)) return false;
             String s = String.valueOf(u.getScheme());
-            if (s.equals("http") || s.equals("https") || s.equals("mailto") || s.equals("tel")) avvia(new Intent(Intent.ACTION_VIEW, u));
+            if (s.equals("http") || s.equals("https")) avvia(new Intent(Intent.ACTION_VIEW, u));
             return true;
         }
 

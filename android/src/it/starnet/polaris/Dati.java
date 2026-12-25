@@ -9,6 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Le parti che non chiamano Android: da quello che Android dà ai valori del contratto con l'agente e con la pagina
@@ -99,10 +101,10 @@ final class Dati {
         return zona < 0 ? s : s.substring(0, zona);
     }
 
-    /** Il numero di versione che conta di «139.0.7258.62»; 0 se non si capisce. */
-    static int versioneWebView(String v) {
-        String n = v == null ? "" : v.split("\\.", 2)[0];
-        return n.matches("\\d{1,6}") ? Integer.parseInt(n) : 0;
+    /** La versione di Chromium dentro la WebView, 0 se non si capisce. Non quella del pacchetto: certe marche si numerano a modo loro. */
+    static int versioneWebView(String userAgent) {
+        Matcher m = Pattern.compile("Chrome/(\\d{1,6})").matcher(userAgent);
+        return m.find() ? Integer.parseInt(m.group(1)) : 0;
     }
 
     /** Il codice d'uscita di un processo, spiegato quando dice qualcosa a chi lo legge. */

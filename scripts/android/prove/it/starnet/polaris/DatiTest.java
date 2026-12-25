@@ -97,10 +97,10 @@ public class DatiTest {
 
     @Test
     public void versioneWebView() {
-        assertEquals(139, Dati.versioneWebView("139.0.7258.62"));
-        assertEquals(74, Dati.versioneWebView("74.0.3729.185"));
-        assertEquals(0, Dati.versioneWebView("Canary"));
-        assertEquals(0, Dati.versioneWebView(null));
+        String prima = "Mozilla/5.0 (Linux; Android 10; K; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 ";
+        assertEquals(139, Dati.versioneWebView(prima + "Chrome/139.0.7258.62 Mobile Safari/537.36"));
+        assertEquals(74, Dati.versioneWebView(prima + "Chrome/74.0.3729.185 Mobile Safari/537.36"));
+        assertEquals(0, Dati.versioneWebView(prima + "Mobile Safari/537.36"));
     }
 
     @Test

@@ -88,8 +88,8 @@ final class Rete {
         cm.unregisterNetworkCallback(esce);
     }
 
-    /** Il messaggio «rete». La velocità del Wi-Fi la sa chi legge il Wi-Fi. */
-    synchronized JSONObject messaggio(int wifiMbps) {
+    /** Il messaggio «rete». Niente linkMbps: la velocità del Wi-Fi cambia di continuo e qui invecchierebbe. Quella vera sta nel messaggio «wifi». */
+    synchronized JSONObject messaggio() {
         JSONArray schede = new JSONArray();
         String wifi = "";
         boolean portale = false, vpn = false;
@@ -98,7 +98,7 @@ final class Rete {
             String nome = e.getValue().getInterfaceName();
             String tipo = nc == null || nome == null ? "" : tipo(nc);
             if (tipo.isEmpty()) continue;
-            schede.put(scheda(nome, tipo, e.getValue(), tipo.equals("wifi") ? wifiMbps : 0));
+            schede.put(scheda(nome, tipo, e.getValue()));
             // Alcuni telefoni tengono due Wi-Fi insieme: vale quello da cui si esce.
             if (tipo.equals("wifi") && (wifi.isEmpty() || e.getKey().equals(predefinita))) wifi = nome;
             vpn |= tipo.equals("virtual");
@@ -110,7 +110,7 @@ final class Rete {
                 "internet", ha(NetworkCapabilities.NET_CAPABILITY_VALIDATED), "portale", portale, "misurata", misurata(), "vpn", vpn);
     }
 
-    private static JSONObject scheda(String nome, String tipo, LinkProperties lp, int mbps) {
+    private static JSONObject scheda(String nome, String tipo, LinkProperties lp) {
         JSONArray v4 = new JSONArray(), v6 = new JSONArray(), gateway = new JSONArray(), dns = new JSONArray();
         for (LinkAddress a : lp.getLinkAddresses()) {
             (a.getAddress() instanceof Inet4Address ? v4 : v6).put(Dati.indirizzo(a.getAddress()) + "/" + a.getPrefixLength());
@@ -121,7 +121,7 @@ final class Rete {
         for (InetAddress a : lp.getDnsServers()) dns.put(Dati.indirizzo(a));
         InetAddress dhcp = Build.VERSION.SDK_INT >= 30 ? Dal30.dhcp(lp) : null;
         return Dati.oggetto("name", nome, "description", descrizione(tipo), "kind", tipo, "up", true, "ipv4", v4, "ipv6", v6,
-                "gateways", gateway, "dns", dns, "mtu", lp.getMtu() > 0 ? lp.getMtu() : null, "linkMbps", mbps,
+                "gateways", gateway, "dns", dns, "mtu", lp.getMtu() > 0 ? lp.getMtu() : null,
                 "dnsSuffix", lp.getDomains() == null ? "" : lp.getDomains(), "dhcpServer", dhcp == null ? "" : Dati.indirizzo(dhcp));
     }
 
