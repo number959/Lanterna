@@ -1,4 +1,6 @@
+import { X } from 'lucide-react';
 import { Segno } from './cielo/segno';
+import { Modale } from './modale';
 import { avvisi, dilloAlTelefono, type Avviso, type StatoTelefono } from './telefono';
 
 const NOME: Record<NonNullable<Avviso['rimedio']>, string> = {
@@ -33,5 +35,35 @@ export function AvvisiTelefono({ stato, rifai }: { stato: StatoTelefono | null |
         </div>
       )}
     </div>
+  );
+}
+
+export function RifaiSenzaNome({ onSi, onNo }: { onSi: () => void; onNo: () => void }) {
+  return (
+    <Modale titolo="Rifare l’analisi?" onChiudi={onNo}>
+      <p>
+        Android non dice come si chiama questa rete, quindi Polaris non sa se è la stessa di prima. Con l’analisi nuova gli apparecchi trovati, le stanze misurate e le altre prove si tolgono: se ti
+        servono, salva prima il rapporto.
+      </p>
+      <div className="speed-dialog-actions">
+        <button type="button" className="btn primary" onClick={onSi}>
+          Rifai l’analisi
+        </button>
+        <button type="button" className="btn" onClick={onNo}>
+          Annulla
+        </button>
+      </div>
+    </Modale>
+  );
+}
+
+export function Licenze({ testo, onChiudi }: { testo: string; onChiudi: () => void }) {
+  return (
+    <Modale titolo="Licenze" onChiudi={onChiudi} className="licenze">
+      <button type="button" className="btn icon nm-chiudi" onClick={onChiudi} aria-label="Chiudi">
+        <X size={20} aria-hidden />
+      </button>
+      <pre tabIndex={0}>{testo}</pre>
+    </Modale>
   );
 }

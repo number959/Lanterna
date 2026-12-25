@@ -598,7 +598,7 @@ function SnmpTool({
         >
           <label>
             <span>Indirizzo</span>
-            <input className="field mono" list={`${id}-ips`} value={target} onChange={(e) => setTarget(e.target.value)} placeholder="10.0.0.2" spellCheck={false} inputMode="decimal" />
+            <input className="field mono" list={`${id}-ips`} value={target} onChange={(e) => setTarget(e.target.value)} placeholder="10.0.0.2" spellCheck={false} />
             <datalist id={`${id}-ips`}>
               {suggestions.map((s) => (
                 <option key={s} value={s} />

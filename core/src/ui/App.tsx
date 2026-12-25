@@ -7,13 +7,13 @@ import type { MomentoVivo } from '../engine/diretta';
 import type { AnswerValue, CertData, CpuBench, DiskBench, RamTest, InfraData, PcData, Scan, SpaceReport, SpeedTest, SurveySample, WifiSurvey } from '../engine';
 import { clinicScan } from '../demo/clinic';
 import { demoScan } from '../demo/sample';
-import { agentInfo, download, isScan, lastScan, openTool, runScan } from './api';
+import { agentInfo, download, isScan, lastScan, licenze, openTool, runScan } from './api';
 import type { AgentInfo, Progress } from './api';
 import { Apertura, faseIniziale, statoApertura } from './apertura/apertura';
 import type { FaseApertura } from './apertura/apertura';
 import { BrandLogo } from './brand';
 import type { Cielo } from './cielo/cielo';
-import { AvvisiTelefono } from './avvisi';
+import { AvvisiTelefono, Licenze, RifaiSenzaNome } from './avvisi';
 import { NOMI, type PaginaId } from './cielo/figure';
 import { Fogli, fogliDi, Indice, via, type PaginaFogli } from './cielo/fogli';
 import { STELLE, type PaginaAnalisi } from './cielo/frasi';
@@ -49,7 +49,7 @@ import { sameSpeedTarget } from './speedtest';
 import type { SpeedTargetRef } from './speedtest';
 import type { SpaceTarget } from './space';
 import { allora, momentiDi, useMisure, useStorico } from './storico';
-import { avvisi, chiudiSopra, guasto, PAGINE, seguiSalvataggi, TELEFONO, useTelefono } from './telefono';
+import { avvisi, chiudiSopra, guasto, PAGINE, seguiSalvataggi, TELEFONO, useIndietro, useTelefono } from './telefono';
 import { apply, effective as temaVero, useTheme } from './theme';
 import type { ThemePref } from './theme';
 import { LOCATION_MARK } from '../tools';
@@ -144,7 +144,7 @@ export function carryOver(prev: Scan | null, from: Source, s: Scan): Scan {
   // E le analisi dello spazio, che possono durare minuti.
   if (agent && prev.pc?.space?.length && next.pc && !next.pc.space && prev.agent.host === next.agent.host) next = { ...next, pc: { ...next.pc, space: prev.pc.space } };
   // E la mappa del Wi-Fi per stanza, dello stesso PC e della stessa rete (come la mappa salvata sul PC).
-  if (agent && prev.wifi?.survey && next.wifi && !next.wifi.survey && prev.agent.host === next.agent.host && prev.gateway?.ip === next.gateway?.ip && prev.wifi.connected?.ssid === next.wifi.connected?.ssid)
+  if (agent && (net || chiMisura(s) === 'PC') && prev.wifi?.survey && next.wifi && !next.wifi.survey && prev.agent.host === next.agent.host && prev.gateway?.ip === next.gateway?.ip && prev.wifi.connected?.ssid === next.wifi.connected?.ssid)
     next = { ...next, wifi: { ...next.wifi, survey: prev.wifi.survey } };
   // E il test di velocità di Internet, se PC e rete sono gli stessi.
   if (net && prev.internet?.speed && next.internet && !next.internet.speed) next = { ...next, internet: { ...next.internet, speed: prev.internet.speed } };
@@ -202,6 +202,7 @@ function Shell() {
   const [error, setError] = useState<string | null>(null);
   const [slow, setSlow] = useState(false);
   const [docOpen, setDocOpen] = useState(false);
+  const [chiede, setChiede] = useState(false), [testoLicenze, setTestoLicenze] = useState('');
   const [demoKind, setDemoKind] = useLocalState<DemoKind>('polaris.demo', 'home');
   const [theme, setTheme] = useTheme();
   const [soundOn, setSoundOn] = useSound();
@@ -278,9 +279,9 @@ function Shell() {
       const info = await agentInfo((m) => (motivo = m));
       setAgent(info);
       if (!info) {
-        show(DEMOS[demoKind] ?? demoScan, 'demo');
-        // Nell'app l'agente c'è sempre: se tace è un guasto, e la rete di prova non deve sembrare quella vera.
-        if (TELEFONO) setError(`La parte di Polaris che misura non risponde (${motivo || 'risposta vuota'}). Chiudi e riapri l'app. Quella che vedi è una rete di prova.`);
+        // Nell'app l'agente c'è sempre: se tace è un guasto, e una rete di prova sembrerebbe quella del cliente.
+        if (TELEFONO) setError(`Non riesco a misurare (${motivo || 'risposta vuota'}). Se continua, chiudi e riapri l'app.`);
+        else show(DEMOS[demoKind] ?? demoScan, 'demo');
         return;
       }
       try {
@@ -632,6 +633,8 @@ function Shell() {
     else return false;
     return true;
   };
+  // Un menu o una stella aperti dopo un articolo della Guida si chiudono prima di lui.
+  useIndietro(() => unPassoIndietro.current(), conMenu || aperta >= 0);
   // Il tasto indietro del telefono: prima quello che sta sopra la pagina (mappa a tutto schermo, documento, dialoghi, apertura).
   useEffect(() => {
     if (!TELEFONO) return;
@@ -812,8 +815,11 @@ function Shell() {
   const tappe = { dentro: (i: number) => infoTrasf && <button type="button" className="tasto" onClick={() => apriScheda(schedaDi(i))}>{SCHEDE[schedaDi(i)].nome}</button> };
 
   const documento: Comando = { id: 'documento', nome: TELEFONO ? 'Documento da salvare' : 'Documento da stampare', fai: () => (play('open'), setDocOpen(true)) };
+  const rianalizza = () => (setChiede(false), play('raggio'), setAperta(-1), void scanNow());
+  // Senza il nome della rete la nuova analisi non può tenere quello che si è cercato (carryOver): prima di toglierlo si chiede.
+  const siPerde = TELEFONO && source === 'agent' && !!scan && (!scan.wifi?.connected?.ssid || !!manca) && !!(scan.infra || scan.wifi?.survey || scan.internet?.speed);
   const comandi = ((): Comando[] => {
-    const rifai: Comando[] = agent ? [{ id: 'analisi', nome: busy ? 'Analisi in corso' : 'Rifai l’analisi', spento: busy, fai: () => (play('raggio'), setAperta(-1), void scanNow()) }] : [];
+    const rifai: Comando[] = agent ? [{ id: 'analisi', nome: busy ? 'Analisi in corso' : 'Rifai l’analisi', spento: busy, fai: () => (siPerde ? setChiede(true) : rianalizza()) }] : [];
     // Il monitor non ha bisogno di un'analisi.
     if (view === 'monitor') {
       const niente = !misure.length;
@@ -896,6 +902,7 @@ function Shell() {
           !viva ? quando(quadroDiAllora ? new Date(momento!).toISOString() : scan.agent.startedAt) : quadroDiAllora ? `letture delle ${new Date(momento!).toLocaleTimeString('it-IT')}` : 'in diretta'
         }`}
         {ferma && <span className={nuova ? 'nuova' : undefined}>. Niente diretta: {punto(inBreve(ferma))}</span>}
+        {viva && !manca && vivi[scelto]?.cercaNo && <span className="nuova">. Le reti attorno sono quelle di prima: {punto(vivi[scelto].cercaNo)}</span>}
       </>
     ) : null;
 
@@ -940,7 +947,8 @@ function Shell() {
                 Rivedi l’apertura
               </button>
             )}
-            <button type="button" className="tasto" onClick={() => openGuide('primi-passi')}>Come si usa</button>
+            <button type="button" className="tasto" onClick={() => openGuide(TELEFONO ? 'telefono-cosa-fa' : 'primi-passi')}>Come si usa</button>
+            {TELEFONO && <button type="button" className="tasto" onClick={() => void licenze().then(setTestoLicenze, (e: Error) => toast(e.message, 'error'))}>Licenze</button>}
             <div className="versioni">
               <BrandLogo width={92} title="STARNET" />
               <p>{agent ? `Polaris ${agent.version}, agente ${agent.platform}` : 'Polaris, senza agente'}, motore {ENGINE_VERSION}</p>
@@ -972,13 +980,13 @@ function Shell() {
 
         <main id="main" className="main" tabIndex={-1}>
           <Prima
-            pagina={view} punta={punta} quadri={visti} aperta={aperta} apri={apri} vai={go} comandi={comandi} dati={dati} errore={error} avviso={(view === 'overview' || view === 'wifi') && <AvvisiTelefono stato={telefono} rifai={!manca && mancava.current.che && live && !scanning ? () => void scanNow() : undefined} />} tecnico={tecnico} onTecnico={setTecnico}
+            pagina={view} punta={punta} quadri={visti} aperta={aperta} apri={apri} vai={go} comandi={comandi} dati={dati} errore={error} avviso={(view === 'overview' || view === 'wifi' || (TELEFONO && view in STELLE)) && <AvvisiTelefono stato={telefono} rifai={!manca && mancava.current.che && live && !scanning ? () => (siPerde ? setChiede(true) : void scanNow()) : undefined} />} tecnico={tecnico} onTecnico={setTecnico}
             giro={scan ? `${source}${scan.agent.startedAt}${view === 'plan' ? gruppo : ''}` : ''} attesa={scanning} fermo={fermo || fx.prova} chiaro={temaVero(theme) === 'light'} spento={sipario} cielo={cielo} apriGiudizio={apriGiudizio}
             tempo={ultimo > 0 && <Tempo momenti={momenti} scelto={scelto} onScelto={sposta} aperta={aperta} />} {...(view === 'plan' ? azioni : view === 'inventario' ? scomparti : view === 'trasferimento' ? tappe : valori)}
           />
           {schede && (
             <div className="fogli" id="fogli" tabIndex={-1}>
-              {source === 'demo' && agent === null && view !== 'monitor' && view !== 'trasferimento' && (
+              {source === 'demo' && scan && agent === null && view !== 'monitor' && view !== 'trasferimento' && (
                 <p className="nota">
                   Stai guardando una <b>rete dimostrativa</b>. {TELEFONO ? (
                     'Per analizzare la tua chiudi e riapri l’app, oppure apri un rapporto da «Altro».'
@@ -1014,6 +1022,8 @@ function Shell() {
         </main>
       </div>
       {daScegliere && apertura !== 'film' && <DialogoScelta inv={inv} conNessuno onChiudi={soloDiagnosi} />}
+      {chiede && <RifaiSenzaNome onSi={rianalizza} onNo={() => setChiede(false)} />}
+      {testoLicenze && <Licenze testo={testoLicenze} onChiudi={() => setTestoLicenze('')} />}
       {salvaAperto && !coperta && !scanning && !daScegliere && <DialogoSalva inv={inv} onChiudi={() => setSalvaAperto(false)} />}
       <AnimatePresence>
         {docOpen && (effective ?? scan) && analysis && (
