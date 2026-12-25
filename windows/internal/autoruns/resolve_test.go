@@ -200,14 +200,19 @@ func TestLocateSenzaEstensione(t *testing.T) {
 
 // Fra due sole virgolette cmd guarda se c'è un file con quel nome; se non c'è, è un comando con i suoi argomenti.
 func TestCmdFileOComando(t *testing.T) {
-	rd := testReader(newFakeEnv(`C:\Windows\System32\cmd.exe`, `C:\Tools\sync.exe`, `C:\Dati\my script.py`))
+	rd := testReader(newFakeEnv(`C:\Windows\System32\cmd.exe`, `C:\Tools\sync.exe`, `C:\Dati\my script.py`, `C:\Dati\avvio.bat - collegamento.lnk`,
+		`C:\Program Files\Stamps.com Internet Postage\ipostage.exe`))
 	for cmd, want := range map[string]string{
-		`cmd /c "C:\Tools\sync now"`:             `C:\Tools\sync.exe`,
-		`%ComSpec% /c "C:\Tools\sync now"`:       `C:\Tools\sync.exe`,
-		`cmd /c "C:\Dati\my script.py"`:          `C:\Dati\my script.py`,
-		`cmd /c "C:\Program Files\App\manca"`:    `C:\Program Files\App\manca`,
-		`cmd /c "C:\Program Files\App\manca x"`:  `C:\Program Files\App\manca x`,
-		`cmd /c "C:\Tools\manca start Servizio"`: `C:\Tools\manca`,
+		`cmd /c "C:\Tools\sync now"`:                                                   `C:\Tools\sync.exe`,
+		`%ComSpec% /c "C:\Tools\sync now"`:                                             `C:\Tools\sync.exe`,
+		`cmd /c "C:\Dati\my script.py"`:                                                `C:\Dati\my script.py`,
+		`cmd /c "C:\Program Files\App\manca"`:                                          `C:\Program Files\App\manca`,
+		`cmd /c "C:\Program Files\App\manca x"`:                                        `C:\Program Files\App\manca x`,
+		`cmd /c "C:\Tools\manca start Servizio"`:                                       `C:\Tools\manca`,
+		`cmd /q /c "C:\Dati\avvio.bat - collegamento.lnk"`:                             `C:\Dati\avvio.bat - collegamento.lnk`,
+		`cmd /c "C:\Program Files\Stamps.com Internet Postage\ipostage.exe" -tray & x`: `C:\Program Files\Stamps.com Internet Postage\ipostage.exe`,
+		`cmd /s /c "C:\Dati\my script.py"`:                                             `C:\Dati\my`,
+		`cmd /c start "C:\Dati\my script.py" C:\Tools\sync.exe`:                        `C:\Tools\sync.exe`,
 	} {
 		if it := rd.commandItem(scan.AutorunEntry{Category: "logon", Kind: "run", Name: "x"}, cmd, false); it.target != want {
 			t.Errorf("%s: target %q, atteso %q", cmd, it.target, want)

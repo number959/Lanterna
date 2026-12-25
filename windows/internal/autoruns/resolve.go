@@ -587,12 +587,21 @@ func ProxyTargets(file, args string) (targets []string, proxy bool) {
 	return targets, proxy
 }
 
-// Targets è ProxyTargets con l'ultima parola ai file: ciò che cmd trova fra
-// due sole virgolette è un file se c'è, altrimenti un comando con i suoi
-// argomenti, come con /s («C:\nssm\nssm start Servizio»).
+// cmdOptions: ciò che precede il comando di cmd («/q /c »), senza /s.
+var cmdOptions = regexp.MustCompile(`(?i)^\s*(?:/[^\scskr]\S*\s+)*/[ckr]\s+$`)
+
+// Targets è ProxyTargets con l'ultima parola ai file, come fa cmd: senza /s ciò
+// che sta fra due sole virgolette è un file se c'è, altrimenti un comando con i
+// suoi argomenti («C:\nssm\nssm start Servizio»).
 func (r Resolver) Targets(file, args string, wow32 bool) (targets []string, proxy bool) {
 	targets, proxy = ProxyTargets(file, args)
-	if n := stem(strings.Trim(file, `"`)); (n == "cmd" || n == "%comspec%") && len(targets) == 1 && !r.exists(r.Locate(targets[0], wow32)) {
+	if n := stem(strings.Trim(file, `"`)); n != "cmd" && n != "%comspec%" {
+		return targets, proxy
+	}
+	if p := strings.Split(args, `"`); len(p) == 3 && cmdOptions.MatchString(p[0]) && !strings.ContainsAny(p[1], cmdSpecial) && r.exists(r.Locate(p[1], wow32)) {
+		return ProxyTargets(file, "/s "+p[0]+`""`+p[1]+`"`+p[2]+`"`) // /s toglie solo la coppia aggiunta
+	}
+	if len(targets) == 1 && !r.exists(r.Locate(targets[0], wow32)) {
 		_, more, spaces := strings.Cut(targets[0], " ")
 		if t, _ := ProxyTargets(file, "/s "+args); spaces && (r.exists(r.Locate(t[0], wow32)) || !strings.ContainsAny(more, `\.`)) {
 			return t, proxy
@@ -936,6 +945,9 @@ var cmdCd = regexp.MustCompile(`^((cd|chdir|pushd)($|[\\/]|\.\.)|[a-z]:$)`)
 // niente.
 var cmdIdle = map[string]bool{"exit": true, "rem": true, "cls": true, "title": true, "ver": true, "pause": true, "setlocal": true, "endlocal": true, "popd": true}
 
+// cmdSpecial: con uno di questi caratteri fra le virgolette cmd le toglie.
+const cmdSpecial = "&<>()@^|"
+
 // cmdUnquote toglie la prima e l'ultima virgoletta di ciò che segue /c, come
 // fa cmd (cmd /?): restano solo se sono proprio due, senza /s, attorno al
 // nome di un file con spazi e senza caratteri speciali.
@@ -946,7 +958,7 @@ func cmdUnquote(rest string, strip bool) string {
 		return rest
 	}
 	in := rest[1:last]
-	if !strip && strings.Count(rest, `"`) == 2 && cmdFile(in) && !strings.ContainsAny(in, "&<>()@^|") {
+	if !strip && strings.Count(rest, `"`) == 2 && cmdFile(in) && !strings.ContainsAny(in, cmdSpecial) {
 		return rest
 	}
 	return in + rest[last+1:]

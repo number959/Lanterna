@@ -216,11 +216,11 @@ func TestTasksWindows(t *testing.T) {
 // Targets legge virgolette e separatori come il vero cmd: due script che scrivono il loro nome dicono che cosa è partito.
 func TestCmdWindows(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "con spazi")
-	if err := os.Mkdir(dir, 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "x.cmd y"), 0o755); err != nil {
 		t.Fatal("cartella di prova non creata")
 	}
 	sopra := filepath.Dir(dir) // senza spazi
-	for _, f := range []string{filepath.Join(dir, "a.cmd"), filepath.Join(dir, "b.cmd"), filepath.Join(sopra, "a.cmd")} {
+	for _, f := range []string{filepath.Join(dir, "a.cmd"), filepath.Join(dir, "b.cmd"), filepath.Join(sopra, "a.cmd"), filepath.Join(dir, "x.cmd y", "b.cmd")} {
 		if err := os.WriteFile(f, []byte("@echo "+stem(f)+"\r\n"), 0o644); err != nil {
 			t.Fatal("script di prova non scritto")
 		}
@@ -249,6 +249,8 @@ func TestCmdWindows(t *testing.T) {
 		`/c for %i in (.) do @(.\a.cmd & .\b.cmd)`,
 		`/c .\a.cmd (x) & .\b.cmd`,
 		`/c "D\a" x`,
+		`/c "D\x.cmd y\b.cmd" z & .\a.cmd`,
+		`/s /c "D\x.cmd y\b.cmd"`,
 		`/c "E\a x"`,
 		`/s /c "E\a x"`,
 		`/c start /b "" "D\a.cmd"`,

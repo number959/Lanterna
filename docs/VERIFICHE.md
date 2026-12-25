@@ -2374,10 +2374,11 @@ Rivedendo queste correzioni, ChatGPT e Gemini hanno trovato tutti e due gli stes
 leggeva come il nome di un file che manca, e x.dll restava fuori (ora cmd e Polaris guardano tutti e due se il file c'è); in una voce dirottata con il primo file mancante e il secondo presente
 non si proponeva più l'analisi con l'antivirus. Scartato: il titolo di `start` da solo preso per un programma, che era così anche prima.
 
-Due controllori di Claude hanno confrontato prima e dopo con voci finte, milioni di righe a caso e un `cmd` simulato, e hanno trovato altri otto casi rari, tutti nati dalle undici
+Due controllori di Claude hanno confrontato prima e dopo con voci finte, milioni di righe a caso e un `cmd` simulato, e hanno trovato altri nove casi rari, tutti nati dalle undici
 correzioni e tutti corretti con una prova che prima falliva:
 - nell'agente: un'attività con virgolette e spazi in più intorno al programma (`" " "cmd.exe" " "`) avrebbe chiuso Polaris; `start C:\"Program Files"\...` con le virgolette in mezzo e
-  `start "titolo" /opzione` davano un file che non c'entra (controllato anche con il vero `cmd`); di `cmd /c "C:\nssm\nssm start Servizio"` mancante si diceva mancante l'intera frase;
+  `start "titolo" /opzione` davano un file che non c'entra; di `cmd /c "C:\nssm\nssm start Servizio"` mancante si diceva mancante l'intera frase; `cmd /c "...\backup.bat - collegamento.lnk"` si
+  fermava a `backup.bat`. Adesso fra due sole virgolette Polaris segue la regola di `cmd`: se quel file c'è è quello, se no è un comando (controllato con il vero `cmd`);
 - nel motore: un'attesa (`timeout /t 30 & a.exe`) passava per un altro programma; con più voci orfane, una sola faceva dire «non toglierla» di tutte; le attività di due utenti Entra ID, che
   hanno lo stesso nome mascherato, erano contate come una; la scheda contava i programmi e il giudizio le voci.
 
