@@ -183,6 +183,21 @@ func TestSplitProxyEntries(t *testing.T) {
 	}
 }
 
+// Un programma scritto senza estensione, anche con il percorso, non è un file mancante: la aggiunge Windows.
+func TestLocateSenzaEstensione(t *testing.T) {
+	r := newFakeEnv(`C:\Windows\System32\ipconfig.exe`, `C:\Tools\backup.cmd`, `C:\Tools\bin\npm.cmd`).resolver()
+	for in, want := range map[string]string{
+		`C:\Windows\System32\ipconfig`: `C:\Windows\System32\ipconfig.exe`,
+		`C:\Tools\backup`:              `C:\Tools\backup.cmd`,
+		`C:\Tools\manca`:               `C:\Tools\manca`,
+		`npm`:                          `C:\Tools\bin\npm.cmd`,
+	} {
+		if got := r.Locate(in, false); got != want {
+			t.Errorf("Locate(%q) = %q, atteso %q", in, got, want)
+		}
+	}
+}
+
 func TestInterceptorCandidates(t *testing.T) {
 	got := InterceptorCandidates(`C:\Program Files\Vendor App\Sub Dir\svc.exe`)
 	want := []string{`C:\Program.exe`, `C:\Program Files\Vendor.exe`, `C:\Program Files\Vendor App\Sub.exe`}
@@ -352,6 +367,23 @@ func TestProxyTarget(t *testing.T) {
 		{`cmd.exe`, `/c cd /d C:\x & C:\x\b.exe & exit`, `C:\x\b.exe`, true},
 		{`cmd.exe`, `/c D: & cd \x & b.exe`, ``, true},
 		{`cmd.exe`, `/c D: & D:\x\b.exe`, `D:\x\b.exe`, true},
+		// Le parentesi raggruppano i comandi, anche con una deviazione dopo,
+		// con if e con for; negli argomenti sono caratteri come gli altri.
+		{`cmd.exe`, `/c (C:\x\a.exe & C:\x\b.exe) >nul`, `C:\x\a.exe|C:\x\b.exe`, true},
+		{`cmd.exe`, `/c (C:\x\a.exe & C:\x\b.exe) > C:\x\log.txt 2>&1 & C:\x\c.exe`, `C:\x\a.exe|C:\x\b.exe|C:\x\c.exe`, true},
+		{`cmd.exe`, `/c if exist C:\x (C:\x\a.exe & C:\x\b.exe) else (C:\x\c.exe)`, `|C:\x\a.exe|C:\x\b.exe|C:\x\c.exe`, true},
+		{`cmd.exe`, `/c for %i in (C:\x\*.log) do (C:\x\a.exe %i & C:\x\b.exe)`, `|C:\x\a.exe|C:\x\b.exe`, true},
+		{`cmd.exe`, `/c C:\x\a.exe (prova) & C:\x\b.exe`, `C:\x\a.exe|C:\x\b.exe`, true},
+		// Una deviazione può stare prima del comando; echo conta se si scrive
+		// in un file, exit e pause mai.
+		{`cmd.exe`, `/c >nul C:\x\a.exe`, `C:\x\a.exe`, true},
+		{`cmd.exe`, `/c 2>nul C:\x\a.exe & pause >nul`, `C:\x\a.exe`, true},
+		{`cmd.exe`, `/c C:\x\a.exe > "C:\x y\log.txt" & exit`, `C:\x\a.exe`, true},
+		{`cmd.exe`, `/c echo. | C:\x\a.exe`, `C:\x\a.exe`, true},
+		{`cmd.exe`, `/c echo x > C:\x\y.bat & C:\x\a.exe`, `|C:\x\a.exe`, true},
+		{`cmd.exe`, `/c (echo x) > C:\x\y.bat & C:\x\a.exe`, `|C:\x\a.exe`, true},
+		{`cmd.exe`, `/c C:\x\a.exe & ""`, `C:\x\a.exe|`, true},
+		{`cmd.exe`, `/c C:\Società\a.exe & C:\Città\b.exe`, `C:\Società\a.exe|C:\Città\b.exe`, true},
 	} {
 		targets, proxy := ProxyTargets(c.file, c.args)
 		if got := strings.Join(targets, "|"); got != c.target || proxy != c.proxy {

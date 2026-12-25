@@ -241,6 +241,11 @@ func TestCmdWindows(t *testing.T) {
 		`/c (.\a.cmd & .\b.cmd)`,
 		`/c ver>nul & .\a.cmd`,
 		`/c .\a.cmd 2>&1`,
+		`/c 2>nul .\a.cmd`,
+		`/c (.\a.cmd & .\b.cmd) 2>nul`,
+		`/c if exist .\a.cmd (.\a.cmd & .\b.cmd) else (.\b.cmd)`,
+		`/c for %i in (.) do @(.\a.cmd & .\b.cmd)`,
+		`/c .\a.cmd (x) & .\b.cmd`,
 		`/c call "D\a.cmd" & .\b.cmd`,
 		`/c @.\a.cmd&@.\b.cmd`,
 	} {

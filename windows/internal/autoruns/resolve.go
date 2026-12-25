@@ -2,6 +2,7 @@ package autoruns
 
 import (
 	"path"
+	"regexp"
 	"strings"
 )
 
@@ -273,6 +274,14 @@ func (r Resolver) Locate(p string, wow32 bool) string {
 	}
 	if len(c) == 0 {
 		return ""
+	}
+	// Scritto senza estensione: la aggiunge Windows (PATHEXT).
+	for _, x := range c {
+		for _, ext := range []string{".exe", ".com", ".bat", ".cmd"} {
+			if extOf(x) == "" && r.exists(x+ext) {
+				return x + ext
+			}
+		}
 	}
 	return c[0]
 }
@@ -879,13 +888,14 @@ func cmdTarget(args string, t []token, depth int) string {
 	}
 	var out []string
 	moved := false
-	for _, c := range cmdCommands(cmdUnquote(rest, strip)) {
+	commands, writes := cmdCommands(cmdUnquote(rest, strip))
+	for _, c := range commands {
 		word := strings.ToLower(tokens(c)[0].text)
 		if word == "cd" || word == "chdir" || word == "pushd" || len(word) == 2 && word[1] == ':' {
 			moved = true
 			continue
 		}
-		if cmdIdle[word] && !strings.Contains(c, ">") {
+		if cmdIdle[word] || (word == "echo" || word == "echo.") && !writes {
 			continue
 		}
 		for _, f := range strings.Split(cmdProgram(c, depth), manyTargets) {
@@ -901,8 +911,8 @@ func cmdTarget(args string, t []token, depth int) string {
 }
 
 // cmdIdle sono i comandi interni di cmd che non eseguono e non cambiano
-// niente (echo solo se non scrive in un file).
-var cmdIdle = map[string]bool{"echo": true, "exit": true, "rem": true, "cls": true, "title": true, "ver": true, "pause": true, "setlocal": true, "endlocal": true, "popd": true}
+// niente.
+var cmdIdle = map[string]bool{"exit": true, "rem": true, "cls": true, "title": true, "ver": true, "pause": true, "setlocal": true, "endlocal": true, "popd": true}
 
 // cmdUnquote toglie la prima e l'ultima virgoletta di ciò che segue /c, come
 // fa cmd (cmd /?): restano solo se sono proprio due, senza /s, attorno al
@@ -920,24 +930,23 @@ func cmdUnquote(rest string, strip bool) string {
 	return in + rest[last+1:]
 }
 
-// cmdCommands divide una riga di cmd nei suoi comandi: fuori dalle
-// virgolette li separano &, &&, | e ||; «^» toglie il significato al
-// carattere che segue e in «2>&1» la & fa parte della deviazione. Le
-// parentesi che raggruppano i comandi si tolgono.
-func cmdCommands(line string) []string {
-	var out []string
-	var b strings.Builder
+// cmdRedirect è una deviazione di cmd con il suo file: «>nul», «>> a.txt»,
+// «>&1».
+var cmdRedirect = regexp.MustCompile(`^[<>]+\s*(&\d|(?:"[^"]*"|[^\s&|<>()"])*)`)
+
+// cmdCommands divide una riga di cmd nei suoi comandi, senza le deviazioni:
+// fuori dalle virgolette li separano &, &&, |, || e le parentesi che li
+// raggruppano; «^» toglie il significato al carattere che segue. writes dice
+// se una deviazione scrive in un file.
+func cmdCommands(line string) (out []string, writes bool) {
+	var text []byte
 	end := func() {
-		c := strings.TrimSpace(strings.TrimLeft(b.String(), " \t(@"))
-		b.Reset()
-		for strings.HasSuffix(c, ")") && strings.Count(c, ")") > strings.Count(c, "(") {
-			c = strings.TrimSpace(c[:len(c)-1])
-		}
-		if c != "" {
+		if c := strings.TrimSpace(strings.TrimLeft(string(text), " \t@")); c != "" {
 			out = append(out, c)
 		}
+		text = nil
 	}
-	quoted := false
+	quoted, depth := false, 0
 	for i := 0; i < len(line); i++ {
 		c := line[i]
 		switch {
@@ -947,17 +956,46 @@ func cmdCommands(line string) []string {
 		case c == '^' && i+1 < len(line):
 			i++
 			c = line[i]
-		case c == '&' && i > 0 && (line[i-1] == '>' || line[i-1] == '<'):
 		case c == '&' || c == '|' || c == '\n' || c == '\r':
 			end()
 			continue
 		case c == '>' || c == '<':
-			b.WriteByte(' ') // «a.exe>nul»: il programma finisce prima
+			m := cmdRedirect.FindStringSubmatch(line[i:])
+			writes = writes || c == '>' && m[1] != "" && m[1][0] != '&' && !strings.EqualFold(m[1], "nul")
+			i += len(m[0]) - 1
+			// Il numero di «2>nul».
+			if n := len(text) - 1; n >= 0 && text[n] >= '0' && text[n] <= '9' && (n == 0 || text[n-1] == ' ') {
+				text = text[:n]
+			}
+			c = ' '
+		case c == '(' && cmdGroup(string(text)):
+			end()
+			depth++
+			continue
+		case c == ')' && depth > 0:
+			end()
+			depth--
+			continue
 		}
-		b.WriteByte(c)
+		text = append(text, c)
 	}
 	end()
-	return out
+	return out, writes
+}
+
+// cmdGroup dice se la parentesi che segue head raggruppa dei comandi: da sola
+// all'inizio, dopo else, dopo la condizione di if e dopo il do di for (dopo il
+// suo in c'è un elenco).
+func cmdGroup(head string) bool {
+	head = strings.ToLower(strings.Trim(head, "@"))
+	w := strings.Fields(head)
+	switch {
+	case len(w) == 0 || w[0] == "else":
+		return true
+	case w[0] == "if" || w[0] == "for":
+		return strings.HasSuffix(head, " ") && w[len(w)-1] != "in"
+	}
+	return false
 }
 
 // cmdProgram: il file eseguito da un solo comando di cmd, anche attraverso
