@@ -1,3 +1,4 @@
+import { qui } from './dispositivo';
 import { primaryAdapter } from './adapters';
 import { privateKind } from './cidr';
 import type { MapNode, NetworkMap } from './topology';
@@ -118,13 +119,14 @@ function httpFailStage(h: HttpCheck): 'dns' | 'refused' | 'tls' | 'timeout' {
 }
 
 export function trafficScenarios(map: NetworkMap, scan: Scan): TrafficScenario[] {
+  const chi = qui(scan);
   const byId = new Map(map.nodes.map((n) => [n.id, n]));
   const byIp = (ip?: string) => (ip ? map.nodes.find((n) => n.ip === ip) : undefined);
   const self = map.nodes.find((n) => n.self);
   if (!self) return [];
   const gw = map.nodes.find((n) => n.gateway);
   const primary = primaryAdapter(scan);
-  const pcIp = self.ip ?? primary?.ipv4[0]?.split('/')[0] ?? 'questo PC';
+  const pcIp = self.ip ?? primary?.ipv4[0]?.split('/')[0] ?? `questo ${chi}`;
   const gwName = gw?.kind === 'firewall' ? 'firewall' : 'router';
 
   // Strada fino al gateway dai collegamenti della mappa (PC, access point o
@@ -221,7 +223,7 @@ export function trafficScenarios(map: NetworkMap, scan: Scan): TrafficScenario[]
       id: 'web-start',
       title: 'Il browser prepara la richiesta',
       subtitle: `Si apre ${site}`,
-      detail: `Prima di collegarsi il PC deve sapere a quale indirizzo si trova ${site}: i nomi servono alle persone, la rete usa gli indirizzi IP. È la stessa verifica che Polaris fa durante l'analisi.`,
+      detail: `Prima di collegarsi il ${chi} deve sapere a quale indirizzo si trova ${site}: i nomi servono alle persone, la rete usa gli indirizzi IP. È la stessa verifica che Polaris fa durante l'analisi.`,
       fields: [
         { k: 'Destinazione', v: site },
         { k: 'Protocollo', v: 'HTTPS, porta 443' },
@@ -236,7 +238,7 @@ export function trafficScenarios(map: NetworkMap, scan: Scan): TrafficScenario[]
         id: 'web-dns',
         title: 'Risoluzione del nome (DNS)',
         subtitle: 'Nessun server DNS IPv4',
-        detail: 'Questa scheda non ha un server DNS IPv4: senza un server a cui chiedere, il nome del sito non diventa un indirizzo.',
+        detail: `${chi === 'PC' ? 'Questa scheda' : 'Il telefono'} non ha un server DNS IPv4: senza un server a cui chiedere, il nome del sito non diventa un indirizzo.`,
         fields: [{ k: 'Server DNS', v: 'nessuno (IPv4)' }],
         packets: [],
       });
@@ -244,9 +246,9 @@ export function trafficScenarios(map: NetworkMap, scan: Scan): TrafficScenario[]
       steps.push({
         id: 'web-dns',
         title: 'Risoluzione del nome (DNS)',
-        subtitle: 'Il server DNS è questo PC',
-        detail: 'Il server DNS è questo stesso PC (per esempio un controller di dominio): la domanda resta dentro il computer e non passa dalla rete.',
-        fields: [{ k: 'Server DNS', v: `${dnsIp} (questo PC)` }],
+        subtitle: `Il server DNS è questo ${chi}`,
+        detail: `Il server DNS è questo stesso ${chi} (per esempio un controller di dominio): la domanda resta dentro il ${chi === 'PC' ? 'computer' : 'telefono'} e non passa dalla rete.`,
+        fields: [{ k: 'Server DNS', v: `${dnsIp} (questo ${chi})` }],
         packets: [],
       });
     } else {
@@ -264,7 +266,7 @@ export function trafficScenarios(map: NetworkMap, scan: Scan): TrafficScenario[]
         id: 'web-dns',
         title: 'Risoluzione del nome (DNS)',
         subtitle: dnsState === 'fail' ? 'Il server DNS non risponde' : 'Trova l\'indirizzo del server',
-        detail: `Il PC chiede ${who}, che ha ricevuto dal DHCP o dalle impostazioni, l'indirizzo di ${site}${offMap ? ` (il server sta in un'altra rete che non compare sulla mappa: il pacchetto passa dal ${gwName})` : ''}. La domanda viaggia in UDP sulla porta 53 e la risposta porta un record A con l'indirizzo IPv4${result}.`,
+        detail: `Il ${chi} chiede ${who}, che ha ricevuto dal DHCP o dalle impostazioni, l'indirizzo di ${site}${offMap ? ` (il server sta in un'altra rete che non compare sulla mappa: il pacchetto passa dal ${gwName})` : ''}. La domanda viaggia in UDP sulla porta 53 e la risposta porta un record A con l'indirizzo IPv4${result}.`,
         fields: [
           { k: 'Server DNS', v: `${dnsIp}${viaGw ? ` (il ${gwName})` : ''}` },
           { k: 'Trasporto', v: 'UDP, porta 53' },
@@ -309,7 +311,7 @@ export function trafficScenarios(map: NetworkMap, scan: Scan): TrafficScenario[]
       const cgnat = (scan.internet?.traceroute ?? []).some((h) => privateKind(h.ip) === 'cgnat');
       const natted = privateKind(pcIp) !== 'public';
       const nat = natted
-        ? ` Passano dal ${gwName}${second ? ' e dal secondo router' : ''}; lungo la strada l'indirizzo privato del PC viene sostituito con un indirizzo valido su Internet (NAT)${second ? ', qui probabilmente due volte (doppio NAT)' : ''}${cgnat ? ', e un\'altra volta nella rete dell\'operatore (CGNAT, indirizzi 100.64.0.0/10)' : ''}.`
+        ? ` Passano dal ${gwName}${second ? ' e dal secondo router' : ''}; lungo la strada l'indirizzo privato del ${chi} viene sostituito con un indirizzo valido su Internet (NAT)${second ? ', qui probabilmente due volte (doppio NAT)' : ''}${cgnat ? ', e un\'altra volta nella rete dell\'operatore (CGNAT, indirizzi 100.64.0.0/10)' : ''}.`
         : '';
       const rttKnown = inetT !== undefined;
       const rttText = rttKnown ? `: un'andata e ritorno verso Internet ha richiesto ${msText(rtt)} di media durante l'analisi${inetT?.method === 'tcp' ? ' (misurata con TCP: il ping verso Internet è bloccato)' : ''}` : '';
@@ -317,9 +319,9 @@ export function trafficScenarios(map: NetworkMap, scan: Scan): TrafficScenario[]
       const lostAt = gwIdx > 0 ? gwIdx : inetPath.length - 1;
       const tcpDetail =
         stage === 'timeout'
-          ? `Il PC manda il primo pacchetto della connessione (SYN) e lo ripete, ma durante l'analisi non è arrivata risposta${ping && ping.received > 0 ? `: il ${gwName} risponde, il problema è oltre` : ''}${inetDown ? '; anche il ping verso Internet non ha avuto risposta' : ''}.${nat}`
+          ? `Il ${chi} manda il primo pacchetto della connessione (SYN) e lo ripete, ma durante l'analisi non è arrivata risposta${ping && ping.received > 0 ? `: il ${gwName} risponde, il problema è oltre` : ''}${inetDown ? '; anche il ping verso Internet non ha avuto risposta' : ''}.${nat}`
           : stage === 'refused'
-            ? `Il PC manda il primo pacchetto della connessione (SYN) e riceve un rifiuto (RST): durante l'analisi la connessione HTTPS è stata rifiutata, da un firewall o da un proxy lungo la strada.${nat}`
+            ? `Il ${chi} manda il primo pacchetto della connessione (SYN) e riceve un rifiuto (RST): durante l'analisi la connessione HTTPS è stata rifiutata, da un firewall o da un proxy lungo la strada.${nat}`
             : `Tre pacchetti aprono la connessione (SYN, SYN-ACK, ACK).${nat} Poi attraversano la rete dell'operatore${rttText}.`;
       const tcpPackets =
         stage === 'timeout'
@@ -343,7 +345,7 @@ export function trafficScenarios(map: NetworkMap, scan: Scan): TrafficScenario[]
         subtitle: stage === 'timeout' ? 'Nessuna risposta' : stage === 'refused' ? 'Connessione rifiutata' : 'Stabilisce un collegamento affidabile',
         detail: tcpDetail,
         fields: [
-          { k: 'Porte', v: `${EPH} → 443 (la porta del PC è scelta da Windows)` },
+          { k: 'Porte', v: `${EPH} → 443 (la porta del ${chi} è scelta da ${chi === 'PC' ? 'Windows' : 'Android'})` },
           { k: 'Andata e ritorno', v: rttKnown ? `${msText(rtt)}, misurato` : 'non misurato' },
           ...(stage === 'timeout' || stage === 'refused' ? [{ k: 'Errore della verifica', v: errText(http?.error) || 'nessuna risposta' }] : []),
         ],
@@ -358,8 +360,8 @@ export function trafficScenarios(map: NetworkMap, scan: Scan): TrafficScenario[]
           title: 'Cifratura (TLS 1.3)',
           subtitle: tlsFail ? 'Il certificato non è accettato' : 'Concorda le chiavi e verifica il server',
           detail: tlsFail
-            ? `Il PC propone gli algoritmi e indica il nome del sito (SNI); il server risponde con il suo certificato, ma la verifica non riesce e la connessione si chiude con un avviso (Alert). Durante l'analisi l'errore è stato: ${errText(http?.error)}. Succede con un proxy che ispeziona il traffico, con l'ora del PC sbagliata o con un certificato scaduto.`
-            : 'Il PC propone gli algoritmi e indica il nome del sito (SNI); il server risponde con il suo certificato, che il browser verifica. Da qui in poi tutto viaggia cifrato: il router e l\'operatore vedono gli indirizzi, non il contenuto.',
+            ? `Il ${chi} propone gli algoritmi e indica il nome del sito (SNI); il server risponde con il suo certificato, ma la verifica non riesce e la connessione si chiude con un avviso (Alert). Durante l'analisi l'errore è stato: ${errText(http?.error)}. Succede con un proxy che ispeziona il traffico, con l'ora del ${chi} sbagliata o con un certificato scaduto.`
+            : `Il ${chi} propone gli algoritmi e indica il nome del sito (SNI); il server risponde con il suo certificato, che il browser verifica. Da qui in poi tutto viaggia cifrato: il router e l'operatore vedono gli indirizzi, non il contenuto.`,
           fields: [
             { k: 'Versione', v: 'TLS 1.3' },
             { k: 'Certificato', v: tlsFail ? 'non accettato durante l\'analisi' : httpState === 'unknown' ? 'verificato dal browser (non misurato)' : 'verificato' },
@@ -444,9 +446,9 @@ export function trafficScenarios(map: NetworkMap, scan: Scan): TrafficScenario[]
     scenario('dhcp', 'Ricevere l\'indirizzo (DHCP)', 'Discover, Offer, Request, ACK', [
       {
         id: 'dhcp-discover',
-        title: 'Il PC cerca un server (Discover)',
+        title: `Il ${chi} cerca un server (Discover)`,
         subtitle: 'Un messaggio a tutti',
-        detail: `Appena collegato, il PC non ha ancora un indirizzo: manda un messaggio a tutta la rete (broadcast) da 0.0.0.0 a 255.255.255.255, in UDP dalla porta 68 alla 67.${relayText}`,
+        detail: `Appena collegato, il ${chi} non ha ancora un indirizzo: manda un messaggio a tutta la rete (broadcast) da 0.0.0.0 a 255.255.255.255, in UDP dalla porta 68 alla 67.${relayText}`,
         fields: [{ k: 'Da → a', v: '0.0.0.0 → 255.255.255.255' }, { k: 'Trasporto', v: 'UDP 68 → 67' }],
         packets: [pk({ t: 0, hops: p, src: '0.0.0.0', dst: '255.255.255.255', proto: 'DHCP', label: 'DISCOVER', info: 'DHCP Discover', size: 342, dir: 'request' })],
       },
@@ -460,17 +462,17 @@ export function trafficScenarios(map: NetworkMap, scan: Scan): TrafficScenario[]
       },
       {
         id: 'dhcp-request',
-        title: 'Il PC accetta (Request)',
+        title: `Il ${chi} accetta (Request)`,
         subtitle: 'Di nuovo a tutti',
-        detail: 'Il PC chiede formalmente l\'indirizzo proposto, ancora in broadcast: così anche gli altri server DHCP, se ce ne sono, sanno quale offerta ha scelto.',
+        detail: `Il ${chi} chiede formalmente l'indirizzo proposto, ancora in broadcast: così anche gli altri server DHCP, se ce ne sono, sanno quale offerta ha scelto.`,
         fields: [{ k: 'Chiede', v: pcIp }],
         packets: [pk({ t: there + 1, hops: p, src: '0.0.0.0', dst: '255.255.255.255', proto: 'DHCP', label: 'REQUEST', info: `DHCP Request ${pcIp}`, size: 354, dir: 'request' })],
       },
       {
         id: 'dhcp-ack',
         title: 'Il server conferma (ACK)',
-        subtitle: 'L\'indirizzo è del PC',
-        detail: 'Con la conferma l\'indirizzo è assegnato per la durata del prestito; a metà del tempo il PC chiede di rinnovarlo direttamente al server.',
+        subtitle: `L'indirizzo è del ${chi}`,
+        detail: `Con la conferma l'indirizzo è assegnato per la durata del prestito; a metà del tempo il ${chi} chiede di rinnovarlo direttamente al server.`,
         fields: lease,
         packets: [pk({ t: 2 * there + 1, hops: back(p), src: dhcpIp, dst: pcIp, proto: 'DHCP', label: 'ACK', info: `DHCP ACK ${pcIp}`, size: 342, dir: 'response' })],
       },
@@ -498,7 +500,7 @@ export function trafficScenarios(map: NetworkMap, scan: Scan): TrafficScenario[]
       const why = miss
         ? ping.received === 0
           ? tcp
-            ? ` Nessun tentativo ha avuto risposta: durante l'analisi il ${gwName} non era raggiungibile da questo PC.`
+            ? ` Nessun tentativo ha avuto risposta: durante l'analisi il ${gwName} non era raggiungibile da questo ${chi}.`
             : ` Nessuna richiesta ha avuto risposta: alcuni ${gwName === 'firewall' ? 'firewall' : 'router'} non rispondono al ping per scelta, altrimenti il collegamento non funziona.`
           : ` Questa richiesta non ha avuto risposta: su ${ping.sent} ${lost === 1 ? 'una non ha avuto' : `${lost} non hanno avuto`} risposta. Le cause tipiche sono un segnale Wi-Fi debole, interferenze o un ${gwName} sovraccarico.`
         : i > 0
@@ -565,7 +567,7 @@ export function trafficScenarios(map: NetworkMap, scan: Scan): TrafficScenario[]
       const t0 = i * 300;
       const intro =
         i === 0
-          ? `Il traceroute manda pacchetti con un TTL che cresce di uno: ogni router lo diminuisce e, quando arriva a zero, scarta il pacchetto e avvisa il mittente. Così si scopre un router alla volta; il primo di solito è il gateway della rete del PC. `
+          ? `Il traceroute manda pacchetti con un TTL che cresce di uno: ogni router lo diminuisce e, quando arriva a zero, scarta il pacchetto e avvisa il mittente. Così si scopre un router alla volta; il primo di solito è il gateway della rete del ${chi}. `
           : '';
       const what = h.ip
         ? isTarget
@@ -659,7 +661,7 @@ export function trafficScenarios(map: NetworkMap, scan: Scan): TrafficScenario[]
       const outcome = answered
         ? isolated
           ? local
-            ? 'risponde: sta nella stessa rete del PC, dove il traffico non passa dal firewall tra le zone'
+            ? `risponde: sta nella stessa rete del ${chi}, dove il traffico non passa dal firewall tra le zone`
             : 'risponde, ma da questa rete dovrebbe essere isolato: le regole tra le zone lasciano passare il traffico'
           : `risponde${r.rttMs !== undefined ? ` in ${msText(r.rttMs)}` : ''}, come previsto`
         : refused
@@ -668,7 +670,7 @@ export function trafficScenarios(map: NetworkMap, scan: Scan): TrafficScenario[]
             : 'rifiuta la connessione: il dispositivo risponde, ma su questa porta il servizio non è attivo o un firewall lo rifiuta'
           : isolated
             ? local
-              ? 'non risponde, come previsto; sta nella stessa rete del PC, quindi a bloccarlo non è il firewall tra le zone ma il dispositivo stesso o l\'isolamento dei client dell\'access point'
+              ? `non risponde, come previsto; sta nella stessa rete del ${chi}, quindi a bloccarlo non è il firewall tra le zone ma il dispositivo stesso o l'isolamento dei client dell'access point`
               : 'non risponde, come previsto: il firewall o le regole tra le zone scartano il pacchetto'
             : 'non risponde: il servizio o le regole di rete vanno controllati';
       steps.push({
@@ -726,7 +728,7 @@ export function trafficScenarios(map: NetworkMap, scan: Scan): TrafficScenario[]
         id: 'print-tcp',
         title: 'Connessione alla stampante',
         subtitle: `Porta ${port}`,
-        detail: `Il PC apre una connessione TCP con la stampante ${printer.label} (${printer.ip}), nella stessa rete: il traffico non passa dal ${gwName}${printer.rttMs !== undefined ? `; la stampante ha risposto al ping in ${msText(printer.rttMs)}` : ''}.`,
+        detail: `Il ${chi} apre una connessione TCP con la stampante ${printer.label} (${printer.ip}), nella stessa rete: il traffico non passa dal ${gwName}${printer.rttMs !== undefined ? `; la stampante ha risposto al ping in ${msText(printer.rttMs)}` : ''}.`,
         fields: [
           { k: 'Stampante', v: `${printer.label} (${printer.ip})` },
           { k: 'Porta', v: `${port} (${ipp ? 'IPP' : 'stampa diretta'})` },
@@ -742,8 +744,8 @@ export function trafficScenarios(map: NetworkMap, scan: Scan): TrafficScenario[]
         title: ipp ? 'Invio del lavoro (IPP)' : 'Invio del lavoro',
         subtitle: 'Il documento arriva alla stampante',
         detail: ipp
-          ? 'Con IPP il PC manda una richiesta Print-Job con il documento già convertito dal driver; la stampante risponde con l\'esito e il numero del lavoro. È un esempio: Polaris non ha mandato stampe.'
-          : 'Con la stampa diretta il PC manda i dati del documento così come li prepara il driver. È un esempio: Polaris non ha mandato stampe.',
+          ? `Con IPP il ${chi} manda una richiesta Print-Job con il documento già convertito${chi === 'PC' ? ' dal driver' : ''}; la stampante risponde con l'esito e il numero del lavoro. È un esempio: Polaris non ha mandato stampe.`
+          : `Con la stampa diretta il ${chi} manda i dati del documento così come li prepara ${chi === 'PC' ? 'il driver' : 'l\'app di stampa'}. È un esempio: Polaris non ha mandato stampe.`,
         fields: [{ k: 'Richiesta', v: ipp ? 'Print-Job' : 'dati di stampa' }],
         packets: [
           pk({ t: rt + 1, hops: p, src: pcIp, dst: printer.ip, proto: ipp ? 'IPP' : 'TCP', label: 'PRINT-JOB', info: ipp ? 'IPP Print-Job (documento)' : `${EPH} → ${port} dati di stampa`, size: 250000, dir: 'request' }),

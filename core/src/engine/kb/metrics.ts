@@ -1,4 +1,5 @@
 import type { Category, Severity } from '../types';
+import { misureTelefono } from './telefono';
 
 // Knowledge base delle metriche: per ogni valore che STARNET Polaris mostra spiega
 // cos'è, come si legge (con le soglie usate dal motore), perché conta e
@@ -1671,5 +1672,6 @@ const list: Metric[] = [
   },
 ];
 
-export const METRICS: Record<string, Metric> = Object.fromEntries(list.map((m) => [m.id, m]));
+/** Per nome. Con «@telefono» le misure che, prese da un telefono, vogliono un'altra spiegazione. */
+export const METRICS: Record<string, Metric> = Object.fromEntries([...list.map((m): [string, Metric] => [m.id, m]), ...misureTelefono(list)]);
 export const METRIC_LIST = list;

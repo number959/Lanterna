@@ -1,3 +1,4 @@
+import { datiMobili, qui } from './dispositivo';
 import { fmt, thousands } from './fmt';
 import { dateIt } from './pc';
 import type { Adapter, Finding, Scan, Severity, SpeedDir, SpeedServer, SpeedTest } from './types';
@@ -286,10 +287,11 @@ export function speedLoadedText(r: SpeedTest, d?: SpeedDir): string {
 }
 
 /** Note di metodo che valgono per ogni risultato: Wi-Fi, proxy, linee molto veloci, simulazione. */
-export function speedCaveats(r: SpeedTest, wifi: boolean): string[] {
+export function speedCaveats(r: SpeedTest, wifi: boolean, chi: ReturnType<typeof qui> = 'PC', mobile = false): string[] {
   const out: string[] = [];
   if (r.simulated) out.push('Risultato simulato sui dati dimostrativi: nessuna misura reale.');
-  if (wifi) out.push('Il PC era collegato in Wi-Fi: il risultato può dipendere dal Wi-Fi più che dalla linea; per il confronto con il contratto ripeti il test con il cavo.');
+  if (mobile) out.push('Il telefono usava i dati mobili: è la velocità del suo operatore, non della rete da controllare.');
+  if (wifi) out.push(`Il ${chi} era collegato in Wi-Fi: il risultato può dipendere dal Wi-Fi più che dalla linea; per il confronto con il contratto ripeti il test ${chi === 'PC' ? 'con il cavo' : 'vicino al router'}.`);
   if (r.viaProxy) out.push('Il test è passato dal proxy: misura il percorso attraverso il proxy, non solo la linea.');
   if (r.download && r.download.mbps >= SPEED_FAST_MBPS)
     out.push('Su linee molto veloci (da 2,5 a 10 Gbit/s) una sola connessione dà spesso valori più bassi dei test con più connessioni in parallelo.');
@@ -335,11 +337,12 @@ export function analyzeSpeed(scan: Scan, add: (f: Omit<Finding, 'actions'> & { a
   parts.push(
     'Polaris non conosce la velocità del tuo contratto: confronta il risultato con la velocità minima indicata nell\'offerta, ripetendo il test in orari diversi. Il test non ha valore legale: per un reclamo serve la misura certificata AGCOM (Ne.Me.Sys., su misurainternet.it).',
   );
-  const caveats = speedCaveats(r, wifi);
+  const chi = qui(scan);
+  const caveats = speedCaveats(r, wifi, chi, !!datiMobili(scan));
   // Scheda di rete collegata a una velocità vicina al risultato: è lei il limite.
   const link = primary && primary.kind === 'ethernet' ? primary.linkMbps : undefined;
   if (link && d!.mbps >= 0.85 * link)
-    caveats.push(`La scheda di rete del PC è collegata a ${thousands(link)} Mbit/s: il risultato è vicino a questo limite, quindi la linea potrebbe andare più veloce (controlla cavo, porta del router e scheda).`);
+    caveats.push(`${chi === 'PC' ? 'La scheda di rete del PC' : 'L\'adattatore di rete del telefono'} è collegata a ${thousands(link)} Mbit/s: il risultato è vicino a questo limite, quindi la linea potrebbe andare più veloce (controlla cavo, porta del router e scheda).`);
   add({
     id: 'net.speed',
     metric: 'net.speed',
@@ -384,7 +387,7 @@ export function analyzeSpeed(scan: Scan, add: (f: Omit<Finding, 'actions'> & { a
       if (lossy.length)
         verdict += ` ${lossText(lossy, 'lost')} sono rimaste senza risposta durante i trasferimenti, ma se ne perdevano anche a riposo: indicano perdite sulla linea più che una coda.`;
     }
-    if (wifi && b.severity !== 'ok') verdict += ' Parte della coda può essere nel Wi-Fi: confronta con un test via cavo.';
+    if (wifi && b.severity !== 'ok') verdict += ` Parte della coda può essere nel Wi-Fi: confronta con un test ${chi === 'PC' ? 'via cavo' : 'vicino al router'}.`;
     if (r.simulated) verdict = `Simulazione. ${verdict}`;
     const actions: string[] = b.severity === 'ok' ? [] : ['enable-sqm', 'reduce-load'];
     if (wifi && b.severity !== 'ok') actions.push('speed-test-cable');

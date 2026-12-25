@@ -1,3 +1,4 @@
+import { qui } from './dispositivo';
 import { primaryAdapter } from './adapters';
 import { cidrText, inCidr, ipNum, numIp, parseCidr, privateKind } from './cidr';
 import type { Cidr } from './cidr';
@@ -188,6 +189,7 @@ function signalsOf(h: InventoryHost): string[] {
 
 /** Costruisce la mappa della rete dal rapporto. */
 export function buildNetworkMap(scan: Scan, analysis?: Analysis, opzioni?: OpzioniMappa): NetworkMap {
+  const chi = qui(scan);
   const inventario = !!opzioni?.inventario;
   // Nella mappa dell'inventario il PC che ha fatto una scansione è un dispositivo come gli altri.
   const senzaSelf = (i: Inventory): Inventory => ({ ...i, hosts: i.hosts.map((h) => ({ ...h, self: undefined })) });
@@ -250,7 +252,7 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis, opzioni?: Opzio
     if (h.ip === selfIp) h.self = true;
     if (h.ip === gwIp) h.gateway = true;
   }
-  if (!inv && !inventario) notes.push('Ci sono solo i dispositivi che il PC ha contattato di recente: l\'inventario in Rete locale > Apparecchi li trova tutti.');
+  if (!inv && !inventario) notes.push(`Ci sono solo i dispositivi che il ${chi} ha contattato di recente: l'inventario in Rete locale > Apparecchi li trova tutti.`);
 
   const nodes: MapNode[] = [];
   const byIp = new Map<string, MapNode>();
@@ -262,8 +264,8 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis, opzioni?: Opzio
     let reasons = g.reasons;
     let confidence = g.confidence;
     if (h.self) {
-      kind = scan.pc?.battery ? 'laptop' : 'pc';
-      reasons = ['è il PC su cui gira Polaris'];
+      kind = chi === 'telefono' ? 'phone' : scan.pc?.battery ? 'laptop' : 'pc';
+      reasons = [`è il ${chi} su cui gira Polaris`];
       confidence = 'alta';
     }
     // Etichette e PC salvati dell'inventario: per MAC; per IP solo senza MAC o con un MAC casuale,
@@ -284,7 +286,7 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis, opzioni?: Opzio
     const n: MapNode = {
       id: `ip:${h.ip}`,
       kind,
-      label: etichetta || (h.self ? scan.agent.host || 'Questo PC' : labelOf(h, KIND_SHORT[kind])),
+      label: etichetta || (h.self ? scan.agent.host || `Questo ${chi}` : labelOf(h, KIND_SHORT[kind])),
       ip: h.ip,
       mac: h.mac,
       vendor: h.vendor,
@@ -308,10 +310,10 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis, opzioni?: Opzio
   const segments: MapSegment[] = [];
   const localSeg: MapSegment = {
     id: 'seg:local',
-    label: 'Rete di questo PC',
+    label: `Rete di questo ${chi}`,
     subnet: local ? cidrText(local) : undefined,
     kind: 'local',
-    sources: [inv ? 'inventario della sottorete' : 'dispositivi visti dal PC'],
+    sources: [inv ? 'inventario della sottorete' : `dispositivi visti dal ${chi}`],
     x: 0,
     y: 0,
     w: 0,
@@ -333,8 +335,8 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis, opzioni?: Opzio
     localSeg.vlan = localNet.vlan;
     localSeg.sources = localSeg.sources.filter((x) => !/^numero di VLAN/.test(x));
   }
-  if (localNet?.name) localSeg.label = `Rete di questo PC · ${localNet.name}`;
-  for (const x of localNet?.sources ?? []) if (x !== 'rete di questo PC' && localSeg.sources.indexOf(x) < 0) localSeg.sources.push(x);
+  if (localNet?.name) localSeg.label = `Rete di questo ${chi} · ${localNet.name}`;
+  for (const x of localNet?.sources ?? []) if (x !== `rete di questo ${chi}` && localSeg.sources.indexOf(x) < 0) localSeg.sources.push(x);
   // Nella mappa dell'inventario la rete locale è la sottorete dell'inventario, non quella di questo PC.
   if (inventario) {
     localSeg.label = `Rete ${inv?.subnet ?? 'locale'}`;
@@ -354,7 +356,7 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis, opzioni?: Opzio
   const sp = primary?.kind === 'ethernet' ? switchPort(scan) : undefined;
   let swNode: MapNode | undefined;
   if (sp) {
-    const why = `annuncia sé stesso con ${sp.protocol} sulla porta del PC: porta ${sp.port ?? 'non indicata'}${sp.vlan ? `, VLAN ${sp.vlan}` : ''}`;
+    const why = `annuncia sé stesso con ${sp.protocol} sulla porta del ${chi}: porta ${sp.port ?? 'non indicata'}${sp.vlan ? `, VLAN ${sp.vlan}` : ''}`;
     const existing = sp.mgmt ? byIp.get(sp.mgmt) : undefined;
     if (existing && existing === gwNode) {
       // Lo switch della porta è anche il gateway (uno switch di livello 3):
@@ -402,7 +404,7 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis, opzioni?: Opzio
     if (gwNode && (gwNear || gwNode.mac?.toLowerCase() === connBssid.toLowerCase())) {
       apNode = gwNode;
       gwNode.roles.push(`Wi-Fi «${conn.ssid}»`);
-      gwNode.reasons = [...gwNode.reasons, `trasmette anche la rete Wi-Fi «${conn.ssid}» del PC`];
+      gwNode.reasons = [...gwNode.reasons, `trasmette anche la rete Wi-Fi «${conn.ssid}» del ${chi}`];
     } else {
       apNode = nodes.find((n) => n.segment === localSeg.id && n.kind === 'ap' && !!n.mac && !!nearBssid(n.mac, [connBssid]));
       if (!apNode) {
@@ -413,7 +415,7 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis, opzioni?: Opzio
           mac: conn.bssid,
           names: [],
           confidence: 'alta',
-          reasons: [`il PC è collegato alla rete Wi-Fi «${conn.ssid}» trasmessa da qui (BSSID ${conn.bssid})`],
+          reasons: [`il ${chi} è collegato alla rete Wi-Fi «${conn.ssid}» trasmessa da qui (BSSID ${conn.bssid})`],
           segment: localSeg.id,
           inferred: true,
           roles: [],
@@ -443,7 +445,7 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis, opzioni?: Opzio
       kind: 'wifi',
       sources: ['reti Wi-Fi degli stessi access point'],
       note: ssid
-        ? 'Trasmessa dagli stessi access point della rete del PC: di solito è una VLAN separata.'
+        ? `Trasmessa dagli stessi access point della rete del ${chi}: di solito è una VLAN separata.`
         : 'Rete senza nome trasmessa dagli stessi access point: spesso è riservata a dispositivi (medicali, telefoni, sensori).',
       x: 0,
       y: 0,
@@ -503,8 +505,8 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis, opzioni?: Opzio
       nodeOf({ ip }, r.seg.id);
     }
   };
-  for (const d of dnsServers) addRemote(d, 'server DNS del PC');
-  if (dhcpServer) addRemote(dhcpServer, 'server DHCP del PC');
+  for (const d of dnsServers) addRemote(d, `server DNS del ${chi}`);
+  if (dhcpServer) addRemote(dhcpServer, `server DHCP del ${chi}`);
   for (const r of scan.infra?.reach?.results ?? []) if (r.ip) addRemote(r.ip, r.expect === 'reachable' ? 'servizi critici verificati' : 'test di segmentazione');
   for (const r of remote.values()) {
     const v = r.ips.map((ip) => vlanIn(labels[ip])).find((x) => x !== undefined);
@@ -522,7 +524,7 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis, opzioni?: Opzio
       if (res) {
         n.rttMs = res.rttMs;
         if (res.expect === 'isolated') {
-          n.reasons = [...n.reasons, res.ok ? 'dal PC non risponde, come previsto (zona isolata)' : 'risponde dal PC anche se dovrebbe essere isolato'];
+          n.reasons = [...n.reasons, res.ok ? `dal ${chi} non risponde, come previsto (zona isolata)` : `risponde dal ${chi} anche se dovrebbe essere isolato`];
           n.sev = res.ok ? 'ok' : 'crit';
         } else n.sev = res.ok ? 'ok' : 'crit';
       }
@@ -712,7 +714,7 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis, opzioni?: Opzio
   const dns = dnsServers.map((d) => byIp.get(d)).find((n): n is MapNode => !!n);
   if (self && dns) {
     const path = dns === gwNode ? toGw : dns.segment === localSeg.id ? [self.id, dns.id] : [...toGw, dns.id];
-    flows.push({ id: 'flow:dns', label: 'Risoluzione dei nomi (DNS)', kind: 'dns', path, sev: sevOf(analysis, 'dns.time') ?? 'ok', note: `Il PC chiede i nomi a ${dns.ip}${dns === gwNode ? ', cioè al router' : ''}.` });
+    flows.push({ id: 'flow:dns', label: 'Risoluzione dei nomi (DNS)', kind: 'dns', path, sev: sevOf(analysis, 'dns.time') ?? 'ok', note: `Il ${chi} chiede i nomi a ${dns.ip}${dns === gwNode ? ', cioè al router' : ''}.` });
   }
   for (const r of scan.infra?.reach?.results ?? []) {
     const n = r.ip ? byIp.get(r.ip) : undefined;
@@ -740,7 +742,7 @@ export function buildNetworkMap(scan: Scan, analysis?: Analysis, opzioni?: Opzio
     }
   }
 
-  if (!inventario) notes.push('Le linee animate mostrano da dove passa il traffico di questo PC: Polaris non vede il traffico degli altri dispositivi.');
+  if (!inventario) notes.push(`Le linee animate mostrano da dove passa il traffico di questo ${chi}: Polaris non vede il traffico degli altri dispositivi.`);
 
   const counts: Partial<Record<DeviceKind, number>> = {};
   for (const n of nodes) if (n.kind !== 'internet' && n.kind !== 'isp') counts[n.kind] = (counts[n.kind] ?? 0) + 1;

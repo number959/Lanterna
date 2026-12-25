@@ -1,3 +1,4 @@
+import { qui } from './dispositivo';
 import { thousands } from './fmt';
 import { dateIt } from './pc';
 import type { CertResult, CertTrust, Finding, Scan, Severity } from './types';
@@ -141,7 +142,7 @@ const isIp = (h: string) => /^[0-9.]+$/.test(h) || h.indexOf(':') >= 0;
  * Che cosa c'è da sapere su un certificato, dal più grave: problemi (crit),
  * avvisi (warn) e note (info). Un servizio non controllato ha solo l'errore.
  */
-export function certIssues(r: CertResult): CertIssue[] {
+export function certIssues(r: CertResult, chi: ReturnType<typeof qui> = 'PC'): CertIssue[] {
   if (!r.ok) return [{ id: 'failed', severity: 'unknown', short: 'non controllato', text: `Controllo non riuscito: ${r.error || 'nessun certificato ricevuto'}.` }];
   const out: CertIssue[] = [];
   const date = r.notAfter ? dateIt(r.notAfter) : '';
@@ -180,15 +181,15 @@ export function certIssues(r: CertResult): CertIssue[] {
       id: 'invalid-signature',
       severity: 'crit',
       short: 'firma non valida',
-      text: 'Windows segnala che la firma del certificato o della sua catena non è valida: il certificato può essere danneggiato o non essere quello originale. Non accettarlo finché l\'amministratore del servizio non l\'ha verificato.',
+      text: `${chi === 'PC' ? 'Windows segnala che la' : 'La'} firma del certificato o della sua catena non è valida: il certificato può essere danneggiato o non essere quello originale. Non accettarlo finché l'amministratore del servizio non l'ha verificato.`,
       action: 'reissue-certificate-san',
     });
   if (trust === 'distrusted')
     out.push({
       id: 'distrusted',
       severity: 'crit',
-      short: 'bloccato da Windows',
-      text: 'Il certificato o il suo emittente è tra quelli che Windows su questo PC tratta come non attendibili: il servizio va dotato di un altro certificato.',
+      short: chi === 'PC' ? 'bloccato da Windows' : 'bloccato da Android',
+      text: `Il certificato o il suo emittente è tra quelli che ${chi === 'PC' ? 'Windows' : 'Android'} su questo ${chi} tratta come non attendibili: il servizio va dotato di un altro certificato.`,
       action: 'reissue-certificate-san',
     });
   if (trust === 'revoked')
@@ -196,7 +197,7 @@ export function certIssues(r: CertResult): CertIssue[] {
       id: 'revoked',
       severity: 'crit',
       short: 'revocato',
-      text: 'Dalle informazioni già presenti su questo PC il certificato risulta revocato da chi l\'ha emesso: va sostituito.',
+      text: `Dalle informazioni già presenti su questo ${chi} il certificato risulta revocato da chi l'ha emesso: va sostituito.`,
       action: 'reissue-certificate-san',
     });
 
@@ -245,15 +246,16 @@ export function certIssues(r: CertResult): CertIssue[] {
       id: 'partial-chain',
       severity: 'warn',
       short: 'catena incompleta',
-      text: 'Con i soli certificati presenti su questo PC la catena non arriva a un\'autorità radice: di solito il servizio non invia il certificato intermedio, e i programmi che non lo trovano altrove rifiutano la connessione.',
+      text: `Con i soli certificati presenti su questo ${chi} la catena non arriva a un'autorità radice: di solito il servizio non invia il certificato intermedio, e i programmi che non lo trovano altrove rifiutano la connessione.`,
       action: 'reissue-certificate-san',
     });
   if (trust === 'untrusted-root' && !r.selfSigned)
     out.push({
       id: 'unknown-ca',
-      severity: 'warn',
+      // Un telefono conosce solo le CA pubbliche: per lui la CA interna di una struttura è sempre sconosciuta, e non è un difetto.
+      severity: chi === 'PC' ? 'warn' : 'info',
       short: 'CA non riconosciuta',
-      text: `Il certificato è emesso da ${certIssuer(r)}, un'autorità che questo PC non riconosce: se è la CA interna della struttura va distribuita ai PC; se non sai chi l'ha emesso, chiedilo all'amministratore del servizio. Una CA pubblica mai usata su questo PC può risultare non riconosciuta, perché il controllo non scarica nulla.`,
+      text: chi === 'telefono' ? `Il certificato è emesso da ${certIssuer(r)}, un'autorità che il telefono non conosce: Android conosce solo quelle pubbliche. Se è la CA interna della struttura è normale, e che le postazioni la riconoscano va controllato da una di loro. Se non sai chi l'ha emesso, chiedilo all'amministratore del servizio.` : `Il certificato è emesso da ${certIssuer(r)}, un'autorità che questo PC non riconosce: se è la CA interna della struttura va distribuita ai PC; se non sai chi l'ha emesso, chiedilo all'amministratore del servizio. Una CA pubblica mai usata su questo PC può risultare non riconosciuta, perché il controllo non scarica nulla.`,
       action: 'trust-internal-ca',
     });
   if (trust === 'wrong-usage')
@@ -270,7 +272,7 @@ export function certIssues(r: CertResult): CertIssue[] {
       id: 'self-signed',
       severity: 'info',
       short: 'autofirmato',
-      text: `Il certificato è autofirmato${trust ? ' e questo PC non lo considera attendibile' : ''}. Su NAS, router, PACS e programmi di gestione è normale: le CA pubbliche non possono rilasciare certificati per nomi interni o indirizzi privati. Va bene se i PC lo considerano attendibile per scelta, dopo averne verificato l'impronta; non va bene se gli utenti si abituano ad accettare l'avviso del browser.`,
+      text: `Il certificato è autofirmato${trust ? ` e questo ${chi} non lo considera attendibile` : ''}. Su NAS, router, PACS e programmi di gestione è normale: le CA pubbliche non possono rilasciare certificati per nomi interni o indirizzi privati. Va bene se i PC lo considerano attendibile per scelta, dopo averne verificato l'impronta; non va bene se gli utenti si abituano ad accettare l'avviso del browser.`,
       action: 'trust-internal-ca',
     });
   if (r.clientCert)
@@ -283,10 +285,10 @@ export function certIssues(r: CertResult): CertIssue[] {
   return out.sort((a, b) => RANK[b.severity] - RANK[a.severity]);
 }
 
-/** Gravità complessiva di un certificato: la peggiore tra quelle trovate, "ok" se non c'è nulla. */
-export function certSeverity(r: CertResult): Severity {
+/** Gravità complessiva di un certificato: la peggiore tra quelle trovate, "ok" se non c'è nulla. `chi` può essere l'indice di map(certSeverity): vale il PC. */
+export function certSeverity(r: CertResult, chi?: ReturnType<typeof qui> | number): Severity {
   if (!r.ok) return 'unknown';
-  return certIssues(r).reduce<Severity>((s, i) => (RANK[i.severity] > RANK[s] ? i.severity : s), 'ok');
+  return certIssues(r, chi === 'telefono' ? chi : 'PC').reduce<Severity>((s, i) => (RANK[i.severity] > RANK[s] ? i.severity : s), 'ok');
 }
 
 /** "scade tra 12 giorni · TLS 1.3 · autofirmato" */
@@ -325,14 +327,14 @@ export function certFailHint(error?: string, port?: number): string {
 
 /** Un giudizio per ogni servizio controllato, con identificativo stabile ricavato da nome e porta. */
 export function analyzeCerts(scan: Scan, add: (f: Omit<Finding, 'actions'> & { actions?: string[] }) => void) {
-  const results = scan.infra?.certs?.results ?? [];
+  const results = scan.infra?.certs?.results ?? [], chi = qui(scan);
   const seen: { [id: string]: number } = {};
   for (const r of results) {
     const base = `infra.cert.${certWhere(r).toLowerCase()}`;
     seen[base] = (seen[base] || 0) + 1;
     const id = seen[base] > 1 ? `${base}#${seen[base]}` : base;
-    const issues = certIssues(r);
-    const severity = certSeverity(r);
+    const issues = certIssues(r, chi);
+    const severity = certSeverity(r, chi);
     const where = `${certWhere(r)}${r.ip && r.ip !== r.host ? ` (${r.ip})` : ''}`;
     let verdict: string;
     if (!r.ok)
@@ -341,9 +343,9 @@ export function analyzeCerts(scan: Scan, add: (f: Omit<Finding, 'actions'> & { a
       const trust = r.trust ?? '';
       const who = r.selfSigned
         ? trust === 'trusted'
-          ? 'autofirmato, considerato attendibile su questo PC'
+          ? `autofirmato, considerato attendibile su questo ${chi}`
           : 'autofirmato'
-        : `emesso da ${certIssuer(r)}${trust === 'trusted' ? ', attendibile su questo PC' : trust === '' ? ', attendibilità non verificata' : ''}`;
+        : `emesso da ${certIssuer(r)}${trust === 'trusted' ? `, attendibile su questo ${chi}` : trust === '' ? ', attendibilità non verificata' : ''}`;
       const facts = [
         r.notAfter ? `valido fino al ${dateIt(r.notAfter)}${r.lifetimeDays ? ` (durata ${thousands(r.lifetimeDays)} giorni)` : ''}` : '',
         who,
@@ -351,8 +353,8 @@ export function analyzeCerts(scan: Scan, add: (f: Omit<Finding, 'actions'> & { a
       ].filter(Boolean);
       const fine =
         trust === ''
-          ? 'Certificato valido, con una versione di TLS attuale; l\'attendibilità su questo PC non è stata verificata.'
-          : 'Certificato valido e attendibile su questo PC, con una versione di TLS attuale: nulla da fare fino al rinnovo.';
+          ? `Certificato valido, con una versione di TLS attuale; l'attendibilità su questo ${chi} non è stata verificata.`
+          : `Certificato valido e attendibile su questo ${chi}, con una versione di TLS attuale: nulla da fare fino al rinnovo.`;
       verdict = `${issues.length ? issues.map((i) => i.text).join(' ') : fine} ${where}: ${facts.join('; ')}.`;
     }
     const actions: string[] = [];

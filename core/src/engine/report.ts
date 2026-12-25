@@ -1,3 +1,4 @@
+import { qui } from './dispositivo';
 import { certSeverity, certSummary, certWhere } from './certs';
 import { crashFolderText, crashSetting, crashSummary, crashWhen } from './crash';
 import { ACTIONS } from './kb/actions';
@@ -101,15 +102,15 @@ function infraDetails(scan: Scan, out: string[], W: number, verbose: boolean) {
   out.push('-'.repeat(W));
   out.push(' INFRASTRUTTURA: DETTAGLI');
   out.push('-'.repeat(W));
-  const inv = inf.inventory;
+  const inv = inf.inventory, chi = qui(scan);
   if (inv) {
     out.push(wrap(`Inventario ${inv.subnet}${inv.adapter ? ` (${inv.adapter})` : ''}: ${inv.hosts.length} indirizzi in uso, ${inv.startedAt}`, W - 2, ' '));
     if (verbose) {
       for (const h of inv.hosts) {
-        const note = [h.self ? 'questo PC' : '', h.gateway ? 'gateway' : '', h.randomMac ? 'MAC casuale' : '', h.rttMs === undefined && !h.self ? 'solo ARP' : '']
+        const note = [h.self ? `questo ${chi}` : '', h.gateway ? 'gateway' : '', h.randomMac ? 'MAC casuale' : '', h.rttMs === undefined && !h.self ? (chi === 'PC' ? 'solo ARP' : 'non risponde al ping') : '']
           .filter(Boolean)
           .join(', ');
-        out.push(`   ${h.ip.padEnd(15)} ${(h.mac ?? '-').padEnd(17)} ${cut(h.name || h.netbios || '-', 21)} ${note}`.trimEnd());
+        out.push(`   ${h.ip.padEnd(15)} ${chi === 'PC' ? `${(h.mac ?? '-').padEnd(17)} ` : ''}${cut(h.name || h.netbios || '-', 21)} ${note}`.trimEnd());
       }
     }
   }
@@ -128,7 +129,7 @@ function infraDetails(scan: Scan, out: string[], W: number, verbose: boolean) {
     out.push('');
     out.push(wrap(`Certificati dei servizi, ${inf.certs?.checkedAt ?? ''}`, W - 2, ' '));
     for (const r of cs) {
-      out.push(` ${TAG[certSeverity(r)]} ${cut(`${r.label ? `${r.label} ` : ''}${certWhere(r)}`, W - 8).trimEnd()}`);
+      out.push(` ${TAG[certSeverity(r, chi)]} ${cut(`${r.label ? `${r.label} ` : ''}${certWhere(r)}`, W - 8).trimEnd()}`);
       out.push(wrap(certSummary(r), W - 9, '        '));
     }
   }
@@ -149,9 +150,9 @@ function surveyDetails(scan: Scan, out: string[], W: number) {
   const al = surveyAliases(survey);
   out.push('');
   out.push('-'.repeat(W));
-  out.push(' MAPPA DEL WI-FI PER STANZA (misure fatte con questo PC)');
+  out.push(` MAPPA DEL WI-FI PER STANZA (misure fatte con questo ${qui(scan)})`);
   out.push('-'.repeat(W));
-  for (const r of surveyRooms(survey, al)) {
+  for (const r of surveyRooms(survey, al, qui(scan))) {
     const s = r.worst;
     const n = r.room.samples.length;
     out.push(hang(`${TAG[r.severity]} ${r.room.name}: ${dbmText(s.medianDbm)} dBm, cali ${s.p10Dbm} dBm${radioText(s) ? ` · ${radioText(s)}` : ''}`, W, ' ', '        '));
@@ -506,7 +507,9 @@ export function renderText(scan: Scan, a: Analysis, opts: { verbose?: boolean; w
     out.push(hr);
     out.push(' PIANO D\'AZIONE (in ordine di priorità)');
     out.push(hr);
-    if (opts.verbose) {
+    if (opts.verbose && qui(scan) === 'telefono') {
+      out.push(wrap('I passi sul telefono seguono i menu di Android: da una marca all\'altra i nomi cambiano un poco.', W - 2, ' '));
+    } else if (opts.verbose) {
       const names = win === 10 ? 'Windows 10 22H2' : win === 11 ? 'Windows 11 24H2' : 'Windows 11 24H2 e Windows 10 22H2';
       const lead = win ? `I passi seguono i menu di Windows ${win}, la versione del PC analizzato.` : 'I passi seguono i menu di Windows 11; dove Windows 10 è diverso, il suo percorso è tra parentesi.';
       out.push(wrap(`${lead} I nomi di menu e pulsanti sono quelli di ${names}: con altri aggiornamenti possono cambiare leggermente.`, W - 2, ' '));
@@ -522,7 +525,7 @@ export function renderText(scan: Scan, a: Analysis, opts: { verbose?: boolean; w
     }
     const vars = stepVars(scan);
     a.plan.forEach((p, i) => {
-      const act = ACTIONS[p.action.id];
+      const act = p.action;
       out.push(` ${String(i + 1).padStart(2)}. ${TAG[p.severity]} ${act.title}`);
       out.push(wrap(`impatto ${act.impact}, difficoltà ${act.effort}; risolve: ${p.findings.join(', ')}`, W - 9, '        '));
       if (opts.verbose) {

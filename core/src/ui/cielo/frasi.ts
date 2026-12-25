@@ -1,5 +1,6 @@
 import type { Finding } from '../../engine';
 import { num } from '../../engine/fmt';
+import { SUL_TELEFONO } from '../../engine/kb/telefono';
 import type { View } from '../views';
 
 // Ogni giudizio del motore ha una stella e una risposta in poche parole. La gravità la decide il motore: qui si sceglie solo come
@@ -220,13 +221,15 @@ const parole = (f: Finding) => {
   const q = frase(f.id);
   return CASI.find(([id, v]) => f.id.indexOf(id) === 0 && (v.test(f.value) || v.test(f.verdict)))?.[2] ?? (f.severity === 'crit' ? q?.[2] ?? q?.[1] : q?.[1]) ?? f.title;
 };
+/** Se ha misurato un telefono si parla di lui: «PC» e «telefono» vogliono gli stessi articoli. */
+const detta = (f: Finding, t: string) => (f.metric.endsWith(SUL_TELEFONO) ? t.replace(/\bPC\b/g, 'telefono') : t);
 const grande = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 /** La risposta in poche parole di un avviso o di un problema: «È quasi pieno». */
-export const risposta = (f: Finding): string => grande(parole(f));
+export const risposta = (f: Finding): string => detta(f, grande(parole(f)));
 /** La stessa risposta come frase intera: «Il disco è quasi pieno». */
 export function fraseIntera(f: Finding): string {
   const t = parole(f), chi = Object.values(STELLE).flat().find((s) => s.id === frase(f.id)?.[0])?.chi;
-  return chi && t.charAt(0) !== t.charAt(0).toUpperCase() ? `${chi} ${t}` : t;
+  return detta(f, chi && t.charAt(0) !== t.charAt(0).toUpperCase() ? `${chi} ${t}` : t);
 }
 
 const cento = (f: Finding) => (f.numeric === undefined ? '' : `${Math.round(f.numeric)} %`), su = (f: Finding) => f.value.split(' ')[0].replace('/', ' su ');
