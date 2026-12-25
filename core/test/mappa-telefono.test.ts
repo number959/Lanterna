@@ -70,7 +70,7 @@ describe('la mappa nella pagina del telefono', () => {
     expect(html).toContain('A tutto schermo');
     // Le altre frasi della mappa (il nome della rete, le note) sono del motore, e hanno le loro prove.
     expect(html).toContain('class="nm-you">questo telefono<');
-    expect(html).not.toMatch(/nm-you">questo PC|\(questo PC\)/);
+    expect(html).not.toMatch(/nm-you">questo PC|\(questo PC\)|Ctrl|rotella/);
   });
   it('una mappa del PC aperta sul telefono resta quella del PC, e la videoguida non ha comandi', async () => {
     const html = await disegna({ scan: demoScan, analysis: analyze(demoScan), compact: true });
