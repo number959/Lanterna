@@ -261,11 +261,9 @@ button.barra { position: fixed; z-index: 31; left: 0; right: 0; bottom: 0; displ
 }
 /* Finestra bassa: vanno via prima la misura, le istruzioni lunghe del Wi-Fi e le righe piccole, poi ogni perché. Restano dentro le stelle: mai una parola sopra l'altra. */
 @container prima (max-height: 840px) { .adesso :is(.misura, .lungo) { display: none; } .righe { margin-top: 16px; } }
-@container prima (max-height: 810px) {
-  .riga:not(.su) small, .adesso .fare { display: none; }
-  /* Le azioni del piano hanno titoli lunghi: due righe qui, per intero dentro la stella. */
-  [data-pag='plan'] .riga:not(.su) .detto b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 16px; line-height: 21px; }
-}
+/* Le azioni del piano hanno titoli lunghi: due righe qui, per intero dentro la stella. */
+@container prima (max-height: 810px) { [data-pag='plan'] .riga:not(.su) .detto b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 16px; line-height: 21px; } }
+@container prima (max-height: 785px) { .riga:not(.su) small, .adesso .fare { display: none; } }
 @container prima (max-height: 660px) { .adesso .perche { display: none; } }
 /* Le quattro risposte si leggono tutte senza scorrere. */
 @container prima (max-height: 620px) { .prima .righe { margin-top: 8px; } .prima .capo { padding: 3px 0 5px; } .riga:not(.su) .detto b { font-size: 17px; line-height: 21px; } }
