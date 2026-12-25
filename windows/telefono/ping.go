@@ -302,7 +302,7 @@ func (g *guscio) giro(ctx context.Context, ips []net.IP, fatti func(int)) ([]inf
 			i := coda[0]
 			v := &voci[i]
 			err := invia(fd, richiesta(uint16(v.invii<<10|i), 32), ips[i], leggi)
-			prossimo = ora + passo
+			prossimo = max(prossimo, ora-5*passo) + passo // un ritardo si recupera, a piccoli gruppi: se no i 10 secondi non bastano
 			if !pieni(err) {
 				coda, v.inCoda = coda[1:], false
 				v.partito[v.invii] = ora
