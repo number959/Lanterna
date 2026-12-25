@@ -63,3 +63,16 @@ describe('test di velocità su una rete a consumo', () => {
     vi.doUnmock('../src/ui/modale');
   });
 });
+
+describe('il Monitor quando le misure uscirebbero dai dati mobili', () => {
+  it('riceve la frase dell’agente, da mostrare nella pagina', async () => {
+    const { ping } = await import('../src/ui/api');
+    const di = (status: number, corpo: object) => vi.stubGlobal('fetch', async () => new Response(JSON.stringify(corpo), { status }));
+    di(422, { error: 'Il telefono sta usando i dati mobili' });
+    await expect(ping('gateway')).rejects.toThrow('Il telefono sta usando i dati mobili');
+    di(404, {});
+    expect(await ping('gateway')).toBeUndefined();
+    di(200, { ms: null });
+    expect(await ping('gateway')).toBeNull();
+  });
+});

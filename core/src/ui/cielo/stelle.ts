@@ -75,7 +75,7 @@ export const bello = (t: string) => t.replace(/ · /g, ', ').replace(/(\S)'/g, '
 /** Il titolo di un giudizio in mezzo ad altri: «Stanza · Bagno» è «Stanza Bagno», e la sigla tra parentesi va via. */
 export const corto = (t: string) => bello(t.replace(/ · /g, ' ').replace(/ \([^)]*\)$/, ''));
 export const punto = (t: string) => t + (/[.!?]$/.test(t) ? '' : '.');
-const frasetta = (t: string) => punto(bello(grande(t)));
+export const frasetta = (t: string) => punto(bello(grande(t)));
 /** Un motivo in poche parole: quelli che dicono anche che cosa fare sono lunghi, e la pagina li scrive per intero una volta sola. */
 export const inBreve = (t: string) => (t.indexOf(LOCATION_MARK) >= 0 ? 'manca il permesso di posizione' : bello(t.replace(/^(Windows non ha risposto[^:]*):.*$/, '$1')));
 /** Dove il motore comincia da quello che va bene, il perché di un avviso è la prima frase fatta così. */

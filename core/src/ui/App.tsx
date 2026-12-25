@@ -20,7 +20,7 @@ import { STELLE, type PaginaAnalisi } from './cielo/frasi';
 import { haLuce, luceLenta } from './cielo/luce';
 import { Leva, Menu, Tendina } from './cielo/menu';
 import { Prima, stonata, type Comando } from './cielo/pagina';
-import { bello, inBreve, punto, puntaDi, quadro, quadroAttesa, quadroVuoto, senzaScheda, stellaDi, type Quadro } from './cielo/stelle';
+import { bello, frasetta, inBreve, punto, puntaDi, quadro, quadroAttesa, quadroVuoto, senzaScheda, stellaDi, type Quadro } from './cielo/stelle';
 import { quadroVivo, TONO } from './cielo/stelle-vive';
 import { Tempo } from './cielo/tempo';
 import { gruppoDelPiano, quadroGuida, quadroInventario, quadroMonitor, quadroPiano, quadroTrasferimento } from './cielo/stelle-altre';
@@ -980,7 +980,7 @@ function Shell() {
 
         <main id="main" className="main" tabIndex={-1}>
           <Prima
-            pagina={view} punta={punta} quadri={visti} aperta={aperta} apri={apri} vai={go} comandi={comandi} dati={dati} errore={error} avviso={(view === 'overview' || view === 'wifi' || (TELEFONO && view in STELLE)) && <AvvisiTelefono stato={telefono} rifai={!manca && mancava.current.che && live && !scanning ? () => (siPerde ? setChiede(true) : void scanNow()) : undefined} />} tecnico={tecnico} onTecnico={setTecnico}
+            pagina={view} punta={punta} quadri={visti} aperta={aperta} apri={apri} vai={go} comandi={comandi} dati={dati} errore={view === 'monitor' && monitor.perche ? frasetta(monitor.perche) : error} avviso={(view === 'overview' || view === 'wifi' || (TELEFONO && view in STELLE)) && <AvvisiTelefono stato={telefono} rifai={!manca && mancava.current.che && live && !scanning ? () => (siPerde ? setChiede(true) : void scanNow()) : undefined} />} tecnico={tecnico} onTecnico={setTecnico}
             giro={scan ? `${source}${scan.agent.startedAt}${view === 'plan' ? gruppo : ''}` : ''} attesa={scanning} fermo={fermo || fx.prova} chiaro={temaVero(theme) === 'light'} spento={sipario} cielo={cielo} apriGiudizio={apriGiudizio}
             tempo={ultimo > 0 && <Tempo momenti={momenti} scelto={scelto} onScelto={sposta} aperta={aperta} />} {...(view === 'plan' ? azioni : view === 'inventario' ? scomparti : view === 'trasferimento' ? tappe : valori)}
           />

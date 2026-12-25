@@ -25,6 +25,8 @@ export interface MonitorSession {
   startedAt?: number;
   samples: MonitorSample[];
   riepilogo: Riepilogo;
+  /** Perché l'ultima misura non è partita: sul telefono succede senza Wi-Fi, o quando uscirebbe dai dati mobili. */
+  perche: string;
   /** Cresce a ogni misura: serve ai grafici per animare lo scorrimento. */
   tick: number;
   start: () => void;
@@ -57,6 +59,7 @@ export function useMonitor(live: boolean): MonitorSession {
   const [startedAt, setStartedAt] = useState<number>();
   const [samples, setSamples] = useState<MonitorSample[]>([]);
   const [tick, setTick] = useState(0);
+  const [perche, setPerche] = useState('');
   const n = useRef(0);
   // Misure perse di fila per serie: all'inizio di un'interruzione suona un
   // richiamo, al ritorno della connessione un segnale di via libera.
@@ -72,8 +75,10 @@ export function useMonitor(live: boolean): MonitorSession {
       n.current++;
       const t = Date.now();
       // Se è l'agente a non rispondere non si è misurato niente: non è una risposta persa.
-      const v: Omit<MonitorSample, 't'> = live ? Object.fromEntries(await Promise.all(SERIE.map(async (k) => [k, await ping(BERSAGLI[k]).catch(() => undefined)]))) : simula(n.current);
+      let no = '';
+      const v: Omit<MonitorSample, 't'> = live ? Object.fromEntries(await Promise.all(SERIE.map(async (k) => [k, await ping(BERSAGLI[k]).catch((e: Error) => void (no = e.message))]))) : simula(n.current);
       if (!alive) return;
+      setPerche(TELEFONO ? no : '');
       let down = false;
       let back = false;
       for (const k of SERIE) {
@@ -114,7 +119,7 @@ export function useMonitor(live: boolean): MonitorSession {
   }, []);
 
   const riepilogo = useMemo(() => riepiloga(samples), [samples]);
-  return { live, running, startedAt, samples, riepilogo, tick, start, pause, reset };
+  return { live, running, startedAt, samples, riepilogo, perche: running ? perche : '', tick, start, pause, reset };
 }
 
 // ---- Riepilogo della sessione

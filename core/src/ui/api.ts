@@ -105,7 +105,7 @@ async function analisi(onProgress: (p: Progress) => void): Promise<Scan> {
 export async function ping(target: 'gateway' | 'internet' | 'operatore' | 'nomi'): Promise<number | null | undefined> {
   const r = await fetch(`api/ping?target=${target}`, { cache: 'no-store' });
   if (r.status === 404) return undefined;
-  if (!r.ok) throw new Error(`api/ping: HTTP ${r.status}`);
+  if (!r.ok) throw await errorOf(r);
   return ((await r.json()) as { ms: number | null }).ms;
 }
 
