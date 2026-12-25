@@ -195,3 +195,14 @@ func TestLaReteMobileNonSiMisura(t *testing.T) {
 		t.Errorf("scelta %s da %s", gw, ip)
 	}
 }
+
+// Il documento e il rapporto scrivono l'ora com'è nello Scan: sul telefono dev'essere quella dell'orologio, con il suo fuso.
+func TestOraDelTelefono(t *testing.T) {
+	prima := time.Local
+	time.Local = time.FixedZone("di prova", 2*3600)
+	t.Cleanup(func() { time.Local = prima })
+	s := daTelefono(t, &telefono{fakePlatform: fakePlatform{adapters: homeAdapters}}).Run(context.Background(), nil)
+	if quando, err := time.Parse(time.RFC3339, s.Agent.StartedAt); err != nil || !strings.HasSuffix(s.Agent.StartedAt, "+02:00") || time.Since(quando) > time.Minute {
+		t.Errorf("inizio %q, %v", s.Agent.StartedAt, err)
+	}
+}

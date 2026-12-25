@@ -282,9 +282,13 @@ func (c *Collector) Run(ctx context.Context, progress Progress) *scan.Scan {
 		tr.steps[i].State = "pending"
 	}
 	sistema, host := c.Agente()
+	inizio := start.UTC()
+	if !c.sulPC() {
+		inizio = start // con il fuso del telefono: il documento scrive l'ora così com'è
+	}
 	s := &scan.Scan{
 		Schema:   scan.SchemaVersion,
-		Agent:    scan.AgentInfo{Name: "STARNET Polaris", Version: c.Version, Platform: sistema, Host: host, OS: c.Platform.OS(), StartedAt: start.UTC().Format(time.RFC3339)},
+		Agent:    scan.AgentInfo{Name: "STARNET Polaris", Version: c.Version, Platform: sistema, Host: host, OS: c.Platform.OS(), StartedAt: inizio.Format(time.RFC3339)},
 		Adapters: []scan.Adapter{},
 	}
 	if c.sulPC() {
