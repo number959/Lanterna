@@ -20,12 +20,13 @@ Le ricerche sono in `2026-12-25-ricerche/` (dove `verifiche.md` dice altro, vale
 │ android/  guscio Java: una Activity con la WebView    │
 │   │ stdin/stdout, righe JSON (§4)                     │
 │ windows/telefono/  agente Go, avviato come processo   │
-│   │ http://127.0.0.1:<porta a caso>, con la chiave    │
+│   │ http://127.0.0.1:28737, con la chiave             │
 │ core/dist  la pagina di sempre, dentro l'agente       │
 └───────────────────────────────────────────────────────┘
 ```
 
 - **Agente** (`windows/telefono/`, `package main`): `GOOS=android GOARCH=arm64 CGO_ENABLED=0 go build`, messo nell'APK come `lib/arm64-v8a/libpolaris.so` e avviato dal guscio.
+  La porta è sempre la 28737, come sul PC: `localStorage` è diviso per porta, e lì stanno tema, preferenze e mappa delle stanze. Una libera solo se è occupata.
   Fa tutte le misure di rete con il codice che c'è già. Quello che sa solo Android (Wi-Fi, schede, permessi) glielo dice il guscio.
 - **Guscio** (`android/`): Java 11, senza AndroidX. Avvia l'agente, mostra la pagina, legge Wi-Fi e rete da Android, chiede i permessi, salva i file.
 - **Pagina** (`core/`): la stessa per PC e telefono. Sa di essere sul telefono da `window.PolarisTelefono` (§5); il motore lo sa da `scan.agent.platform === 'android'`.
@@ -74,7 +75,7 @@ Il guscio lo avvia così: `libpolaris.so --dati <filesDir>` con le variabili `TZ
 **Dall'agente al guscio**
 
 ```json
-{"tipo":"pronto","indirizzo":"http://127.0.0.1:41233/?k=3f…"}
+{"tipo":"pronto","indirizzo":"http://127.0.0.1:28737/?k=3f…"}
 {"tipo":"cerca","id":3}
 {"tipo":"guarda","ogniMs":1000}
 ```
@@ -101,8 +102,8 @@ Il tasto indietro: il guscio chiama `window.polarisIndietro?.()`; se la pagina r
 ## 6. La rete, sul telefono
 
 - **Sempre dal Wi-Fi.** Se il Wi-Fi non ha Internet, Android manda il traffico sui dati mobili e la rete locale sembra vuota: proprio il guasto da cercare. Ogni socket dell'agente si lega alla scheda Wi-Fi
-  (`SO_BINDTODEVICE`, un punto solo: `windows/internal/rete`). Dove il telefono lo rifiuta (`EPERM`, kernel vecchi) si va avanti senza e, se `predefinita` non è il Wi-Fi, un errore lo dice:
-  «Il telefono sta usando i dati mobili: spegnili e ripeti l'analisi».
+  (`SO_BINDTODEVICE`, un punto solo: `windows/internal/rete`). Dove il telefono lo rifiuta (`EPERM`, kernel vecchi) si va avanti senza solo se `predefinita` è il Wi-Fi; se no le misure della rete locale non partono,
+  perché darebbero la diagnosi della rete sbagliata: «Il telefono sta usando i dati mobili: spegnili e ripeti l'analisi».
 - **Nomi**: Android non ha `resolv.conf`; un solo risolutore per tutto l'agente, con i DNS di `rete`.
 - **Ping**: ICMP senza privilegi (`SOCK_DGRAM`, `IPPROTO_ICMP`) con `IP_RECVERR`: percorso e MTU compresi.
 - **Scansione**: un giro solo per tutti gli indirizzi. Un indirizzo vuoto dà l'errore `EHOSTUNREACH` dopo circa 3 secondi; chi non risponde e non dà errore c'è, ma tace. Un ping ogni 10 ms, gli errori letti di
