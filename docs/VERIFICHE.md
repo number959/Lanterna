@@ -2440,7 +2440,7 @@ stanza, velocità, piano d'azione e tutta la guida. Come è fatta e quali limiti
 **Mai provata su un telefono.** Tutto quello che segue è stato fatto su Linux e in CI. La prima prova vera è di Giovanni, nell'ordine scritto in `ANDROID.md`.
 
 **Provato.**
-- Prove automatiche: 73 file e 1450 prove dell'interfaccia e del motore; `go vet` nelle cinque varianti e `go test -race ./...`, 44 pacchetti; 119 del guscio in Robolectric, con le
+- Prove automatiche: 73 file e 1451 prove dell'interfaccia e del motore; `go vet` nelle cinque varianti e `go test -race ./...`, 44 pacchetti; 119 del guscio in Robolectric, con le
   classi di Android 10, 13 e 16 e l'agente vero.
 - *La pagina, il server e l'agente insieme in una casa finta*: spazi di rete di Linux con un router, un operatore, otto apparecchi che rispondono al ping e due che tacciono, e un guscio
   finto che parla come quello vero. Un telefono di 390×844 in Chromium fa il giro intero: apertura, analisi (4 secondi), nove pagine, ricerca su 254 indirizzi (10 secondi, trovati tutti

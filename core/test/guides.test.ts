@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ACTIONS, METRICS } from '../src/engine';
-import { blockTexts, CHAPTERS, fold, GLOSSARY, GUIDES, guideById, linksIn, parseInline, plainText, search } from '../src/guides';
+import { blockTexts, CHAPTERS, fold, GLOSSARY, GUIDES, guideById, guidesForAction, guidesOf, linksIn, parseInline, plainText, search } from '../src/guides';
 import { STELLE } from '../src/ui/cielo/frasi';
 import { quadroVuoto } from '../src/ui/cielo/stelle';
 import { quadroMonitor } from '../src/ui/cielo/stelle-altre';
@@ -263,6 +263,17 @@ describe('mappa della rete e scoperta delle VLAN', () => {
 });
 
 describe('la guida del telefono', () => {
+  it('nel piano del PC le guide del telefono vengono dopo le sue, sul telefono prima', () => {
+    const sue = guidesOf('uso').filter((g) => g.id.startsWith('telefono-')).map((g) => g.id), azioni = [...new Set(sue.flatMap((id) => guideById(id)!.actions ?? []))];
+    expect(azioni.length).toBeGreaterThan(8);
+    for (const a of azioni) {
+      const pc = guidesForAction(a).map((g) => sue.includes(g.id)), tel = guidesForAction(a, true).map((g) => sue.includes(g.id));
+      expect(pc, a).toEqual([...pc].sort((x, y) => Number(x) - Number(y)));
+      expect(tel[0], a).toBe(true);
+      expect(tel.length, a).toBe(pc.length);
+    }
+  });
+
   const text = (id: string) => guideById(id)!.blocks.flatMap(blockTexts).join('\n');
 
   it('ogni protezione che fa abbassare la fa anche rimettere com’era', () => {

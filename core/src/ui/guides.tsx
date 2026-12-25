@@ -647,7 +647,7 @@ function Reference({ analysis: a, metric, action, onOpen }: { analysis: Analysis
             <p className="muted">{x.why}</p>
             <ol className="steps">{x.steps.map((s, i) => <li key={i}>{stepLine(s)}</li>)}</ol>
             {x.check && <p className="faint" style={{ fontSize: 14 }}><b>Come verificare:</b> {x.check}</p>}
-            {guideLinks(guidesForAction(x.id))}
+            {guideLinks(guidesForAction(x.id, TELEFONO))}
           </details>
         ))}
       </div>

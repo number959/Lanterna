@@ -747,7 +747,7 @@ export function PassiAzione({ azione, scan, live, go }: { azione: Action } & Pic
       .then(() => toast(`${name} aperto`, 'ok', 'open'))
       .catch((e) => toast(e instanceof Error ? e.message : String(e), 'error'));
   // Strumenti dell'azione non già aperti da un passo.
-  const inSteps = stepOpens(azione), guide = guidesForAction(azione.id).slice(0, 3);
+  const inSteps = stepOpens(azione), guide = guidesForAction(azione.id, TELEFONO).slice(0, 3);
   // Quelli di Windows: sul telefono non ce n'è nessuno da aprire.
   const extra = (qui(scan) === 'PC' ? ACTION_TOOLS[azione.id] ?? [] : []).filter((id) => !inSteps.includes(id)).map((id) => toolFor(id, windowsMajor(scan))).filter((w) => !!w);
   return (

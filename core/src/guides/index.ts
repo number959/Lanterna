@@ -54,9 +54,10 @@ export function guidesForMetric(metric: string): Guide[] {
   return base === metric ? di(metric) : [...new Set([...di(metric), ...di(base)])];
 }
 
-/** Guide collegate a un'azione del catalogo. */
-export function guidesForAction(action: string): Guide[] {
-  return GUIDES.filter((g) => g.actions?.includes(action));
+/** Guide collegate a un'azione del catalogo: quelle dell'app per Android prima sul telefono, in fondo sul PC. */
+export function guidesForAction(action: string, sulTelefono = false): Guide[] {
+  const tutte = GUIDES.filter((g) => g.actions?.includes(action)), sue = tutte.filter((g) => telefono.includes(g)), altre = tutte.filter((g) => !sue.includes(g));
+  return sulTelefono ? [...sue, ...altre] : [...altre, ...sue];
 }
 
 /** Guida precedente e successiva nell'ordine di lettura. */
