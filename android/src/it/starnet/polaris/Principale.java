@@ -53,6 +53,7 @@ import java.util.Map;
 import java.util.TimeZone;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -64,13 +65,14 @@ public final class Principale extends Activity implements Agente.Ascolto {
     static final int WEBVIEW_MINIMA = 111;
     static final int ATTESA_MS = 15_000;
     private static final int PERMESSO = 1, SALVA = 2, SCEGLI = 3;
-    private static final String CHIESTO = "posizione-chiesta", NEGATA = "posizione-negata";
+    private static final String NEGATA = "posizione-negata";
 
     private static Thread.UncaughtExceptionHandler diAndroid;
 
     private final Handler filo = new Handler(Looper.getMainLooper());
     /** Le letture del Wi-Fi e i file: un filo solo, così i messaggi partono nell'ordine giusto. */
-    private final ScheduledThreadPoolExecutor lavoro = new ScheduledThreadPoolExecutor(1, r -> new Thread(r, "lavoro"));
+    private final ScheduledThreadPoolExecutor lavoro = new ScheduledThreadPoolExecutor(1, r -> new Thread(r, "lavoro"),
+            new ThreadPoolExecutor.DiscardPolicy()); // a app chiusa agente e reti possono ancora chiamare
     private final ArrayDeque<String> note = new ArrayDeque<>();
     private final ArrayDeque<Long> cadute = new ArrayDeque<>();
     private final Runnable troppoTempo = () -> mostraGuasto("La pagina di Polaris non si apre", "Sono passati " + ATTESA_MS / 1000 + " secondi.");
@@ -238,7 +240,7 @@ public final class Principale extends Activity implements Agente.Ascolto {
 
     /** Un errore non deve fermare le letture dopo: si annota per la schermata dei dettagli. */
     private void esegui(Runnable r) {
-        if (!lavoro.isShutdown()) lavoro.execute(sicuro(r));
+        lavoro.execute(sicuro(r));
     }
 
     private Runnable sicuro(Runnable r) {
@@ -634,18 +636,10 @@ public final class Principale extends Activity implements Agente.Ascolto {
                 ? "È il componente di Android che mostra le pagine dentro le app. Aggiornalo dal Play Store, poi tocca «Riprova»."
                 : "Tocca «Riprova». Se succede ancora, tocca «Copia i dettagli» e mandali a chi cura Polaris.";
         if (guasto != null) radice.removeView(guasto);
-        guasto = new Guasto(this, titolo, spiega, d.toString(), this::recreate, !vecchia ? null : new Guasto.Rimedio() {
-            @Override
-            public String nome() {
-                return "Aggiorna";
-            }
-
-            @Override
-            public void fai() {
-                String id = w == null ? "com.google.android.webview" : w.packageName;
-                if (!avvia(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + id)))) {
-                    avvia(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + id)));
-                }
+        guasto = new Guasto(this, titolo, spiega, d.toString(), this::recreate, !vecchia ? null : () -> {
+            String id = w == null ? "com.google.android.webview" : w.packageName;
+            if (!avvia(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + id)))) {
+                avvia(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + id)));
             }
         });
         radice.addView(guasto);

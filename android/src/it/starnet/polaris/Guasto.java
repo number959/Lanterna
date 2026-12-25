@@ -14,14 +14,8 @@ import android.widget.Toast;
 
 /** La schermata di quando Polaris non si apre: dice che cosa è successo e dà i dettagli da copiare. Tutta nativa, perché può mancare la pagina. */
 final class Guasto extends ScrollView {
-    /** Un pulsante in più, per esempio per aggiornare la WebView. */
-    interface Rimedio {
-        String nome();
-
-        void fai();
-    }
-
-    Guasto(Activity a, String titolo, String spiegazione, String dettagli, Runnable riprova, Rimedio rimedio) {
+    /** aggiorna null = niente da aggiornare. */
+    Guasto(Activity a, String titolo, String spiegazione, String dettagli, Runnable riprova, Runnable aggiorna) {
         super(a);
         setBackgroundColor(a.getColor(R.color.notte));
         setFillViewport(true);
@@ -35,7 +29,7 @@ final class Guasto extends ScrollView {
         t.setAccessibilityHeading(true);
         colonna.addView(t);
         colonna.addView(testo(a, spiegazione, 16, bordo));
-        if (rimedio != null) colonna.addView(pulsante(a, rimedio.nome(), v -> rimedio.fai()));
+        if (aggiorna != null) colonna.addView(pulsante(a, "Aggiorna", v -> aggiorna.run()));
         colonna.addView(pulsante(a, "Riprova", v -> riprova.run()));
         colonna.addView(pulsante(a, "Copia i dettagli", v -> {
             a.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Dettagli di Polaris", dettagli));

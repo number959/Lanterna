@@ -60,5 +60,5 @@ echo "==> Prove"
 CLASSI=("$@")
 if [ ${#CLASSI[@]} = 0 ]; then CLASSI=(DatiTest GuscioTest); fi
 zitta java -XX:+EnableDynamicAgentLoading -Djava.io.tmpdir="$OUT/tmp" -Drobolectric.offline=true -Drobolectric.dependency.dir="$DEPOSITO" \
-  -Dpolaris.lib="$OUT/lib" -Dpolaris.agente="${AGENTE:+$OUT/vero}" -cp "$OUT/prove:$CP:$ANDROID_JAR" it.starnet.polaris.Prove "${CLASSI[@]}" 2>&1 |
-  grep --line-buffered -v '^Intent = ' # Robolectric racconta i messaggi del telefono che nessuno aspetta
+  -Dpolaris.lib="$OUT/lib" -Dpolaris.agente="${AGENTE:+$OUT/vero}" -cp "$OUT/prove:$CP:$ANDROID_JAR" it.starnet.polaris.Prove "${CLASSI[@]}" \
+  2> >(grep --line-buffered -v '^Intent = ' >&2) # Robolectric racconta i messaggi del telefono che nessuno aspetta

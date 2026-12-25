@@ -348,6 +348,20 @@ public class GuscioTest {
     }
 
     @Test
+    public void chiusaMentreParte() throws Exception {
+        Thread ultimo = null;
+        for (int i = 0; i < 10; i++) {
+            parti();
+            ultimo = ReflectionHelpers.getField(campo("agente"), "filo");
+            c.pause().stop().destroy();
+        }
+        c = null;
+        ultimo.join(10_000); // ogni agente aspetta la fine di quello di prima
+        assertFalse(ultimo.isAlive());
+        assertEquals(0, vivi());
+    }
+
+    @Test
     public void inSecondoPianoNonRiparte() throws Exception {
         apri();
         c.pause().stop();

@@ -40,7 +40,8 @@ final class Agente {
     private final File dati;
     private final Map<String, String> ambiente;
     private final Ascolto ascolto;
-    private final Agente precedente;
+    /** Quello di prima, finché non ha finito. */
+    private Agente precedente;
     private final Thread filo = new Thread(this::vita, "agente");
     /** Un filo solo per scrivere: chi manda non aspetta mai. Se l'agente non legge, si perdono i messaggi più vecchi. */
     private final ThreadPoolExecutor scrittore = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(64),
@@ -69,6 +70,7 @@ final class Agente {
         ArrayDeque<Long> morti = new ArrayDeque<>();
         try {
             if (precedente != null) precedente.filo.join();
+            precedente = null;
             while (aspettaDavanti()) {
                 Process p;
                 try {
@@ -110,11 +112,17 @@ final class Agente {
         return chiuso;
     }
 
-    private synchronized Process avvia() throws IOException {
-        if (chiuso) return null;
+    /** null se intanto l'app si è chiusa. Il processo parte fuori dal blocco: il filo principale non deve aspettarlo. */
+    private Process avvia() throws IOException, InterruptedException {
+        if (eChiuso()) return null;
         ProcessBuilder b = new ProcessBuilder(programma, "--dati", dati.getPath()).directory(dati);
         b.environment().putAll(ambiente);
-        return processo = b.start();
+        Process p = b.start();
+        synchronized (this) {
+            if (!chiuso) return processo = p;
+        }
+        p.destroyForcibly().waitFor();
+        return null;
     }
 
     private void leggi(InputStream in) {
