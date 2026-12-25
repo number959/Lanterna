@@ -381,9 +381,12 @@ function hijackIssue(e: AutorunEntry, secureBoot?: boolean): AutorunIssue | unde
   return undefined;
 }
 
-/** Uguale per i programmi della stessa voce («cmd /c A & B», un'attività con due azioni): l'elenco ne ha uno per riga. */
-const voice = (e: AutorunEntry) => [e.category, e.kind, e.scope, e.location, e.name, e.category === 'tasks' ? '' : e.command].join('|');
-/** Un altro programma della stessa voce, che c'è. */
+/**
+ * Uguale per i programmi della stessa voce («cmd /c A & B», un'attività con due azioni): l'elenco ne ha uno per riga.
+ * Le attività di due utenti Entra ID hanno lo stesso nome mascherato («...Task-S-1-12-1-…»): le distinguono account e orari.
+ */
+export const voice = (e: AutorunEntry) => [e.category, e.kind, e.scope, e.location, e.name, e.category === 'tasks' ? [e.runAs, e.lastRun, e.nextRun].join() : e.command].join('|');
+/** Un altro programma della stessa voce, che c'è o non è stato verificato. */
 const alive = (e: AutorunEntry, all: AutorunEntry[]) =>
   all.some((x) => {
     const f = entryFile(x);
@@ -528,6 +531,8 @@ export function analyzeAutoruns(scan: Scan, add: Add) {
   const miss = voices('missing');
   if (miss.length) {
     const sev = worstOf(miss);
+    // Un comando di cmd nella stessa riga («timeout /t 30 & old.exe») non è un altro programma; un'altra azione dell'attività sì.
+    const also = (e: AutorunEntry) => alive(e, data.entries.filter((x) => !interpretedInline(x) || x.command !== e.command));
     add({
       id: 'pc.autoruns.missing',
       metric: 'pc.autoruns.missing',
@@ -539,13 +544,11 @@ export function analyzeAutoruns(scan: Scan, add: Add) {
       verdict:
         `${miss
           .slice(0, 4)
-          .map((x) => `${x.entry.name} (${categoryShort(x.entry.category)}, «${fileName((entryFile(x.entry) as FileFacts).path)}»)`)
+          .map((x) => `${x.entry.name} (${categoryShort(x.entry.category)}, «${fileName((entryFile(x.entry) as FileFacts).path)}»)${also(x.entry) ? ', che avvia anche un altro programma' : ''}`)
           .join('; ')}${more(miss.length, 4)}. ` +
         (sev === 'warn'
           ? 'Un servizio automatico o un driver che parte all\'avvio senza il suo file provoca un errore a ogni accensione: di solito è un programma disinstallato male.'
-          : miss.some((x) => alive(x.entry, data.entries))
-            ? 'Di solito è un programma disinstallato male. La stessa voce avvia anche un altro programma, che c\'è: non toglierla senza controllare.'
-            : 'Di solito è un programma disinstallato male: la voce, se non avvia altro, si può togliere.'),
+          : 'Di solito è un programma disinstallato male: la voce, se non avvia altro, si può togliere.'),
       actions: ['review-startup-entry'],
     });
   }
@@ -557,13 +560,14 @@ export function analyzeAutoruns(scan: Scan, add: Add) {
     // Con categorie lette solo in parte non si dice mai «nessun problema».
     const sev: Severity = uns.length ? worstOf(uns) : unsDenied ? 'info' : 'ok';
     const bad = uns.filter((x) => x.severity === 'warn' || x.severity === 'crit');
+    const badVoices = new Set(bad.map((x) => voice(x.entry))).size;
     add({
       id: 'pc.autoruns.unsigned',
       metric: 'pc.autoruns.unsigned',
       category: 'pc',
       title: 'Avvio automatico: firme e cartelle',
       value: bad.length
-        ? num(bad.length, 'voce da controllare', 'voci da controllare')
+        ? num(badVoices, 'voce da controllare', 'voci da controllare')
         : uns.length
           ? num(uns.length, 'comando interpretato', 'comandi interpretati')
           : unsDenied
@@ -571,7 +575,7 @@ export function analyzeAutoruns(scan: Scan, add: Add) {
               ? 'nulla tra le voci lette, alcune voci protette non lette'
               : 'nulla tra le voci lette, il resto da verificare da amministratore'
             : 'nessuna voce da controllare',
-      numeric: bad.length,
+      numeric: badVoices,
       severity: sev,
       verdict:
         (uns.length

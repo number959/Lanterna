@@ -392,7 +392,8 @@ func InterceptorCandidates(file string) []string {
 type token struct {
 	text   string
 	quoted bool
-	end    int // posizione dopo l'argomento nel testo originale
+	start  int // posizione dell'argomento nel testo originale
+	end    int // posizione dopo l'argomento
 }
 
 // tokens divide una riga di comando in argomenti: gli spazi fuori dalle
@@ -409,7 +410,7 @@ func tokens(s string) []token {
 			break
 		}
 		var b strings.Builder
-		in, q := false, false
+		in, q, start := false, false, i
 		for i < len(s) && (in || (s[i] != ' ' && s[i] != '\t')) {
 			if s[i] == '"' {
 				in, q = !in, true
@@ -418,7 +419,7 @@ func tokens(s string) []token {
 			}
 			i++
 		}
-		out = append(out, token{text: b.String(), quoted: q, end: i})
+		out = append(out, token{text: b.String(), quoted: q, start: start, end: i})
 	}
 	return out
 }
@@ -588,11 +589,12 @@ func ProxyTargets(file, args string) (targets []string, proxy bool) {
 
 // Targets è ProxyTargets con l'ultima parola ai file: ciò che cmd trova fra
 // due sole virgolette è un file se c'è, altrimenti un comando con i suoi
-// argomenti, come con /s.
+// argomenti, come con /s («C:\nssm\nssm start Servizio»).
 func (r Resolver) Targets(file, args string, wow32 bool) (targets []string, proxy bool) {
 	targets, proxy = ProxyTargets(file, args)
-	if n := stem(strings.Trim(file, `"`)); (n == "cmd" || n == "%comspec%") && len(targets) == 1 && strings.Contains(targets[0], " ") && !r.exists(r.Locate(targets[0], wow32)) {
-		if t, _ := ProxyTargets(file, "/s "+args); r.exists(r.Locate(t[0], wow32)) {
+	if n := stem(strings.Trim(file, `"`)); (n == "cmd" || n == "%comspec%") && len(targets) == 1 && !r.exists(r.Locate(targets[0], wow32)) {
+		_, more, spaces := strings.Cut(targets[0], " ")
+		if t, _ := ProxyTargets(file, "/s "+args); spaces && (r.exists(r.Locate(t[0], wow32)) || !strings.ContainsAny(more, `\.`)) {
 			return t, proxy
 		}
 	}
@@ -1045,18 +1047,18 @@ func cmdProgram(rest string, depth int) string {
 	if len(in) > 0 && strings.EqualFold(in[0].text, "start") {
 		in = in[1:]
 		// Prima del programma: il titolo della finestra, che è il primo
-		// argomento fra virgolette, e le opzioni; /D, /AFFINITY e /NODE hanno
-		// un valore.
+		// argomento che comincia con le virgolette, e le opzioni; /D, /AFFINITY
+		// e /NODE hanno un valore.
 		title, dir := false, false
-		for ; len(in) > 1; in = in[1:] {
+		for ; len(in) > 0; in = in[1:] {
 			o := strings.ToLower(in[0].text)
-			if strings.HasPrefix(o, "/") {
+			if !title && len(in) > 1 && rest[in[0].start] == '"' {
+				title = true
+			} else if strings.HasPrefix(o, "/") {
 				dir = dir || strings.HasPrefix(o, "/d")
-				if o == "/d" || o == "/affinity" || o == "/node" {
+				if len(in) > 1 && (o == "/d" || o == "/affinity" || o == "/node") {
 					in = in[1:]
 				}
-			} else if in[0].quoted && !title {
-				title = true
 			} else {
 				break
 			}

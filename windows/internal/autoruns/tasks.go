@@ -7,6 +7,7 @@ import (
 	"math"
 	"strings"
 	"time"
+	"unicode"
 
 	"lanterna/internal/scan"
 )
@@ -312,7 +313,8 @@ func (rd reader) taskItems(t psTask, loc *time.Location, com func(string) string
 		if args != "" {
 			cmd += " " + args
 		}
-		file := strings.TrimSpace(strings.Trim(prog, `"`))
+		// Senza virgolette né spazi intorno, come lo legge execItem: raw e le sue voci vanno di pari passo.
+		file := strings.TrimFunc(prog, func(c rune) bool { return c == '"' || unicode.IsSpace(c) })
 		raw, proxy := rd.res.Targets(file, args, false)
 		wd := strings.TrimRight(strings.TrimSpace(x.WD), `\`)
 		// Un programma senza cartella che non sta in quelle di sistema si cerca

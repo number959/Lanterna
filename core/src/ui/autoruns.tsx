@@ -4,6 +4,7 @@ import {
   accountLabel,
   autorunCounts,
   autorunIssues,
+  autorunVoice,
   browserLabel,
   categoryLabel,
   categoryLower,
@@ -179,7 +180,7 @@ export function tabCounts(scan: Scan, issues: AutorunIssue[]): Record<AutorunTab
       c.listed += listed;
       c.total += n ? Math.max(n.total, listed) : listed;
       c.microsoft += n ? n.microsoft : 0;
-      c.issues += issues.filter((x) => x.entry.category === cat).length;
+      c.issues += new Set(issues.filter((x) => x.entry.category === cat).map((x) => autorunVoice(x.entry))).size;
       if ((data?.denied ?? []).indexOf(cat) >= 0) c.denied.push(cat);
     }
     out[t.id] = c;
@@ -367,7 +368,10 @@ export function AutorunsCard({ scan, analysis, live, source, go, initialTab }: P
     openTool('startup-apps', 'app')
       .then(() => toast('App di avvio aperte', 'ok', 'open'))
       .catch((e) => toast(e instanceof Error ? e.message : String(e), 'error'));
-  const worrying = issues.filter((x) => x.severity === 'warn' || x.severity === 'crit');
+  // Una voce si conta una volta, come nei giudizi, e si mostra intera: tutti i suoi programmi, se uno è da controllare.
+  const bad = new Set(issues.filter((x) => x.severity === 'warn' || x.severity === 'crit').map((x) => autorunVoice(x.entry)));
+  const worrying = issues.filter((x) => bad.has(autorunVoice(x.entry)));
+  const rest = new Set(issues.map((x) => autorunVoice(x.entry))).size - bad.size;
 
   return (
     <m.section variants={rise} className="card autoruns-card">
@@ -408,16 +412,16 @@ export function AutorunsCard({ scan, analysis, live, source, go, initialTab }: P
       {issues.length ? (
         <>
           <p className="faint ar-count">
-            {worrying.length
-              ? `${plural(worrying.length, 'voce da controllare', 'voci da controllare')}${issues.length > worrying.length ? `, ${plural(issues.length - worrying.length, 'altra da conoscere', 'altre da conoscere')}` : ''}.`
-              : `${plural(issues.length, 'voce da conoscere', 'voci da conoscere')}, nessuna con segnali gravi.`}{' '}
+            {bad.size
+              ? `${plural(bad.size, 'voce da controllare', 'voci da controllare')}${rest ? `, ${plural(rest, 'altra da conoscere', 'altre da conoscere')}` : ''}.`
+              : `${plural(rest, 'voce da conoscere', 'voci da conoscere')}, nessuna con segnali gravi.`}{' '}
             Nessuna è per forza un pericolo: va riconosciuta.
           </p>
           {/* Prima le voci da controllare; quelle solo da conoscere su richiesta, se ce ne sono di più gravi. */}
           <IssueList issues={worrying.length && !allIssues ? worrying : issues} />
-          {worrying.length > 0 && issues.length > worrying.length && (
+          {bad.size > 0 && rest > 0 && (
             <button className="link-btn" onClick={() => setAllIssues(!allIssues)} aria-expanded={allIssues}>
-              {allIssues ? 'Mostra solo le voci da controllare' : `Mostra anche ${issues.length - worrying.length === 1 ? 'la voce' : `le ${issues.length - worrying.length} voci`} da conoscere`}
+              {allIssues ? 'Mostra solo le voci da controllare' : `Mostra anche ${rest === 1 ? 'la voce' : `le ${rest} voci`} da conoscere`}
             </button>
           )}
         </>

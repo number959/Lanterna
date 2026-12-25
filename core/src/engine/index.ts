@@ -236,6 +236,7 @@ export {
   sourceLabel,
   startLabel,
   triggerLabel,
+  voice as autorunVoice,
 } from './autoruns';
 export type { AutorunIssue, AutorunIssueKind } from './autoruns';
 export type { ChannelMode } from './hardware';

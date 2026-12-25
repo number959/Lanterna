@@ -32,6 +32,15 @@ describe('conteggi e testi delle voci', () => {
     expect(AUTORUN_TABS.map((t) => t.id)).toEqual(['logon', 'tasks', 'services', 'drivers', 'wmi', 'browser', 'other']);
   });
 
+  it('una voce con due programmi si conta una volta anche nella scheda, come nel giudizio', () => {
+    const s = clone(demoScan);
+    const gone = (path: string) => entry({ category: 'tasks', kind: 'task', name: 'Manutenzione', location: '\\Acme\\Manutenzione', file: { path, folder: 'programFiles', missing: true } });
+    s.pc!.autoruns = { entries: [gone('C:\\Program Files\\Acme\\pulisci.exe'), gone('C:\\Program Files\\Acme\\aggiorna.exe')] };
+    expect(analyze(s).findings.find((f) => f.id === 'pc.autoruns.missing')?.value).toBe('1 voce punta a un file mancante');
+    expect(tabCounts(s, autorunIssues(s)).tasks.issues).toBe(1);
+    expect(card(s)).toContain('1 voce da conoscere, nessuna con segnali gravi.');
+  });
+
   it('dettagli propri della categoria: trigger, esecuzione, avvio, account, browser, consumatore WMI', () => {
     const task = demoScan.pc!.autoruns!.entries.find((e) => e.name === 'Aggiornamento AcmeSoft')!;
     const d = entryDetails(task).join(' · ');

@@ -2361,8 +2361,8 @@ Il codice di processi, avvio automatico e requisiti di Windows 11 c'era dal 17/1
 dati, l'interfaccia nuova con l'apertura e il Wi-Fi in diretta. Che cosa si è provato di ognuno sta nelle sezioni da 19 a 25.
 
 **Undici casi rari dell'avvio automatico** (commit 6bf51a7), trovati il 25/12 da tre controlli indipendenti sul lavoro del §25, che ne aveva causati sette:
-- un file mancante non fa più dire che la voce «si può togliere» se la stessa voce avvia un altro programma che c'è; il giudizio dice quale file manca;
-- una voce con più programmi si conta una volta sola anche per WMI, Winlogon e IFEO;
+- un file mancante non fa più dire che la voce «si può togliere» se la stessa voce avvia anche un altro programma; il giudizio dice quale file manca;
+- una voce con più programmi si conta una volta sola anche per WMI, Winlogon, IFEO e firme, nel giudizio e nella scheda;
 - un programma aggiunto a Shell o Userinit che non esiste non fa più dire che manca quello di Windows, e non si propone di analizzare un file che non c'è;
 - nei comandi `cmd`: `%ComSpec%`, `start` con le opzioni prima del titolo e con `/D`, `cd\cartella`, un file fra virgolette con qualunque estensione o senza;
 - nelle attività che girano con un altro account un programma con il percorso completo si verifica anche se gli argomenti contengono una variabile, o se accanto ce n'è uno
@@ -2372,7 +2372,14 @@ Ogni caso ha una prova che prima falliva; le righe nuove di `cmd` le esegue anch
 
 Rivedendo queste correzioni, ChatGPT e Gemini hanno trovato tutti e due gli stessi due difetti nuovi, corretti prima di pubblicare: `cmd /c "C:\Windows\System32\rundll32 x.dll,Main"` si
 leggeva come il nome di un file che manca, e x.dll restava fuori (ora cmd e Polaris guardano tutti e due se il file c'è); in una voce dirottata con il primo file mancante e il secondo presente
-non si proponeva più l'analisi con l'antivirus. Scartati: il titolo di `start` da solo preso per un programma e i programmi contati uno per uno tra le firme, che erano così anche prima.
+non si proponeva più l'analisi con l'antivirus. Scartato: il titolo di `start` da solo preso per un programma, che era così anche prima.
+
+Due controllori di Claude hanno confrontato prima e dopo con voci finte, milioni di righe a caso e un `cmd` simulato, e hanno trovato altri otto casi rari, tutti nati dalle undici
+correzioni e tutti corretti con una prova che prima falliva:
+- nell'agente: un'attività con virgolette e spazi in più intorno al programma (`" " "cmd.exe" " "`) avrebbe chiuso Polaris; `start C:\"Program Files"\...` con le virgolette in mezzo e
+  `start "titolo" /opzione` davano un file che non c'entra (controllato anche con il vero `cmd`); di `cmd /c "C:\nssm\nssm start Servizio"` mancante si diceva mancante l'intera frase;
+- nel motore: un'attesa (`timeout /t 30 & a.exe`) passava per un altro programma; con più voci orfane, una sola faceva dire «non toglierla» di tutte; le attività di due utenti Entra ID, che
+  hanno lo stesso nome mascherato, erano contate come una; la scheda contava i programmi e il giudizio le voci.
 
 **La penna.** L'inventario sta in `Inventario`, accanto a `Polaris.exe`. Letto il codice del launcher della penna: aggiornando Polaris sposta nella versione nuova ogni file e cartella
 che il pacchetto non contiene, quindi anche questa. Provato lì con un rapporto salvato accanto a Polaris, non con una cartella `Inventario`.

@@ -202,11 +202,12 @@ func TestLocateSenzaEstensione(t *testing.T) {
 func TestCmdFileOComando(t *testing.T) {
 	rd := testReader(newFakeEnv(`C:\Windows\System32\cmd.exe`, `C:\Tools\sync.exe`, `C:\Dati\my script.py`))
 	for cmd, want := range map[string]string{
-		`cmd /c "C:\Tools\sync now"`:            `C:\Tools\sync.exe`,
-		`%ComSpec% /c "C:\Tools\sync now"`:      `C:\Tools\sync.exe`,
-		`cmd /c "C:\Dati\my script.py"`:         `C:\Dati\my script.py`,
-		`cmd /c "C:\Program Files\App\manca"`:   `C:\Program Files\App\manca`,
-		`cmd /c "C:\Program Files\App\manca x"`: `C:\Program Files\App\manca x`,
+		`cmd /c "C:\Tools\sync now"`:             `C:\Tools\sync.exe`,
+		`%ComSpec% /c "C:\Tools\sync now"`:       `C:\Tools\sync.exe`,
+		`cmd /c "C:\Dati\my script.py"`:          `C:\Dati\my script.py`,
+		`cmd /c "C:\Program Files\App\manca"`:    `C:\Program Files\App\manca`,
+		`cmd /c "C:\Program Files\App\manca x"`:  `C:\Program Files\App\manca x`,
+		`cmd /c "C:\Tools\manca start Servizio"`: `C:\Tools\manca`,
 	} {
 		if it := rd.commandItem(scan.AutorunEntry{Category: "logon", Kind: "run", Name: "x"}, cmd, false); it.target != want {
 			t.Errorf("%s: target %q, atteso %q", cmd, it.target, want)
@@ -415,6 +416,9 @@ func TestProxyTarget(t *testing.T) {
 		{`cmd.exe`, `/c start "" /affinity 3 "C:\Program Files\App\a.exe"`, `C:\Program Files\App\a.exe`, true},
 		{`cmd.exe`, `/c start "" /D "C:\Program Files\App" /b C:\x\a.exe`, `C:\x\a.exe`, true},
 		{`cmd.exe`, `/c start "" /D "C:\Program Files\App" a.exe`, ``, true},
+		// Le virgolette in mezzo al percorso non sono il titolo; dopo il titolo un'opzione non è un programma.
+		{`cmd.exe`, `/c start /min C:\"Program Files"\App\a.exe /q`, `C:\Program Files\App\a.exe`, true},
+		{`cmd.exe`, `/c start "C:\Program Files\App\a.exe" /background`, ``, true},
 		// cd attaccato a quello che segue.
 		{`cmd.exe`, `/c cd\App & avvia.bat`, ``, true},
 		{`cmd.exe`, `/c cd/d C:\App & a.bat`, ``, true},

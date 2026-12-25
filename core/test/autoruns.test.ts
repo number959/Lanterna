@@ -419,6 +419,19 @@ describe('regole dell\'agente rifatte nel motore', () => {
     f = find(withAutoruns([acme(gone('C:\\Acme\\old.exe')), acme(gone('C:\\Acme\\old2.exe'))]), 'pc.autoruns.missing');
     expect(f?.value).toBe('1 voce punta a un file mancante');
     expect(f?.verdict).toContain('se non avvia altro, si può togliere');
+    // Tra più voci si dice quale avvia anche altro; le altre restano da togliere.
+    const skype = entry('logon', 'Skype', gone('C:\\Skype\\skype.exe'), { kind: 'run', location: 'HKCU\\Run', command: 'skype.exe' });
+    f = find(withAutoruns([skype, acme(backup), acme(gone('C:\\Program Files\\Acme\\old.exe'))]), 'pc.autoruns.missing');
+    expect(f?.verdict).toContain('Skype (avvio all\'accesso, «skype.exe»); Acme (avvio all\'accesso, «old.exe»), che avvia anche un altro programma. ');
+    expect(f?.verdict).toContain('se non avvia altro, si può togliere');
+    // Un'attesa di cmd non è un altro programma.
+    const wait = (t?: FileFacts) => entry('logon', 'Dopo', ms('C:\\Windows\\System32\\cmd.exe'), { kind: 'run', location: 'HKCU\\Run', command: 'cmd /c timeout /t 30 & old.exe', target: t });
+    f = find(withAutoruns([wait(), wait(gone('C:\\Acme\\old.exe'))]), 'pc.autoruns.missing');
+    expect(f?.verdict).not.toContain('un altro programma');
+    // Due attività di utenti Entra ID: il nome mascherato è uguale, le voci sono due.
+    const zoom = (nextRun: string) => entry('tasks', 'Zoom-S-1-12-1-…', gone('C:\\Users\\‹utente›\\Zoom.exe'), { kind: 'task', location: '\\Zoom-S-1-12-1-…', runAs: 'other', nextRun });
+    f = find(withAutoruns([zoom('2026-12-26T09:00:00Z'), zoom('2026-12-26T10:00:00Z')]), 'pc.autoruns.missing');
+    expect(f?.numeric).toBe(2);
 
     const wmi = (p: string) => entry('wmi', 'W', ms('C:\\Windows\\System32\\cmd.exe'), { kind: 'wmi', location: 'root\\subscription', consumer: 'commandline', bound: true, command: 'cmd /c a & b', target: file(p, 'programData', 'unsigned') });
     f = find(withAutoruns([wmi('C:\\ProgramData\\a.exe'), wmi('C:\\ProgramData\\b.exe')]), 'pc.autoruns.wmi');

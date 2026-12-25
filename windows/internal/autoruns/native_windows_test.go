@@ -253,6 +253,8 @@ func TestCmdWindows(t *testing.T) {
 		`/s /c "E\a x"`,
 		`/c start /b "" "D\a.cmd"`,
 		`/c start "" /b /D "D\." "D\a.cmd"`,
+		`/c start /b E\"con spazi"\a.cmd x`,
+		`/c start "D\a.cmd" /background`,
 		`/c cd.. & "D\a.cmd"`,
 		`/c %ComSpec% /c .\a.cmd & .\b.cmd`,
 		`/c call "D\a.cmd" & .\b.cmd`,

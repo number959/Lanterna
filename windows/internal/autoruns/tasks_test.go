@@ -179,6 +179,8 @@ func TestAltroAccountVerificato(t *testing.T) {
 		{`cmd.exe`, `/c C:\ProgramData\evil.exe & pulisci.bat`, `%TEMP%`, []string{`C:\Windows\System32\cmd.exe|C:\ProgramData\evil.exe|false`, `cmd.exe|pulisci.bat|true`}},
 		{`powershell.exe`, `-File %APPDATA%\x.ps1`, ``, []string{`powershell.exe|%APPDATA%\x.ps1|true`}},
 		{`%TEMP%\x.exe`, ``, ``, []string{`%TEMP%\x.exe||true`}},
+		// Virgolette e spazi in più intorno al programma: due letture diverse del nome chiudevano Polaris.
+		{`" " "cmd.exe" " "`, `/c C:\ProgramData\evil.exe & C:\x\b.bat`, ``, []string{`C:\Windows\System32\cmd.exe|C:\ProgramData\evil.exe|false`, `C:\Windows\System32\cmd.exe|C:\x\b.bat|false`}},
 	} {
 		it := rd.taskItems(psTask{Path: `\Prova`, Enabled: true, UID: "sys", Exec: []psExec{{Path: c.path, Args: c.args, WD: c.wd}}}, time.UTC, nil)
 		var got []string
