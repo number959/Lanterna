@@ -4,15 +4,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { ASSESS_QUESTIONS, buildNetworkMap, inCidr, KIND_LABEL, parseCidr, primaryAdapter, scoreAssessment } from '../engine';
 import type { AnswerValue, AssessAreaId, Inventory, InventoryHost, MapNode, ReachExpect, ReachResult, ReachTarget, Scan, Severity } from '../engine';
+import { qui } from '../engine/dispositivo';
 import { simulatedInventory, simulatedReach } from '../demo/simulate';
 import { guideById } from '../guides';
 import { download, inventoryStatus, runInventory, runReach } from './api';
+import { ElencoApparecchi } from './apparecchi';
 import { onReachProposal } from './reachbus';
 import type { InventoryProgress } from './api';
 import { SevIcon, Stat, TableWrap, fmtNum, sevColor, useOpenGuide, useToast } from './components';
 import { reteDi, useLocalState } from './hooks';
 import { toCsv } from './monitor';
 import { cascade, ease, rise, spring } from './motion';
+import { TELEFONO } from './telefono';
 import type { ViewProps } from './views';
 
 // Sezione Infrastruttura: gli strumenti per le reti complesse. Inventario e
@@ -115,8 +118,8 @@ function startInventory(live: boolean, scan: Scan, resume: boolean, onDone: (inv
 
 type HostFilter = 'all' | 'unnamed' | 'random' | 'arp';
 
-function hostNote(h: InventoryHost): string {
-  return [h.self && 'questo PC', h.gateway && 'gateway', h.randomMac && 'MAC casuale o virtuale', h.rttMs === undefined && !h.self && 'visto solo tramite ARP']
+function hostNote(h: InventoryHost, telefono = false): string {
+  return [h.self && (telefono ? 'questo telefono' : 'questo PC'), h.gateway && 'gateway', h.randomMac && 'MAC casuale o virtuale', h.rttMs === undefined && !h.self && (telefono ? 'non risponde al ping' : 'visto solo tramite ARP')]
     .filter(Boolean)
     .join(', ');
 }
@@ -128,7 +131,12 @@ function mapByIp(scan: Scan): Map<string, MapNode> {
   return m;
 }
 
-function inventoryCsv(inv: Inventory, kinds: Map<string, MapNode>): string {
+function inventoryCsv(inv: Inventory, kinds: Map<string, MapNode>, telefono: boolean): string {
+  if (telefono)
+    return toCsv([
+      ['ip', 'nome_dns', 'netbios', 'tipo', 'servizi', 'ping_ms', 'note'],
+      ...inv.hosts.map((h) => [h.ip, h.name, h.netbios, KIND_LABEL[kinds.get(h.ip)?.kind ?? 'unknown'], h.services?.join(' '), h.rttMs, hostNote(h, true)]),
+    ]);
   return toCsv([
     ['ip', 'nome_dns', 'netbios', 'mac', 'produttore', 'tipo', 'mac_casuale', 'ping_ms', 'note'],
     ...inv.hosts.map((h) => [h.ip, h.name, h.netbios, h.mac, h.vendor, KIND_LABEL[kinds.get(h.ip)?.kind ?? 'unknown'], h.randomMac ? 'sì' : '', h.rttMs, hostNote(h)]),
@@ -154,7 +162,7 @@ function isLocalInventory(inv: Inventory, scan: Scan): boolean {
   return !ip || !c || inCidr(ip, c);
 }
 
-export function InventoryCard({ scan, live, source, setInfra }: ViewProps) {
+export function InventoryCard({ scan, live, source, setInfra, go }: ViewProps) {
   const toast = useToast();
   const inv = scan.infra?.inventory;
   const [authorized, setAuthorized] = useState(false);
@@ -178,11 +186,12 @@ export function InventoryCard({ scan, live, source, setInfra }: ViewProps) {
       return;
     }
     setInfra({ inventory: r });
-    toast(`Inventario completato: ${r.hosts.filter((h) => !h.self).length} dispositivi`, 'ok', 'complete');
+    const n = r.hosts.filter((h) => !h.self).length;
+    toast(TELEFONO ? `Ricerca finita: ${n === 1 ? 'un apparecchio' : `${n} apparecchi`}` : `Inventario completato: ${n} dispositivi`, 'ok', 'complete');
   };
   const fail = (e: Error) => {
     setError(e.message);
-    toast(`Inventario non riuscito: ${e.message}`, 'error');
+    toast(`${TELEFONO ? 'Ricerca non riuscita' : 'Inventario non riuscito'}: ${e.message}`, 'error');
   };
 
   // Un inventario avviato prima (anche da un'altra finestra) si riprende invece di ripartire.
@@ -221,6 +230,8 @@ export function InventoryCard({ scan, live, source, setInfra }: ViewProps) {
   };
   const pct = phase && phase.total ? Math.min(1, phase.done / phase.total) : 0;
   const kinds = useMemo(() => mapByIp(scan), [scan]);
+  // Le righe servono dove si legge in 360 pixel, e dove i MAC non ci sono.
+  const delTelefono = qui(scan) === 'telefono', righe = TELEFONO || delTelefono;
 
   return (
     <m.section variants={rise} className="card">
@@ -231,10 +242,15 @@ export function InventoryCard({ scan, live, source, setInfra }: ViewProps) {
           </span>
         )}
         <span className="spacer" />
+        {inv && righe && (
+          <button className="btn small" onClick={() => go('lan', 's:/mappa')}>
+            Diagramma di rete
+          </button>
+        )}
         {inv && (
           <button
             className="btn small"
-            onClick={() => download(`polaris-inventario-${inv.subnet.replace(/[/.]/g, '-')}.csv`, inventoryCsv(inv, kinds), 'text/csv;charset=utf-8')}
+            onClick={() => download(`polaris-inventario-${inv.subnet.replace(/[/.]/g, '-')}.csv`, inventoryCsv(inv, kinds, delTelefono), 'text/csv;charset=utf-8')}
           >
             Esporta CSV
           </button>
@@ -242,13 +258,14 @@ export function InventoryCard({ scan, live, source, setInfra }: ViewProps) {
       </div>
 
       <p className="muted" style={{ marginTop: 0 }}>
-        Un ping a ogni indirizzo della sottorete del PC, circa trenta al secondo, poi la tabella ARP e i nomi da DNS e NetBIOS dei soli dispositivi trovati.
-        Nessuna connessione verso le porte dei dispositivi. Le sottoreti più ampie di /22 vengono esaminate solo nel blocco /24 del PC.
+        {righe
+          ? 'Un ping a ogni indirizzo della rete, poi nomi e servizi dei soli apparecchi trovati. Nessuna connessione verso le loro porte. Trova anche chi c’è ma non risponde al ping. Il MAC e il produttore non ci sono: Android non li lascia leggere.'
+          : 'Un ping a ogni indirizzo della sottorete del PC, circa trenta al secondo, poi la tabella ARP e i nomi da DNS e NetBIOS dei soli dispositivi trovati. Nessuna connessione verso le porte dei dispositivi. Le sottoreti più ampie di /22 vengono esaminate solo nel blocco /24 del PC.'}
       </p>
 
       {source === 'file' ? (
         <div className="notice">
-          <span>Rapporto importato: qui si consultano i risultati salvati. L'inventario si esegue dall'agente, sulla rete a cui è collegato il PC.</span>
+          <span>Rapporto importato: qui si consultano i risultati salvati. {TELEFONO ? 'La ricerca si fa sulla rete a cui è collegato il telefono: rifai l’analisi.' : "L'inventario si esegue dall'agente, sulla rete a cui è collegato il PC."}</span>
         </div>
       ) : (
         <>
@@ -266,10 +283,10 @@ export function InventoryCard({ scan, live, source, setInfra }: ViewProps) {
               <span>{TESTO_AUTORIZZAZIONE}</span>
             </label>
             <button className="btn primary" onClick={start} disabled={!authorized || !!phase} aria-describedby="inv-hint">
-              {phase ? 'Inventario in corso…' : inv ? "Ripeti l'inventario" : live ? "Avvia l'inventario" : "Simula l'inventario"}
+              {righe ? (phase ? 'Ricerca in corso…' : inv ? 'Cerca di nuovo' : 'Cerca gli apparecchi') : phase ? 'Inventario in corso…' : inv ? "Ripeti l'inventario" : live ? "Avvia l'inventario" : "Simula l'inventario"}
             </button>
             <span id="inv-hint" className="faint" style={{ fontSize: 14 }}>
-              {authorized ? 'Una sottorete /24 richiede circa dieci secondi.' : "Conferma l'autorizzazione per avviare."}
+              {authorized ? (TELEFONO ? 'Resta in Polaris finché non ha finito.' : 'Una sottorete /24 richiede circa dieci secondi.') : "Conferma l'autorizzazione per avviare."}
             </span>
           </div>
         </>
@@ -314,9 +331,9 @@ export function InventoryCard({ scan, live, source, setInfra }: ViewProps) {
           <div className="stats" style={{ marginTop: 18 }}>
             <Stat k="Dispositivi" v={String(others.length)} />
             <Stat k="Rispondono al ping" v={String(counts.ping)} />
-            <Stat k="Solo ARP" v={String(counts.arp)} />
+            <Stat k={righe ? 'Non rispondono' : 'Solo ARP'} v={String(counts.arp)} />
             <Stat k="Senza nome" v={String(counts.unnamed)} sev={counts.unnamed ? 'warn' : 'ok'} />
-            <Stat k="MAC casuali o virtuali" v={String(counts.random)} />
+            {!righe && <Stat k="MAC casuali o virtuali" v={String(counts.random)} />}
             <Stat k="Durata" v={`${fmtNum(inv.durationMs / 1000, 1)} s`} />
           </div>
           {inv.note && (
@@ -324,6 +341,10 @@ export function InventoryCard({ scan, live, source, setInfra }: ViewProps) {
               <span>{inv.note}</span>
             </p>
           )}
+          {righe ? (
+            <ElencoApparecchi hosts={inv.hosts} kinds={kinds} scan={scan} />
+          ) : (
+            <>
           <div className="inv-toolbar">
             <input
               className="field"
@@ -390,6 +411,8 @@ export function InventoryCard({ scan, live, source, setInfra }: ViewProps) {
           <p className="faint" style={{ fontSize: 14, marginBottom: 0 }}>
             Il produttore si ricava dai primi tre byte del MAC con gli elenchi pubblici dell'IEEE; i MAC casuali non lo indicano.
           </p>
+            </>
+          )}
         </>
       )}
     </m.section>

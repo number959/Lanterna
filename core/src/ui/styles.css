@@ -566,6 +566,23 @@ td.wrap { white-space: normal; min-width: 160px; }
 .inv-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 18px 0 12px; }
 .inv-toolbar .field { flex: 1 1 260px; }
 .chips-row { display: flex; flex-wrap: wrap; gap: 2px 20px; }
+/* Gli apparecchi visti dal telefono: una riga ciascuno, i fili al posto della tabella. */
+.appa-ordine { display: flex; align-items: center; gap: 10px; color: var(--text-2); }
+.appa-ordine .field { flex: none; width: auto; }
+.appa-elenco { list-style: none; margin: 0; padding: 0; }
+.appa { border-top: 1px solid var(--line); }
+.appa:last-child { border-bottom: 1px solid var(--line); }
+.appa-riga { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 14px; width: 100%; min-height: 44px; padding: 10px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.appa-riga b { font: 600 17px/1.35 var(--font); font-variant-numeric: tabular-nums; }
+.appa-tempo { color: var(--text-2); font-size: 15px; font-variant-numeric: tabular-nums; }
+.appa-nome { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.appa-riga small { grid-column: 1 / -1; font-size: 14px; color: var(--text-2); overflow-wrap: anywhere; }
+.appa-dentro { padding: 0 0 14px; }
+.appa-dentro p { margin: 0 0 8px; }
+.appa-dentro dl { display: grid; gap: 8px; margin: 0; }
+.appa-dentro dt { font-size: 14px; color: var(--text-2); }
+.appa-dentro dd { margin: 0; overflow-wrap: anywhere; user-select: text; }
+.appa-comandi { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 8px; }
 .chip { position: relative; font: inherit; min-height: 40px; color: var(--text-2); background: none; border: 0; padding: 0; margin-right: 6px; cursor: pointer; }
 .chip:hover { color: var(--text); }
 .chip:is([aria-pressed='true'], [aria-checked='true']) { color: var(--text); font-weight: 600; }
