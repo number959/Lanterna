@@ -19,7 +19,8 @@ Windows, senza driver in kernel; ciò che non si riesce a provare su hardware ve
 | 0.15.0 | **Rete**: VPN, errori sulla porta Ethernet, impostazioni della scheda Wi-Fi, DNS cifrato e perdite, porte in uscita verso i servizi indicati dall'utente, modello e firmware del router, monitor a lungo termine con CSV, mappa del Wi-Fi con le radio raggruppate per access point, proxy PAC e con autenticazione per il test di velocità; **perdita e ritardo per tratto di rete nel tempo** (come WinMTR); **velocità della rete locale tra due PC** con Polaris (come iperf3). Nella cassetta: PuTTY incluso, Wireshark come collegamento | |
 | 0.16.0 | **Tecnici e strutture**: riepilogo di più PC, storico e confronto tra analisi, analisi pianificata, verbale di intervento, impostazioni per l'organizzazione, modello per il registro degli asset, condivisioni SMB del PC, controllo versione, modalità utente e tecnico | |
 | 0.17.0 | **Lingua inglese** per interfaccia e guide; **System Informer e WinDirStat** nella cartella `strumenti`, solo dopo la verifica di driver e segnalazioni degli antivirus e nel rispetto delle licenze (WinDirStat è GPL-3) | |
-| poi | **Android** ed **ESP32** secondo [ANDROID.md](ANDROID.md) ed [ESP32.md](ESP32.md): compilabili e con test, ma dichiarati non provati su dispositivi veri finché non ce ne sono | |
+| 25/12/2026 | **Android** ([ANDROID.md](ANDROID.md)): app costruita, consegnata a Giovanni come versione di prova; da provare su un telefono vero | in prova |
+| poi | **ESP32** secondo [ESP32.md](ESP32.md): compilabile e con test, ma dichiarato non provato su dispositivi veri finché non ce ne sono | |
 
 Trasversali, fatti con la 0.11.0: aggiornamento di Go a 1.27.2 (Go 1.24 non è più supportato dal 10 febbraio 2026) e gli
 avvisi di `go vet` a 32 bit in `pcinfo`. Il bundle dell'interfaccia resta un unico file per scelta (si apre anche come file

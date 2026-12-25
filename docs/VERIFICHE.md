@@ -2431,3 +2431,47 @@ Windows; un'attività vera con più programmi non di Windows; l'ascolto di music
 - La stessa domanda da amministratore (porta 28738) e su un PC con Windows 10.
 - Con Polaris aperto in più schede del browser vale l'ultima che ha parlato: chiudendo, dei nomi scritti in un'altra può non chiedere niente.
 - «Salvati oggi» si fida dell'orologio di ogni PC: uno con la data sbagliata resta fuori dal conto.
+
+## 28. L'app per Android (25/12/2026)
+
+**Che cosa c'è.** La stessa Polaris in un file APK, per Android 10 e successivi a 64 bit: analisi della rete, ricerca degli apparecchi, diagramma, Wi-Fi in diretta, segnale stanza per
+stanza, velocità, piano d'azione e tutta la guida. Come è fatta e quali limiti mette Android: `ANDROID.md`.
+
+**Mai provata su un telefono.** Tutto quello che segue è stato fatto su Linux e in CI. La prima prova vera è di Giovanni, nell'ordine scritto in `ANDROID.md`.
+
+**Provato.**
+- Prove automatiche: 73 file e 1450 prove dell'interfaccia e del motore; `go vet` nelle cinque varianti e `go test -race ./...`, 44 pacchetti; 119 del guscio in Robolectric, con le
+  classi di Android 10, 13 e 16 e l'agente vero.
+- *La pagina, il server e l'agente insieme in una casa finta*: spazi di rete di Linux con un router, un operatore, otto apparecchi che rispondono al ping e due che tacciono, e un guscio
+  finto che parla come quello vero. Un telefono di 390×844 in Chromium fa il giro intero: apertura, analisi (4 secondi), nove pagine, ricerca su 254 indirizzi (10 secondi, trovati tutti
+  e undici gli apparecchi, telefono compreso), diagramma nella pagina e a tutto schermo, Wi-Fi in diretta, una stanza, un rapporto salvato, guida, permesso negato, solo dati mobili,
+  Monitor senza Wi-Fi. Nessuna chiamata a parti del solo PC, nessun errore nella pagina.
+- *Lo stesso giro con il programma per ARM che sta nell'APK*, avviato dal caricatore vero di Android (`linker64`, dal codice pubblico di Android) in un emulatore di processore
+  (`qemu-user`): stessi esiti. Le sue chiamate di sistema, registrate una per una, sono tutte fra quelle che Android 10, 12, 15 e 16 permettono alle app. Restano fuori il kernel di un
+  telefono, SELinux e la scheda Wi-Fi vera.
+- La pagina con dati dimostrativi a 360×740, 390×844, 412×915 e 740×360 (`core/prove/cielo.cjs telefono`): 116 controlli per ogni schermo, tutti a posto.
+- L'APK si costruisce due volte uguale, byte per byte.
+
+**Revisione indipendente** di ognuna delle quattro parti, fatta da chi non le aveva scritte: 55 segnalazioni (7 sull'agente, 10 sul guscio, 22 sulle pagine, 16 sui testi), alcune
+doppie. Le più gravi, tutte corrette con una prova vista fallire prima:
+- su una rete aperta, senza il permesso di posizione, l'app diceva «Va tutto bene»: quello che non aveva letto contava come buono;
+- la porta cambiava a ogni avvio, e con lei sparivano preferenze e stanze misurate;
+- se il Wi-Fi cadeva durante l'analisi, il resto si misurava dai dati mobili senza dirlo; con la scheda vietata da Android lo facevano anche il Monitor e il test di velocità;
+- un solo ping perso su venti diventava «1 problema critico» nella rete del cliente;
+- con il telefono senza rete il piano cominciava con «riavvia il router»;
+- senza permesso, le stanze misurate da un cliente finivano nel rapporto del cliente dopo;
+- nel diagramma compariva un access point che non esiste, dato per certo;
+- se il motore cadeva l'app ripartiva senza dirlo, e nei dettagli da copiare mancava la causa.
+
+Restano com'erano, con il motivo:
+- *un motore che si blocca senza cadere*: mai visto succedere, e controllarlo di continuo costerebbe batteria. Se succede, la pagina dice che Polaris non risponde;
+- *la pagina di accesso di alberghi e bar*, se i siti di prova non rispondono affatto: si riconosce solo quando qualcuno risponde al posto loro;
+- *sul PC*: l'ora dell'analisi nel documento stampabile è quella di Greenwich (sul telefono è corretta), e nel CSV un nome che comincia con `=` diventa una formula di Excel. Ci sono da
+  prima: li decide Giovanni.
+
+**Pareri di altre IA**: ChatGPT sul ping dal telefono, Gemini sulle misure del Wi-Fi e sugli articoli nuovi della guida, qwen sulle frasi che su un telefono sono sbagliate, libero sui
+nomi di apparecchi fatti per rompere la pagina. Quello che è stato accolto è stato prima provato o ritrovato in una fonte.
+
+**Da provare su un telefono vero.** Prima di tutto se si apre; poi analisi e ricerca degli apparecchi, le stesse con il Wi-Fi senza Internet e i dati mobili accesi, il Wi-Fi in diretta
+camminando, l'installazione su un Samsung con il «Blocco automatico». Non provati in nessun modo: la WebView vera, il tasto e il gesto indietro di Android, la tastiera, la batteria, le
+regole SELinux dei produttori, M-Lab dall'app, una VPN vera, una rete con solo IPv6.

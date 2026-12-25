@@ -50,6 +50,9 @@ programma fa da finestra (`Polaris.exe`, con WebView2) e da riga di comando (`po
 usa la 8737 se manca `--port`. I dati restano sul PC, salvo il test di velocità con M-Lab e
 il caricamento di una copia su MEGA, che sceglie l'utente.
 
+Dal 25/12/2026 c'è anche **l'app per Android** (`docs/ANDROID.md`): la stessa pagina e lo stesso agente Go, avviato come processo da un guscio Java. Ha nove pagine su dodici:
+mancano Computer, Inventario e Trasferimento, che leggono Windows.
+
 Principio (`docs/ARCHITETTURA.md`): **le sonde misurano, il nucleo interpreta.** L'agente Go (`windows/`)
 raccoglie solo dati grezzi in uno **Scan**; il motore TypeScript (`core/src/engine`) li spiega. L'exe esegue con
 goja lo stesso `engine.js`, quindi il rapporto da riga di comando è uguale a quello dell'interfaccia.
@@ -64,9 +67,11 @@ goja lo stesso `engine.js`, quindi il rapporto da riga di comando è uguale a qu
 | Cartella | Contenuto |
 |---|---|
 | `windows/cmd/lanterna/` | main dell'agente: finestra e comandi |
-| `windows/internal/` | `collect` (Scan), `engine` (goja), `server`, `gui`, `tools` (cassetta), sonde di rete (`probe`, `wlan`, `netdisc`, `snmp`...), `diretta` (il Wi-Fi letto ogni secondo) e del PC (`pcinfo`, `procs`, `autoruns`, `bench`, `win11`...), `storico` (i giudizi delle analisi già fatte) |
+| `windows/telefono/` | main dell'agente per Android: parla con il guscio a righe JSON |
+| `windows/internal/` | `rete` (da qui passa ogni connessione: sul telefono la lega al Wi-Fi), `collect` (Scan), `engine` (goja), `server`, `gui`, `tools` (cassetta), sonde di rete (`probe`, `wlan`, `netdisc`, `snmp`...), `diretta` (il Wi-Fi letto ogni secondo) e del PC (`pcinfo`, `procs`, `autoruns`, `bench`, `win11`...), `storico` (i giudizi delle analisi già fatte) |
 | `windows/internal/trasferimento/` | «Trasferimento dati»: `formato` (nomi, rapporto e impronte delle copie SalvaDati), `sistema` (chiamate a Windows), `copia` (albero, analisi, motore, rapporti), `ritorno` (lettura di una copia, piano, scrittura sul PC nuovo), `mega` (accesso, rete, caricamento e rapporto) |
 | `windows/third_party/go-mega/` | copia di go-mega con le modifiche di STARNET, segnate `// STARNET` ed elencate in `starnet.go`; `replace` in `go.mod` |
+| `android/` | guscio dell'app Android: Java 11, senza AndroidX, una finestra con la pagina |
 | `windows/winres/` | icona e `winres.json` (manifest e versione) |
 | `core/src/engine/` | motore senza DOM; `global.ts` è l'ingresso per goja |
 | `core/src/ui/` | interfaccia React |
@@ -75,8 +80,8 @@ goja lo stesso `engine.js`, quindi il rapporto da riga di comando è uguale a qu
 | `core/src/guides/` | guide; `narrazione/` ha i 147 `.ogg` delle videoguide |
 | `core/src/ui/audio/` | musica dell'apertura e suoni: quattro `.ogg` e `indice.ts`, scritti da `scripts/musica/genera.py` |
 | `core/src/demo/` | scansioni dimostrative (Casa, Clinica) |
-| `scripts/` | `build-windows.sh`, `strumenti.sh` (programmi inclusi), `notices.sh` (licenze), `brand.mjs`, `narrazione/`, `musica/` (ricava musica e suoni da «Artemis») |
-| `docs/` | `ARCHITETTURA`, `VERIFICHE`, `PIANO`, `release/` (note), `superpowers/specs/` (inventario), `ANDROID` ed `ESP32` (solo progetti) |
+| `scripts/` | `build-windows.sh`, `build-android.sh` e `android/` (APK senza l'SDK di Google, prove del guscio), `strumenti.sh` (programmi inclusi), `notices.sh` (licenze), `brand.mjs`, `narrazione/`, `musica/` (ricava musica e suoni da «Artemis») |
+| `docs/` | `ARCHITETTURA`, `VERIFICHE`, `PIANO`, `release/` (note), `superpowers/specs/` (inventario), `ANDROID` (l'app), `ESP32` (solo progetto) |
 | `brand/` | master del marchio, copiati senza modifiche dal pacchetto ufficiale |
 
 Tutto quello che la build produce è in `.gitignore`.
@@ -95,13 +100,15 @@ Provati il 23/12/2026 su Linux, tutti riusciti:
 |---|---|
 | `cd core && npm ci` | 113 pacchetti |
 | `npm run typecheck` | ok |
-| `npm test` | 65 file, 1352 test (25/12) |
+| `npm test` | 73 file, 1450 test (25/12) |
 | `npm run build` | `dist/` e `dist-engine/engine.js` (Vite avvisa per il blocco da 2,5 MB) |
 | `cd windows && go mod verify` | all modules verified |
-| `go vet ./...`, poi con `GOOS=windows` e `GOARCH` amd64, arm64 e 386 | ok (le 4 varianti della CI) |
-| `go test -race ./...` | 42 pacchetti ok, 4 senza test, nessuno saltato |
+| `go vet ./...`, poi con `GOOS=windows` e `GOARCH` amd64, arm64 e 386 | ok (le 4 varianti della CI, più `GOOS=android GOARCH=arm64`) |
+| `go test -race ./...` | 44 pacchetti ok, 4 senza test, nessuno saltato |
 | `VERSION=0.14.0 STRUMENTI=no scripts/build-windows.sh` | `build/STARNET-Polaris/` e lo zip, senza `strumenti/` |
-| `scripts/notices.sh` | 30 componenti, file identico |
+| `scripts/notices.sh` | 31 componenti, file identico |
+| `scripts/build-android.sh` (Linux, JDK 17+) | `build/STARNET-Polaris-<versione>-android-prova.apk` e `.sha256` |
+| `scripts/android/prove.sh` (JDK 21) | 119 prove del guscio in Robolectric |
 
 - `scripts/build-windows.sh`: build di `core/`, risorse con go-winres, `Polaris.exe` (GUI) e `polaris-cli.exe`
   (console), programmi inclusi, zip. Versione: `VERSION`, altrimenti `0.14.0+<commit>`. `STRUMENTI=no` salta i
@@ -115,7 +122,7 @@ Provati il 23/12/2026 su Linux, tutti riusciti:
 `go mod verify`) e carica il pacchetto, con i programmi inclusi, come artefatto. «Collaudo su Windows reale»
 gira su una macchina virtuale di GitHub (Windows Server 2025, senza Wi-Fi), non su un PC: prova
 `polaris-cli.exe`, i test nativi, quelli a 32 bit e la privacy dell'output. Dura 1,5 minuti su Linux, 15 su
-Windows.
+Windows. «APK Android (prova)» costruisce l'APK con una chiave usa e getta e prova il guscio.
 
 ## Regole del codice
 
@@ -147,6 +154,10 @@ Windows.
   `...uintptr` vuole `//go:uintptrescapes`. Se no Go sposta o libera la memoria mentre Windows la usa. go-webview2 non lo rispetta: per questo `gui.crea` ferma la
   pulizia della memoria finché la finestra non c'è (`TestMemoriaWindows`, `TestCallWindows`). Se Windows scrive in un buffer indirizzi che puntano al buffer
   stesso, si leggono tutti insieme in variabili puntatore, prima di ogni altra chiamata. Questi errori sono rari: `GODEBUG=efence=1 GOGC=1` fa cadere subito quelli sullo stack.
+- **App Android.** Ogni frase del motore e delle pagine deve valere anche sul telefono: `qui(scan)` o `QUI` («PC» o «telefono»), spiegazioni diverse in `kb/telefono.ts`; i test
+  `telefono-*.test.ts` cercano le parole sbagliate. Una cosa non letta (permesso, soli dati mobili, VPN) si dice «non misurata», mai «bene». Mai MAC, nomi delle reti o indirizzi nei registri.
+  L'SDK di Google chiede di accettare una licenza: la decide Giovanni, intanto non serve. `CHIAVE_PROVA=<file>` tiene la stessa chiave fra una prova e l'altra; la chiave vera nasce una
+  volta sola sul PC di Giovanni e non entra mai nel repository.
 - **Dipendenze e licenze.** Solo versioni pubblicate da almeno 14 giorni, anche per i programmi inclusi.
   `THIRD_PARTY_NOTICES.md` non si scrive a mano: si aggiorna `scripts/notices.sh` e si rigenera (la CI fallisce
   se non è allineato). Per l'inventario `go.mod` e `package.json` restano invariati.
@@ -199,6 +210,7 @@ versione viene sostituita; una pubblicata non si tocca.
   anche più vecchia: Latest deve essere sempre la più alta. Una correzione di una versione vecchia va pubblicata
   a mano con `--latest=false` (il workflow non lo prevede; non provato). Non pubblicare le bozze v0.11.0 e
   v0.12.0: secondo la documentazione dell'API diventerebbero Latest.
+- L'APK va nella stessa release dello zip, mai in una sua: se una release con il solo APK diventa Latest, la penna non trova più Polaris. Un APK con la chiave di prova non si pubblica.
 - Non cancellare né sostituire la release v0.13.1 e i suoi due file: sono la riserva del catalogo della penna.
 - Polaris non si aggiorna da solo; se un giorno lo farà, dalla penna non deve sostituire i propri file, o deve
   aggiornare anche `App\AppInfo\appinfo.ini`.
@@ -214,7 +226,7 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   bozze, senza tag.
 - **0.14.0 in bozza dal 25/12/2026** (`docs/release/0.14.0.md`, `docs/VERIFICHE.md` §26): la pubblica Giovanni. Una build fatta dal repository si presenta come
   `0.14.0+<commit>`.
-- **Piano** (`docs/PIANO.md`): 0.15.0 rete, 0.16.0 tecnici e strutture, 0.17.0 inglese, poi Android ed ESP32.
+- **Piano** (`docs/PIANO.md`): 0.15.0 rete, 0.16.0 tecnici e strutture, 0.17.0 inglese, poi ESP32 (l'app Android è arrivata prima, il 25/12/2026).
   Decisioni aperte di STARNET: privacy e contributo per M-Lab, licenza (se Polaris si vende, BlueScreenView
   esce dal pacchetto), uscita dall'Italia.
 - **Inventario tecnico:** spec e mockup (12-13/12/2026) in `docs/superpowers/specs/`, versione 3.
@@ -253,8 +265,8 @@ le cartelle degli utenti di Windows, anche con BitLocker.
 - **La v0.13.1 pubblicata può aprirsi con la finestra vuota, o chiudersi da sola**: a volte, non sempre (`docs/VERIFICHE.md` §23). Corretto il 23/12/2026 nelle
   versioni di sviluppo; una versione corretta da pubblicare la decide Giovanni.
 - **Chiesti da Giovanni il 25/12/2026, in quest'ordine:** inventario più comodo (PC salvati oggi, postazioni con lo stesso nome, avviso prima di chiudere con nomi non salvati), fatto il 25/12
-  (`docs/VERIFICHE.md` §27); app Android con scansione degli IP, diagramma di rete, guida, segnale, copertura e velocità del Wi-Fi, in costruzione (progetto e contratti in
-  `docs/superpowers/specs/2026-12-25-app-android-design.md`); guida completa su reti, PC e informatica, sul PC e sul telefono; programma per la scheda Waveshare ESP32-C5-Touch-LCD-3.5, che ha ordinato; tester dei cavi, comprato o costruito da noi; prova vera del trasferimento con una penna.
+  (`docs/VERIFICHE.md` §27); app Android con scansione degli IP, diagramma di rete, guida, segnale, copertura e velocità del Wi-Fi, consegnata il
+  25/12 come versione di prova e mai provata su un telefono (`docs/ANDROID.md`, `docs/VERIFICHE.md` §28; contratti in `docs/superpowers/specs/2026-12-25-app-android-design.md`); guida completa su reti, PC e informatica, sul PC e sul telefono; programma per la scheda Waveshare ESP32-C5-Touch-LCD-3.5, che ha ordinato; tester dei cavi, comprato o costruito da noi; prova vera del trasferimento con una penna.
   Le ricerche di fattibilità sono in `docs/superpowers/specs/2026-12-25-ricerche/`: si parte da lì.
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la
   funzione non c'è. In che versione: da decidere con lui (`docs/PIANO.md:18` dà alla 0.14.0 altro).
