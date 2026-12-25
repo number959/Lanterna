@@ -170,6 +170,13 @@ export function InventoryCard({ scan, live, source, setInfra, go }: ViewProps) {
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<HostFilter>('all');
   const [query, setQuery] = useState('');
+  const lista = useRef<HTMLDivElement>(null), appena = useRef(false);
+
+  // Sul telefono, finita la ricerca, sullo schermo c'è l'elenco e non la conferma da dare prima.
+  useEffect(() => {
+    if (appena.current) lista.current?.scrollIntoView();
+    appena.current = false;
+  }, [inv]);
 
   useEffect(() => {
     listeners.add(setPhase);
@@ -185,6 +192,7 @@ export function InventoryCard({ scan, live, source, setInfra, go }: ViewProps) {
       toast(`Inventario di ${r.subnet} completato`, 'ok', 'complete');
       return;
     }
+    appena.current = TELEFONO;
     setInfra({ inventory: r });
     const n = r.hosts.filter((h) => !h.self).length;
     toast(TELEFONO ? `Ricerca finita: ${n === 1 ? 'un apparecchio' : `${n} apparecchi`}` : `Inventario completato: ${n} dispositivi`, 'ok', 'complete');
@@ -257,11 +265,13 @@ export function InventoryCard({ scan, live, source, setInfra, go }: ViewProps) {
         )}
       </div>
 
-      <p className="muted" style={{ marginTop: 0 }}>
-        {righe
-          ? 'Un ping a ogni indirizzo della rete, poi nomi e servizi dei soli apparecchi trovati. Nessuna connessione verso le loro porte. Trova anche chi c’è ma non risponde al ping. Il MAC e il produttore non ci sono: Android non li lascia leggere.'
-          : 'Un ping a ogni indirizzo della sottorete del PC, circa trenta al secondo, poi la tabella ARP e i nomi da DNS e NetBIOS dei soli dispositivi trovati. Nessuna connessione verso le porte dei dispositivi. Le sottoreti più ampie di /22 vengono esaminate solo nel blocco /24 del PC.'}
-      </p>
+      {!(righe && inv) && (
+        <p className="muted" style={{ marginTop: 0 }}>
+          {righe
+            ? 'Un ping a ogni indirizzo della rete, poi nomi e servizi dei soli apparecchi trovati. Nessuna connessione verso le loro porte. Trova anche chi c’è ma non risponde al ping. Il MAC e il produttore non ci sono: Android non li lascia leggere.'
+            : 'Un ping a ogni indirizzo della sottorete del PC, circa trenta al secondo, poi la tabella ARP e i nomi da DNS e NetBIOS dei soli dispositivi trovati. Nessuna connessione verso le porte dei dispositivi. Le sottoreti più ampie di /22 vengono esaminate solo nel blocco /24 del PC.'}
+        </p>
+      )}
 
       {source === 'file' ? (
         <div className="notice">
@@ -342,7 +352,9 @@ export function InventoryCard({ scan, live, source, setInfra, go }: ViewProps) {
             </p>
           )}
           {righe ? (
-            <ElencoApparecchi hosts={inv.hosts} kinds={kinds} scan={scan} />
+            <div ref={lista}>
+              <ElencoApparecchi hosts={inv.hosts} kinds={kinds} scan={scan} />
+            </div>
           ) : (
             <>
           <div className="inv-toolbar">

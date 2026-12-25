@@ -1,7 +1,7 @@
 // Prove della pagina vera in Chromium, con un agente finto. Prima `npm run build`, poi:
 //   NODE_PATH=$(npm root -g) node prove/cielo.cjs <misure [LxA]|fogli [LxA]|gesti|casi|diretta|film [cartella delle foto]>
 //   NODE_PATH=$(npm root -g) node prove/cielo.cjs telefono [LxA]   la pagina dentro l'app Android: guscio finto, analisi senza MAC, dita. Nelle foto: +telefono, +permesso, +studio
-//   NODE_PATH=$(npm root -g) node prove/cielo.cjs foto <L> <A> <cartella> pagina[:stella][+opzione]…   opzioni: demo, clinica, chiaro, cliente, fogli, buio, vuoto, attesa, errore, inventario, dialogo, lavoro, esito, clic=<testo>, secondi=<N> (il tempo passa in fretta: per il monitor), buco, lento, muto
+//   NODE_PATH=$(npm root -g) node prove/cielo.cjs foto <L> <A> <cartella> pagina[:stella][+opzione]…   opzioni: demo, clinica, chiaro, cliente, fogli, buio, vuoto, attesa, errore, inventario, dialogo, lavoro, esito, clic=<testo>, foglio=<scheda da portare in cima>, secondi=<N> (il tempo passa in fretta: per il monitor), buco, lento, muto
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), vm = require('vm');
 const CORE = path.join(__dirname, '..'), PAGINE = ['overview', 'pc', 'wifi', 'lan', 'internet', 'router', 'infra', 'plan', 'monitor', 'guide', 'inventario', 'trasferimento'];
 const TIPI = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.ogg': 'audio/ogg', '.json': 'application/json' };
@@ -289,6 +289,7 @@ function agente(stato) {
       await sleep(con('mosso') ? 6000 : 700);
       if (con('fogli')) await p.evaluate(() => document.querySelector('#fogli').scrollIntoView()), await sleep(500);
       for (const x of op.filter((x) => x.startsWith('clic='))) await p.getByText(x.slice(5), { exact: true }).last().click(), await sleep(900);
+      for (const x of op.filter((x) => x.startsWith('foglio='))) await p.evaluate((q) => document.querySelector(q).scrollIntoView({ block: 'start' }), `#foglio-${x.slice(7)}`), await sleep(900);
       if (con('menu')) await p.click('.barra'), await sleep(500);
       if (con('altro')) await p.click('.leve summary'), await sleep(300);
       if (con('intera')) await sleep(1500);
@@ -456,6 +457,7 @@ function agente(stato) {
       await parti.click();
       await quando(p, `${qui} la scansione dice a che punto è`, () => document.querySelector('#foglio-inventario [role=progressbar]'));
       await quando(p, `${qui} la scansione finisce e gli apparecchi si leggono`, () => document.querySelectorAll('#foglio-inventario .appa').length > 5);
+      await quando(p, `${qui} a ricerca finita il primo apparecchio è sullo schermo`, () => { const r = document.querySelector('#foglio-inventario .appa-riga').getBoundingClientRect(); return r.top >= 0 && r.bottom < document.querySelector('.barra').getBoundingClientRect().top; });
       vero(`${qui} lo schermo resta acceso mentre cerca, poi si lascia`, (await p.evaluate(() => detto.filter((x) => x[0] === 'schermoAcceso').map((x) => x[1]).join())) === 'true,false', JSON.stringify(await p.evaluate(() => detto)));
       vero(`${qui} niente MAC e niente tabella`, await p.evaluate(() => !document.querySelector('#foglio-inventario table') && !/([0-9a-f]{2}[:-]){5}[0-9a-f]{2}/i.test(document.querySelector('#foglio-inventario').innerText)));
       await p.locator('#foglio-inventario select').selectOption('tempo');

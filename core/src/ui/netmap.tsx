@@ -997,7 +997,7 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
               <Maximize2 size={16} aria-hidden /> A tutto schermo
             </button>
           )}
-          <input type="search" className="field nm-search" placeholder="Cerca nome, IP o produttore" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Cerca nella mappa" />
+          <input type="search" className="field nm-search" placeholder={qui(scan) === 'telefono' ? 'Cerca nome o IP' : 'Cerca nome, IP o produttore'} value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Cerca nella mappa" />
           <span className="spacer" />
           <button className="btn small icon" onClick={() => zoomAt(1.25)} aria-label="Ingrandisci" title="Ingrandisci (+)">
             <ZoomIn size={16} aria-hidden />
