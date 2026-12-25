@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"lanterna/internal/collect"
 	"lanterna/internal/scan"
 )
 
@@ -240,9 +241,10 @@ func (g *guscio) OS() string {
 
 var (
 	errMuto     = errors.New("Android non ha ancora detto come è collegato il telefono: riprova tra qualche secondo")
-	errSenza    = errors.New("il telefono non è collegato a una rete locale: collega il telefono al Wi-Fi e ripeti l'analisi")
+	errSenza    = collect.ErrScollegato
 	errMobile   = errors.New("Il telefono sta usando i dati mobili: spegnili e ripeti l'analisi")
 	errConVPN   = errors.New("Il telefono sta usando una VPN: spegnila e ripeti l'analisi")
+	errNessuna  = errors.New("Android non dice da quale rete esce il telefono: aspetta qualche secondo e ripeti l'analisi")
 	errSenzaDNS = errors.New("Android non dà nessun server DNS per questa rete")
 )
 
@@ -269,20 +271,33 @@ func (g *guscio) Adapters() ([]scan.Adapter, error) {
 	}
 	g.mu.Lock()
 	ads := slices.Clone(g.rete.Schede)
-	mia, predefinita, vpn := g.scelta(), g.rete.Predefinita, g.rete.VPN
-	g.mu.Unlock()
+	mia := g.scelta()
 	if mia == nil {
+		g.mu.Unlock()
 		return ads, errSenza
 	}
+	altra := g.altraStrada(mia.Name)
+	g.mu.Unlock()
 	i := slices.IndexFunc(ads, func(a scan.Adapter) bool { return a.Name == mia.Name })
 	ads = slices.Insert(slices.Delete(ads, i, i+1), 0, *mia)
-	if g.siLega(mia.Name) || predefinita == mia.Name || predefinita == "" {
+	if g.siLega(mia.Name) {
 		return ads, nil
 	}
-	if vpn {
-		return ads, errConVPN
+	return ads, altra
+}
+
+// altraStrada dice perché, dove Android non lascia scegliere la scheda, non si può misurare: il telefono esce da un'altra rete, e
+// la diagnosi sarebbe di quella. nil se esce già da nome. Si chiama con g.mu preso.
+func (g *guscio) altraStrada(nome string) error {
+	switch {
+	case g.rete.Predefinita == nome:
+		return nil
+	case g.rete.VPN:
+		return errConVPN
+	case g.rete.Predefinita == "":
+		return errNessuna
 	}
-	return ads, errMobile
+	return errMobile
 }
 
 // gateway è il router IPv4 della scheda scelta, "" se non c'è.

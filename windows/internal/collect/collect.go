@@ -6,6 +6,7 @@ package collect
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -25,6 +26,9 @@ import (
 	"lanterna/internal/scan"
 	"lanterna/internal/winapi"
 )
+
+// ErrScollegato è l'errore di Adapters quando il telefono non ha nessuna rete da misurare.
+var ErrScollegato = errors.New("il telefono non è collegato a una rete locale: collega il telefono al Wi-Fi e ripeti l'analisi")
 
 // Platform astrae le misure che dipendono dal sistema operativo.
 type Platform interface {
@@ -119,6 +123,7 @@ type Options struct {
 	PingCount    int
 	PingInterval time.Duration
 	PingTimeout  time.Duration
+	Riprova      bool // una serie con qualche perdita si rifà una volta, e vale la seconda se è pulita
 	Rescan       bool
 	UpnpWait     time.Duration
 	MaxHops      int
@@ -254,6 +259,18 @@ func (e *errList) add(probe string, err error) {
 	e.mu.Lock()
 	e.list = append(e.list, scan.ProbeError{Probe: probe, Message: err.Error()})
 	e.mu.Unlock()
+}
+
+// reteCambiata dà un errore, e le schede di adesso, se la rete non è più quella dell'inizio dell'analisi.
+func (c *Collector) reteCambiata(gw, localIP string) ([]scan.Adapter, error) {
+	ads, err := c.Platform.Adapters()
+	if err != nil {
+		return ads, fmt.Errorf("durante l'analisi la rete è cambiata: %w", err)
+	}
+	if g, ip, _ := pickPrimary(ads); g != gw || ip != localIP {
+		return ads, errors.New("durante l'analisi la rete è cambiata: resta collegato alla stessa e ripeti l'analisi")
+	}
+	return ads, nil
 }
 
 // Run esegue tutte le misure. Non fallisce mai: ciò che non si riesce a
@@ -545,6 +562,20 @@ func (c *Collector) Run(ctx context.Context, progress Progress) *scan.Scan {
 	}
 
 	if !c.sulPC() {
+		if !senzaRete {
+			if ads, err := c.reteCambiata(gw, localIP); err != nil {
+				// Misure di due reti, o di nessuna: la diagnosi sarebbe falsa. Resta quello che si saprebbe cominciando adesso.
+				s.Adapters = append([]scan.Adapter{}, ads...)
+				s.Gateway, s.Internet, s.DNS = nil, nil, nil
+				errs.list = slices.DeleteFunc(errs.list, func(e scan.ProbeError) bool { return e.Probe != labelOf("wifi") })
+				errs.add(labelOf("adapters"), err)
+				for _, p := range c.passi() {
+					if p.ID != "wifi" {
+						tr.set(p.ID, "error")
+					}
+				}
+			}
+		}
 		return chiudi(s, errs, start)
 	}
 

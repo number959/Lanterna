@@ -320,10 +320,15 @@ func aggiungiMuti(found map[string]*scan.InventoryHost, muti []net.IP, total int
 	if len(muti) >= 8 && len(muti)*10 >= (total-len(found))*9 {
 		return fmt.Sprintf("%d indirizzi non rispondono al ping ma sembrano occupati: di solito è il router o l'access point che risponde per tutti, non sono %[1]d dispositivi. Ci sono solo quelli che hanno risposto.", len(muti))
 	}
+	rispondono := len(found)
 	for _, ip := range muti {
 		found[ip.String()] = &scan.InventoryHost{IP: ip.String()}
 	}
 	switch {
+	case rispondono >= 50 && rispondono*4 >= total*3:
+		return fmt.Sprintf("Rispondono %d indirizzi su %d: una rete così piena è rara, di solito è un router o un firewall che risponde anche per chi non c'è.", rispondono, total)
+	case len(muti) >= 8 && len(muti) > rispondono:
+		return fmt.Sprintf("%d indirizzi sembrano occupati ma non rispondono al ping: possono essere apparecchi che tacciono, oppure un router o un firewall che risponde per loro.", len(muti))
 	case len(found) == 0:
 		return "Nessuno ha risposto, nemmeno il router: la rete potrebbe bloccare il ping o tenere separati i dispositivi collegati al Wi-Fi."
 	case len(found) == 1 && found[gateway] != nil:

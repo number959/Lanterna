@@ -101,8 +101,8 @@ func TestGiroFantasmi(t *testing.T) {
 		p, _ := delTelefono(t, []int{1}, tacciono)
 		inv := inventarioDi(t, p, false)
 		voluto := "1 50?io"
-		if nome == "quasi tutti" { // 195 muti su 252 senza risposta: meno di nove su dieci, si elencano
-			if len(inv.Hosts) != 197 || inv.Note != "" {
+		if nome == "quasi tutti" { // 195 muti su 252 senza risposta: meno di nove su dieci, si elencano con un avviso
+			if len(inv.Hosts) != 197 || !strings.Contains(inv.Note, "195 indirizzi") || !strings.Contains(inv.Note, "risponde per loro") {
 				t.Errorf("%s: %d apparecchi, nota %q", nome, len(inv.Hosts), inv.Note)
 			}
 			continue
@@ -114,6 +114,27 @@ func TestGiroFantasmi(t *testing.T) {
 	p, _ := delTelefono(t, []int{1, 12}, da(60, 80))
 	if inv := inventarioDi(t, p, true); elenco(inv) != "1 12" || inv.Note != "" {
 		t.Errorf("oltre il router chi tace non è una prova: %s, nota %q", elenco(inv), inv.Note)
+	}
+}
+
+// Un router o un firewall che risponde per gli altri riempie l'elenco di apparecchi che non ci sono: non si può sapere quali, si dice.
+func TestGiroRispondePerTutti(t *testing.T) {
+	for nome, v := range map[string]struct {
+		rispondono, tacciono []int
+		nota                 string
+	}{
+		"tutti":                      {append(da(1, 49), da(51, 254)...), nil, "253 indirizzi su 253"},
+		"tre blocchi su quattro":     {append([]int{1}, da(64, 254)...), nil, "192 indirizzi su 253"},
+		"un blocco muto":             {[]int{1, 12}, da(192, 254), "63 indirizzi"},
+		"una rete grande ma normale": {da(100, 249), da(1, 20), ""},
+		"un ufficio":                 {da(1, 28), da(200, 209), ""},
+		"due che tacciono":           {[]int{1}, []int{70, 71}, ""},
+	} {
+		p, _ := delTelefono(t, v.rispondono, v.tacciono)
+		inv := inventarioDi(t, p, false)
+		if len(inv.Hosts) != len(v.rispondono)+len(v.tacciono)+1 || v.nota == "" && inv.Note != "" || !strings.Contains(inv.Note, v.nota) {
+			t.Errorf("%s: %d apparecchi, nota %q", nome, len(inv.Hosts), inv.Note)
+		}
 	}
 }
 

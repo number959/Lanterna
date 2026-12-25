@@ -49,20 +49,16 @@ type arrivo struct {
 func arrivi(fd int, passato func() time.Duration, prendi func(arrivo)) {
 	buf, oob := make([]byte, 2048), make([]byte, 512)
 	for _, coda := range []int{unix.MSG_ERRQUEUE, 0} {
-		for {
+		for rotti := 0; rotti < 10; { // un errore in sospeso leggendolo si azzera; uno che non passa non deve girare senza fine
 			n, on, _, da, err := unix.Recvmsg(fd, buf, oob, coda|unix.MSG_DONTWAIT)
 			if errors.Is(err, unix.EAGAIN) {
 				break
 			}
 			if err != nil {
-				if coda == 0 && !errors.Is(err, unix.EINTR) {
-					continue // l'errore in sospeso, che leggendolo si azzera
-				}
-				if errors.Is(err, unix.EINTR) {
-					continue
-				}
-				break
+				rotti++
+				continue
 			}
+			rotti = 0
 			if n < 8 {
 				continue
 			}

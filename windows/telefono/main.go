@@ -56,7 +56,11 @@ func main() {
 	net.DefaultResolver.PreferGo, net.DefaultResolver.Dial = true, g.dialDNS
 	survey.DefaultSeconds, survey.MaxSeconds = 30, 30 // il telefono rilegge il segnale ogni 3 secondi
 
-	ln, err := server.Listen(0)
+	ln, err := server.Listen(porta)
+	if err != nil {
+		log.Printf("la porta %d è occupata: questa volta non si ritrovano tema, preferenze e mappa delle stanze", porta)
+		ln, err = server.Listen(0)
+	}
 	if err != nil {
 		log.Fatal("la pagina non si può aprire: ", err)
 	}
@@ -68,9 +72,14 @@ func main() {
 	g.ascolta(os.Stdin) // finisce quando si chiude l'app
 }
 
+// porta è quella della finestra sul PC. È fissa perché localStorage è diviso per porta.
+const porta = 28737
+
 // nuovoServer collega le misure del PC alle letture del telefono.
 func nuovoServer(g *guscio, dati string) *server.Server {
 	c := &collect.Collector{Platform: g, Net: collect.RealNetwork, Opt: collect.DefaultOptions, Version: version, Sistema: "android", Host: g.modello}
+	// Tra un ping e l'altro la radio di un telefono si addormenta: più vicini la tengono sveglia, e non si perdono risposte per questo.
+	c.Opt.PingInterval, c.Opt.Riprova = 100*time.Millisecond, true
 	p := infra.Native()
 	p.NewPinger, p.Giro, p.Neighbors = g.NewPinger, g.giro, nil
 	ritmo := infra.Prudent

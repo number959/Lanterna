@@ -31,11 +31,22 @@ func sleepCtx(ctx context.Context, d time.Duration) bool {
 	}
 }
 
-// pingSeries invia una serie di echo ICMP a intervallo regolare. Se l'host
+// pingSeries misura una serie di risposte; con Riprova quella con qualche perdita si rifà una volta.
+func (c *Collector) pingSeries(ctx context.Context, target, label string, tcpPorts []int) scan.PingStats {
+	st := c.serie(ctx, target, label, tcpPorts)
+	if c.Opt.Riprova && st.Received > 0 && st.Received < st.Sent {
+		if bis := c.serie(ctx, target, label, tcpPorts); ctx.Err() == nil && bis.Method == st.Method && bis.Received == bis.Sent {
+			return bis
+		}
+	}
+	return st
+}
+
+// serie invia una serie di echo ICMP a intervallo regolare. Se l'host
 // non risponde ai primi echo (ICMP bloccato o filtrato) ripiega sul tempo di
 // apertura di una connessione TCP sulle porte indicate: anche un rifiuto
 // (RST) dimostra che l'host ha risposto e ne misura l'andata e ritorno.
-func (c *Collector) pingSeries(ctx context.Context, target, label string, tcpPorts []int) scan.PingStats {
+func (c *Collector) serie(ctx context.Context, target, label string, tcpPorts []int) scan.PingStats {
 	ip := net.ParseIP(target)
 	samples := make([]*float64, 0, c.Opt.PingCount)
 	var lastErr error
