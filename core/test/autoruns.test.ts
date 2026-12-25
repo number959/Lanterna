@@ -430,6 +430,12 @@ describe('regole dell\'agente rifatte nel motore', () => {
     expect(f?.value).toBe('1 voce da controllare');
     expect(f?.verdict).toContain('un altro programma parte al posto di quello indicato');
     expect(f?.verdict).not.toContain('non può partire');
+
+    // Il file da analizzare c'è, anche se il primo della voce manca.
+    const shell = (t: FileFacts) => entry('winlogon', 'Shell', ms('C:\\Windows\\System32\\cmd.exe'), { kind: 'shell', location: 'HKLM\\Winlogon', command: 'cmd /c old.exe & evil.exe', target: t });
+    f = find(withAutoruns([shell(gone('C:\\ProgramData\\old.exe')), shell(file('C:\\ProgramData\\evil.exe', 'programData', 'unsigned'))]), 'pc.autoruns.hijack');
+    expect(f?.value).toBe('1 voce da controllare');
+    expect(f?.actions).toContain('defender-scan-file');
   });
 
   it('un programma aggiunto a Shell o Userinit che non esiste: non si dice che manca quello di Windows, e non si chiede di analizzare un file che non c\'è', () => {

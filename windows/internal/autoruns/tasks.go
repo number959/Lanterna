@@ -313,7 +313,7 @@ func (rd reader) taskItems(t psTask, loc *time.Location, com func(string) string
 			cmd += " " + args
 		}
 		file := strings.TrimSpace(strings.Trim(prog, `"`))
-		raw, proxy := ProxyTargets(file, args)
+		raw, proxy := rd.res.Targets(file, args, false)
 		wd := strings.TrimRight(strings.TrimSpace(x.WD), `\`)
 		// Un programma senza cartella che non sta in quelle di sistema si cerca
 		// nella cartella di lavoro: con le variabili di un altro utente anche

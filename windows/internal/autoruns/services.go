@@ -181,7 +181,7 @@ func (rd reader) serviceItem(s rawService) item {
 	if strings.EqualFold(baseOf(file), "svchost.exe") && strings.TrimSpace(s.ServiceDll) != "" {
 		it.file = rd.res.Locate(s.ServiceDll, false)
 	} else if !drv {
-		if targets, proxy := ProxyTargets(file, args); proxy {
+		if targets, proxy := rd.res.Targets(file, args, false); proxy {
 			it = rd.runs(it, targets, args, false)
 		}
 	}

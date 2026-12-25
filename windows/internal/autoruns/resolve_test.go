@@ -198,6 +198,22 @@ func TestLocateSenzaEstensione(t *testing.T) {
 	}
 }
 
+// Fra due sole virgolette cmd guarda se c'è un file con quel nome; se non c'è, è un comando con i suoi argomenti.
+func TestCmdFileOComando(t *testing.T) {
+	rd := testReader(newFakeEnv(`C:\Windows\System32\cmd.exe`, `C:\Tools\sync.exe`, `C:\Dati\my script.py`))
+	for cmd, want := range map[string]string{
+		`cmd /c "C:\Tools\sync now"`:            `C:\Tools\sync.exe`,
+		`%ComSpec% /c "C:\Tools\sync now"`:      `C:\Tools\sync.exe`,
+		`cmd /c "C:\Dati\my script.py"`:         `C:\Dati\my script.py`,
+		`cmd /c "C:\Program Files\App\manca"`:   `C:\Program Files\App\manca`,
+		`cmd /c "C:\Program Files\App\manca x"`: `C:\Program Files\App\manca x`,
+	} {
+		if it := rd.commandItem(scan.AutorunEntry{Category: "logon", Kind: "run", Name: "x"}, cmd, false); it.target != want {
+			t.Errorf("%s: target %q, atteso %q", cmd, it.target, want)
+		}
+	}
+}
+
 func TestInterceptorCandidates(t *testing.T) {
 	got := InterceptorCandidates(`C:\Program Files\Vendor App\Sub Dir\svc.exe`)
 	want := []string{`C:\Program.exe`, `C:\Program Files\Vendor.exe`, `C:\Program Files\Vendor App\Sub.exe`}
@@ -389,6 +405,9 @@ func TestProxyTarget(t *testing.T) {
 		{`cmd.exe`, `/c "C:\Program Files\nodejs\node" C:\app\s.js`, `C:\Program Files\nodejs\node`, true},
 		{`cmd.exe`, `/c "powershell -File C:\x\a.ps1"`, `C:\x\a.ps1`, true},
 		{`cmd.exe`, `/c "C:\x\a.exe /q C:\x\b c.txt"`, `C:\x\a.exe`, true},
+		{`cmd.exe`, `/c "C:\Windows\System32\ping localhost"`, `C:\Windows\System32\ping`, true},
+		{`cmd.exe`, `/c "%SystemRoot%\System32\rundll32 evil.dll,Main"`, `evil.dll`, true},
+		{`cmd.exe`, `/c "C:\Windows\System32\wscript script\evil.vbs"`, `script\evil.vbs`, true},
 		{`%ComSpec%`, `/c C:\ProgramData\Bad.exe`, `C:\ProgramData\Bad.exe`, true},
 		{`cmd.exe`, `/c %COMSPEC% /c C:\ProgramData\Bad.exe`, `C:\ProgramData\Bad.exe`, true},
 		// Le opzioni di start, con il loro valore, prima o dopo il titolo.

@@ -609,8 +609,8 @@ export function analyzeAutoruns(scan: Scan, add: Add) {
               ? 'Sono punti di Windows usati anche da programmi legittimi (antivirus, strumenti di disco o di diagnostica), ma raramente: ogni voce va riconosciuta, da un tecnico.'
               : 'Sono voci da conoscere in punti delicati di Windows, come un controllo del disco programmato da Windows, un «debugger» firmato da Microsoft o le DLL di altri produttori che usano alcuni antivirus, VPN e stampanti: da controllare se non le riconosci.')
         : `Shell e Userinit di Winlogon sono quelli di Windows; nessun debugger IFEO, BootExecute diverso da quello di Windows o AppInit attivo, e nessuna DLL senza firma nei pacchetti di sicurezza, nella stampa o nei provider di rete.${hijDenied ? ` ${hijDenied}` : ''}`,
-      // Un file che non c'è non si può analizzare.
-      actions: (sev === 'crit' || sev === 'warn') && hij.some((x) => !(entryFile(x.entry) || { missing: false }).missing) ? ['review-startup-entry', 'defender-scan-file'] : hij.length ? ['review-startup-entry'] : [],
+      // Un file che non c'è non si può analizzare: si guardano tutti i programmi, non uno per voce.
+      actions: (sev === 'crit' || sev === 'warn') && of('hijack').some((x) => !(entryFile(x.entry) || { missing: false }).missing) ? ['review-startup-entry', 'defender-scan-file'] : hij.length ? ['review-startup-entry'] : [],
     });
   }
 

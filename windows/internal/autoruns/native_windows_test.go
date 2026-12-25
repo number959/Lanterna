@@ -213,17 +213,19 @@ func TestTasksWindows(t *testing.T) {
 	t.Logf("%d attività (con file %d), trigger %v, eseguite come %v, negati %v", len(r.items), withFile, triggers, runAs, r.denied)
 }
 
-// ProxyTargets legge virgolette e separatori come il vero cmd: due script che scrivono il loro nome dicono che cosa è partito.
+// Targets legge virgolette e separatori come il vero cmd: due script che scrivono il loro nome dicono che cosa è partito.
 func TestCmdWindows(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "con spazi")
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal("cartella di prova non creata")
 	}
-	for _, n := range []string{"a", "b"} {
-		if err := os.WriteFile(filepath.Join(dir, n+".cmd"), []byte("@echo "+n+"\r\n"), 0o644); err != nil {
+	sopra := filepath.Dir(dir) // senza spazi
+	for _, f := range []string{filepath.Join(dir, "a.cmd"), filepath.Join(dir, "b.cmd"), filepath.Join(sopra, "a.cmd")} {
+		if err := os.WriteFile(f, []byte("@echo "+stem(f)+"\r\n"), 0o644); err != nil {
 			t.Fatal("script di prova non scritto")
 		}
 	}
+	res := nativeReader().res
 	for _, form := range []string{
 		`/c "D\a.cmd"`,
 		`/c "D\a.cmd" x`,
@@ -247,6 +249,8 @@ func TestCmdWindows(t *testing.T) {
 		`/c for %i in (.) do @(.\a.cmd & .\b.cmd)`,
 		`/c .\a.cmd (x) & .\b.cmd`,
 		`/c "D\a" x`,
+		`/c "E\a x"`,
+		`/s /c "E\a x"`,
 		`/c start /b "" "D\a.cmd"`,
 		`/c start "" /b /D "D\." "D\a.cmd"`,
 		`/c cd.. & "D\a.cmd"`,
@@ -254,7 +258,7 @@ func TestCmdWindows(t *testing.T) {
 		`/c call "D\a.cmd" & .\b.cmd`,
 		`/c @.\a.cmd&@.\b.cmd`,
 	} {
-		args := strings.ReplaceAll(form, `D\`, dir+`\`)
+		args := strings.NewReplacer(`D\`, dir+`\`, `E\`, sopra+`\`).Replace(form)
 		c := exec.Command("cmd.exe")
 		c.Dir = dir
 		c.SysProcAttr = &windows.SysProcAttr{CmdLine: "cmd.exe " + args}
@@ -265,7 +269,7 @@ func TestCmdWindows(t *testing.T) {
 				ran = append(ran, x)
 			}
 		}
-		targets, _ := ProxyTargets("cmd.exe", args)
+		targets, _ := res.Targets("cmd.exe", args, false)
 		for _, x := range targets {
 			if n := stem(x); n == "a" || n == "b" { // «con», il pezzo prima dello spazio, cmd lo cerca e non lo trova
 				read = append(read, n)

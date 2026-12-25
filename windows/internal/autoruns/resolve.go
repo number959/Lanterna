@@ -586,6 +586,19 @@ func ProxyTargets(file, args string) (targets []string, proxy bool) {
 	return targets, proxy
 }
 
+// Targets è ProxyTargets con l'ultima parola ai file: ciò che cmd trova fra
+// due sole virgolette è un file se c'è, altrimenti un comando con i suoi
+// argomenti, come con /s.
+func (r Resolver) Targets(file, args string, wow32 bool) (targets []string, proxy bool) {
+	targets, proxy = ProxyTargets(file, args)
+	if n := stem(strings.Trim(file, `"`)); (n == "cmd" || n == "%comspec%") && len(targets) == 1 && strings.Contains(targets[0], " ") && !r.exists(r.Locate(targets[0], wow32)) {
+		if t, _ := ProxyTargets(file, "/s "+args); r.exists(r.Locate(t[0], wow32)) {
+			return t, proxy
+		}
+	}
+	return targets, proxy
+}
+
 // manyTargets divide, nel testo restituito da proxyTarget e dalle funzioni
 // che chiama, i file di più comandi di cmd: in un percorso di Windows «|»
 // non può esserci.
@@ -939,9 +952,13 @@ func cmdUnquote(rest string, strip bool) string {
 
 // cmdFile dice se s, con spazi, è il nome di un file (con qualunque
 // estensione, o senza) e non un comando con i suoi argomenti: cmd guarda se il
-// file esiste, qui si guarda com'è scritto.
+// file esiste (Resolver.Targets), qui si guarda com'è scritto. Un programma
+// nelle cartelle di Windows, che non hanno spazi, è un comando.
 func cmdFile(s string) bool {
 	first, _, spaces := strings.Cut(s, " ")
+	if strings.Contains(first, `\`) && systemPath(first) {
+		return false
+	}
 	for i := range s {
 		if s[i] == ' ' && (hasExecExt(s[:i]) || argumentStart(s[i+1:])) {
 			return false

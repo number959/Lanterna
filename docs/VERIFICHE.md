@@ -2370,6 +2370,10 @@ dati, l'interfaccia nuova con l'apertura e il Wi-Fi in diretta. Che cosa si è p
 
 Ogni caso ha una prova che prima falliva; le righe nuove di `cmd` le esegue anche il vero `cmd` (`TestCmdWindows`).
 
+Rivedendo queste correzioni, ChatGPT e Gemini hanno trovato tutti e due gli stessi due difetti nuovi, corretti prima di pubblicare: `cmd /c "C:\Windows\System32\rundll32 x.dll,Main"` si
+leggeva come il nome di un file che manca, e x.dll restava fuori (ora cmd e Polaris guardano tutti e due se il file c'è); in una voce dirottata con il primo file mancante e il secondo presente
+non si proponeva più l'analisi con l'antivirus. Scartati: il titolo di `start` da solo preso per un programma e i programmi contati uno per uno tra le firme, che erano così anche prima.
+
 **La penna.** L'inventario sta in `Inventario`, accanto a `Polaris.exe`. Letto il codice del launcher della penna: aggiornando Polaris sposta nella versione nuova ogni file e cartella
 che il pacchetto non contiene, quindi anche questa. Provato lì con un rapporto salvato accanto a Polaris, non con una cartella `Inventario`.
 

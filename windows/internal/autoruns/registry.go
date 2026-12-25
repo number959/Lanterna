@@ -25,7 +25,7 @@ func (rd reader) commandItem(e scan.AutorunEntry, cmd string, wow32 bool) item {
 
 // execItem prepara una voce con il programma e gli argomenti già separati
 // (da Split, o dai campi Path e Arguments di un'attività); cmd è il comando
-// mostrato. Se il programma esegue altro (ProxyTargets) conta quello
+// mostrato. Se il programma esegue altro (Targets) conta quello
 // (runs).
 func (rd reader) execItem(e scan.AutorunEntry, cmd, file, args string, wow32 bool) item {
 	it := item{entry: e}
@@ -35,7 +35,7 @@ func (rd reader) execItem(e scan.AutorunEntry, cmd, file, args string, wow32 boo
 		return it
 	}
 	it.file = rd.res.Locate(file, wow32)
-	if targets, proxy := ProxyTargets(file, args); proxy {
+	if targets, proxy := rd.res.Targets(file, args, wow32); proxy {
 		return rd.runs(it, targets, args, wow32)
 	}
 	return it
