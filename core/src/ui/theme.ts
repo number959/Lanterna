@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { dilloAlTelefono } from './telefono';
 
 // Tema: preferenza dell'utente (auto/scuro/chiaro) e tema effettivo, esposto
 // come classe "dark"/"light" su <html>.
@@ -32,6 +33,7 @@ export function apply(theme: 'dark' | 'light') {
   el.classList.toggle('dark', theme === 'dark');
   el.classList.toggle('light', theme === 'light');
   el.style.colorScheme = theme;
+  dilloAlTelefono((p) => p.tema(theme === 'dark'));
 }
 
 type DocWithVT = Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void> } };

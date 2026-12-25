@@ -766,6 +766,42 @@ export function visibleArea(w: number, h: number, panel: 'right' | 'bottom' | 'n
   return { x0: 16, y0: 16, x1: w - 16, y1: h - 16 };
 }
 
+/** A questa grandezza il carattere più piccolo della mappa, quello degli indirizzi (11 px), si legge sul telefono. */
+const LEGGIBILE = 1.1;
+
+/**
+ * La prima vista a tutto schermo: tutta la mappa, se i nomi si leggono. Se no la parte importante: da chi misura fino a
+ * Internet, o fino al router, o loro due senza la strada in mezzo, o uno dei due con attorno più apparecchi possibile.
+ */
+export function primaVista(map: NetworkMap, scene: Scene, fit: View, w: number, h: number): View {
+  if (fit.k >= 1) return fit;
+  const area = visibleArea(w, h, 'none');
+  const via = map.flows.find((f) => f.kind === 'internet')?.path ?? [];
+  const loro = scene.nodes.filter((s) => s.n.self || s.n.gateway).map((s) => s.box);
+  // Il vuoto attorno alla mappa toglierebbe posto agli apparecchi: la mappa copre lo schermo, dove è più grande.
+  const lato = (k: number, p: number, da: number, a: number, spazio: number) => ((a - da) * k < spazio ? p : clamp(p, spazio - a * k, -da * k));
+  const { x0, y0, x1, y1 } = scene.bounds;
+  const inquadra = (b: Rect, kMin: number): View => {
+    const { k, x, y } = frameView(b, area, kMin, LEGGIBILE);
+    return { k, x: lato(k, x, x0, x1, w), y: lato(k, y, y0, y1, h) };
+  };
+  const strade = [via, via.slice(0, -1)].filter((ids) => ids.length > 1).map((ids) => routeBounds(map, scene, ids));
+  const v = [...strade, ...(loro.length > 1 ? [union(loro)] : [])].map((b) => inquadra(b, 0.2)).find((x) => x.k >= 1);
+  if (v) return v;
+  const attorno = scene.nodes
+    .map((s) => inquadra(s.box, LEGGIBILE))
+    .filter((x) => loro.some((b) => x.x + b.x0 * x.k >= 0 && x.y + b.y0 * x.k >= 0 && x.x + b.x1 * x.k <= w && x.y + b.y1 * x.k <= h))
+    .map((x) => ({ x, fuori: fuoriVista(scene.nodes, x, w, h) }));
+  return attorno.sort((a, b) => a.fuori - b.fuori)[0]?.x ?? fit;
+}
+
+/** Quanti apparecchi non si vedono in questa inquadratura. */
+export const fuoriVista = (nodes: SceneNode[], v: View, w: number, h: number) =>
+  nodes.filter((s) => {
+    const [x, y] = toScreen(v, s.p);
+    return x < 0 || x > w || y < 0 || y > h;
+  }).length;
+
 // ---------------------------------------------------------------- entrata in scena
 
 export const ENTER = {

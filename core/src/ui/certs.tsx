@@ -5,7 +5,7 @@ import { CERT_MAX_TARGETS, CERT_TRUST_TEXT, certExpiryText, certFailHint, certIs
 import type { CertData, CertResult, CertTarget, Scan, Severity } from '../engine';
 import { qui } from '../engine/dispositivo';
 import { simulatedCerts } from '../demo/simulate';
-import { lastCerts, runCerts } from './api';
+import { copia, lastCerts, runCerts } from './api';
 import { SevIcon, thousands, useToast } from './components';
 import { reteDi, useLocalState } from './hooks';
 import { ease, rise } from './motion';
@@ -408,7 +408,7 @@ function CertItem({ r, chi }: { r: CertResult; chi: ReturnType<typeof qui> }) {
   const copy = async () => {
     if (!r.fingerprint) return;
     try {
-      await navigator.clipboard.writeText(fingerprintText(r.fingerprint));
+      await copia(fingerprintText(r.fingerprint));
       toast('Impronta copiata negli appunti');
     } catch {
       toast("Copia non riuscita: seleziona l'impronta e usa Ctrl+C", 'error');

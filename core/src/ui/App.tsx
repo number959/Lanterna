@@ -2,6 +2,7 @@ import { AnimatePresence, LazyMotion, MotionConfig, domMax, useReducedMotion } f
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { analyze, ENGINE_VERSION, primaryAdapter, renderText, surveyForExport } from '../engine';
+import { qui as chiMisura } from '../engine/dispositivo';
 import type { MomentoVivo } from '../engine/diretta';
 import type { AnswerValue, CertData, CpuBench, DiskBench, RamTest, InfraData, PcData, Scan, SpaceReport, SpeedTest, SurveySample, WifiSurvey } from '../engine';
 import { clinicScan } from '../demo/clinic';
@@ -12,6 +13,7 @@ import { Apertura, faseIniziale, statoApertura } from './apertura/apertura';
 import type { FaseApertura } from './apertura/apertura';
 import { BrandLogo } from './brand';
 import type { Cielo } from './cielo/cielo';
+import { AvvisiTelefono } from './avvisi';
 import { NOMI, type PaginaId } from './cielo/figure';
 import { Fogli, fogliDi, Indice, via, type PaginaFogli } from './cielo/fogli';
 import { STELLE, type PaginaAnalisi } from './cielo/frasi';
@@ -47,6 +49,7 @@ import { sameSpeedTarget } from './speedtest';
 import type { SpeedTargetRef } from './speedtest';
 import type { SpaceTarget } from './space';
 import { allora, momentiDi, useMisure, useStorico } from './storico';
+import { avvisi, chiudiSopra, guasto, PAGINE, seguiSalvataggi, TELEFONO, useTelefono } from './telefono';
 import { apply, effective as temaVero, useTheme } from './theme';
 import type { ThemePref } from './theme';
 import { LOCATION_MARK } from '../tools';
@@ -60,7 +63,6 @@ type Source = 'agent' | 'demo' | 'file';
 type DemoKind = 'home' | 'clinic';
 const DEMOS: Record<DemoKind, Scan> = { home: demoScan, clinic: clinicScan };
 
-const PAGINE = Object.keys(NOMI) as View[];
 const ANALISI: (PaginaAnalisi | 'overview')[] = ['overview', ...(Object.keys(STELLE) as PaginaAnalisi[])];
 const TEMI: [ThemePref, string][] = [['auto', 'Automatico'], ['dark', 'Scuro'], ['light', 'Chiaro']];
 /** «12 ottobre, 14:20»; l'anno solo se non è questo. */
@@ -118,6 +120,8 @@ const macKey = (s: Scan) => s.gateway?.mac?.toLowerCase().replace(/[^0-9a-f]/g, 
 function sameNetwork(a: Scan, b: Scan): boolean {
   const ma = macKey(a);
   const mb = macKey(b);
+  // Il telefono non può leggere il MAC: senza il nome della rete non si sa se è la stessa, e gli apparecchi di un cliente finirebbero in un altro.
+  if (chiMisura(b) === 'telefono' && !b.wifi?.connected?.ssid) return false;
   return a.agent.host === b.agent.host && a.gateway?.ip === b.gateway?.ip && a.wifi?.connected?.ssid === b.wifi?.connected?.ssid && (!ma || !mb || ma === mb);
 }
 
@@ -208,12 +212,14 @@ function Shell() {
   const fileRef = useRef<HTMLInputElement>(null);
   const viewRef = useRef(view);
   const quadriRef = useRef({} as Record<PaginaId, Quadro>);
-  const inv = useInventario(!!agent);
+  // Inventario tecnico e trasferimento sul telefono non ci sono: non si interrogano nemmeno.
+  const inv = useInventario(!!agent && !TELEFONO);
   const invSnap = useIstantanea(inv);
   const sospesi = nonSalvati(invSnap);
-  const trasf = useTrasferimento(agent === undefined ? undefined : !!agent);
+  const trasf = useTrasferimento(agent === undefined || TELEFONO ? undefined : !!agent);
   const { info: infoTrasf, errore: erroreTrasf } = useIstantaneaTrasferimento(trasf);
   const [salvaAperto, setSalvaAperto] = useState(false);
+  const telefono = useTelefono();
 
   // La schermata "collegamento all'agente" compare solo se la risposta tarda:
   // senza agente (demo) l'interfaccia parte subito senza lampi.
@@ -256,7 +262,7 @@ function Shell() {
       // Sotto l'apertura l'avviso non si vedrebbe e il suo segnale stonerebbe con la musica: la fine la dice il film.
       if (!copertaRef.current) toast('Analisi completata', 'ok', 'complete');
       // Con una struttura scelta a fine analisi l'agente legge i dati del PC: lo stato lo segue.
-      void inv.ricarica();
+      if (!TELEFONO) void inv.ricarica();
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setError(msg);
@@ -268,10 +274,13 @@ function Shell() {
 
   useEffect(() => {
     (async () => {
-      const info = await agentInfo();
+      let motivo = '';
+      const info = await agentInfo((m) => (motivo = m));
       setAgent(info);
       if (!info) {
         show(DEMOS[demoKind] ?? demoScan, 'demo');
+        // Nell'app l'agente c'è sempre: se tace è un guasto, e la rete di prova non deve sembrare quella vera.
+        if (TELEFONO) setError(`La parte di Polaris che misura non risponde (${motivo || 'risposta vuota'}). Chiudi e riapri l'app. Quella che vedi è una rete di prova.`);
         return;
       }
       try {
@@ -522,6 +531,7 @@ function Shell() {
       if (!q) return;
       [v, f] = q;
     }
+    if (PAGINE.indexOf(v) < 0) return toast('Questa parte c’è solo in Polaris per Windows', 'warn');
     let i = -1, foglio = '';
     if (f?.startsWith('s:')) {
       const [s, g = ''] = f.slice(2).split('/');
@@ -535,7 +545,7 @@ function Shell() {
     }
     const prima = viewRef.current;
     if (v !== prima) {
-      const p = da ?? (v === 'overview' ? puntaDi(prima) : -1);
+      const p = da ?? (v === 'overview' ? puntaDi(prima, scanRef.current) : -1);
       if (da !== undefined) play('stella', { i: da, male: stonata(quadriRef.current.overview.stelle[da]?.tono) });
       else if (v === 'overview') play('casa');
       else play('gira', { verso: PAGINE.indexOf(v) > PAGINE.indexOf(prima) ? 1 : -1 });
@@ -549,7 +559,7 @@ function Shell() {
     setFocus(f);
     setAperta(i);
     setSalto((s) => ({ foglio, n: s.n + 1 }));
-  }, []);
+  }, [toast]);
   // Dopo il cambio: alla scheda chiesta, al punto della guida, o in cima. Alle azioni ci porta il piano.
   useEffect(() => {
     if (!salto.n) return;
@@ -600,21 +610,34 @@ function Shell() {
     if (copertaRef.current || document.documentElement.classList.contains('pdoc-open') || document.querySelector('.modal-portal')) return;
     if (e.key >= '0' && e.key <= '9') {
       e.preventDefault();
-      go(PAGINE[e.key === '0' ? 9 : Number(e.key) - 1]);
+      const p = PAGINE[e.key === '0' ? 9 : Number(e.key) - 1];
+      if (p) go(p);
     } else if (e.key === '/') {
       e.preventDefault();
       cerca();
     } else if (e.key === 'Escape') {
-      // Un passo indietro: il menu, la stella, la pagina.
-      if (conMenu) {
-        setConMenu(false);
-        document.querySelector<HTMLElement>('.barra')!.focus();
-      } else if (aperta >= 0) {
-        apri(-1);
-        document.querySelectorAll<HTMLElement>('.capo')[aperta]?.focus({ preventScroll: true });
-      } else if (viewRef.current !== 'overview') go('overview');
+      unPassoIndietro.current();
     }
   };
+  /** Il menu, la stella, la pagina: false se non c'è più niente da chiudere. */
+  const unPassoIndietro = useRef((): boolean => false);
+  unPassoIndietro.current = () => {
+    if (conMenu) {
+      setConMenu(false);
+      document.querySelector<HTMLElement>('.barra')!.focus();
+    } else if (aperta >= 0) {
+      apri(-1);
+      document.querySelectorAll<HTMLElement>('.capo')[aperta]?.focus({ preventScroll: true });
+    } else if (viewRef.current !== 'overview') go('overview');
+    else return false;
+    return true;
+  };
+  // Il tasto indietro del telefono: prima quello che sta sopra la pagina (mappa a tutto schermo, documento, dialoghi, apertura).
+  useEffect(() => {
+    if (!TELEFONO) return;
+    window.polarisIndietro = () => chiudiSopra() || unPassoIndietro.current();
+    return () => void delete window.polarisIndietro;
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => tasti.current(e);
     window.addEventListener('keydown', onKey);
@@ -647,8 +670,20 @@ function Shell() {
   const closeDoc = useCallback(() => setDocOpen(false), []);
   const save = (name: string, content: string, type: string) => {
     download(name, content, type);
-    toast(`Download avviato: ${name}`);
+    // Sul telefono si sceglie dove: com'è andata lo dice Android, sotto.
+    if (!TELEFONO) toast(`Download avviato: ${name}`);
   };
+  useEffect(
+    () =>
+      TELEFONO
+        ? seguiSalvataggi((s) => {
+            if (s.esito === 'salvato') toast('File salvato', 'ok', 'complete');
+            else if (s.esito === 'annullato') toast('Salvataggio annullato: il file non è stato scritto', 'warn');
+            else toast(`File non salvato: ${s.motivo}`, 'error');
+          })
+        : undefined,
+    [toast],
+  );
   const onTheme = (t: ThemePref) => (e: MouseEvent<HTMLButtonElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     setTheme(t, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
@@ -668,6 +703,9 @@ function Shell() {
   const soloDiagnosi = (scelto: boolean) => {
     if (!scelto) inv.scegli({ nessuna: true }).catch((e) => toast(`Scelta non salvata: ${readError(e)}`, 'error'));
   };
+  // Un permesso dato dopo l'analisi non cambia quello che l'analisi ha letto: si propone di rifarla.
+  const mancava = useRef({ analisi: '', che: '' }), manca = avvisi(telefono).map((a) => a.id).join();
+  if (scan && mancava.current.analisi !== scan.agent.startedAt) mancava.current = { analisi: scan.agent.startedAt, che: manca };
   const props: ViewProps | null =
     effective && analysis
       ? { scan: effective, analysis, go, focus, live, source, setInfra, mergeInfra, addBench, addSpace, addCerts, addCrashes, addProcs, addWin11List, addSurvey, setSurvey, addSpeed, patchPc, assessment, monitor, gwMacChange, rescan: busy ? undefined : scanNow }
@@ -773,7 +811,7 @@ function Shell() {
   const schedaDi = (i: number): Scheda => (i === 3 ? 'ritorno' : infoTrasf?.lavoro?.tipo ?? 'copia');
   const tappe = { dentro: (i: number) => infoTrasf && <button type="button" className="tasto" onClick={() => apriScheda(schedaDi(i))}>{SCHEDE[schedaDi(i)].nome}</button> };
 
-  const documento: Comando = { id: 'documento', nome: 'Documento da stampare', fai: () => (play('open'), setDocOpen(true)) };
+  const documento: Comando = { id: 'documento', nome: TELEFONO ? 'Documento da salvare' : 'Documento da stampare', fai: () => (play('open'), setDocOpen(true)) };
   const comandi = ((): Comando[] => {
     const rifai: Comando[] = agent ? [{ id: 'analisi', nome: busy ? 'Analisi in corso' : 'Rifai l’analisi', spento: busy, fai: () => (play('raggio'), setAperta(-1), void scanNow()) }] : [];
     // Il monitor non ha bisogno di un'analisi.
@@ -809,9 +847,14 @@ function Shell() {
       { id: 'diretta', nome: 'In diretta', su: wifi.su, fai: () => (play('scatto', { verso: wifi.su ? -1 : 1 }), wifi.accendi(!wifi.su)) },
       ...(viva ? [{ id: 'reti', nome: wifi.cercando ? 'Cerco le reti…' : 'Cerca le reti', spento: wifi.cercando, fai: () => (play('tap'), void wifi.cerca().catch((e) => toast(readError(e), 'error'))) }] : []),
     ];
+    // Sul telefono si apre l'app per questo: gli indirizzi, e la mappa.
+    const cercare: Comando[] = [
+      { id: 'cerca-ip', nome: 'Cerca gli apparecchi', subito: true, fai: () => go('lan', 's:apparecchi/inventario') },
+      { id: 'mappa', nome: 'Diagramma di rete', subito: true, fai: () => go('lan', 's:/mappa') },
+    ];
     switch (view) {
       case 'overview':
-        return [...rifai, {
+        return [...(TELEFONO ? cercare : []), ...rifai, {
           id: 'salva', nome: 'Salva il rapporto', scelte: [
             documento,
             { id: 'testo', nome: 'Rapporto di testo', fai: () => save(`polaris-${stamp}.txt`, renderText(rapporto, analysis, { verbose: true }), 'text/plain;charset=utf-8') },
@@ -821,7 +864,7 @@ function Shell() {
       case 'pc':
         return [...rifai, ...scheda('Prova la velocità', 'disco', 'velocita-disco')];
       case 'wifi':
-        return [...rifai, ...(fonteWifi ? dalVivo : []), ...(live && !viva && (wifi.perche || props.scan.wifi?.error)?.includes(LOCATION_MARK) ? [{ id: 'posizione', nome: 'Accendi la posizione…', fai: () => void openTool('location-privacy', 'app').catch((e) => toast(readError(e), 'error')) }] : props.scan.wifi?.connected ? scheda('Misura qui', 'segnale', 'stanze') : [])];
+        return [...rifai, ...(fonteWifi ? dalVivo : []), ...(live && !viva && !TELEFONO && (wifi.perche || props.scan.wifi?.error)?.includes(LOCATION_MARK) ? [{ id: 'posizione', nome: 'Accendi la posizione…', fai: () => void openTool('location-privacy', 'app').catch((e) => toast(readError(e), 'error')) }] : props.scan.wifi?.connected ? scheda('Misura qui', 'segnale', 'stanze') : [])];
       case 'lan':
         return [...rifai, ...scheda('Cerca gli apparecchi', 'apparecchi', 'inventario')];
       case 'internet':
@@ -829,7 +872,7 @@ function Shell() {
       case 'infra':
         return scheda('Interroga gli apparati', 'apparati', 'vlan');
       case 'plan':
-        return [...rifai, { ...documento, nome: 'Stampa il piano' }];
+        return [...rifai, TELEFONO ? documento : { ...documento, nome: 'Stampa il piano' }];
       default:
         return view === 'router' ? rifai : [];
     }
@@ -849,7 +892,7 @@ function Shell() {
       [infoTrasf?.pc, quadroDiAllora && `misura delle ${new Date(momento!).toLocaleTimeString('it-IT')}`].filter((x) => !!x).join(', ') || null
     ) : scan && !scanning ? (
       <>
-        {`${source === 'file' ? 'Rapporto aperto da file: ' : ''}${scan.agent.host ?? 'questo PC'}, ${
+        {`${source === 'file' ? 'Rapporto aperto da file: ' : ''}${scan.agent.host ?? `questo ${chiMisura(scan)}`}, ${
           !viva ? quando(quadroDiAllora ? new Date(momento!).toISOString() : scan.agent.startedAt) : quadroDiAllora ? `letture delle ${new Date(momento!).toLocaleTimeString('it-IT')}` : 'in diretta'
         }`}
         {ferma && <span className={nuova ? 'nuova' : undefined}>. Niente diretta: {punto(inBreve(ferma))}</span>}
@@ -888,7 +931,7 @@ function Shell() {
                 </button>
               ))}
             </div>
-            <Leva su={fx.lite} onSu={(si) => setFxPref(si ? 'lite' : 'full')} title="Il cielo resta fermo: utile su macchine virtuali, in desktop remoto o su PC senza accelerazione grafica">
+            <Leva su={fx.lite} onSu={(si) => setFxPref(si ? 'lite' : 'full')} title={TELEFONO ? 'Il cielo resta fermo: utile su un telefono lento, o per consumare meno batteria' : 'Il cielo resta fermo: utile su macchine virtuali, in desktop remoto o su PC senza accelerazione grafica'}>
               Grafica leggera{fx.auto ? ' (automatica)' : ''}
             </Leva>
             <button type="button" className="tasto" onClick={() => fileRef.current?.click()} title="Un rapporto JSON salvato da Polaris">Apri un rapporto</button>
@@ -901,9 +944,16 @@ function Shell() {
             <div className="versioni">
               <BrandLogo width={92} title="STARNET" />
               <p>{agent ? `Polaris ${agent.version}, agente ${agent.platform}` : 'Polaris, senza agente'}, motore {ENGINE_VERSION}</p>
-              <p>
-                <kbd>1</kbd>–<kbd>0</kbd> pagine, <kbd>/</kbd> cerca, <kbd>Esc</kbd> indietro
-              </p>
+              {TELEFONO ? (
+                <p>
+                  {telefono ? `App ${telefono.versione}, ${telefono.modello}, Android ${telefono.android} (API ${telefono.api})` : 'Stato del telefono non letto'}
+                  {guasto() && `. Ultimo guasto: ${guasto()}`}
+                </p>
+              ) : (
+                <p>
+                  <kbd>1</kbd>–<kbd>0</kbd> pagine, <kbd>/</kbd> cerca, <kbd>Esc</kbd> indietro
+                </p>
+              )}
               <p>Musica e suoni da «Artemis» di Scott Buckley, CC BY 4.0, scottbuckley.com.au</p>
             </div>
           </Tendina>
@@ -911,7 +961,7 @@ function Shell() {
         <input
           ref={fileRef}
           type="file"
-          accept="application/json,.json"
+          accept={TELEFONO ? undefined : 'application/json,.json'} // Android spesso non riconosce i .json e li mostrerebbe spenti
           hidden
           onChange={(e) => {
             const f = e.target.files?.[0];
@@ -922,7 +972,7 @@ function Shell() {
 
         <main id="main" className="main" tabIndex={-1}>
           <Prima
-            pagina={view} punta={punta} quadri={visti} aperta={aperta} apri={apri} vai={go} comandi={comandi} dati={dati} errore={error} tecnico={tecnico} onTecnico={setTecnico}
+            pagina={view} punta={punta} quadri={visti} aperta={aperta} apri={apri} vai={go} comandi={comandi} dati={dati} errore={error} avviso={(view === 'overview' || view === 'wifi') && <AvvisiTelefono stato={telefono} rifai={!manca && mancava.current.che && live && !scanning ? () => void scanNow() : undefined} />} tecnico={tecnico} onTecnico={setTecnico}
             giro={scan ? `${source}${scan.agent.startedAt}${view === 'plan' ? gruppo : ''}` : ''} attesa={scanning} fermo={fermo || fx.prova} chiaro={temaVero(theme) === 'light'} spento={sipario} cielo={cielo} apriGiudizio={apriGiudizio}
             tempo={ultimo > 0 && <Tempo momenti={momenti} scelto={scelto} onScelto={sposta} aperta={aperta} />} {...(view === 'plan' ? azioni : view === 'inventario' ? scomparti : view === 'trasferimento' ? tappe : valori)}
           />
@@ -930,7 +980,13 @@ function Shell() {
             <div className="fogli" id="fogli" tabIndex={-1}>
               {source === 'demo' && agent === null && view !== 'monitor' && view !== 'trasferimento' && (
                 <p className="nota">
-                  Stai guardando una <b>rete dimostrativa</b>. Per analizzare la tua rete avvia <span className="mono">Polaris.exe</span> su Windows, oppure apri un rapporto da «Altro».
+                  Stai guardando una <b>rete dimostrativa</b>. {TELEFONO ? (
+                    'Per analizzare la tua chiudi e riapri l’app, oppure apri un rapporto da «Altro».'
+                  ) : (
+                    <>
+                      Per analizzare la tua rete avvia <span className="mono">Polaris.exe</span> su Windows, oppure apri un rapporto da «Altro».
+                    </>
+                  )}
                 </p>
               )}
               {view === 'trasferimento' ? (
@@ -954,7 +1010,7 @@ function Shell() {
               )}
             </div>
           )}
-          {agent && view !== 'inventario' && <InventarioBarra inv={inv} inCorso={scanning} onSalva={() => setSalvaAperto(true)} />}
+          {agent && !TELEFONO && view !== 'inventario' && <InventarioBarra inv={inv} inCorso={scanning} onSalva={() => setSalvaAperto(true)} />}
         </main>
       </div>
       {daScegliere && apertura !== 'film' && <DialogoScelta inv={inv} conNessuno onChiudi={soloDiagnosi} />}

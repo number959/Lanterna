@@ -2,7 +2,7 @@ import { useCallback, useId, useMemo } from 'react';
 import { asStep, stepCmd, stepText, stepVars, windowsMajor } from '../engine';
 import type { Action, ActionStep, Scan, StepVars, WinMajor } from '../engine';
 import { ACTION_APPS, ROUTER_PANEL, TOOLS, WINDOWS_TOOLS } from '../tools';
-import { openTool } from './api';
+import { copia, openTool } from './api';
 import { useToast } from './components';
 import { reteDi, useLocalState } from './hooks';
 import { Forma } from './cielo/segno';
@@ -78,12 +78,7 @@ function useCopy() {
     (text: string) => {
       const done = () => toast('Comando copiato: incollalo nel Prompt dei comandi con Ctrl+V e premi Invio', 'ok', 'tap');
       const fail = () => toast('Copia non riuscita: seleziona il comando e copialo a mano', 'warn');
-      try {
-        if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, fail);
-        else fail();
-      } catch {
-        fail();
-      }
+      copia(text).then(done, fail);
     },
     [toast],
   );

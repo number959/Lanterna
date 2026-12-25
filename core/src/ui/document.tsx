@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { documentParts, renderDocument } from '../engine';
 import type { Analysis, Scan } from '../engine';
 import { ease, spring } from './motion';
+import { TELEFONO, useIndietro } from './telefono';
 
 // Anteprima del documento stampabile sullo stato del PC. "Stampa o salva PDF"
 // stampa solo il documento (la classe pdoc-printing nasconde il resto della
@@ -27,6 +28,7 @@ export function DocumentPreview({
   const generated = useMemo(() => new Date().toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }).replace(', ', ' alle '), []);
   const parts = useMemo(() => documentParts(scan, analysis, { version, generated }), [scan, analysis, version, generated]);
   const ref = useRef<HTMLDivElement>(null);
+  useIndietro(onClose);
 
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -69,11 +71,13 @@ export function DocumentPreview({
           <b>Documento sullo stato del {scan.pc ? 'computer' : 'collegamento'}</b>
           <span className="spacer" />
           <span className="pdoc-actions">
-            <button className="btn primary small" onClick={print}>
-              Stampa o salva PDF
-            </button>
-            <button className="btn small" onClick={() => onSave(file, renderDocument(scan, analysis, { version, generated }), 'text/html;charset=utf-8')}>
-              Scarica HTML
+            {!TELEFONO && (
+              <button className="btn primary small" onClick={print}>
+                Stampa o salva PDF
+              </button>
+            )}
+            <button className={TELEFONO ? 'btn primary small' : 'btn small'} onClick={() => onSave(file, renderDocument(scan, analysis, { version, generated }), 'text/html;charset=utf-8')}>
+              {TELEFONO ? 'Salva il documento' : 'Scarica HTML'}
             </button>
           </span>
           <button className="btn small icon" onClick={onClose} aria-label="Chiudi l'anteprima">

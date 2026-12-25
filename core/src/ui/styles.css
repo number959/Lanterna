@@ -566,6 +566,24 @@ td.wrap { white-space: normal; min-width: 160px; }
 .inv-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 18px 0 12px; }
 .inv-toolbar .field { flex: 1 1 260px; }
 .chips-row { display: flex; flex-wrap: wrap; gap: 2px 20px; }
+/* Gli apparecchi visti dal telefono: una riga ciascuno, i fili al posto della tabella. */
+.appa-ordine { display: flex; align-items: center; gap: 10px; color: var(--text-2); }
+.appa-ordine .field { flex: none; width: auto; }
+.appa-elenco { list-style: none; margin: 0; padding: 0; }
+.appa { border-top: 1px solid var(--line); }
+.appa:last-child { border-bottom: 1px solid var(--line); }
+.appa-riga { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 14px; width: 100%; min-height: 44px; padding: 10px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+button.appa-riga { cursor: pointer; }
+.appa-riga b { font: 600 17px/1.35 var(--font); font-variant-numeric: tabular-nums; }
+.appa-tempo { color: var(--text-2); font-size: 15px; font-variant-numeric: tabular-nums; }
+.appa-nome { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.appa-riga small { grid-column: 1 / -1; font-size: 14px; color: var(--text-2); overflow-wrap: anywhere; }
+.appa-dentro { padding: 0 0 14px; }
+.appa-dentro p { margin: 0 0 8px; }
+.appa-dentro dl { display: grid; gap: 8px; margin: 0; }
+.appa-dentro dt { font-size: 14px; color: var(--text-2); }
+.appa-dentro dd { margin: 0; overflow-wrap: anywhere; user-select: text; }
+.appa-comandi { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 8px; }
 .chip { position: relative; font: inherit; min-height: 40px; color: var(--text-2); background: none; border: 0; padding: 0; margin-right: 6px; cursor: pointer; }
 .chip:hover { color: var(--text); }
 .chip:is([aria-pressed='true'], [aria-checked='true']) { color: var(--text); font-weight: 600; }
@@ -1368,6 +1386,23 @@ tr.proc-ctx td { color: var(--text-3); }
 .nm-stage { position: relative; overflow: hidden; }
 .nm-canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; user-select: none; }
 .nm-canvas:active { cursor: grabbing; }
+/* Nella pagina di uno schermo stretto il dito fa scorrere la pagina; la mappa si sposta a tutto schermo. */
+.netmap.dito .nm-canvas { touch-action: pan-y; }
+.netmap.dito .nm-stage { height: min(440px, 78vh) !important; }
+.pdoc-portal:has(> .nm-pieno) { padding: 0; }
+.modal-dialog.nm-pieno { display: flex; flex-direction: column; width: 100%; height: 100dvh; max-height: none; overflow: hidden; padding: 6px 14px; background: var(--bg); }
+.modal-dialog.nm-pieno h2 { margin: 0 52px 0 0; font-size: 20px; line-height: 44px; outline: none; }
+.nm-chiudi { position: absolute; top: 6px; right: 8px; width: 44px; height: 44px; }
+.nm-pieno .netmap { flex: 1; min-height: 0; }
+.nm-pieno .nm-toolbar { gap: 0 14px; }
+.nm-pieno .nm-stage { flex: 1; min-height: 0; height: auto !important; }
+.nm-pieno .nm-list { flex: 1; min-height: 0; align-content: start; overflow: auto; }
+.nm-fuori { margin: 0; font-size: 14px; color: var(--text-2); }
+/* Telefono girato: il titolo resta per chi ascolta, lo spazio va alla mappa. */
+@media (max-height: 480px) {
+  .modal-dialog.nm-pieno h2 { position: absolute; clip-path: inset(50%); }
+  .nm-pieno .nm-toolbar { padding-right: 52px; }
+}
 .nm-canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 /* Durante lo zoom animato della camera il testo non si ri-impagina a ogni fotogramma. */
 .nm-canvas text { text-rendering: geometricPrecision; stroke-linejoin: round; }
@@ -1391,8 +1426,8 @@ tr.proc-ctx td { color: var(--text-3); }
 .nm-legend-lanes { color: var(--c-https); }
 .nm-note { margin: 0; }
 .nm-list { display: grid; gap: 28px; }
-.nm-list caption, .nm-list-empty .nm-list-cap { text-align: left; font: 400 19px/1.3 var(--display); padding: 4px 0 8px; }
-.nm-list-empty p { margin: 0; }
+.nm-list caption, .nm-list-cap { text-align: left; font: 400 19px/1.3 var(--display); padding: 4px 0 8px; }
+.nm-list p { margin: 0; }
 
 /* Zone: il piano a terra, il suo spessore sui due lati davanti, la linea di raccolta. */
 .nm-zone, .nm-zone-label { --zt: #7f9cf5; }

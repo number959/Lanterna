@@ -84,6 +84,9 @@ html.di-notte { filter: url(#rossa); }
 .dati { font-size: 14px; line-height: 20px; color: var(--text-2); }
 .dati:empty { display: none; }
 .prima .errore { margin-top: 10px; font-weight: 600; color: var(--crit); max-width: 60ch; }
+.prima .avviso { display: grid; grid-template-columns: 20px 1fr; gap: 0 12px; margin-top: 10px; padding: 8px 0 2px; border-top: 1px solid var(--line); font-size: 15px; line-height: 21px; max-width: 64ch; }
+.avviso .segno svg { width: 20px; height: 20px; }
+.avviso .tasto { grid-column: 2; justify-self: start; }
 .prima .adesso { margin-top: 10px; }
 .frase { font: 300 clamp(27px, 7.4vw, 40px) / 1.12 var(--display); font-stretch: 100%; text-wrap: pretty; }
 .adesso .perche { margin-top: 8px; max-width: 56ch; }

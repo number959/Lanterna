@@ -1,5 +1,6 @@
 import type { Band } from '../../engine';
 import { rssiSeverity } from '../../engine/survey';
+import { QUI } from '../telefono';
 import { antenna } from './antenna';
 import { cl, dadi, giro, hash, mix, mix3, onda, TAU, type P3 } from './lib';
 import type { Nuvola, Verso } from './luce';
@@ -17,7 +18,8 @@ export interface Rete {
   sopra?: boolean;
 }
 
-export type Disegno =
+/** `chi` ha misurato, se non è il dispositivo su cui si guarda il disegno: un rapporto del PC aperto sul telefono, o il contrario. */
+export type Disegno = { chi?: 'PC' | 'telefono' } & (
   | { tipo: 'scie'; programmi: number; lente: number; secondi?: number }
   | { tipo: 'cristallo'; usata: number }
   | { tipo: 'disco'; libero: number }
@@ -50,7 +52,8 @@ export type Disegno =
   | { tipo: 'andamento'; valori: (number | null)[]; base?: number; vario?: number; scorre?: number }
   | { tipo: 'righe'; livello: 0 | 1 | 2 | 3 }
   | { tipo: 'piano'; stanze: { nome: string; pc: number }[]; qui?: number }
-  | { tipo: 'convoglio'; fase: 0 | 1 | 2 | 3; parte: number; corre: boolean; male?: number };
+  | { tipo: 'convoglio'; fase: 0 | 1 | 2 | 3; parte: number; corre: boolean; male?: number }
+);
 
 /** Quello che un disegno sa della sua stella. */
 export interface Stato {
@@ -243,7 +246,7 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
 
   // ---- Wi-Fi ----
   /** L'antenna al centro; il PC e le stanze sono stelle, lontane quanto è debole il segnale. */
-  segnale(q, S, { dbm, stanze, quando, scia, altro }) {
+  segnale(q, S, { dbm, stanze, quando, scia, altro, chi: di = QUI }) {
     for (const [x, y, z, l] of antenna()) q.p(0.24 * x, 0.24 * y, 0.24 * z, 0.35 + 0.65 * l, 0.1, 1);
     const raggio = (v: number) => mix(0.24, 0.94, cl((-32 - v) / 58));
     for (let i = 0; i < 1500; i++) {
@@ -255,7 +258,7 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
       const k = giro(S.t * 0.3 + i / 3), r = mix(0.2, 0.96, k);
       q.cerchio([0, 0.02, 0], r, Math.round(60 + 170 * k), 1.5 * (1 - k) ** 1.4, -0.5, 1.3);
     }
-    const chi = [...(dbm === undefined ? [] : [{ nome: 'questo PC', dbm }]), ...stanze.slice(0, 12)], M = S.mem, posto = (a: number, v: number): P3 => [raggio(v) * Math.cos(a), 0.1 + 0.36 * forza(v), raggio(v) * Math.sin(a)];
+    const chi = [...(dbm === undefined ? [] : [{ nome: `questo ${di}`, dbm }]), ...stanze.slice(0, 12)], M = S.mem, posto = (a: number, v: number): P3 => [raggio(v) * Math.cos(a), 0.1 + 0.36 * forza(v), raggio(v) * Math.sin(a)];
     // In diretta il PC scivola verso la lettura nuova. A cielo fermo c'è già.
     M.dbm = scia && dbm !== undefined && M.dbm !== undefined && S.dt ? mix(M.dbm, dbm, Math.min(1, 4 * S.dt)) : dbm;
     chi.forEach(({ nome, dbm: v }, i) => {
@@ -455,7 +458,7 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
     q.cometa(via, giro(S.t * 0.28) * 1.15, 26, 0.008, 3, 0.35);
   },
   /** Le domande «dov'è questo sito?» partono dal PC: tornano presto dai server pronti, tardi dagli altri. Quello in uso è la stella più grande. */
-  domande(q, S, { server }) {
+  domande(q, S, { server, chi = QUI }) {
     const v = server.slice(0, 5), A: P3 = [0.86, 0.06, 0.3];
     v.forEach(({ nome, ms, usato }, i) => {
       const B: P3 = [-0.42 - 0.1 * (i % 2), 0.26, lungo(i, Math.max(2, v.length), 0.85) - 0.1], vel = cl(9 / (8 + ms), 0.03, 0.55), t = ms > 250 ? 1 : ms > 100 ? 0.68 : -0.6;
@@ -474,7 +477,7 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
     if (!v.length) return;
     corona(q, A, 0.24, 200, 1, 0.1, 8, 0.8);
     q.astro(...A, 0.9, 0.3, 0.12);
-    S.scrivi([A[0], 0.2, A[2]], 'questo PC', 0.3, S.k, 'right');
+    S.scrivi([A[0], 0.2, A[2]], `questo ${chi}`, 0.3, S.k, 'right');
   },
 
   // ---- Router e sicurezza ----
@@ -548,11 +551,11 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
     });
   },
   /** Le reti da tenere separate: una stella per ognuna, dentro il suo anello di luce. Se è aperto, dal PC ci si arriva. */
-  recinti(q, S, { reti }) {
+  recinti(q, S, { reti, chi = QUI }) {
     const v = reti.slice(0, 8);
     corona(q, [0, 0.03, 0], 0.26, 240, 1, 0.15);
     q.astro(0, 0.05, 0, 1.1, 0.3, 0.14);
-    if (v.length) S.scrivi([0, 0.18, 0], 'questo PC', 0.3, S.k, 'center');
+    if (v.length) S.scrivi([0, 0.18, 0], `questo ${chi}`, 0.3, S.k, 'center');
     v.forEach(({ nome, aperta }, i) => {
       const g = 0.5 + (i * TAU) / Math.max(3, v.length), c = [0.7 * Math.cos(g), 0, 0.7 * Math.sin(g)], t = aperta ? 1 : aperta === null ? 0.3 : -0.5, R = 0.22;
       for (let j = 0; j < 340; j++) {

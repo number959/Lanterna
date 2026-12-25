@@ -1,14 +1,14 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { PAGINE, TELEFONO } from '../telefono';
 import { icona, NOMI, type PaginaId, type Tono } from './figure';
 import { PAROLA, Segno } from './segno';
 import { male, type Quadro } from './stelle';
 
-const PAGINE = Object.keys(NOMI) as PaginaId[];
 /** Panoramica e Piano ripetono i guasti delle altre pagine: le loro figure restano intere. */
 const toni = (id: PaginaId, q: Quadro): (Tono | undefined)[] => (id === 'overview' || id === 'plan' ? [] : q.stelle.map((s) => (male(s.tono) ? s.tono : undefined)));
 const peggiore = (v: (Tono | undefined)[]): Tono | undefined => (v.indexOf('problema') >= 0 ? 'problema' : v.find((t) => t));
 
-/** Le dodici pagine, ognuna con la sua costellazione. Nelle finestre strette si apre dalla barra in basso. */
+/** Le pagine, ognuna con la sua costellazione. Nelle finestre strette si apre dalla barra in basso. */
 export function Menu({ pagina, quadri, vai, inCorso, aperto, onAperto, children }: { pagina: PaginaId; quadri: Record<PaginaId, Quadro>; vai: (p: PaginaId) => void; inCorso: readonly PaginaId[]; aperto: boolean; onAperto: (si: boolean) => void; children: ReactNode }) {
   return (
     <>
@@ -33,7 +33,7 @@ export function Menu({ pagina, quadri, vai, inCorso, aperto, onAperto, children 
           {PAGINE.map((id, i) => {
             const t = toni(id, quadri[id]), p = peggiore(t), tasto = i < 9 ? i + 1 : i === 9 ? 0 : undefined, vive = inCorso.indexOf(id) >= 0, poi = [p && PAROLA[p], vive && 'in corso'].filter(Boolean).join(', ');
             return (
-              <button key={id} type="button" data-pag={id} aria-current={id === pagina ? 'page' : undefined} aria-label={poi ? `${NOMI[id]}, ${poi}` : undefined} title={tasto === undefined ? NOMI[id] : `${NOMI[id]} (tasto ${tasto})`} onClick={() => vai(id)}>
+              <button key={id} type="button" data-pag={id} aria-current={id === pagina ? 'page' : undefined} aria-label={poi ? `${NOMI[id]}, ${poi}` : undefined} title={tasto === undefined || TELEFONO ? NOMI[id] : `${NOMI[id]} (tasto ${tasto})`} onClick={() => vai(id)}>
                 <i className={vive ? 'batte' : undefined} dangerouslySetInnerHTML={{ __html: icona(id, t) }} />
                 <span>{NOMI[id]}</span>
               </button>

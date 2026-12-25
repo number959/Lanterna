@@ -7,6 +7,7 @@ import { avviaDiretta, cercaReti, fermaDiretta, statoDiretta, type StatoDiretta 
 import type { Tono } from './cielo/figure';
 import { TONO } from './cielo/stelle-vive';
 import { readError } from './errors';
+import { tieniAcceso } from './telefono';
 
 // Il Wi-Fi in diretta visto dalla pagina: finché è aperta chiede le letture all'agente, una volta al secondo, e le dà al motore.
 // Stanno solo nella memoria della pagina: mai nell'analisi, nei rapporti, nello storico o in localStorage.
@@ -129,7 +130,9 @@ export function useDiretta(fonte: 'agente' | 'demo' | null, qui: boolean, scan: 
       setS((v) => accogli(v, x));
       if (typeof x !== 'string' && x.scaduta) setSu(false);
     });
+    const lascia = tieniAcceso();
     return () => {
+      lascia();
       smetti();
       setS((v) => ({ ...v, viva: false }));
     };

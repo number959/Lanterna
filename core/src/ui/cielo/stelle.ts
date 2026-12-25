@@ -1,6 +1,8 @@
 import { certWhere, primaryAdapter, scoreAssessment, spectrum, switchPort, type Analysis, type Bss, type Finding, type Scan } from '../../engine';
 import { cochannel } from '../../engine/wifi';
+import { qui } from '../../engine/dispositivo';
 import { LOCATION_MARK, NO_WIFI } from '../../tools';
+import { TELEFONO } from '../telefono';
 import type { Aria } from './corpi';
 import type { Disegno, Rete } from './disegni';
 import type { ProgressStep } from '../api';
@@ -201,6 +203,16 @@ export const SONDE: Record<StellaId, string[]> = {
   porte: ['router', 'adapters'], upnp: ['upnp', 'adapters'], difese: ['firewall', 'pc', 'procs'], accessi: ['pc'],
   apparati: [], separazione: [], servizi: [], autovalutazione: [],
 };
+/** Le frasi scritte qui valgono per il PC e per il telefono: «PC» e «telefono» vogliono gli stessi articoli. */
+const dettoDa = (t: string, telefono: boolean) => (telefono ? t.replace(/\bPC\b/g, 'telefono') : t);
+const daTelefono = (s: Pick<Scan, 'agent'>) => qui(s) === 'telefono';
+/** Quello che un telefono non può misurare. */
+export const SOLO_PC = 'Solo sul PC';
+const SUL_PC: Partial<Record<StellaId, string>> = {
+  switch: 'Lo switch si presenta solo a un PC attaccato con il cavo: qui serve Polaris per Windows.',
+  difese: 'Firewall, antivirus e aggiornamenti si controllano da Polaris sul PC da proteggere.',
+  accessi: 'Disco cifrato e password si controllano da Polaris sul PC da proteggere.',
+};
 const NM = 'Non misurato', WIFI = { segnale: 1, canale: 1, velocita: 1, protezione: 1 };
 /** Il PC sta usando il Wi-Fi: lo dice la scheda di rete, anche quando le misure del Wi-Fi non ci sono. */
 const inWifi = (s: Scan) => s.adapters.some((a) => a.kind === 'wifi' && a.up);
@@ -292,8 +304,8 @@ const DISEGNI: Record<StellaId, (s: Scan, q: Finding, g: Finding[]) => Disegno |
     const p = switchPort(s);
     return p ? { tipo: 'interruttore', nome: p.name, porta: p.port, vlan: p.vlan } : null;
   },
-  apparecchi({ infra, lan, gateway }) {
-    const inv = infra?.inventory?.hosts, altri = inv ? inv.filter((h) => !h.gateway).sort((a, b) => +!!b.self - +!!a.self).map((h) => ({ nome: h.self ? 'questo PC' : chi(h), spento: !h.self && h.rttMs === undefined })) : (lan?.neighbors ?? []).filter((n) => n.ip !== gateway?.ip).map((n) => ({ nome: n.ip, spento: false }));
+  apparecchi(s) {
+    const { infra, lan, gateway } = s, inv = infra?.inventory?.hosts, altri = inv ? inv.filter((h) => !h.gateway).sort((a, b) => +!!b.self - +!!a.self).map((h) => ({ nome: h.self ? dettoDa('questo PC', daTelefono(s)) : chi(h), spento: !h.self && h.rttMs === undefined })) : (lan?.neighbors ?? []).filter((n) => n.ip !== gateway?.ip).map((n) => ({ nome: n.ip, spento: false }));
     return altri.length ? { tipo: 'orbite', centro: 'router', altri } : null;
   },
   sito({ internet }) {
@@ -391,7 +403,7 @@ export const stellaDi = (f: Finding) => TUTTE.find(([, id]) => id === frase(f.id
 export const paginaDi = (f: Finding): PaginaAnalisi => stellaDi(f)[0];
 
 function stella(id: StellaId, nome: string, s: Scan, a: Analysis): Stella {
-  const suoi = a.findings.filter((f) => frase(f.id)?.[0] === id), grave = primo(suoi);
+  const suoi = a.findings.filter((f) => frase(f.id)?.[0] === id), grave = primo(suoi), telefono = daTelefono(s);
   // A pari gravità parla la misura principale della stella: per l'avvio la durata, non il riavvio in sospeso.
   const guasto = grave?.metric === 'pc.disk.health' ? grave : BENE[id].map(([k]) => suoi.find((f) => f.severity === grave?.severity && di(k, f))).find((f) => !!f) ?? grave;
   let titolo = guasto ? risposta(guasto) : '', q = guasto;
@@ -399,20 +411,21 @@ function stella(id: StellaId, nome: string, s: Scan, a: Analysis): Stella {
     for (const [k, ok, info] of BENE[id]) {
       q = suoi.find((f) => (f.severity === 'ok' || (f.severity === 'info' && !!info)) && f.value !== 'non disponibile' && di(k, f));
       const detto = q?.severity === 'info' ? info! : ok;
-      if (q) titolo = typeof detto === 'string' ? detto : detto(q, suoi);
+      if (q) titolo = dettoDa(typeof detto === 'string' ? detto : detto(q, suoi), telefono);
       if (q) break;
     }
   if (!q) {
     // Il motivo, dal più preciso: quello della sonda, quello del giudizio che non si è potuto dare, quello che si sa da sé.
     const nomi = SONDE[id].map((x) => PASSI[x]), e = s.errors.find((x) => nomi.indexOf(x.probe) >= 0), ignoto = suoi.find((f) => f.severity === 'unknown' && f.id !== 'wifi.unavailable' && f.id !== 'lan.switchport');
-    const [t, motivo] = e && !(id in WIFI && s.wifi?.source === 'none') ? [NM, frasetta(e.message)] : ignoto ? [SONDE[id].length ? NM : 'Prova non riuscita', perche(ignoto)[0]] : manca(id, s);
+    if (telefono && SUL_PC[id]) return { ...spenta(id, nome, SOLO_PC, SUL_PC[id]!), giudizi: suoi };
+    const [t, grezzo] = e && !(id in WIFI && s.wifi?.source === 'none') ? [NM, frasetta(e.message)] : ignoto ? [SONDE[id].length ? NM : 'Prova non riuscita', perche(ignoto)[0]] : manca(id, s), motivo = dettoDa(grezzo, telefono);
     return { ...spenta(id, nome, t, motivo), sotto: frasetta(inBreve(motivo)), giudizi: suoi };
   }
   const [motivo, resto] = perche(q), tono = DI_TONO[q.severity] ?? 'ok', g = scala(q, s), piano = guasto && passo(guasto, a);
   // Un giudizio può pesare più cose insieme: se il gradino dicesse altro, la scala non si mostra.
-  const mostra = g && gradino(g, q.numeric!)[2] === tono, disegno = DISEGNI[id](s, q, suoi);
+  const mostra = g && gradino(g, q.numeric!)[2] === tono, nudo = DISEGNI[id](s, q, suoi), disegno = nudo && telefono !== TELEFONO ? { ...nudo, chi: qui(s) } : nudo;
   return {
-    id, nome, che: disegno ? CHE[id] : '', tono, titolo, sotto: sotto(q, s), breve: bello(valoreBreve(q)), perche: motivo, misura: `${misura(q)}${resto ? ` ${resto}` : ''}`,
+    id, nome, che: disegno ? dettoDa(CHE[id], telefono) : '', tono, titolo, sotto: sotto(q, s), breve: bello(valoreBreve(q)), perche: motivo, misura: `${misura(q)}${resto ? ` ${resto}` : ''}`,
     ...(piano ? { azione: { id: piano.action.id, titolo: bello(piano.action.title) } } : {}),
     ...(mostra ? { scala: g, v: q.numeric } : {}),
     disegno, giudizi: q === suoi[0] ? suoi : [q, ...suoi.filter((f) => f !== q)],
@@ -429,13 +442,27 @@ const BENE_TUTTE: Record<PaginaAnalisi | 'overview', [frase: string, perche: str
   router: ['Il router è chiuso bene.', 'Nessuna porta di troppo, e il PC si difende da solo.', 'Il router non è stato misurato.'],
   infra: ['L’infrastruttura è a posto.', 'Apparati, reti separate e servizi rispondono come devono.', 'Qui si misura solo quando lo chiedi.'],
 };
+/** Le stesse frasi, dove sul telefono si misura altro. */
+const BENE_TELEFONO: Partial<typeof BENE_TUTTE> = {
+  overview: ['Va tutto bene.', 'Internet, router, rete e Wi-Fi sono a posto.', BENE_TUTTE.overview[2]],
+  router: ['Il router è chiuso bene.', 'Nessuna porta di troppo.', BENE_TUTTE.router[2]],
+};
+type Punta = [id: string, nome: string, pagine: PaginaAnalisi[], che: string];
 /** Le quattro punte della Panoramica: quali pagine riassumono. */
-const PUNTE: [id: string, nome: string, pagine: PaginaAnalisi[], che: string][] = [
+const PUNTE: Punta[] = [
   ['internet', 'Internet', ['internet'], 'La linea, il percorso e i nomi dei siti.'],
   ['router', 'Sicurezza', ['router'], 'Router, firewall, antivirus e aggiornamenti.'],
   ['rete', 'Rete', ['wifi', 'lan', 'infra'], 'Wi-Fi, cavi, apparecchi e servizi.'],
   ['computer', 'Computer', ['pc'], 'Il PC su cui gira Polaris.'],
 ];
+/** Con un telefono il computer non c'è: il suo posto è del Wi-Fi. */
+const PUNTE_TELEFONO: Punta[] = [
+  PUNTE[0],
+  ['router', 'Sicurezza', ['router'], 'Le porte del router e UPnP.'],
+  ['rete', 'Rete', ['lan', 'infra'], 'Router, apparecchi e servizi.'],
+  ['wifi', 'Wi-Fi', ['wifi'], 'Segnale, canale, velocità e protezione.'],
+];
+const punteDi = (telefono: boolean) => (telefono ? PUNTE_TELEFONO : PUNTE);
 const quanti = (g: Finding[]) => {
   const c = g.filter((f) => f.severity === 'crit').length, w = g.filter((f) => f.severity === 'warn').length;
   return [c && conta(c, 'problema', 'problemi'), w && conta(w, 'avviso', 'avvisi')].filter((x): x is string => !!x);
@@ -444,9 +471,9 @@ const stelleDi = (p: PaginaAnalisi, s: Scan, a: Analysis) => STELLE[p].map((x) =
 /** Tra le stelle, il giudizio che parla per tutte: il più grave, nell'ordine del rapporto. */
 const urgente = (v: Stella[], a: Analysis) => primo(v.map((x) => x.giudizi[0]).filter((f) => !!f).sort((x, y) => a.findings.indexOf(x) - a.findings.indexOf(y)));
 function punte(s: Scan, a: Analysis): Stella[] {
-  return PUNTE.map(([id, nome, pagine, che]) => {
+  return punteDi(daTelefono(s)).map(([id, nome, pagine, che]) => {
     const suoi = a.findings.filter((f) => pagine.indexOf(paginaDi(f)) >= 0), q = urgente(pagine.flatMap((p) => stelleDi(p, s, a)), a), n = quanti(suoi), ok = suoi.some((f) => f.severity === 'ok' || f.severity === 'info');
-    const va = q ? paginaDi(q) : id === 'rete' && primaryAdapter(s)?.kind !== 'wifi' ? 'lan' : pagine[0];
+    const va = q ? paginaDi(q) : id === 'rete' && primaryAdapter(s)?.kind !== 'wifi' ? 'lan' : pagine[0]; // sul telefono è già la prima
     // Spenta, dice perché: è il motivo della prima stella della pagina a cui porta.
     const detto = q || ok ? che : stelleDi(va, s, a)[0].sotto;
     return {
@@ -460,7 +487,7 @@ function punte(s: Scan, a: Analysis): Stella[] {
 export function quadro(p: PaginaAnalisi | 'overview', s: Scan, a: Analysis): Quadro {
   const stelle = p === 'overview' ? punte(s, a) : stelleDi(p, s, a);
   const suoi = p === 'overview' ? a.findings : stelle.flatMap((x) => x.giudizi);
-  const q = urgente(stelle, a), [frase, bene, vuoto] = BENE_TUTTE[p], spente = stelle.filter((x) => x.tono === 'niente'), n = quanti(suoi);
+  const telefono = daTelefono(s), q = urgente(stelle, a), [frase, bene, vuoto] = ((telefono && BENE_TELEFONO[p]) || BENE_TUTTE[p]).map((t) => dettoDa(t, telefono)), spente = stelle.filter((x) => x.tono === 'niente'), n = quanti(suoi);
   const punteggio = p === 'overview' ? `Punteggio ${a.score} su 100: ${n.join(' e ') || 'nessun avviso'} su ${conta(suoi.length, 'controllo', 'controlli')}.` : '';
   if (q) {
     const piano = passo(q, a);
@@ -468,21 +495,21 @@ export function quadro(p: PaginaAnalisi | 'overview', s: Scan, a: Analysis): Qua
   }
   if (spente.length === 4) {
     if (p === 'wifi' && inWifi(s)) return { stelle, frase: 'Il Wi-Fi non si è potuto leggere.', perche: spente[0].perche, misura: '', fare: '' };
-    if (p === 'wifi' && senzaScheda(s)) return { stelle, frase: SENZA_SCHEDA, perche: 'Qui non c’è niente da misurare.', misura: '', fare: '' };
+    if (p === 'wifi' && senzaScheda(s)) return { stelle, frase: dettoDa(SENZA_SCHEDA, telefono), perche: 'Qui non c’è niente da misurare.', misura: '', fare: '' };
     const reti = s.wifi?.networks.length ?? 0;
     const poi = p === 'infra' ? 'Scegli che cosa controllare: apparati, reti separate, servizi, autovalutazione.' : p !== 'wifi' ? spente[0].perche : reti ? `Qui attorno ${reti === 1 ? 'c’è una rete' : `ci sono ${reti} reti`}: l’elenco è più sotto.` : s.wifi?.error ? frasetta(s.wifi.error) : 'Collegalo a una rete senza fili e rifai l’analisi.';
     return { stelle, frase: vuoto, perche: poi, misura: '', fare: '' };
   }
   const valori = stelle.filter((x) => x.breve && x.tono === 'ok').map((x) => `${x.nome}: ${x.breve}`).join(', ');
   // Manca una misura dell'analisi: non si può dire che va tutto bene. Quello che si prova solo su richiesta non conta, tranne nell'Infrastruttura, dove è tutto così.
-  const parte = spente.some((x) => p === 'infra' || x.titolo === NM), da = spente.filter((x) => !/in uso$/.test(x.titolo));
+  const parte = spente.some((x) => p === 'infra' || x.titolo === NM), da = spente.filter((x) => x.titolo !== SOLO_PC && !/in uso$/.test(x.titolo));
   return { stelle, frase: parte ? 'Quello che ho misurato va bene.' : frase, perche: da.length ? `Da misurare: ${da.map((x) => x.nome).join(', ')}.` : bene, misura: punteggio || (valori && `${valori}.`), fare: '' };
 }
 
 // ---- Prima che ci sia un rapporto ------------------------------------------------------------------------------------------------
 /** Le stelle di una pagina con le sonde che le riempiono. */
 const conSonde = (p: PaginaAnalisi | 'overview'): [id: string, nome: string, sonde: string[]][] =>
-  p === 'overview' ? PUNTE.map(([id, nome, pagine]) => [id, nome, pagine.flatMap((q) => STELLE[q].flatMap((x) => SONDE[x.id]))]) : STELLE[p].map((x) => [x.id, x.nome, SONDE[x.id]]);
+  p === 'overview' ? punteDi(TELEFONO).map(([id, nome, pagine]) => [id, nome, pagine.flatMap((q) => STELLE[q].flatMap((x) => SONDE[x.id]))]) : STELLE[p].map((x) => [x.id, x.nome, SONDE[x.id]]);
 const spenta = (id: string, nome: string, titolo: string, perche: string): Stella => ({ id, nome, che: '', tono: 'niente', titolo, sotto: perche, breve: '', perche, misura: '', disegno: null, giudizi: [] });
 const finito = (x: ProgressStep) => x.state === 'done' || x.state === 'error';
 
@@ -490,13 +517,14 @@ const finito = (x: ProgressStep) => x.state === 'done' || x.state === 'error';
 export function quadroAttesa(p: PaginaAnalisi | 'overview', passi: ProgressStep[] | null): Quadro {
   const v = passi ?? [], ora = v.find((x) => x.state === 'running'), n = v.filter(finito).length;
   const stelle = conSonde(p).map(([id, nome, sonde]): Stella => {
+    if (TELEFONO && id in SUL_PC) return spenta(id, nome, SOLO_PC, SUL_PC[id as StellaId]!);
     if (!sonde.length) return spenta(id, nome, 'Solo su richiesta', 'Non fa parte dell’analisi: parte quando lo chiedi tu.');
     const suoi = v.filter((x) => sonde.indexOf(x.id) >= 0);
     if (suoi.length && suoi.every(finito)) return { ...spenta(id, nome, 'Misurato', 'Il giudizio arriva alla fine.'), accesa: true };
     return { ...spenta(id, nome, 'Sto misurando', bello(suoi.find((x) => x.state === 'running')?.label ?? 'In attesa del suo turno')), tono: 'attesa' };
   });
   if (!passi) return { stelle, frase: 'Mi collego a Polaris.', perche: 'Un momento.', misura: '', fare: '' };
-  return { stelle, frase: 'Sto analizzando PC e rete.', perche: v.length ? `${ora ? bello(ora.label) : 'Ultimi controlli'}. ${conta(n, 'misura', 'misure')} su ${v.length}.` : 'Preparo le misure.', misura: '', fare: '' };
+  return { stelle, frase: TELEFONO ? 'Sto analizzando la rete.' : 'Sto analizzando PC e rete.', perche: v.length ? `${ora ? bello(ora.label) : 'Ultimi controlli'}. ${conta(n, 'misura', 'misure')} su ${v.length}.` : 'Preparo le misure.', misura: '', fare: '' };
 }
 
 /** Nessun rapporto: analisi non riuscita, o mai fatta. Senza pagina, quattro posti vuoti. */
@@ -506,4 +534,4 @@ export function quadroVuoto(p?: PaginaAnalisi | 'overview', errore?: string | nu
 }
 
 /** Quale punta della Panoramica riassume una pagina, o -1. */
-export const puntaDi = (p: PaginaId) => PUNTE.findIndex(([, , pagine]) => pagine.some((x) => x === p));
+export const puntaDi = (p: PaginaId, s?: Scan | null) => punteDi(s ? daTelefono(s) : TELEFONO).findIndex(([, , pagine]) => pagine.some((x) => x === p));

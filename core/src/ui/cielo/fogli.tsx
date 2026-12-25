@@ -1,6 +1,7 @@
 import { m } from 'motion/react';
 import type { ReactNode } from 'react';
 import { ownRadios, win11Requirements, type PcData } from '../../engine';
+import { qui } from '../../engine/dispositivo';
 import { NO_WIFI } from '../../tools';
 import { AutorunsCard } from '../autoruns';
 import { CertsCard } from '../certs';
@@ -135,7 +136,9 @@ export const FOGLI: Record<PaginaFogli, Foglio[]> = {
   guide: [{ id: 'guida', titolo: 'Tutte le guide', C: GuideView }],
 };
 
-export const titoloDi = (f: Foglio, p: ViewProps) => (typeof f.titolo === 'string' ? f.titolo : f.titolo(p));
+/** Nei titoli «PC» diventa «telefono» se ha misurato lui (senza un'analisi non ha misurato nessuno). */
+const conChi = (titolo: string, telefono: boolean) => (telefono ? titolo.replace(/\bPC\b/g, 'telefono') : titolo);
+export const titoloDi = (f: Foglio, p: ViewProps) => conChi(typeof f.titolo === 'string' ? f.titolo : f.titolo(p), !!p.scan.agent && qui(p.scan) === 'telefono');
 /** I fogli da mostrare: quelli di una stella, quelli di nessuna (`null`) o tutti. */
 export const fogliDi = (p: ViewProps, pagina: PaginaFogli, stella?: StellaId | null): Foglio[] =>
   FOGLI[pagina].filter((f) => (stella === undefined || (stella === null ? !f.stelle : f.stelle?.includes(stella))) && (!f.se || !!f.se(p)));
@@ -144,8 +147,8 @@ export const fogliDi = (p: ViewProps, pagina: PaginaFogli, stella?: StellaId | n
 export function via(testo: string): [PaginaFogli, string] | undefined {
   for (const pagina of Object.keys(STELLE) as PaginaAnalisi[])
     for (const f of FOGLI[pagina]) {
-      const stella = STELLE[pagina].find((s) => s.id === f.stelle?.[0]), v = [NOMI[pagina], stella?.nome, f.titolo].filter(Boolean).join(' > ');
-      if (testo.indexOf(v) === 0 && !/[\wà-ù]/.test(testo.charAt(v.length))) return [pagina, `s:${stella?.id ?? ''}/${f.id}`];
+      const stella = STELLE[pagina].find((s) => s.id === f.stelle?.[0]), pc = [NOMI[pagina], stella?.nome, f.titolo].filter(Boolean).join(' > ');
+      if ([pc, conChi(pc, true)].some((v) => testo.indexOf(v) === 0 && !/[\wà-ù]/.test(testo.charAt(v.length)))) return [pagina, `s:${stella?.id ?? ''}/${f.id}`];
     }
 }
 

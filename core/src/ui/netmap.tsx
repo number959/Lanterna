@@ -32,8 +32,10 @@ import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, 
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { buildNetworkMap, KIND_GROUP, KIND_LABEL, KIND_ORDER, KIND_PLURAL, ZONE_BUS } from '../engine';
 import type { Analysis, DeviceKind, MapFlow, MapNode, MapSegment, NetworkMap, OpzioniMappa, Scan, Severity } from '../engine';
+import { qui } from '../engine/dispositivo';
 import { TableWrap } from './components';
 import { IsoDevice, isoTop } from './isoart';
+import { Modale } from './modale';
 import {
   arrowPoints,
   arrowsAlong,
@@ -45,6 +47,7 @@ import {
   entranceSchedule,
   frameRoute,
   frameView,
+  fuoriVista,
   LABEL_CHARS,
   LANE,
   latticePath,
@@ -56,6 +59,7 @@ import {
   pathToNode,
   placeLinkLabel,
   polyLength,
+  primaVista,
   project,
   projectPath,
   routeBounds,
@@ -70,6 +74,7 @@ import {
   zoomAbout,
 } from './netmap-iso';
 import type { Pt, SceneNode, SceneZone, View } from './netmap-iso';
+import { TELEFONO, useIndietro } from './telefono';
 
 export { pathToNode } from './netmap-iso';
 
@@ -162,8 +167,8 @@ function matchesQuery(n: MapNode, q: string): boolean {
   return !q || [n.label, n.ip ?? '', n.vendor ?? '', KIND_LABEL[n.kind], ...n.names].some((x) => x.toLowerCase().includes(q));
 }
 
-function pathText(map: NetworkMap, ids: string[]): string {
-  const names = new Map(map.nodes.map((n) => [n.id, n.self ? 'questo PC' : n.label]));
+function pathText(map: NetworkMap, ids: string[], chi: string): string {
+  const names = new Map(map.nodes.map((n) => [n.id, n.self ? chi : n.label]));
   return ids.map((id) => names.get(id) ?? id).join(' → ');
 }
 
@@ -210,6 +215,8 @@ function ZoneTitle({ z, delay }: { z: SceneZone; delay: number }) {
 
 interface NodeProps {
   sn: SceneNode;
+  /** «questo PC», o «questo telefono» se ha misurato lui. */
+  chi: string;
   dim: boolean;
   selected: boolean;
   playing: boolean;
@@ -220,7 +227,7 @@ interface NodeProps {
 }
 
 /** Dispositivo in piedi sul suo punto a terra, con nome e IP diritti sotto. */
-const NodeIso = memo(function NodeIso({ sn, dim, selected, playing, delay, onPick, onFocusNode }: NodeProps) {
+const NodeIso = memo(function NodeIso({ sn, chi, dim, selected, playing, delay, onPick, onFocusNode }: NodeProps) {
   const { n, p, sc, h } = sn;
   const onKey = (e: ReactKeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -237,7 +244,7 @@ const NodeIso = memo(function NodeIso({ sn, dim, selected, playing, delay, onPic
       tabIndex={0}
       role="button"
       data-id={n.id}
-      aria-label={`${KIND_LABEL[n.kind]}: ${n.label}${n.self ? ' (questo PC)' : ''}${n.ip ? `, ${n.ip}` : ''}${sev ? `, ${sev}` : ''}${n.confidence === 'bassa' ? ', tipo da verificare' : ''}${n.inferred ? ', dedotto' : ''}`}
+      aria-label={`${KIND_LABEL[n.kind]}: ${n.label}${n.self ? ` (${chi})` : ''}${n.ip ? `, ${n.ip}` : ''}${sev ? `, ${sev}` : ''}${n.confidence === 'bassa' ? ', tipo da verificare' : ''}${n.inferred ? ', dedotto' : ''}`}
       aria-pressed={selected}
       onClick={(e) => {
         e.stopPropagation();
@@ -258,7 +265,7 @@ const NodeIso = memo(function NodeIso({ sn, dim, selected, playing, delay, onPic
         </g>
         {n.self && (
           <text y={-h - 9} textAnchor="middle" className="nm-you">
-            questo PC
+            {chi}
           </text>
         )}
         {n.sev && (n.sev === 'warn' || n.sev === 'crit') && <circle cx={30} cy={-h + 6} r={5.5} style={{ fill: SEV_COLOR[n.sev] }} className="nm-dot" />}
@@ -414,6 +421,8 @@ export interface NetMapProps {
   animate?: boolean;
   /** Mappa dell'inventario tecnico: etichette, PC salvati, niente «questo PC». */
   opzioni?: OpzioniMappa;
+  /** A tutto schermo: il dito sposta la mappa, e si parte da dove i nomi si leggono. */
+  pieno?: boolean;
 }
 
 type CamMode = 'glide' | 'jump';
@@ -422,7 +431,7 @@ type Wire = { key: string; d: string; cls: string; style?: { stroke: string }; d
 const matchNarrow = () => typeof window !== 'undefined' && !!window.matchMedia?.(NARROW).matches;
 const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-export function NetMap({ scan, analysis, height = 620, compact = false, animate, opzioni }: NetMapProps) {
+export function NetMap({ scan, analysis, height = 620, compact = false, animate, opzioni, pieno = false }: NetMapProps) {
   // La disposizione piana del motore, con più aria tra le zone, proiettata sul piano isometrico.
   const map = useMemo(() => spaceMap(buildNetworkMap(scan, analysis, opzioni)), [scan, analysis, opzioni]);
   // Una nuova analisi della stessa rete non è una mappa nuova: si confronta la firma, non l'oggetto.
@@ -441,11 +450,18 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
   const [playing, setPlaying] = useState(true);
   const [activeFlow, setActiveFlow] = useState<string>('flow:internet');
   const [list, setList] = useState(false);
-  const [entering, setEntering] = useState(!reduce);
+  // A tutto schermo si apre subito: l'entrata in scena si è già vista nella pagina.
+  const subito = reduce || pieno;
+  const [entering, setEntering] = useState(!subito);
   const [narrow, setNarrow] = useState(matchNarrow);
+  const stretto = TELEFONO || narrow;
+  /** Nella pagina un dito sulla mappa fa scorrere la pagina: se la spostasse, da lì non si uscirebbe più. */
+  const dito = stretto && !pieno;
+  const [grande, setGrande] = useState(false);
+  const chi = `questo ${qui(scan)}`;
   // Fuori dallo schermo (pagina scorsa) le animazioni continue si fermano.
   const [onScreen, setOnScreen] = useState(true);
-  const live = playing && !reduce && (animate ?? true) && onScreen;
+  const live = playing && !reduce && (animate ?? true) && onScreen && !grande;
 
   useLayoutEffect(() => {
     const el = wrapRef.current;
@@ -501,6 +517,7 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
   // questo PC verso Internet, come nella storia del pacchetto; se non entra, da questo PC.
   // Nella videoguida (compatta) si vede sempre tutta la mappa: è quella di cui parla la voce.
   const initial = useMemo(() => {
+    if (pieno) return primaVista(map, scene, fit, size.w, size.h);
     if (compact || fit.k >= 0.45) return fit;
     const inet = map.flows.find((f) => f.kind === 'internet');
     if (inet && inet.path.length > 1) {
@@ -511,7 +528,7 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
     if (!c) return fit;
     const k = 0.8;
     return { k, x: size.w / 2 - c.p[0] * k, y: size.h / 2.3 - (c.p[1] - 10) * k };
-  }, [compact, fit, map, scene, size.w, size.h]);
+  }, [compact, pieno, fit, map, scene, size.w, size.h]);
   const t = view ?? initial;
 
   // ------------------------------------------------ camera
@@ -522,7 +539,7 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
   const anim = useRef<{ from: View; to: View; t0: number; dur: number; ease: (t: number) => number } | null>(null);
   const raf = useRef(0);
   const pending = useRef<CamMode | null>(null);
-  const intro = useRef(!reduce);
+  const intro = useRef(!subito);
   /** La camera mostra ancora l'inquadratura automatica della scelta (nessun gesto dopo). */
   const framed = useRef(false);
   const sizeRef = useRef(size);
@@ -621,7 +638,7 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
       pending.current = null;
       setView(null);
     }
-    if (reduce) {
+    if (subito) {
       intro.current = false;
       setEntering(false);
       return;
@@ -632,7 +649,7 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
     const timer = window.setTimeout(() => setEntering(false), enter.end + 120);
     return () => window.clearTimeout(timer);
     // La firma basta: con la stessa rete la tabella dell'entrata è la stessa.
-  }, [sig, reduce]);
+  }, [sig, subito]);
 
   useLayoutEffect(() => {
     if (!measured) return;
@@ -721,12 +738,24 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
     const dx = e.clientX - prev[0];
     const dy = e.clientY - prev[1];
     moved.current += Math.abs(dx) + Math.abs(dy);
+    if (dito && e.pointerType === 'touch') return;
     if (moved.current > DRAG) capture(e);
     if (dx || dy) go((cur) => ({ ...cur, x: cur.x + dx, y: cur.y + dy }), 'jump');
   };
+  const tocco = useRef({ t: 0, x: 0, y: 0 });
   const onPointerUp = (e: ReactPointerEvent<SVGSVGElement>) => {
+    const dita = pointers.current.size;
     pointers.current.delete(e.pointerId);
     if (pointers.current.size < 2) pinch.current = null;
+    // Doppio tocco sul vuoto, a tutto schermo: ingrandisce lì; se è già grande, torna a tutta la mappa.
+    if (!pieno || e.type !== 'pointerup' || dita !== 1 || moved.current > DRAG || (e.target as Element).closest('.nm-node')) return;
+    const { t: ora, x, y } = tocco.current;
+    const due = e.timeStamp - ora < 350 && Math.hypot(e.clientX - x, e.clientY - y) < 30;
+    tocco.current = { t: due ? 0 : e.timeStamp, x: e.clientX, y: e.clientY };
+    if (!due) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    if (shown.current.k < 2) zoomAt(1.8, e.clientX - r.left, e.clientY - r.top);
+    else go(fit, 'glide');
   };
 
   const kinds = useMemo(() => KIND_ORDER.filter((k) => (map.counts[k] ?? 0) > 0), [map]);
@@ -755,6 +784,9 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
     const node = [...(root?.querySelectorAll<SVGGElement>('.nm-node') ?? [])].find((el) => el.getAttribute('data-id') === id);
     (node ?? root?.querySelector('svg'))?.focus({ preventScroll: true });
   }, []);
+
+  // Il tasto indietro del telefono chiude i dettagli prima della mappa a tutto schermo.
+  useIndietro(() => closePanel(true), !!sel && !compact);
 
   const onCanvasKey = (e: ReactKeyboardEvent) => {
     // Vale anche con il fuoco su un dispositivo (Invio e Spazio li gestisce il dispositivo).
@@ -957,10 +989,15 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
   ) : null;
   for (const k of [...maskDelays.current.keys()]) if (!maskUsed.has(k)) maskDelays.current.delete(k);
   return (
-    <div className={`netmap${compact ? ' compact' : ''}`}>
+    <div className={`netmap${compact ? ' compact' : ''}${dito ? ' dito' : ''}`}>
       {!compact && (
         <div className="nm-toolbar" role="toolbar" aria-label="Comandi della mappa">
-          <input type="search" className="field nm-search" placeholder="Cerca nome, IP o produttore" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Cerca nella mappa" />
+          {dito && (
+            <button className="btn small" onClick={() => setGrande(true)}>
+              <Maximize2 size={16} aria-hidden /> A tutto schermo
+            </button>
+          )}
+          <input type="search" className="field nm-search" placeholder={qui(scan) === 'telefono' ? 'Cerca nome o IP' : 'Cerca nome, IP o produttore'} value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Cerca nella mappa" />
           <span className="spacer" />
           <button className="btn small icon" onClick={() => zoomAt(1.25)} aria-label="Ingrandisci" title="Ingrandisci (+)">
             <ZoomIn size={16} aria-hidden />
@@ -968,9 +1005,15 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
           <button className="btn small icon" onClick={() => zoomAt(0.8)} aria-label="Riduci" title="Riduci (−)">
             <ZoomOut size={16} aria-hidden />
           </button>
-          <button className="btn small icon" onClick={() => go(fit, 'glide')} aria-label="Mostra tutta la mappa" title="Mostra tutto (0)">
-            <Maximize2 size={16} aria-hidden />
-          </button>
+          {stretto ? (
+            <button className="btn small" onClick={() => go(fit, 'glide')}>
+              Adatta
+            </button>
+          ) : (
+            <button className="btn small icon" onClick={() => go(fit, 'glide')} aria-label="Mostra tutta la mappa" title="Mostra tutto (0)">
+              <Maximize2 size={16} aria-hidden />
+            </button>
+          )}
           {!reduce && (
             <button className="btn small icon" onClick={() => setPlaying((p) => !p)} aria-label="Ferma i pacchetti animati" aria-pressed={!playing} title="Ferma i pacchetti animati">
               {playing ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}
@@ -982,7 +1025,7 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
         </div>
       )}
 
-      {!compact && (
+      {!compact && !pieno && (
         <div className="nm-chips" role="group" aria-label="Tipi di dispositivo">
           {kinds.map((k) => {
             const Icon = KIND_ICON[k];
@@ -1003,7 +1046,7 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
       )}
 
       {list ? (
-        <NetMapList map={map} hidden={hidden} query={query} />
+        <NetMapList map={map} hidden={hidden} query={query} chi={chi} righe={stretto} />
       ) : (
         <div className="nm-stage" ref={wrapRef} style={{ height }}>
           <svg
@@ -1058,6 +1101,7 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
                     <NodeIso
                       key={s.n.id}
                       sn={s}
+                      chi={chi}
                       dim={!matches(s.n)}
                       selected={s.n.id === selected}
                       playing={live}
@@ -1097,7 +1141,7 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
                   closePanel(true);
                 }}
               >
-                <NodeDetails map={map} n={sel} path={selPath} onClose={() => closePanel(true)} />
+                <NodeDetails map={map} n={sel} path={selPath} chi={chi} onClose={() => closePanel(true)} />
               </m.aside>
             )}
           </AnimatePresence>
@@ -1105,8 +1149,16 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
         </div>
       )}
 
-      {!list && !compact && flows.length > 0 && (
-        <div className="nm-flows" role="group" aria-label="Percorsi del traffico di questo PC">
+      {pieno && !list && (
+        <p className="nm-fuori">
+          {(() => {
+            const n = fuoriVista(shownNodes, t, size.w, size.h);
+            return n ? `${n} su ${shownNodes.length} fuori vista: «Adatta» li mostra.` : `${shownNodes.length} elementi, tutti in vista.`;
+          })()}
+        </p>
+      )}
+      {!list && !compact && !pieno && flows.length > 0 && (
+        <div className="nm-flows" role="group" aria-label={`Percorsi del traffico di ${chi}`}>
           <span className="nm-flows-title">Percorsi del traffico</span>
           {flows.map((f) => (
             <button
@@ -1128,26 +1180,35 @@ export function NetMap({ scan, analysis, height = 620, compact = false, animate,
           ))}
         </div>
       )}
-      {!list && !sel && !compact && (
+      {!list && !sel && !compact && !pieno && (
         <p className="nm-flow-note" aria-live="polite">
           {(() => {
             const f = flows.find((x) => x.id === activeFlow);
-            return f ? `${f.label}: ${pathText(map, f.path)}. ${f.note}` : '';
+            return f ? `${f.label}: ${pathText(map, f.path, chi)}. ${f.note}` : '';
           })()}
         </p>
       )}
-      {!compact && <Legend />}
+      {!compact && !pieno && <Legend />}
       {!compact &&
+        !pieno &&
         map.notes.map((n) => (
           <p key={n} className="faint nm-note">
             {n}
           </p>
         ))}
+      {grande && (
+        <Modale titolo="Mappa della rete" onChiudi={() => setGrande(false)} className="nm-pieno">
+          <button className="btn small icon nm-chiudi" onClick={() => setGrande(false)} aria-label="Chiudi la mappa a tutto schermo">
+            <X size={20} aria-hidden />
+          </button>
+          <NetMap scan={scan} analysis={analysis} opzioni={opzioni} pieno />
+        </Modale>
+      )}
     </div>
   );
 }
 
-function NodeDetails({ map, n, path, onClose }: { map: NetworkMap; n: MapNode; path: string[]; onClose: () => void }) {
+function NodeDetails({ map, n, path, chi, onClose }: { map: NetworkMap; n: MapNode; path: string[]; chi: string; onClose: () => void }) {
   const Icon = KIND_ICON[n.kind];
   const seg = map.segments.find((s) => s.id === n.segment);
   return (
@@ -1157,7 +1218,7 @@ function NodeDetails({ map, n, path, onClose }: { map: NetworkMap; n: MapNode; p
           <Icon size={22} aria-hidden />
         </span>
         <div>
-          <b>{n.self ? `${n.label} (questo PC)` : n.label}</b>
+          <b>{n.self ? `${n.label} (${chi})` : n.label}</b>
           <span className="faint">
             {KIND_LABEL[n.kind]}, {CONF_TEXT[n.confidence]}
           </span>
@@ -1237,7 +1298,7 @@ function NodeDetails({ map, n, path, onClose }: { map: NetworkMap; n: MapNode; p
       )}
       {path.length > 1 && (
         <p className="nm-path">
-          {pathText(map, path)}
+          {pathText(map, path, chi)}
         </p>
       )}
     </>
@@ -1300,7 +1361,7 @@ function Legend() {
  * filtri dei tipi e la stessa ricerca della mappa; anche le zone senza
  * dispositivi (reti Wi-Fi, siti remoti), con la loro nota.
  */
-export function NetMapList({ map, hidden = [], query = '' }: { map: NetworkMap; hidden?: DeviceKind[]; query?: string }) {
+export function NetMapList({ map, hidden = [], query = '', chi = 'questo PC', righe = false }: { map: NetworkMap; hidden?: DeviceKind[]; query?: string; chi?: string; /** Dove la tabella non ci sta: una riga per dispositivo. */ righe?: boolean }) {
   const zones = [{ id: 'core', label: 'Collegamento verso Internet' } as Pick<MapSegment, 'id' | 'label'>, ...map.segments];
   const q = query.trim().toLowerCase();
   const shown = (n: MapNode) => (n.segment === 'core' || hidden.indexOf(n.kind) < 0) && matchesQuery(n, q);
@@ -1323,6 +1384,29 @@ export function NetMapList({ map, hidden = [], query = '' }: { map: NetworkMap; 
         }
         const ns = all.filter(shown);
         const off = all.length - ns.length;
+        if (righe)
+          return (
+            <div key={z.id}>
+              <p className="nm-list-cap">{caption}</p>
+              <ul className="appa-elenco">
+                {ns.map((n) => (
+                  <li key={n.id} className="appa appa-riga">
+                    <b>{n.self ? `${n.label} (${chi})` : n.label}</b>
+                    <span className="mono">{n.ip}</span>
+                    <small>
+                      {sevText(n) && <span className={`c-${n.sev}`}>{sevText(n)}, </span>}
+                      {`${KIND_LABEL[n.kind]}, ${CONF_TEXT[n.confidence]}`}
+                    </small>
+                  </li>
+                ))}
+                {off > 0 && (
+                  <li className="faint">
+                    {off} {off === 1 ? 'nascosto' : 'nascosti'} dai filtri
+                  </li>
+                )}
+              </ul>
+            </div>
+          );
         return (
           <TableWrap key={z.id} label={z.label}>
             <table className="pc-table">
@@ -1343,7 +1427,7 @@ export function NetMapList({ map, hidden = [], query = '' }: { map: NetworkMap; 
                   return (
                     <tr key={n.id}>
                       <td>
-                        <Icon size={15} color={kindColor(n.kind)} aria-hidden /> {n.self ? `${n.label} (questo PC)` : n.label}
+                        <Icon size={15} color={kindColor(n.kind)} aria-hidden /> {n.self ? `${n.label} (${chi})` : n.label}
                         {sev && <span className={`c-${n.sev}`}>, {sev}</span>}
                       </td>
                       <td>

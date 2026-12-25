@@ -6,7 +6,7 @@ import { Tendina } from './menu';
 import { Palco } from './palco';
 import { ScalaVista } from './scala';
 import { DI, Forma, Segno } from './segno';
-import { bello, type Quadro, type Stella } from './stelle';
+import { bello, SOLO_PC, type Quadro, type Stella } from './stelle';
 import './cielo.css';
 
 // La prima schermata di ogni pagina: il cielo, la frase che racconta la stella che sta peggio, le quattro risposte, i comandi.
@@ -21,6 +21,8 @@ export interface Comando {
   su?: boolean;
   /** Voci che si aprono sotto il comando. */
   scelte?: Comando[];
+  /** Quello per cui si apre l'app sul telefono: sta subito sotto il cielo, senza scorrere. */
+  subito?: boolean;
 }
 
 /** L'altezza che il cielo lascia alla striscia del tempo. */
@@ -47,6 +49,8 @@ interface Props {
   /** Di quale PC e di quando sono i dati. */
   dati: ReactNode;
   errore: string | null;
+  /** Che cosa manca al telefono per misurare. */
+  avviso?: ReactNode;
   tecnico: boolean;
   onTecnico: (si: boolean) => void;
   /** Di quale analisi sono i dati, vuoto se non ce n'è: quando cambia il raggio riscrive le stelle una alla volta. */
@@ -64,7 +68,7 @@ interface Props {
   tempo?: ReactNode;
 }
 
-export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati, errore, tecnico, onTecnico, giro, attesa, fermo, chiaro, spento, cielo, apriGiudizio, lato, dentro, tempo }: Props) {
+export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati, errore, avviso, tecnico, onTecnico, giro, attesa, fermo, chiaro, spento, cielo, apriGiudizio, lato, dentro, tempo }: Props) {
   const quadro = quadri[pagina], parole = useRef<HTMLDivElement>(null), casa = pagina === 'overview';
   const [buio, setBuio] = useState(false), [toccata, setToccata] = useState(false);
   // Arrivata un'analisi, le stelle che il raggio non ha ancora raggiunto restano com'erano; `colpi` fa riscrivere la riga.
@@ -145,6 +149,8 @@ export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati,
             {errore}
           </p>
         )}
+        {avviso}
+        {comandi.some((c) => c.subito) && <div className="comandi">{comandi.filter((c) => c.subito).map(bottone)}</div>}
         <section className="adesso">
           <p className="frase">{quadro.frase}</p>
           {/* Le istruzioni per la posizione, nelle finestre basse, stanno solo nella stella: il motivo in breve è già in alto. */}
@@ -161,10 +167,12 @@ export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati,
           ))}
         </section>
         <div className="comandi">
-          {comandi.map((c) => (c.scelte ? <Tendina key={c.id} nome={c.nome}>{c.scelte.map(bottone)}</Tendina> : bottone(c)))}
-          <button type="button" className="tasto giu" onClick={allaFine}>
-            {pagina === 'guide' ? 'Tutte le guide' : 'Tabelle'}
-          </button>
+          {comandi.filter((c) => !c.subito).map((c) => (c.scelte ? <Tendina key={c.id} nome={c.nome}>{c.scelte.map(bottone)}</Tendina> : bottone(c)))}
+          {stelle[aperta]?.titolo !== SOLO_PC && (
+            <button type="button" className="tasto giu" onClick={allaFine}>
+              {pagina === 'guide' ? 'Tutte le guide' : 'Tabelle'}
+            </button>
+          )}
         </div>
       </div>
     </section>

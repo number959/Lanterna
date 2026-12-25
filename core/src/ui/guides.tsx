@@ -7,6 +7,7 @@ import { azioneTelefono, misuraBase, soloPC, SUL_TELEFONO } from '../engine/kb/t
 import { CHAPTERS, GLOSSARY, GUIDES, VIDEOS, chapterOf, fold, guideById, guidesForAction, guidesForMetric, guidesOf, headingsOf, neighbours, parseInline, readingMinutes, search } from '../guides';
 import type { Block, Guide, GlossaryTerm, Level, NoteKind, SearchHit } from '../guides';
 import { Segmented, SevIcon, TableWrap, useToast } from './components';
+import { copia } from './api';
 import { Diagram } from './diagrams';
 import { VideoBlock } from './videoguide';
 import { useLocalState } from './hooks';
@@ -123,7 +124,7 @@ function CodeBlock({ text, caption }: { text: string; caption?: string }) {
   const toast = useToast();
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(text);
+      await copia(text);
       toast('Comandi copiati negli appunti');
     } catch {
       toast('Copia non riuscita: seleziona il testo e usa Ctrl+C', 'error');
