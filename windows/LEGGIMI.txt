@@ -49,6 +49,13 @@ COSA FA
   ufficiale, solo su richiesta, i programmi che non si possono includere
   (vedi PROGRAMMI SCARICATI E KIT). "Documento da stampare" ne prepara
   uno sullo stato del PC, da stampare o da salvare in PDF o in HTML.
+  Dalla versione 0.14.0 mostra i processi con la firma digitale, la cartella
+  e le porte in ascolto (come Process Explorer e TCPView), tutto cio' che
+  parte da solo (come Autoruns: chiavi Run, attivita' pianificate, servizi,
+  driver, sottoscrizioni WMI, estensioni dei browser e i dirottamenti noti),
+  guardando ogni programma che una voce avvia, e i requisiti di Windows 11
+  uno per uno (come Controllo integrita' PC), con il confronto del
+  processore con l'elenco di Microsoft, scaricato solo su richiesta.
   Misura Wi-Fi (segnale in dBm, canale, larghezza, carico dell'access point,
   reti vicine), rete locale (router, perdite, stabilita'), Internet (latenza,
   percorso, MTU), DNS, servizi esposti dal router, UPnP e firewall di Windows.
@@ -96,6 +103,22 @@ COSA FA
   registrazione inclusa nel programma (voce sintetica): non serve una voce
   installata e nulla esce dal computer. In alternativa si puo' scegliere
   una voce italiana di Windows.
+
+INVENTARIO TECNICO
+  La pagina "Inventario tecnico" censisce i PC di una struttura, uno alla
+  volta: apri Polaris dalla penna su ogni PC.
+  1. SCEGLI LA STRUTTURA, o creane una. Ogni struttura ha la sua cartella
+     dentro "Inventario", accanto a Polaris.exe.
+  2. SALVA QUESTO PC con nome della postazione, stanza e utente (letto da
+     Windows, si puo' cambiare). Niente si salva senza il tuo OK; se il PC
+     c'e' gia', Polaris lo dice.
+  3. LA RETE. Con l'autorizzazione, la scansione degli indirizzi si abbina ai
+     PC salvati.
+  4. EXCEL. Un solo foglio per struttura, sempre aggiornato: PC, rete e mappa.
+  I nomi si correggono nella tabella e si confermano con "Salva le
+  modifiche": se chiudi prima, si perdono. Numeri di serie, nomi e utenti
+  stanno solo in quella cartella: tienila con cura, e tienila quando
+  aggiorni Polaris a mano.
 
 TRASFERIMENTO DATI: LA COPIA DAL PC VECCHIO
   La pagina "Trasferimento dati" copia le cartelle di un PC su una penna USB
@@ -230,6 +253,15 @@ RIGA DI COMANDO (Prompt dei comandi o PowerShell, nella cartella del programma)
                                       https://...), --json
   polaris-cli crashes                 file delle schermate blu, come
                                       BlueScreenView (da amministratore),
+                                      --json
+  polaris-cli procs                   processi, firme digitali e porte in
+                                      ascolto, come Process Explorer e
+                                      TCPView, --json
+  polaris-cli autoruns                cio' che parte da solo, come
+                                      Autoruns, --json
+  polaris-cli win11                   il processore nell'elenco ufficiale di
+                                      Windows 11 (scarica la pagina di
+                                      Microsoft, la legge e la scarta),
                                       --json
   polaris-cli wifi-survey STANZA      misura il Wi-Fi nella stanza in cui
                                       sei (--secondi da 10 a 20,

@@ -1,8 +1,8 @@
 # Verifiche
 
-Cosa è stato verificato, come, e cosa resta da provare. Versione attuale: 0.12.0 (9 novembre 2026), il computer seconda
-parte: dispositivi e driver, avvio e affidabilità, aggiornamenti e controlli di Windows, protezione dei dati e degli accessi,
-stampanti, test della RAM con Windows acceso, albero USB e programmi nuovi della cassetta (sezione 16); la sezione 15 descrive
+Cosa è stato verificato, come, e cosa resta da provare. Versione attuale: 0.14.0 (25 dicembre 2026), riassunta nella sezione 26: trasferimento
+dati (19), apertura (20), interfaccia nuova (21), Wi-Fi in diretta (22), prova sul PC di Giovanni (23), scelte che restano (24), avvio
+automatico e inventario (25). Le sezioni 17 e 18 descrivono la 0.13.0 e la 0.13.1, la 16 la 0.12.0 (il computer, seconda parte); la sezione 15 descrive
 la 0.11.0, con i passi guidati nel piano d'azione e i programmi utili dentro le azioni; la sezione 14 la 0.10.0 (schermate blu come
 BlueScreenView, mappa del Wi-Fi per stanza, test di velocità di Internet, certificati dei servizi interni), le sezioni dalla 10
 alla 13 le versioni dalla 0.6.0 alla 0.9.0. Fino alla versione 0.2.0 il programma si chiamava LANterna:
@@ -2354,3 +2354,24 @@ Il giudizio su una voce dice anche di quale file parla. Un programma scritto con
 comando da guardare. Smentito dalla prova: un arresto con le virgolette vuote.
 
 **Da provare.** Un'attività di Windows vera con più programmi non di Windows: sul PC di Giovanni non ce ne sono, e Polaris non ne crea.
+
+## 26. Versione 0.14.0
+
+Il codice di processi, avvio automatico e requisiti di Windows 11 c'era dal 17/11/2026; con questa versione si pubblicano anche l'inventario tecnico, il trasferimento
+dati, l'interfaccia nuova con l'apertura e il Wi-Fi in diretta. Che cosa si è provato di ognuno sta nelle sezioni da 19 a 25.
+
+**Undici casi rari dell'avvio automatico** (commit 6bf51a7), trovati il 25/12 da tre controlli indipendenti sul lavoro del §25, che ne aveva causati sette:
+- un file mancante non fa più dire che la voce «si può togliere» se la stessa voce avvia un altro programma che c'è; il giudizio dice quale file manca;
+- una voce con più programmi si conta una volta sola anche per WMI, Winlogon e IFEO;
+- un programma aggiunto a Shell o Userinit che non esiste non fa più dire che manca quello di Windows, e non si propone di analizzare un file che non c'è;
+- nei comandi `cmd`: `%ComSpec%`, `start` con le opzioni prima del titolo e con `/D`, `cd\cartella`, un file fra virgolette con qualunque estensione o senza;
+- nelle attività che girano con un altro account un programma con il percorso completo si verifica anche se gli argomenti contengono una variabile, o se accanto ce n'è uno
+  senza percorso. Prima un file di SYSTEM senza firma poteva restare senza giudizio.
+
+Ogni caso ha una prova che prima falliva; le righe nuove di `cmd` le esegue anche il vero `cmd` (`TestCmdWindows`).
+
+**La penna.** L'inventario sta in `Inventario`, accanto a `Polaris.exe`. Letto il codice del launcher della penna: aggiornando Polaris sposta nella versione nuova ogni file e cartella
+che il pacchetto non contiene, quindi anche questa. Provato lì con un rapporto salvato accanto a Polaris, non con una cartella `Inventario`.
+
+**Da provare.** La copia su una penna vera e MEGA con un account vero; il Wi-Fi in diretta con la scheda collegata e la posizione accesa; «Riavvia come amministratore» con la domanda di
+Windows; un'attività vera con più programmi non di Windows; l'ascolto di musica e suoni.

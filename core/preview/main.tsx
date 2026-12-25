@@ -40,7 +40,7 @@ function Preview() {
         <BrandLogo width={64} />
         <div className="pv-titles">
           <h1>Mappa della rete e traffico</h1>
-          <p>Anteprima della versione 0.13.1 di STARNET Polaris, con i dati dimostrativi di una casa e di un poliambulatorio.</p>
+          <p>Anteprima della versione 0.14.0 di STARNET Polaris, con i dati dimostrativi di una casa e di un poliambulatorio.</p>
         </div>
       </header>
       <section className="card pv-card">

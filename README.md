@@ -18,12 +18,12 @@ NVMe come in CrystalDiskInfo, usura, temperatura, errori), **cosa occupa spazio*
 **schermate blu con la lettura dei minidump** come BlueScreenView, **Microsoft Defender** (protezione, minacce e scansioni su richiesta), aggiornamenti e batteria; compila la
 **scheda tecnica** come CPU-Z, con la **velocità dei core in tempo reale**, e offre **test di velocità** del processore e dei dischi,
 questi con il profilo di CrystalDiskMark.
-La **cassetta degli attrezzi** apre gli strumenti di Windows e **CrystalDiskInfo, CrystalDiskMark e BlueScreenView, inclusi nel
+La **cassetta degli attrezzi** apre gli strumenti di Windows e **CrystalDiskInfo, CrystalDiskMark, BlueScreenView e UsbTreeView, inclusi nel
 pacchetto**; CPU-Z, HWiNFO, Autoruns e gli altri programmi che non si possono ridistribuire li **scarica dal sito ufficiale**, solo
 su richiesta, e li avvia solo con la firma digitale del produttore. Per i PC senza Internet prepara un **kit** da portare su una
 chiavetta. Un **documento stampabile** riassume lo stato del PC, da consegnare o salvare in PDF.
 La pagina **Trasferimento dati** copia le cartelle di un PC su una penna USB o un disco esterno, con la verifica dei file e un
-rapporto finale.
+rapporto finale, e le rimette sul PC nuovo. La pagina **Inventario tecnico** raccoglie i PC di una struttura in un foglio Excel.
 Della **rete** misura Wi-Fi, router, Internet e DNS, segue il **Wi-Fi in diretta** secondo per secondo spiegando ogni valore mentre cambia, e disegna la **mappa della rete**: un grafico interattivo in prospettiva isometrica, in una console blu notte, con il disegno a linee di ogni
 dispositivo, riconosciuto da solo (router, switch, access point, PC, stampanti, NAS, telecamere, dispositivi medicali...), e i
 percorsi animati del traffico; sotto la mappa **il traffico passo passo** ricostruisce i pacchetti di un sito web, del DHCP, di un
@@ -189,6 +189,17 @@ script PowerShell nascosto: nessuna impostazione viene modificata.
   dispositivo non riconosciuto) e dispositivi USB 3 che vanno a velocità USB 2, con la causa più probabile (porta, cavo o hub
   USB 2). Polaris legge ciò che gli hub hanno registrato al collegamento, senza interrogare i dispositivi e senza numeri di
   serie.
+- **Processi** (dalla 0.14.0), come Process Explorer e TCPView: per ogni programma in esecuzione il file, la **firma digitale** verificata da
+  Windows (nel file o nel catalogo), la cartella da cui parte, la categoria dell'utente, i servizi che ospita, le porte in ascolto e
+  le connessioni riassunte. Gli indirizzi remoti non si registrano. Segnala chi ascolta su tutte le reti senza una firma valida e i
+  programmi con il nome di uno di Windows che partono da un'altra cartella.
+- **Avvio automatico** (dalla 0.14.0), come Autoruns: chiavi Run e cartelle di esecuzione automatica, attività pianificate, servizi, driver,
+  sottoscrizioni WMI, estensioni dei browser, Winlogon e i dirottamenti noti (IFEO, SilentProcessExit, BootExecute, AppInit), con la
+  firma dei file. Di ogni voce guarda **tutti i programmi che avvia**, anche dentro i comandi `cmd` e in fondo a `powershell`, `wscript` e
+  `rundll32`. Le voci di Windows firmate da Microsoft si contano e non si elencano. Polaris non disattiva e non cancella nulla.
+- **Requisiti di Windows 11** (dalla 0.14.0), come Controllo integrità PC: processore, memoria, disco, UEFI, Secure Boot, TPM, scheda video,
+  schermo e istruzioni della 24H2, ognuno con l'esito e il perché. Su richiesta confronta il processore con l'elenco ufficiale di
+  Microsoft, che scarica, legge e scarta.
 - **Test di velocità** (solo su richiesta): il processore comprime dati con un thread e con tutti per circa 25 secondi e rivela
   il calo dovuto a calore o limiti di potenza; il disco scrive e rilegge un file temporaneo fino a 1 GB senza cache di Windows
   con il profilo di CrystalDiskMark (SEQ1M Q8T1, SEQ1M Q1T1, RND4K Q32T1, RND4K Q1T1, in lettura e scrittura) e lo cancella
@@ -377,6 +388,16 @@ Per le cartelle degli altri utenti serve «Riavvia come amministratore», nella 
 - Usa [go-mega](https://github.com/t3rm1n4l/go-mega), una libreria libera e non un programma ufficiale di MEGA: se MEGA cambia il
   servizio, può smettere di funzionare finché Polaris non si aggiorna.
 
+## Inventario tecnico
+
+La pagina **Inventario tecnico** serve a chi censisce i PC di uno studio, di un'azienda o di una clinica, un PC alla volta con Polaris sulla penna.
+
+- **Una cartella per struttura**, accanto a Polaris (`Inventario`), con un solo foglio Excel sempre aggiornato: PC, rete e mappa.
+- **Si salva solo con il tuo OK**: nome della postazione, stanza e utente (letto da Windows, si può cambiare). Se quel PC c'è già, Polaris lo dice e
+  chiede se aggiornarlo.
+- **La rete**: la scansione degli indirizzi, con l'autorizzazione, si abbina ai PC salvati e dice quali sono stati visti e con che indirizzo.
+- Numeri di serie, nomi e utenti stanno solo in quei file: mai nei rapporti, nel documento stampabile o nella memoria del browser.
+
 ## Guide
 
 ![Guide](docs/img/guide.webp)
@@ -411,7 +432,7 @@ piattaforma producono solo dati grezzi in un formato comune; l'interpretazione �
 ## Uso su Windows
 
 Scarica `STARNET-Polaris-<versione>-windows-amd64.zip` dalla pagina [Releases](https://github.com/number959/Lanterna/releases) (con il file `.sha256` per controllare l'impronta), estrai la cartella e fai doppio clic su `Polaris.exe`. L'analisi parte da sola e dura circa 25 secondi.
-Nella cartella `strumenti` ci sono CrystalDiskInfo, CrystalDiskMark e BlueScreenView: si aprono dalla cassetta degli attrezzi.
+Nella cartella `strumenti` ci sono CrystalDiskInfo, CrystalDiskMark, BlueScreenView e UsbTreeView: si aprono dalla cassetta degli attrezzi.
 
 ```text
 polaris-cli report                  rapporto a schermo
@@ -432,8 +453,15 @@ polaris-cli sensors --seconds 600 --csv sensori.csv   sensori come HWiNFO, con r
 polaris-cli space C: --top 30       cosa occupa spazio, come WizTree (anche una cartella; --json)
 polaris-cli certs nas.studio.local:5001 10.0.0.5   certificati dei servizi della rete locale (--json)
 polaris-cli crashes                 file delle schermate blu, come BlueScreenView (da amministratore; --json)
+polaris-cli procs                   processi, firme digitali e porte in ascolto, come Process Explorer e TCPView (--json)
+polaris-cli autoruns                ciò che parte da solo, come Autoruns (--json)
+polaris-cli win11                   il processore nell'elenco ufficiale di Windows 11 (scarica la pagina di Microsoft; --json)
 polaris-cli wifi-survey Soggiorno   misura il Wi-Fi in questa stanza (--secondi 10-20, --senza-scansione, --json)
 polaris-cli speedtest --accetto     test di velocità di Internet con M-Lab (senza --accetto mostra il consenso; --json)
+polaris-cli discover routes         altre reti private note al PC (--json)
+polaris-cli discover l2             annunci dello switch: porta, VLAN (cavo e amministratore; --secondi 10-180)
+polaris-cli discover ad             sottoreti di Active Directory (PC in un dominio)
+polaris-cli discover snmp 10.0.0.2 --autorizzato   lettura SNMP di uno switch o router (--v3, --auth, --priv)
 ```
 
 Su Windows 11 24H2 e successivi la lettura delle reti Wi-Fi richiede il permesso di posizione per le app desktop: Polaris lo
@@ -458,7 +486,7 @@ workflow controlla che `core/package.json` e `windows/winres/winres.json` siano 
 pacchetto e la sua impronta SHA-256 (anche come bozza, se scelto).
 
 La build scarica gli archivi originali di CrystalDiskInfo e CrystalDiskMark dalla pagina SourceForge del produttore e di
-BlueScreenView da nirsoft.net, li verifica con l'impronta SHA-256 fissata in `scripts/strumenti.sh` e li estrae senza modifiche in
+BlueScreenView da nirsoft.net, UsbTreeView da uwe-sieber.de, li verifica con l'impronta SHA-256 fissata in `scripts/strumenti.sh` e li estrae senza modifiche in
 `strumenti/`; gli archivi restano in `build/cache-strumenti/`. Con `STRUMENTI=no scripts/build-windows.sh` il pacchetto esce senza
 programmi inclusi.
 
@@ -553,7 +581,7 @@ I componenti di terze parti inclusi nell'eseguibile e le loro licenze sono in [T
 (MIT, BSD, ISC, Apache-2.0, SIL Open Font License 1.1 per i font e la licenza del loader WebView2 di Microsoft), generato da
 `scripts/notices.sh` a partire da ciò che finisce davvero nel bundle. Lo stesso file riporta i crediti della voce sintetica che
 narra le videoguide (modello e licenza) ed elenca i programmi della cartella
-`strumenti` (CrystalDiskInfo e CrystalDiskMark, licenza MIT; BlueScreenView, gratuito e ridistribuibile senza modifiche) con
+`strumenti` (CrystalDiskInfo e CrystalDiskMark, licenza MIT; BlueScreenView e UsbTreeView, gratuiti e ridistribuibili senza modifiche) con
 archivi, impronte e i componenti che contengono, ognuno con i testi completi nella propria cartella `License`. I programmi che
 Polaris scarica su richiesta non fanno parte del pacchetto e restano soggetti alle licenze dei produttori. Tra questi c'è la libreria AMD_RC2t7 di CrystalDiskInfo, con una licenza
 propria: si ridistribuisce solo dentro il pacchetto del programma, senza modifiche, e chiede un accordo aggiuntivo se le sue

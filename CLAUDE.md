@@ -29,6 +29,9 @@ Ha una storia sua: non va unito agli altri branch. Si apre in una cartella a par
 
 - Il progetto è di Giovanni. Scrive in italiano: risposte, interfacce, messaggi, commenti e documentazione
   vanno in italiano.
+- **A ogni consegna vuole vedere e sentire** quello che è cambiato, dal telefono: foto delle pagine, video, musica (25/12/2026).
+- **Per tutti i compiti si usa la squadra di IA** (25/12/2026): ChatGPT e Gemini in consultazione dal suo PC, oltre agli aiutanti di Claude. Le risposte sono pareri da provare; mai dati suoi
+  o dei clienti.
 - Non vuole consegne fatte a metà. Prima di dire che una cosa è pronta, provala davvero. Quello che non si è
   potuto provare va detto chiaramente, come fa `docs/VERIFICHE.md`.
 - Ogni versione: ricerca, costruzione, revisione indipendente, verifiche (Wine e CI su Windows),
@@ -92,16 +95,16 @@ Provati il 23/12/2026 su Linux, tutti riusciti:
 |---|---|
 | `cd core && npm ci` | 113 pacchetti |
 | `npm run typecheck` | ok |
-| `npm test` | 65 file, 1317 test (25/12) |
+| `npm test` | 65 file, 1319 test (25/12) |
 | `npm run build` | `dist/` e `dist-engine/engine.js` (Vite avvisa per il blocco da 2,5 MB) |
 | `cd windows && go mod verify` | all modules verified |
 | `go vet ./...`, poi con `GOOS=windows` e `GOARCH` amd64, arm64 e 386 | ok (le 4 varianti della CI) |
 | `go test -race ./...` | 42 pacchetti ok, 4 senza test, nessuno saltato |
-| `VERSION=0.13.1 STRUMENTI=no scripts/build-windows.sh` | `build/STARNET-Polaris/` e lo zip, senza `strumenti/` |
+| `VERSION=0.14.0 STRUMENTI=no scripts/build-windows.sh` | `build/STARNET-Polaris/` e lo zip, senza `strumenti/` |
 | `scripts/notices.sh` | 30 componenti, file identico |
 
 - `scripts/build-windows.sh`: build di `core/`, risorse con go-winres, `Polaris.exe` (GUI) e `polaris-cli.exe`
-  (console), programmi inclusi, zip. Versione: `VERSION`, altrimenti `0.13.1+<commit>`. `STRUMENTI=no` salta i
+  (console), programmi inclusi, zip. Versione: `VERSION`, altrimenti `0.14.0+<commit>`. `STRUMENTI=no` salta i
   programmi inclusi (CrystalDiskInfo, CrystalDiskMark, BlueScreenView, UsbTreeView), che
   `scripts/strumenti.sh` scarica e verifica con SHA-256.
 - I test con `//go:build windows` girano solo su Windows (li prova la CI); gli `.exe` anche sotto Wine, senza
@@ -209,10 +212,8 @@ le cartelle degli utenti di Windows, anche con BitLocker.
 
 - **Release:** l'ultima pubblicata è la v0.13.1 (12/11/2026, commit `98147a0`). v0.11.0 e v0.12.0 sono
   bozze, senza tag.
-- **0.14.0 non chiusa:** il codice (processi, avvio automatico, Windows 11) c'è dal 17/11/2026 e la CI è
-  verde. Mancano la versione nei file, le note, la sezione in `VERIFICHE.md`, lo stato in `docs/PIANO.md:18`
-  e i comandi nuovi nel README (`procs`, `autoruns`, `win11`; manca anche `discover`). Una build di oggi si
-  presenta come `0.13.1+<commit>`. Nessun documento dice cosa della 0.14.0 è stato provato.
+- **0.14.0 in bozza dal 25/12/2026** (`docs/release/0.14.0.md`, `docs/VERIFICHE.md` §26): la pubblica Giovanni. Una build fatta dal repository si presenta come
+  `0.14.0+<commit>`.
 - **Piano** (`docs/PIANO.md`): 0.15.0 rete, 0.16.0 tecnici e strutture, 0.17.0 inglese, poi Android ed ESP32.
   Decisioni aperte di STARNET: privacy e contributo per M-Lab, licenza (se Polaris si vende, BlueScreenView
   esce dal pacchetto), uscita dall'Italia.
@@ -251,6 +252,9 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   ESP32-C5, che ordina lui, con un piano suo.
 - **La v0.13.1 pubblicata può aprirsi con la finestra vuota, o chiudersi da sola**: a volte, non sempre (`docs/VERIFICHE.md` §23). Corretto il 23/12/2026 nelle
   versioni di sviluppo; una versione corretta da pubblicare la decide Giovanni.
+- **Chiesti da Giovanni il 25/12/2026, uno alla volta in quest'ordine:** inventario più comodo (PC salvati oggi, postazioni con lo stesso nome, avviso prima di chiudere con nomi non
+  salvati); app Android con scansione degli IP, diagramma di rete e guida; la stessa app per segnale, copertura e velocità del Wi-Fi; guida completa su reti, PC e informatica, sul PC e sul
+  telefono; programma per la scheda Waveshare ESP32-C5-Touch-LCD-3.5, che ha ordinato; tester dei cavi, comprato o costruito da noi; prova vera del trasferimento con una penna.
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la
   funzione non c'è. In che versione: da decidere con lui (`docs/PIANO.md:18` dà alla 0.14.0 altro).
 - **Mai provato** (`docs/VERIFICHE.md` §5, «Da sapere» delle note): hardware e reti vere, un Windows in
@@ -258,8 +262,6 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   avviato su un PC.
 - **Il 13/12/2026** sono riusciti anche `scripts/strumenti.sh`, `npm run dev` e la build arm64; non provati
   l'avvio degli `.exe` e Node 20.
-- **Documenti indietro:** `docs/VERIFICHE.md` dice «Versione attuale: 0.12.0»; `docs/ALTERNATIVE-OPEN-SOURCE.md`
-  usa la vecchia numerazione; `README.md` nomina 3 programmi inclusi su 4 (non UsbTreeView) dove parla della cassetta
-  degli attrezzi, dell'avvio e delle licenze.
+- **Documenti indietro:** `docs/ALTERNATIVE-OPEN-SOURCE.md` usa la vecchia numerazione delle versioni.
 - **IP pubblico:** quello dichiarato dal router via UPnP resta nel rapporto di testo e nel JSON
   (`analyze.ts:1264`); lo maschera solo il documento stampabile.
