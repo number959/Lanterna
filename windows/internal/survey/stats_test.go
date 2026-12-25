@@ -127,3 +127,20 @@ func TestInputLimits(t *testing.T) {
 		}
 	}
 }
+
+func TestSecondsDelTelefono(t *testing.T) {
+	if _, err := Seconds(30); err == nil || err.Error() != "la durata della misura va da 10 a 20 secondi" {
+		t.Errorf("sul PC: %v", err)
+	}
+	p, m := DefaultSeconds, MaxSeconds
+	DefaultSeconds, MaxSeconds = 30, 30
+	defer func() { DefaultSeconds, MaxSeconds = p, m }()
+	for chiesti, voluti := range map[int]int{0: 30, 15: 15, 30: 30} {
+		if s, err := Seconds(chiesti); s != voluti || err != nil {
+			t.Errorf("%d: %d, %v", chiesti, s, err)
+		}
+	}
+	if _, err := Seconds(31); err == nil || !strings.Contains(err.Error(), "da 10 a 30") {
+		t.Errorf("31 secondi: %v", err)
+	}
+}

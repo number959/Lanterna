@@ -2,6 +2,7 @@ package survey
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"sort"
 	"strings"
@@ -14,22 +15,20 @@ import (
 // Statistiche della misura: funzioni pure, collaudate su ogni sistema.
 
 // Durata della misura in secondi: 15 come la finestra "in ogni intervallo di
-// 15 secondi" dei requisiti di rete di Microsoft Teams, tra 10 e 20.
-const (
-	DefaultSeconds = 15
-	MinSeconds     = 10
-	MaxSeconds     = 20
-	// MaxRoom: lunghezza massima del nome della stanza (caratteri).
-	MaxRoom = 40
-)
+// 15 secondi" dei requisiti di rete di Microsoft Teams, tra 10 e 20. Il telefono
+// all'avvio mette 30, perché rilegge il segnale ogni 3 secondi.
+var DefaultSeconds, MinSeconds, MaxSeconds = 15, 10, 20
 
-// Seconds normalizza la durata richiesta: 0 vale 15.
+// MaxRoom: lunghezza massima del nome della stanza (caratteri).
+const MaxRoom = 40
+
+// Seconds normalizza la durata richiesta: 0 vale DefaultSeconds.
 func Seconds(s int) (int, error) {
 	if s == 0 {
 		return DefaultSeconds, nil
 	}
 	if s < MinSeconds || s > MaxSeconds {
-		return 0, errors.New("la durata della misura va da 10 a 20 secondi")
+		return 0, fmt.Errorf("la durata della misura va da %d a %d secondi", MinSeconds, MaxSeconds)
 	}
 	return s, nil
 }

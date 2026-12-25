@@ -92,6 +92,10 @@ type Link struct {
 	TxKbps  uint32
 	Phy     string
 	Channel int
+	// Solo dal telefono: la frequenza, che dice la banda anche a 6 GHz, e il
+	// collegamento di cui il sistema non dà il nome.
+	FreqMhz  int
+	Nascosto bool
 }
 
 // Radio è la scheda Wi-Fi scelta all'inizio della misura: tutte le letture
@@ -168,7 +172,7 @@ func Run(ctx context.Context, r Radio, newPinger func() (winapi.Pinger, error), 
 	}
 
 	first, err := r.Link()
-	if errors.Is(err, ErrNotConnected) || (err == nil && first.SSID == "") {
+	if errors.Is(err, ErrNotConnected) || (err == nil && first.SSID == "" && !first.Nascosto) {
 		return nil, ErrNotConnected
 	}
 	if err != nil {
@@ -204,7 +208,7 @@ func Run(ctx context.Context, r Radio, newPinger func() (winapi.Pinger, error), 
 	// wlan_intf_opcode_rssi; live: quello che si mostra durante la misura.
 	var rx, tx, est, live []int
 	channels := []int{}
-	phy := ""
+	phy, freq := "", 0
 	gap, gaps, failed := 0, 0, 0
 	var lastErr error
 	for i := 0; i < secs; i++ {
@@ -261,6 +265,7 @@ func Run(ctx context.Context, r Radio, newPinger func() (winapi.Pinger, error), 
 		if l.Phy != "" {
 			phy = l.Phy
 		}
+		freq = l.FreqMhz
 		if l.Channel > 0 && (len(channels) == 0 || channels[len(channels)-1] != l.Channel) {
 			channels = append(channels, l.Channel)
 		}
@@ -335,7 +340,7 @@ func Run(ctx context.Context, r Radio, newPinger func() (winapi.Pinger, error), 
 		}
 	}
 	nets, listErr = r.Networks()
-	out.Band = wlan.BandFor(0, out.Channel) // "" se il canale non è noto
+	out.Band = wlan.BandFor(freq, out.Channel) // "" se il canale non è noto
 	if c := connectedBss(nets, out.SSID, last); c != nil {
 		out.Band, out.WidthMhz = c.Band, c.WidthMhz
 		if out.Channel == 0 {
