@@ -10,6 +10,8 @@ import { glossario } from './glossario';
 import { pc } from './pc';
 import { trasferimento } from './trasferimento';
 import { uso } from './uso';
+import { telefono } from './telefono';
+import { misuraBase } from '../engine/kb/telefono';
 
 export type * from './types';
 
@@ -26,7 +28,7 @@ export const CHAPTERS: Chapter[] = [
   { id: 'diagnosi', title: 'Diagnosi', summary: 'Il metodo, gli strumenti di Windows, i problemi tipici con le loro cause e il test di velocità di Internet.' },
 ];
 
-export const GUIDES: Guide[] = [...uso, ...pc, ...trasferimento, ...fondamenti, ...wifi, ...cablata, ...servizi, ...sicurezza, ...complesse, ...diagnosi];
+export const GUIDES: Guide[] = [...uso, ...telefono, ...pc, ...trasferimento, ...fondamenti, ...wifi, ...cablata, ...servizi, ...sicurezza, ...complesse, ...diagnosi];
 
 const collator = new Intl.Collator('it', { sensitivity: 'base', numeric: true });
 export const GLOSSARY: GlossaryTerm[] = [...glossario].sort((a, b) => collator.compare(a.term, b.term));
@@ -45,9 +47,11 @@ export function guidesOf(chapter: ChapterId): Guide[] {
   return GUIDES.filter((g) => g.chapter === chapter);
 }
 
-/** Guide che spiegano una metrica (chiave della knowledge base). */
+/** Guide che spiegano una metrica (chiave della knowledge base). Per quelle del telefono prima le sue, poi quelle di tutti. */
 export function guidesForMetric(metric: string): Guide[] {
-  return GUIDES.filter((g) => g.metrics?.includes(metric));
+  const di = (id: string) => GUIDES.filter((g) => g.metrics?.includes(id));
+  const base = misuraBase(metric);
+  return base === metric ? di(metric) : [...new Set([...di(metric), ...di(base)])];
 }
 
 /** Guide collegate a un'azione del catalogo. */

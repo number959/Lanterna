@@ -10,7 +10,7 @@ export const misuraBase = (id: string) => id.replace(SUL_TELEFONO, '');
 
 const PER_TELEFONO: Record<string, (m: Metric) => Partial<Metric>> = {
   'wifi.rssi': () => ({
-    limits: 'Ogni telefono riceve in modo diverso (±3-5 dB), e conta anche come lo tieni in mano: si confrontano solo misure dello stesso telefono, tenuto allo stesso modo. Il valore varia di qualche dB anche da fermi. Android non dà il rumore di fondo, quindi il rapporto segnale/rumore (SNR) non è misurabile da qui.',
+    limits: 'Due telefoni nello stesso punto possono dare valori molto diversi, e conta anche come lo tieni in mano: si confrontano solo misure dello stesso telefono, tenuto allo stesso modo. Il valore varia di qualche dB anche da fermi. Android non dà il rumore di fondo, quindi il rapporto segnale/rumore (SNR) non è misurabile da qui.',
   }),
   'wifi.linkrate': () => ({
     what: 'La velocità con cui il telefono e il router si sono accordati a trasmettere in questo momento (PHY rate). Dipende da standard Wi-Fi, larghezza di canale, numero di antenne e qualità del segnale, e cambia continuamente.',

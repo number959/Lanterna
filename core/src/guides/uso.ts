@@ -14,6 +14,7 @@ export const uso: Guide[] = [
     blocks: [
       { t: 'p', text: 'STARNET Polaris analizza insieme il computer e la rete a cui è collegato: lo stato di Windows, dei dischi e della memoria, il Wi-Fi, il router, la connessione a Internet e i DNS. Per ogni valore spiega che cosa significa e, quando qualcosa non va, propone un piano d\'azione in ordine di priorità.' },
       { t: 'video', id: 'prima-analisi' },
+      { t: 'note', kind: 'tip', title: 'Sul telefono', text: 'Con l\'app Android si comincia da [[telefono-cosa-fa]]: che cosa misura, che cosa no e perché.' },
       { t: 'h', text: 'Avviare il programma' },
       { t: 'list', ordered: true, items: [
         'Estrai la cartella del programma ovunque (per esempio sul Desktop o su una chiavetta): non serve installare nulla.',
@@ -113,6 +114,7 @@ export const uso: Guide[] = [
       { t: 'p', text: 'Nella sezione **Rete locale** la mappa disegna ciò che Polaris ha trovato intorno al PC, in prospettiva isometrica come uno schema tecnico: in fondo a destra Internet e la rete dell\'operatore, poi il router o il firewall, davanti le zone della rete come piattaforme con i dispositivi sopra, ognuno disegnato secondo il suo tipo. All\'apertura la mappa parte vicina a questo PC e si allarga mentre compaiono le zone e i dispositivi. I pacchetti che scorrono, con l\'etichetta del protocollo (HTTPS, DNS, TCP con la porta), mostrano da dove passa il traffico di questo PC: una corsia per l\'andata e una per il ritorno.' },
       { t: 'video', id: 'mappa-della-rete' },
       { t: 'diagram', id: 'netmap', caption: 'Una piccola rete d\'ufficio come la disegna la mappa: il traffico di questo PC verso Internet passa dallo switch e dal router. L\'access point con il bordo tratteggiato è dedotto, la telecamera con il punto interrogativo è un\'ipotesi da verificare.' },
+      { t: 'note', kind: 'tip', title: 'Dal telefono', text: 'La mappa è la stessa, con il telefono al posto del PC. Android non dà alle app gli indirizzi MAC, quindi manca il produttore e più dispositivi restano senza tipo: vedi [[telefono-apparecchi]].' },
       { t: 'h', text: 'Che cosa mostra' },
       { t: 'table', head: ['Elemento', 'Che cosa significa'], rows: [
         ['zona', 'una piattaforma per ogni rete: quella del PC, con la VLAN quando è nota; le altre sottoreti scoperte dalle rotte del PC, dai server DNS e DHCP e dai servizi verificati; le reti Wi-Fi trasmesse dagli stessi access point, di solito VLAN separate'],
