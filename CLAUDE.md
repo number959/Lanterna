@@ -214,6 +214,8 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   bozze, senza tag.
 - **0.14.0 in bozza dal 25/12/2026** (`docs/release/0.14.0.md`, `docs/VERIFICHE.md` §26): la pubblica Giovanni. Una build fatta dal repository si presenta come
   `0.14.0+<commit>`.
+  **Difetto noto della bozza, da correggere con il sì di Giovanni:** gli aggiornamenti estesi (ESU) di Windows 10 per i privati arrivano al 12/10/2027, non al 13/10/2026
+  (`WIN10_ESU_CONSUMER` in `core/src/engine/pc.ts`): su Windows 10 Home il giudizio è «critico» anche se il PC è iscritto. Nella stessa tabella mancano Windows 11 26H1 e 26H2.
 - **Piano** (`docs/PIANO.md`): 0.15.0 rete, 0.16.0 tecnici e strutture, 0.17.0 inglese, poi Android ed ESP32.
   Decisioni aperte di STARNET: privacy e contributo per M-Lab, licenza (se Polaris si vende, BlueScreenView
   esce dal pacchetto), uscita dall'Italia.
@@ -255,6 +257,7 @@ le cartelle degli utenti di Windows, anche con BitLocker.
 - **Chiesti da Giovanni il 25/12/2026, uno alla volta in quest'ordine:** inventario più comodo (PC salvati oggi, postazioni con lo stesso nome, avviso prima di chiudere con nomi non
   salvati); app Android con scansione degli IP, diagramma di rete e guida; la stessa app per segnale, copertura e velocità del Wi-Fi; guida completa su reti, PC e informatica, sul PC e sul
   telefono; programma per la scheda Waveshare ESP32-C5-Touch-LCD-3.5, che ha ordinato; tester dei cavi, comprato o costruito da noi; prova vera del trasferimento con una penna.
+  Le ricerche di fattibilità sono in `docs/superpowers/specs/2026-12-25-ricerche/`: si parte da lì.
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la
   funzione non c'è. In che versione: da decidere con lui (`docs/PIANO.md:18` dà alla 0.14.0 altro).
 - **Mai provato** (`docs/VERIFICHE.md` §5, «Da sapere» delle note): hardware e reti vere, un Windows in

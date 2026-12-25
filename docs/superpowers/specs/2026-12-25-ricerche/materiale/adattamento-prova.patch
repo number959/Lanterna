@@ -1,0 +1,324 @@
+--- a/core/src/engine/topology.ts	2026-12-22 17:16:38.031096400 +0000
++++ b/core/src/engine/topology.ts	2026-12-25 11:18:42.120425749 +0000
+@@ -256,14 +256,15 @@
+   const byIp = new Map<string, MapNode>();
+   const etichette = opzioni?.etichette ?? {};
+   const pcSalvati = opzioni?.pc ?? [];
++  const qui = scan.agent.platform === 'android' ? 'telefono' : 'PC';
+   const nodeOf = (h: InventoryHost, segment: string): MapNode => {
+     const g = classifyHost(h, { gatewayIp: gwIp, gatewayFirewall, dnsServers, dhcpServer, bssids, roles, labels, neighborCaps, zones });
+     let kind = g.kind;
+     let reasons = g.reasons;
+     let confidence = g.confidence;
+     if (h.self) {
+-      kind = scan.pc?.battery ? 'laptop' : 'pc';
+-      reasons = ['è il PC su cui gira Polaris'];
++      kind = scan.agent.platform === 'android' ? 'phone' : scan.pc?.battery ? 'laptop' : 'pc';
++      reasons = [`è il ${qui} su cui gira Polaris`];
+       confidence = 'alta';
+     }
+     // Etichette e PC salvati dell'inventario: per MAC; per IP solo senza MAC o con un MAC casuale,
+@@ -284,7 +285,7 @@
+     const n: MapNode = {
+       id: `ip:${h.ip}`,
+       kind,
+-      label: etichetta || (h.self ? scan.agent.host || 'Questo PC' : labelOf(h, KIND_SHORT[kind])),
++      label: etichetta || (h.self ? scan.agent.host || `Questo ${qui}` : labelOf(h, KIND_SHORT[kind])),
+       ip: h.ip,
+       mac: h.mac,
+       vendor: h.vendor,
+@@ -308,7 +309,7 @@
+   const segments: MapSegment[] = [];
+   const localSeg: MapSegment = {
+     id: 'seg:local',
+-    label: 'Rete di questo PC',
++    label: `Rete di questo ${qui}`,
+     subnet: local ? cidrText(local) : undefined,
+     kind: 'local',
+     sources: [inv ? 'inventario della sottorete' : 'dispositivi visti dal PC'],
+@@ -333,7 +334,7 @@
+     localSeg.vlan = localNet.vlan;
+     localSeg.sources = localSeg.sources.filter((x) => !/^numero di VLAN/.test(x));
+   }
+-  if (localNet?.name) localSeg.label = `Rete di questo PC · ${localNet.name}`;
++  if (localNet?.name) localSeg.label = `Rete di questo ${qui} · ${localNet.name}`;
+   for (const x of localNet?.sources ?? []) if (x !== 'rete di questo PC' && localSeg.sources.indexOf(x) < 0) localSeg.sources.push(x);
+   // Nella mappa dell'inventario la rete locale è la sottorete dell'inventario, non quella di questo PC.
+   if (inventario) {
+@@ -402,7 +403,7 @@
+     if (gwNode && (gwNear || gwNode.mac?.toLowerCase() === connBssid.toLowerCase())) {
+       apNode = gwNode;
+       gwNode.roles.push(`Wi-Fi «${conn.ssid}»`);
+-      gwNode.reasons = [...gwNode.reasons, `trasmette anche la rete Wi-Fi «${conn.ssid}» del PC`];
++      gwNode.reasons = [...gwNode.reasons, `trasmette anche la rete Wi-Fi «${conn.ssid}» del ${qui}`];
+     } else {
+       apNode = nodes.find((n) => n.segment === localSeg.id && n.kind === 'ap' && !!n.mac && !!nearBssid(n.mac, [connBssid]));
+       if (!apNode) {
+@@ -413,7 +414,7 @@
+           mac: conn.bssid,
+           names: [],
+           confidence: 'alta',
+-          reasons: [`il PC è collegato alla rete Wi-Fi «${conn.ssid}» trasmessa da qui (BSSID ${conn.bssid})`],
++          reasons: [`il ${qui} è collegato alla rete Wi-Fi «${conn.ssid}» trasmessa da qui (BSSID ${conn.bssid})`],
+           segment: localSeg.id,
+           inferred: true,
+           roles: [],
+@@ -740,7 +741,7 @@
+     }
+   }
+ 
+-  if (!inventario) notes.push('Le linee animate mostrano da dove passa il traffico di questo PC: Polaris non vede il traffico degli altri dispositivi.');
++  if (!inventario) notes.push(`Le linee animate mostrano da dove passa il traffico di questo ${qui}: Polaris non vede il traffico degli altri dispositivi.`);
+ 
+   const counts: Partial<Record<DeviceKind, number>> = {};
+   for (const n of nodes) if (n.kind !== 'internet' && n.kind !== 'isp') counts[n.kind] = (counts[n.kind] ?? 0) + 1;
+--- a/core/src/ui/App.tsx	2026-12-25 05:59:15.035231434 +0000
++++ b/core/src/ui/App.tsx	2026-12-25 11:18:42.116026221 +0000
+@@ -1,3 +1,4 @@
++import { PAGINE, TELEFONO } from './telefono';
+ import { AnimatePresence, LazyMotion, MotionConfig, domMax, useReducedMotion } from 'motion/react';
+ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+ import type { MouseEvent } from 'react';
+@@ -59,7 +60,6 @@
+ type DemoKind = 'home' | 'clinic';
+ const DEMOS: Record<DemoKind, Scan> = { home: demoScan, clinic: clinicScan };
+ 
+-const PAGINE = Object.keys(NOMI) as View[];
+ const ANALISI: (PaginaAnalisi | 'overview')[] = ['overview', ...(Object.keys(STELLE) as PaginaAnalisi[])];
+ const TEMI: [ThemePref, string][] = [['auto', 'Automatico'], ['dark', 'Scuro'], ['light', 'Chiaro']];
+ /** «12 ottobre, 14:20»; l'anno solo se non è questo. */
+@@ -207,9 +207,9 @@
+   const fileRef = useRef<HTMLInputElement>(null);
+   const viewRef = useRef(view);
+   const quadriRef = useRef({} as Record<PaginaId, Quadro>);
+-  const inv = useInventario(!!agent);
++  const inv = useInventario(!!agent && !TELEFONO);
+   const invSnap = useIstantanea(inv);
+-  const trasf = useTrasferimento(agent === undefined ? undefined : !!agent);
++  const trasf = useTrasferimento(TELEFONO ? false : agent === undefined ? undefined : !!agent);
+   const { info: infoTrasf, errore: erroreTrasf } = useIstantaneaTrasferimento(trasf);
+   const [salvaAperto, setSalvaAperto] = useState(false);
+ 
+--- a/core/src/ui/api.ts	2026-12-23 07:14:31.503888094 +0000
++++ b/core/src/ui/api.ts	2026-12-25 11:18:42.110446476 +0000
+@@ -1,3 +1,4 @@
++import { TELEFONO } from './telefono';
+ import type { Bss, CertData, CertTarget, CpuBench, DefenderInfo, DiskBench, Inventory, RamTest, ReachData, ReachTarget, Scan, SpaceReport, SpeedServer, SpeedTest, SurveySample, Threat } from '../engine';
+ import type { ADSubnets, CrashData, L2Discovery, OpzioniMappa, ProcessesData, SnmpResult, Win11CPUCheck } from '../engine';
+ import type { LetturaWifi } from '../engine/diretta';
+@@ -105,8 +106,14 @@
+   return new Error(`HTTP ${r.status}`);
+ }
+ 
++/** Il corpo JSON. Sul telefono anche in un'intestazione: shouldInterceptRequest non dà il corpo della richiesta. */
++function conCorpo(body: unknown): RequestInit {
++  const testo = JSON.stringify(body);
++  return { headers: { 'Content-Type': 'application/json', ...(TELEFONO && { 'X-Corpo': encodeURIComponent(testo) }) }, body: testo };
++}
++
+ async function postJson<T>(url: string, body: unknown): Promise<T> {
+-  const r = await fetch(url, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
++  const r = await fetch(url, { method: 'POST', cache: 'no-store', ...conCorpo(body) });
+   if (!r.ok) throw await errorOf(r);
+   return (await r.json()) as T;
+ }
+@@ -796,7 +803,7 @@
+     method,
+     cache: 'no-store',
+     signal,
+-    ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
++    ...(body === undefined ? {} : conCorpo(body)),
+   });
+   if (!r.ok) throw await errorOf(r);
+   return (r.status === 204 ? undefined : await r.json()) as T;
+--- a/core/src/ui/cielo/fogli.tsx	2026-12-23 05:03:40.534510891 +0000
++++ b/core/src/ui/cielo/fogli.tsx	2026-12-25 11:18:42.146819457 +0000
+@@ -1,3 +1,4 @@
++import { QUI } from '../telefono';
+ import { m } from 'motion/react';
+ import type { ReactNode } from 'react';
+ import { ownRadios, win11Requirements, type PcData } from '../../engine';
+@@ -99,7 +100,7 @@
+     CAMBIATO,
+     { id: 'mappa', titolo: 'Mappa della rete', C: Mappa },
+     { id: 'traffico', titolo: 'Il traffico passo passo', C: Traffico },
+-    { id: 'tratto', stelle: ['risposta'], titolo: 'Tratto PC → router', C: TrattoRouter },
++    { id: 'tratto', stelle: ['risposta'], titolo: `Tratto ${QUI} → router`, C: TrattoRouter },
+     { id: 'in-uso', stelle: ['cavi'], titolo: 'Scheda in uso', C: SchedaInUso },
+     { id: 'schede', stelle: ['cavi'], titolo: 'Tutte le schede di rete', C: SchedeDiRete },
+     { ...VLAN, stelle: ['switch'] },
+--- a/core/src/ui/cielo/menu.tsx	2026-12-23 05:03:40.536908563 +0000
++++ b/core/src/ui/cielo/menu.tsx	2026-12-25 11:18:42.114689202 +0000
+@@ -1,9 +1,9 @@
++import { PAGINE } from '../telefono';
+ import { useEffect, useRef, type ReactNode } from 'react';
+ import { icona, NOMI, type PaginaId, type Tono } from './figure';
+ import { PAROLA, Segno } from './segno';
+ import { male, type Quadro } from './stelle';
+ 
+-const PAGINE = Object.keys(NOMI) as PaginaId[];
+ /** Panoramica e Piano ripetono i guasti delle altre pagine: le loro figure restano intere. */
+ const toni = (id: PaginaId, q: Quadro): (Tono | undefined)[] => (id === 'overview' || id === 'plan' ? [] : q.stelle.map((s) => (male(s.tono) ? s.tono : undefined)));
+ const peggiore = (v: (Tono | undefined)[]): Tono | undefined => (v.indexOf('problema') >= 0 ? 'problema' : v.find((t) => t));
+--- a/core/src/ui/cielo/stelle.ts	2026-12-23 16:09:08.715063316 +0000
++++ b/core/src/ui/cielo/stelle.ts	2026-12-25 11:18:42.140136899 +0000
+@@ -1,3 +1,4 @@
++import { QUI } from '../telefono';
+ import { certWhere, primaryAdapter, scoreAssessment, spectrum, switchPort, type Analysis, type Bss, type Finding, type Scan } from '../../engine';
+ import { cochannel } from '../../engine/wifi';
+ import { LOCATION_MARK, NO_WIFI } from '../../tools';
+@@ -293,7 +294,7 @@
+     return p ? { tipo: 'interruttore', nome: p.name, porta: p.port, vlan: p.vlan } : null;
+   },
+   apparecchi({ infra, lan, gateway }) {
+-    const inv = infra?.inventory?.hosts, altri = inv ? inv.filter((h) => !h.gateway).sort((a, b) => +!!b.self - +!!a.self).map((h) => ({ nome: h.self ? 'questo PC' : chi(h), spento: !h.self && h.rttMs === undefined })) : (lan?.neighbors ?? []).filter((n) => n.ip !== gateway?.ip).map((n) => ({ nome: n.ip, spento: false }));
++    const inv = infra?.inventory?.hosts, altri = inv ? inv.filter((h) => !h.gateway).sort((a, b) => +!!b.self - +!!a.self).map((h) => ({ nome: h.self ? `questo ${QUI}` : chi(h), spento: !h.self && h.rttMs === undefined })) : (lan?.neighbors ?? []).filter((n) => n.ip !== gateway?.ip).map((n) => ({ nome: n.ip, spento: false }));
+     return altri.length ? { tipo: 'orbite', centro: 'router', altri } : null;
+   },
+   sito({ internet }) {
+--- a/core/src/ui/infra.tsx	2026-12-25 05:52:23.653712020 +0000
++++ b/core/src/ui/infra.tsx	2026-12-25 11:18:42.135659184 +0000
+@@ -1,3 +1,4 @@
++import { QUI, TELEFONO } from './telefono';
+ import { ChevronDown, Trash2 } from 'lucide-react';
+ import { AnimatePresence, m } from 'motion/react';
+ import { useEffect, useMemo, useRef, useState } from 'react';
+@@ -116,7 +117,7 @@
+ type HostFilter = 'all' | 'unnamed' | 'random' | 'arp';
+ 
+ function hostNote(h: InventoryHost): string {
+-  return [h.self && 'questo PC', h.gateway && 'gateway', h.randomMac && 'MAC casuale o virtuale', h.rttMs === undefined && !h.self && 'visto solo tramite ARP']
++  return [h.self && `questo ${QUI}`, h.gateway && 'gateway', h.randomMac && 'MAC casuale o virtuale', h.rttMs === undefined && !h.self && (TELEFONO ? 'si annuncia ma non risponde al ping' : 'visto solo tramite ARP')]
+     .filter(Boolean)
+     .join(', ');
+ }
+@@ -242,8 +243,8 @@
+       </div>
+ 
+       <p className="muted" style={{ marginTop: 0 }}>
+-        Un ping a ogni indirizzo della sottorete del PC, circa trenta al secondo, poi la tabella ARP e i nomi da DNS e NetBIOS dei soli dispositivi trovati.
+-        Nessuna connessione verso le porte dei dispositivi. Le sottoreti più ampie di /22 vengono esaminate solo nel blocco /24 del PC.
++        Un ping a ogni indirizzo della sottorete del {QUI}, circa trenta al secondo, poi {TELEFONO ? '' : 'la tabella ARP e '}i nomi da DNS e NetBIOS dei soli dispositivi trovati.
++        Nessuna connessione verso le porte dei dispositivi. Le sottoreti più ampie di /22 vengono esaminate solo nel blocco /24 del {QUI}.
+       </p>
+ 
+       {source === 'file' ? (
+--- a/core/src/ui/netmap.tsx	2026-12-22 19:51:35.596493648 +0000
++++ b/core/src/ui/netmap.tsx	2026-12-25 11:18:42.130483783 +0000
+@@ -1,3 +1,4 @@
++import { QUI } from './telefono';
+ import {
+   BrickWall,
+   Cctv,
+@@ -163,7 +164,7 @@
+ }
+ 
+ function pathText(map: NetworkMap, ids: string[]): string {
+-  const names = new Map(map.nodes.map((n) => [n.id, n.self ? 'questo PC' : n.label]));
++  const names = new Map(map.nodes.map((n) => [n.id, n.self ? `questo ${QUI}` : n.label]));
+   return ids.map((id) => names.get(id) ?? id).join(' → ');
+ }
+ 
+@@ -237,7 +238,7 @@
+       tabIndex={0}
+       role="button"
+       data-id={n.id}
+-      aria-label={`${KIND_LABEL[n.kind]}: ${n.label}${n.self ? ' (questo PC)' : ''}${n.ip ? `, ${n.ip}` : ''}${sev ? `, ${sev}` : ''}${n.confidence === 'bassa' ? ', tipo da verificare' : ''}${n.inferred ? ', dedotto' : ''}`}
++      aria-label={`${KIND_LABEL[n.kind]}: ${n.label}${n.self ? ` (questo ${QUI})` : ''}${n.ip ? `, ${n.ip}` : ''}${sev ? `, ${sev}` : ''}${n.confidence === 'bassa' ? ', tipo da verificare' : ''}${n.inferred ? ', dedotto' : ''}`}
+       aria-pressed={selected}
+       onClick={(e) => {
+         e.stopPropagation();
+@@ -258,7 +259,7 @@
+         </g>
+         {n.self && (
+           <text y={-h - 9} textAnchor="middle" className="nm-you">
+-            questo PC
++            questo {QUI}
+           </text>
+         )}
+         {n.sev && (n.sev === 'warn' || n.sev === 'crit') && <circle cx={30} cy={-h + 6} r={5.5} style={{ fill: SEV_COLOR[n.sev] }} className="nm-dot" />}
+@@ -1106,7 +1107,7 @@
+       )}
+ 
+       {!list && !compact && flows.length > 0 && (
+-        <div className="nm-flows" role="group" aria-label="Percorsi del traffico di questo PC">
++        <div className="nm-flows" role="group" aria-label={`Percorsi del traffico di questo ${QUI}`}>
+           <span className="nm-flows-title">Percorsi del traffico</span>
+           {flows.map((f) => (
+             <button
+@@ -1157,7 +1158,7 @@
+           <Icon size={22} aria-hidden />
+         </span>
+         <div>
+-          <b>{n.self ? `${n.label} (questo PC)` : n.label}</b>
++          <b>{n.self ? `${n.label} (questo ${QUI})` : n.label}</b>
+           <span className="faint">
+             {KIND_LABEL[n.kind]}, {CONF_TEXT[n.confidence]}
+           </span>
+@@ -1343,7 +1344,7 @@
+                   return (
+                     <tr key={n.id}>
+                       <td>
+-                        <Icon size={15} color={kindColor(n.kind)} aria-hidden /> {n.self ? `${n.label} (questo PC)` : n.label}
++                        <Icon size={15} color={kindColor(n.kind)} aria-hidden /> {n.self ? `${n.label} (questo ${QUI})` : n.label}
+                         {sev && <span className={`c-${n.sev}`}>, {sev}</span>}
+                       </td>
+                       <td>
+--- /dev/null	2026-12-25 06:11:21.125559918 +0000
++++ b/core/src/ui/telefono.ts	2026-12-25 11:18:42.081539637 +0000
+@@ -0,0 +1,8 @@
++import { NOMI, type PaginaId } from './cielo/figure';
++
++/** La pagina gira dentro l'app Android: l'indirizzo è quello di WebViewAssetLoader («?telefono» serve alle prove). */
++export const TELEFONO = typeof location !== 'undefined' && (location.hostname === 'appassets.androidplatform.net' || /[?&]telefono\b/.test(location.search));
++/** Il dispositivo che misura, nelle frasi: «PC» e «telefono» vogliono gli stessi articoli. */
++export const QUI = TELEFONO ? 'telefono' : 'PC';
++/** Sul telefono non si aprono le pagine che descrivono o copiano un PC Windows. */
++export const PAGINE = (Object.keys(NOMI) as PaginaId[]).filter((p) => !TELEFONO || ['pc', 'inventario', 'trasferimento'].indexOf(p) < 0);
+--- a/windows/internal/collect/collect.go	2026-12-23 07:59:51.542022488 +0000
++++ b/windows/internal/collect/collect.go	2026-12-25 11:15:28.837050743 +0000
+@@ -4,6 +4,7 @@
+ package collect
+ 
+ import (
++	"cmp"
+ 	"context"
+ 	"fmt"
+ 	"net"
+@@ -211,6 +212,8 @@
+ 
+ // Collector esegue un'analisi completa.
+ type Collector struct {
++	// Sistema: "" vuol dire windows.
++	Sistema  string
+ 	Platform Platform
+ 	Net      Network
+ 	Opt      Options
+@@ -242,7 +245,7 @@
+ 	host, _ := os.Hostname()
+ 	s := &scan.Scan{
+ 		Schema:   scan.SchemaVersion,
+-		Agent:    scan.AgentInfo{Name: "STARNET Polaris", Version: c.Version, Platform: "windows", Host: host, OS: c.Platform.OS(), StartedAt: start.UTC().Format(time.RFC3339)},
++		Agent:    scan.AgentInfo{Name: "STARNET Polaris", Version: c.Version, Platform: cmp.Or(c.Sistema, "windows"), Host: host, OS: c.Platform.OS(), StartedAt: start.UTC().Format(time.RFC3339)},
+ 		Adapters: []scan.Adapter{},
+ 	}
+ 	el := c.Platform.Elevated()
+--- a/windows/internal/server/server.go	2026-12-25 05:52:23.652891005 +0000
++++ b/windows/internal/server/server.go	2026-12-25 11:15:28.839712176 +0000
+@@ -62,6 +62,7 @@
+ package server
+ 
+ import (
++	"cmp"
+ 	"context"
+ 	"encoding/json"
+ 	"errors"
+@@ -819,7 +820,7 @@
+ 	mux := http.NewServeMux()
+ 	mux.HandleFunc("GET /api/info", func(w http.ResponseWriter, r *http.Request) {
+ 		host, _ := os.Hostname()
+-		writeJSON(w, 200, map[string]string{"name": "STARNET Polaris", "version": s.Version, "platform": "windows", "host": host})
++		writeJSON(w, 200, map[string]string{"name": "STARNET Polaris", "version": s.Version, "platform": cmp.Or(s.Collector.Sistema, "windows"), "host": host})
+ 	})
+ 	mux.HandleFunc("GET /api/scan", func(w http.ResponseWriter, r *http.Request) {
+ 		s.mu.Lock()
