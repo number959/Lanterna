@@ -33,7 +33,7 @@ servizi interni** e, con il tuo consenso ogni volta, misura la **velocità di In
 
 Funziona in casa come in uno studio, in un'azienda o in una **struttura sanitaria**: riconosce le reti con più access point e
 con dominio, censisce la sottorete, verifica la separazione tra le zone e i servizi critici e guida un'autovalutazione delle
-misure organizzative. Una biblioteca di **86 guide** in italiano, con schemi animati e **videoguide narrate in
+misure organizzative. Una biblioteca di **91 guide** in italiano, con schemi animati e **videoguide narrate in
 italiano**, spiega come usare il programma, il computer e la rete, dalle basi alle reti cliniche.
 
 Il nome nasce dal marchio STARNET: Polaris è la stella polare, quella che indica la direzione. Qui indica cosa sistemare per primo.
@@ -402,7 +402,7 @@ La pagina **Inventario tecnico** serve a chi censisce i PC di uno studio, di un'
 
 ![Guide](docs/img/guide.webp)
 
-86 guide in dieci capitoli (usare STARNET Polaris, il computer, trasferimento dati, fondamenti, Wi-Fi, rete cablata, servizi, sicurezza, reti
+91 guide in dieci capitoli (usare STARNET Polaris, il computer, trasferimento dati, fondamenti, Wi-Fi, rete cablata, servizi, sicurezza, reti
 complesse e sanità, diagnosi), un glossario di 251 voci e la ricerca unificata su guide, glossario, misure e azioni. La guida
 d'uso parte dai primi passi e arriva alla riga di comando e alla cassetta degli attrezzi; il capitolo sul computer spiega
 componenti, scheda tecnica, sensori in tempo reale, dischi HDD e SSD, attributi SMART, cosa occupa spazio e come liberarlo, test di velocità, memoria, avvio, aggiornamenti, antivirus e
@@ -422,7 +422,7 @@ non una consulenza legale.
 | Piattaforma | Stato |
 | --- | --- |
 | **Windows 10/11** | programma portatile (`Polaris.exe`, nessuna installazione) con finestra nativa WebView2, rapporto da riga di comando e interfaccia nel browser |
-| Android | progettato, da realizzare: [docs/ANDROID.md](docs/ANDROID.md) |
+| Android 10 e successivi | app in prova, da installare dal suo file APK: un guscio Java con l'agente Go come processo ([docs/ANDROID.md](docs/ANDROID.md)) |
 | ESP32 | progettato, da realizzare: [docs/ESP32.md](docs/ESP32.md) |
 
 Tutte le piattaforme condividono lo **stesso nucleo**: interfaccia e motore di analisi in TypeScript (`core/`). Le sonde di ogni

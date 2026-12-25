@@ -261,3 +261,22 @@ describe('mappa della rete e scoperta delle VLAN', () => {
     }
   });
 });
+
+describe('la guida del telefono', () => {
+  const text = (id: string) => guideById(id)!.blocks.flatMap(blockTexts).join('\n');
+
+  it('ogni protezione che fa abbassare la fa anche rimettere com’era', () => {
+    const t = text('telefono-installare');
+    for (const re of [/rispegnere \*\*Installa app sconosciute/, /Blocco automatico: spegnilo, installa e riaccendilo/, /spegnila, installa e riaccendila/, /spegni \*\*Debug USB\*\* e le \*\*Opzioni sviluppatore/, /per \*\*tutte\*\* le app.*meglio \*\*sette giorni.*torna indietro spegnendo/]) expect(t).toMatch(re);
+  });
+
+  it('dice che cosa resta chiudendo l’app, e i ping giusti', () => {
+    const t = text('telefono-wifi');
+    expect(t).toMatch(/stanze misurate restano sul telefono/);
+    expect(t).toMatch(/ultima analisi invece si perde/);
+    expect(t).toMatch(/ogni quattro metri circa/);
+    // L'analisi del telefono manda un ping ogni 100 ms, il test di velocità ogni 250: non sono le stesse sonde.
+    expect(METRICS['net.bufferbloat@telefono'].what).toMatch(/Le sonde sono ping verso 1\.1\.1\.1 ogni 250 ms/);
+    expect(METRICS['net.bufferbloat'].what).toMatch(/le stesse dell'analisi/);
+  });
+});

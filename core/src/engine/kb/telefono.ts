@@ -43,6 +43,8 @@ const PER_TELEFONO: Record<string, (m: Metric) => Partial<Metric>> = {
   'net.speed': () => ({
     why: 'Dice quanta banda arriva davvero al telefono, in entrambi i versi: l\'upload conta per videochiamate, backup nel cloud e invio di immagini. Dal telefono si misura anche il Wi-Fi: un valore molto sotto il contratto va confermato vicino al router e poi con la misura certificata AGCOM.',
   }),
+  // Qui i ping dell'analisi partono ogni 100 ms, quelli del test di velocità ogni 250 come sul PC.
+  'net.bufferbloat': (m) => ({ what: m.what.replace('Le sonde sono le stesse dell\'analisi (ping verso 1.1.1.1 ogni 250 ms, oppure connessioni TCP ogni 500 ms se i ping sono bloccati) e viaggiano', 'Le sonde sono ping verso 1.1.1.1 ogni 250 ms, oppure connessioni TCP ogni 500 ms se i ping sono bloccati, e viaggiano') }),
   'infra.inventory': () => ({
     what: 'Il censimento dei dispositivi della rete a cui è collegato il telefono, eseguito solo su richiesta esplicita: un ping a ogni indirizzo con ritmo prudente, un secondo giro per chi dorme, i nomi dal DNS inverso, dagli annunci in rete e da NetBIOS. Nessuna scansione di porte.',
     limits: 'Restano invisibili i dispositivi spenti o in sospensione profonda e quelli di altre sottoreti. Se la rete isola i client, come fanno di solito le reti ospiti, si vede solo il router. Se un apparato risponde al posto degli altri, tutti gli indirizzi sembrano occupati. Android non dà alle app gli indirizzi MAC, quindi nemmeno il produttore: quelli stanno nel pannello del router. Delle sottoreti più ampie di /22 si esamina solo il blocco /24 del telefono.',
@@ -76,7 +78,7 @@ const nelRouter = (text: string, open?: string): ActionStep => ({ text, where: '
 
 // I nomi dei menu di Android cambiano con la marca: il primo è quello di Android, tra parentesi quello di Samsung.
 const PASSI: Record<string, (a: Action) => Partial<Action>> = {
-  'use-5ghz': (a) => ({ steps: [...senzaPC(a), 'Sul telefono non si sceglie la banda: Impostazioni > Rete e Internet > Internet (Samsung: Connessioni > Wi-Fi) e collegati al nome dei 5 GHz.'] }),
+  'use-5ghz': (a) => ({ steps: [...senzaPC(a), 'Sul telefono la banda non si sceglie: apri Impostazioni > Rete e Internet > Internet (Samsung: Connessioni > Wi-Fi) e collegati alla rete con il nome dei 5 GHz.'] }),
   'restart-network': (a) => ({
     title: 'Riavvia il router e ricollega il telefono',
     steps: [...senzaPC(a).slice(0, 1), 'Spegni il Wi-Fi del telefono, aspetta dieci secondi e riaccendilo: chiede un indirizzo nuovo.', 'Se resta senza rete, elimina la rete Wi-Fi salvata sul telefono e ricollegati con la password.'],
@@ -88,7 +90,7 @@ const PASSI: Record<string, (a: Action) => Partial<Action>> = {
     check: 'Ripeti l\'analisi: il telefono deve avere un indirizzo della stessa rete del router.',
   }),
   'change-dns': (a) => ({
-    steps: [...senzaPC(a).slice(0, 3), 'Solo per questo telefono: Impostazioni > Rete e Internet > DNS privato (Samsung: Connessioni > Altre impostazioni di connessione > DNS privato), e scrivi un nome come dns.quad9.net, one.one.one.one o dns.google. Le richieste viaggiano cifrate.'],
+    steps: [...senzaPC(a).slice(0, 3), 'Solo per questo telefono: Impostazioni > Rete e Internet > DNS privato (Samsung: Connessioni > Altre impostazioni di rete > DNS privato; se non c\'è, cerca «DNS privato» nelle Impostazioni), e scrivi un nome come dns.quad9.net, one.one.one.one o dns.google. Le richieste viaggiano cifrate.'],
   }),
   'contact-isp': (a) => ({
     steps: ['Ripeti l\'analisi in orari diversi, a due o tre metri dal router, per escludere il Wi-Fi.', a.steps[1], 'Contatta l\'assistenza tecnica dell\'operatore indicando che il problema c\'è anche accanto al router e dopo il riavvio del modem.', a.steps[3]],
@@ -120,7 +122,7 @@ const PASSI: Record<string, (a: Action) => Partial<Action>> = {
     steps: [nelRouter('Apri nel pannello del router l\'elenco dei dispositivi collegati: lì ci sono il nome e spesso il produttore, che Android non dà alle app.', 'router-panel'), ...a.steps.slice(1)],
   }),
   'trust-internal-ca': (a) => ({
-    why: 'Sui dispositivi interni i certificati autofirmati o di una CA privata sono normali, ma se le postazioni non li riconoscono gli utenti vedono un avviso a ogni accesso e imparano ad accettarlo: così non si accorgerebbero di un servizio contraffatto. La fiducia va decisa una volta, da chi gestisce la rete, non a ogni clic.',
+    why: 'Sui dispositivi interni i certificati autofirmati o di una CA privata sono normali, ma se le postazioni non li riconoscono gli utenti vedono un avviso a ogni accesso e imparano ad accettarlo: così non si accorgerebbero di un servizio contraffatto. La fiducia va decisa una volta, da chi gestisce la rete, non a ogni avviso.',
     steps: [a.steps[0], 'Distribuisci alle postazioni il certificato della CA interna, o quello autofirmato del dispositivo: con un dominio si fa con i Criteri di gruppo, senza dominio una postazione alla volta.', ...a.steps.slice(3)],
     check: 'Su una postazione il browser non deve più mostrare l\'avviso. Dal telefono l\'attendibilità non si verifica.',
   }),

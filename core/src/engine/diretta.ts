@@ -313,7 +313,7 @@ export function leggi(c: Campione, vista: boolean): RispostaViva[] {
       fare: 'O alzi il segnale, avvicinandoti, o abbassi il rumore, togliendo il disturbo.',
     }),
     voce({
-      id: 'ap', nome: 'Access point', da: schedaReti, numero: se(c.ap), no: no(''),
+      id: 'ap', nome: 'Access point', da: schedaReti, numero: se(c.ap || undefined), no: no(tel && !c.ap ? c.no.reti : ''),
       che: `Quello a cui il ${chi} è collegato.${
         c.no.reti ? ''
         : c.piu === undefined ? ' Da qui non se ne sentono altri della stessa rete su questa banda.'
@@ -336,7 +336,7 @@ export function leggi(c: Campione, vista: boolean): RispostaViva[] {
     voce({
       id: 'reti', nome: 'Reti sul tuo canale', da: `elenco delle reti di ${sistema}, con una ricerca al minuto`, v: c.vicini && (vicini.length || nostri.length), no: no(c.no.reti),
       unita: [vicini.length || !nostri.length ? (vicini.length === 1 ? 'altra rete' : 'altre reti') : '', !nostri.length ? '' : vicini.length ? `e ${nostri.length === 1 ? 'un altro' : `altri ${nostri.length}`} access point della tua` : `${nostri.length === 1 ? 'altro' : 'altri'} access point della tua rete`].filter((x) => !!x).join(', '),
-      che: `Sul canale si parla uno alla volta${insieme ? ': più siete, più si aspetta.' : '. Qui non c’è nessun altro che arrivi forte.'}${vicini.length ? ` La rete più forte è ${vicini[0].ssid || 'una nascosta'}, ${meno(vicini[0].rssiDbm)} dBm.` : ''}${nostri.length ? ' Gli access point della tua rete sullo stesso canale si dividono il tempo come se fossero uno solo.' : ''}${tel && c.banda === '6' ? ' A 6 GHz può mancarne qualcuna: Android non cerca su tutti i canali.' : ''}`,
+      che: `Sul canale si parla uno alla volta${insieme ? ': più siete, più si aspetta.' : tel && !c.vicini ? '.' : '. Qui non c’è nessun altro che arrivi forte.'}${vicini.length ? ` La rete più forte è ${vicini[0].ssid || 'una nascosta'}, ${meno(vicini[0].rssiDbm)} dBm.` : ''}${nostri.length ? ' Gli access point della tua rete sullo stesso canale si dividono il tempo come se fossero uno solo.' : ''}${tel && c.banda === '6' ? ' A 6 GHz può mancarne qualcuna: Android non cerca su tutti i canali.' : ''}`,
       fare: sposta(c),
       g: insieme > 3 ? ['affollato', c.occupato !== undefined && c.occupato <= 40 ? 'info' : 'attenzione'] : insieme ? ['condiviso', 'info'] : ['libero', 'ok'],
     }),
@@ -631,16 +631,18 @@ function campione(l: LetturaWifi, rssi: number, letture: readonly LetturaWifi[],
 }
 
 /** Il PC è collegato: dà un nome all'access point e segna se è cambiato, o se si era staccato per un attimo. */
-function incontra(l: LetturaWifi, rssi: number, m: Memoria): Memoria {
-  const prima = m.ora, passi = m.passi.slice(-59), noto = m.ap.find((a) => a.bssid === l.bssid), banda = l.banda ?? noto?.banda;
+function incontra(l: LetturaWifi, rssi: number, m: Memoria, chi?: 'telefono'): Memoria {
+  const prima = m.ora, passi = m.passi.slice(-59), banda = l.banda ?? m.ap.find((a) => a.bssid === l.bssid)?.banda;
+  // Senza il permesso Android dà un BSSID vuoto: quale access point sia non si sa, e un nome sarebbe inventato.
+  const noto = chi && !l.bssid ? { bssid: l.bssid, banda, nome: '' } : m.ap.find((a) => a.bssid === l.bssid);
   let ap = noto;
   if (!ap) {
     // In un'altra banda può essere lo stesso apparecchio, e dai soli BSSID non si sa: tiene il nome, se lì non ne ha già uno.
-    const stesso = prima?.banda && banda && prima.banda !== banda && !m.ap.some((a) => a.nome === prima.nome && a.banda === banda), n = m.ap.filter((a, i) => m.ap.findIndex((b) => b.nome === a.nome) === i).length;
+    const stesso = prima?.nome && prima.banda && banda && prima.banda !== banda && !m.ap.some((a) => a.nome === prima.nome && a.banda === banda), n = m.ap.filter((a, i) => m.ap.findIndex((b) => b.nome === a.nome) === i).length;
     ap = { bssid: l.bssid, banda, nome: stesso ? prima.nome : `AP ${n < 26 ? String.fromCharCode(65 + n) : n + 1}` };
   }
   const p: Passo = { collegato: true, rssi, stimato: l.rssiDbm === undefined };
-  if (prima && prima.bssid !== l.bssid) p.passaggio = ap.nome !== prima.nome ? { da: prima.nome, a: ap.nome, db: Math.round(rssi - prima.rssi) } : { banda: [prima.banda!, banda!] };
+  if (prima?.nome && ap.nome && prima.bssid !== l.bssid) p.passaggio = ap.nome !== prima.nome ? { da: prima.nome, a: ap.nome, db: Math.round(rssi - prima.rssi) } : { banda: [prima.banda!, banda!] };
   else if (prima && (m.avviso || l.cadute) && passi.slice(-3).some((x) => x.collegato)) p.attimo = true;
   passi.push(p);
   // Le prove partite durante il cambio arrivano uno o due secondi dopo.
@@ -659,7 +661,7 @@ export function momento(letture: readonly LetturaWifi[], reti: readonly Bss[], c
   if (l.errore || (l.collegato && dbm === undefined)) return prima; // non dice niente: resta quello che c'era
   const sua = prima?.memoria, stessa = !!sua && (!l.collegato || l.ssid === sua.ssid), v = stessa && Math.abs(l.quando - prima!.quando) <= SEGUITO_MS ? prima : undefined;
   let m: Memoria = v?.memoria ?? { ssid: l.collegato ? l.ssid : sua?.ssid, da: l.n, ap: stessa ? sua!.ap : [], rispondeva: stessa && (!!sua!.rispondeva || sua!.rispose !== undefined), passi: [], tenute: [] };
-  if (l.collegato) m = incontra(l, dbm!, m);
+  if (l.collegato) m = incontra(l, dbm!, m, chi);
   else {
     m = { ...m, avviso: m.avviso || !!l.cadute, passi: [...m.passi.slice(-59), { collegato: false, rssi: m.ora?.rssi ?? -100 }] };
     // Una o due letture senza collegamento possono essere un cambio di access point: resta tutto com'era.

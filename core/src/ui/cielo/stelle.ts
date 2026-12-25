@@ -204,7 +204,7 @@ export const SONDE: Record<StellaId, string[]> = {
   apparati: [], separazione: [], servizi: [], autovalutazione: [],
 };
 /** Le frasi scritte qui valgono per il PC e per il telefono: «PC» e «telefono» vogliono gli stessi articoli. */
-const dettoDa = (t: string, telefono: boolean) => (telefono ? t.replace(/\bPC\b/g, 'telefono') : t);
+export const dettoDa = (t: string, telefono: boolean) => (telefono ? t.replace(/\bPC\b/g, 'telefono') : t);
 const daTelefono = (s: Pick<Scan, 'agent'>) => qui(s) === 'telefono';
 /** Quello che un telefono non può misurare. */
 export const SOLO_PC = 'Solo sul PC';
@@ -219,7 +219,7 @@ const inWifi = (s: Scan) => s.adapters.some((a) => a.kind === 'wifi' && a.up);
 const SENZA_SCHEDA = 'Questo PC non ha una scheda Wi-Fi.';
 export const senzaScheda = (s: Scan | null) => s?.wifi?.error === NO_WIFI;
 function manca(id: StellaId, s: Scan): [titolo: string, perche: string] {
-  if (id in WIFI) return s.wifi?.connected ? [NM, 'La scheda Wi-Fi non dà questo valore.'] : inWifi(s) ? [NM, s.wifi?.error ? frasetta(s.wifi.error) : 'Il Wi-Fi è collegato, ma la sua scheda non ha detto niente.'] : ['Non in uso', senzaScheda(s) ? SENZA_SCHEDA : 'Questo PC non è collegato al Wi-Fi.'];
+  if (id in WIFI) return s.wifi?.connected ? [NM, !daTelefono(s) ? 'La scheda Wi-Fi non dà questo valore.' : s.wifi.error ? frasetta(s.wifi.error) : 'Android non dà questo valore.'] : inWifi(s) ? [NM, s.wifi?.error ? frasetta(s.wifi.error) : 'Il Wi-Fi è collegato, ma la sua scheda non ha detto niente.'] : ['Non in uso', senzaScheda(s) ? SENZA_SCHEDA : 'Questo PC non è collegato al Wi-Fi.'];
   if (id === 'cavi') {
     const k = primaryAdapter(s)?.kind;
     return k === 'ethernet' ? [NM, 'Il cavo è in uso, ma Windows non dice a che velocità va.'] : ['Nessun cavo in uso', k === 'wifi' ? 'Questo PC è in rete con il Wi-Fi.' : 'Non c’è una scheda cablata collegata.'];
@@ -445,6 +445,8 @@ const BENE_TUTTE: Record<PaginaAnalisi | 'overview', [frase: string, perche: str
 /** Le stesse frasi, dove sul telefono si misura altro. */
 const BENE_TELEFONO: Partial<typeof BENE_TUTTE> = {
   overview: ['Va tutto bene.', 'Internet, router, rete e Wi-Fi sono a posto.', BENE_TUTTE.overview[2]],
+  // Dal telefono si prova solo il router: i cavi e lo switch no, e gli apparecchi solo quando li si cerca.
+  lan: ['La rete locale va bene.', 'Il router risponde subito.', BENE_TUTTE.lan[2]],
   router: ['Il router è chiuso bene.', 'Nessuna porta di troppo.', BENE_TUTTE.router[2]],
 };
 type Punta = [id: string, nome: string, pagine: PaginaAnalisi[], che: string];
@@ -470,15 +472,21 @@ const quanti = (g: Finding[]) => {
 const stelleDi = (p: PaginaAnalisi, s: Scan, a: Analysis) => STELLE[p].map((x) => stella(x.id, x.nome, s, a));
 /** Tra le stelle, il giudizio che parla per tutte: il più grave, nell'ordine del rapporto. */
 const urgente = (v: Stella[], a: Analysis) => primo(v.map((x) => x.giudizi[0]).filter((f) => !!f).sort((x, y) => a.findings.indexOf(x) - a.findings.indexOf(y)));
+const BENE_IN_PARTE = 'Quello che ho misurato va bene', daMisurare = (v: Stella[]) => `Da misurare: ${v.map((x) => x.nome).join(', ')}.`;
+/** Il telefono può non aver letto qualcosa, per esempio senza il permesso di posizione: le stelle che mancano dentro le pagine di una punta. */
+const mancanti = (pagine: PaginaAnalisi[], s: Scan, a: Analysis) => (daTelefono(s) ? pagine.flatMap((p) => stelleDi(p, s, a)).filter((x) => x.titolo === NM) : []);
 function punte(s: Scan, a: Analysis): Stella[] {
-  return punteDi(daTelefono(s)).map(([id, nome, pagine, che]) => {
-    const suoi = a.findings.filter((f) => pagine.indexOf(paginaDi(f)) >= 0), q = urgente(pagine.flatMap((p) => stelleDi(p, s, a)), a), n = quanti(suoi), ok = suoi.some((f) => f.severity === 'ok' || f.severity === 'info');
+  const telefono = daTelefono(s);
+  return punteDi(telefono).map(([id, nome, pagine, che]) => {
+    const suoi = a.findings.filter((f) => pagine.indexOf(paginaDi(f)) >= 0), dentro = pagine.flatMap((p) => stelleDi(p, s, a)), q = urgente(dentro, a), n = quanti(suoi);
+    // Le reti intorno sono un'informazione anche per un telefono che non è collegato: da sole non accendono la stella.
+    const ok = telefono ? dentro.some((x) => x.tono === 'ok') : suoi.some((f) => f.severity === 'ok' || f.severity === 'info'), manca = !q && ok ? mancanti(pagine, s, a) : [];
     const va = q ? paginaDi(q) : id === 'rete' && primaryAdapter(s)?.kind !== 'wifi' ? 'lan' : pagine[0]; // sul telefono è già la prima
     // Spenta, dice perché: è il motivo della prima stella della pagina a cui porta.
-    const detto = q || ok ? che : stelleDi(va, s, a)[0].sotto;
+    const prima = stelleDi(va, s, a)[0], detto = manca.length ? daMisurare(manca) : q || ok ? che : prima.sotto;
     return {
       id, nome, che, va, disegno: null, giudizi: q ? [q, ...suoi.filter((f) => f !== q)] : suoi, tono: q ? DI_TONO[q.severity]! : ok ? 'ok' : 'niente',
-      titolo: q ? fraseIntera(q) : ok ? 'Tutto bene' : NM, sotto: n.join(', ') || detto, breve: n[0] ?? (ok ? 'bene' : ''), perche: q ? perche(q)[0] : detto, misura: q ? misura(q) : '',
+      titolo: q ? fraseIntera(q) : manca.length ? BENE_IN_PARTE : ok ? 'Tutto bene' : telefono ? prima.titolo : NM, sotto: n.join(', ') || detto, breve: n[0] ?? (ok ? 'bene' : ''), perche: q ? perche(q)[0] : detto, misura: q ? misura(q) : '',
     };
   });
 }
@@ -488,6 +496,11 @@ export function quadro(p: PaginaAnalisi | 'overview', s: Scan, a: Analysis): Qua
   const stelle = p === 'overview' ? punte(s, a) : stelleDi(p, s, a);
   const suoi = p === 'overview' ? a.findings : stelle.flatMap((x) => x.giudizi);
   const telefono = daTelefono(s), q = urgente(stelle, a), [frase, bene, vuoto] = ((telefono && BENE_TELEFONO[p]) || BENE_TUTTE[p]).map((t) => dettoDa(t, telefono)), spente = stelle.filter((x) => x.tono === 'niente'), n = quanti(suoi);
+  if (p === 'overview' && a.senzaVoto) {
+    // La rete non si è vista, o solo in parte: prima di ogni giudizio viene che cosa fare per misurarla.
+    const [detta, resto] = a.headline.split(/: (.*)/), entra = a.plan.find((x) => x.action.id === 'portal-login');
+    return { stelle, frase: `${detta}.`, perche: frasetta(resto), misura: '', fare: entra ? `${bello(entra.action.title)}.` : '', azione: entra?.action.id };
+  }
   const punteggio = p === 'overview' ? `Punteggio ${a.score} su 100: ${n.join(' e ') || 'nessun avviso'} su ${conta(suoi.length, 'controllo', 'controlli')}.` : '';
   if (q) {
     const piano = passo(q, a);
@@ -502,8 +515,11 @@ export function quadro(p: PaginaAnalisi | 'overview', s: Scan, a: Analysis): Qua
   }
   const valori = stelle.filter((x) => x.breve && x.tono === 'ok').map((x) => `${x.nome}: ${x.breve}`).join(', ');
   // Manca una misura dell'analisi: non si può dire che va tutto bene. Quello che si prova solo su richiesta non conta, tranne nell'Infrastruttura, dove è tutto così.
-  const parte = spente.some((x) => p === 'infra' || x.titolo === NM), da = spente.filter((x) => x.titolo !== SOLO_PC && !/in uso$/.test(x.titolo));
-  return { stelle, frase: parte ? 'Quello che ho misurato va bene.' : frase, perche: da.length ? `Da misurare: ${da.map((x) => x.nome).join(', ')}.` : bene, misura: punteggio || (valori && `${valori}.`), fare: '' };
+  const nascoste = telefono && p === 'overview' ? PUNTE_TELEFONO.flatMap(([, , pagine], i) => (stelle[i].tono === 'ok' ? mancanti(pagine, s, a) : [])) : [];
+  const parte = nascoste.length > 0 || spente.some((x) => p === 'infra' || x.titolo === NM), da = spente.filter((x) => x.titolo !== SOLO_PC && !/in uso$/.test(x.titolo)).concat(nascoste);
+  // Con il telefono attaccato a un cavo il Wi-Fi non è in uso: non si può dire che è a posto.
+  const tutto = telefono && p === 'overview' && spente.length ? bene.replace('rete e Wi-Fi', 'rete') : telefono && p === 'lan' && !s.infra?.inventory ? `${bene} Per gli apparecchi tocca «Cerca gli apparecchi».` : bene;
+  return { stelle, frase: parte ? `${BENE_IN_PARTE}.` : frase, perche: da.length ? daMisurare(da) : tutto, misura: punteggio || (valori && `${valori}.`), fare: '' };
 }
 
 // ---- Prima che ci sia un rapporto ------------------------------------------------------------------------------------------------

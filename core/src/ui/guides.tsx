@@ -17,7 +17,7 @@ import type { ViewProps } from './views';
 
 /** Sul telefono le misure e le azioni della rete hanno le sue parole; quelle di un PC restano, per chi lo sistema con la guida in mano. */
 const METRIC_LIST = TELEFONO ? TUTTE_LE_MISURE.map((mm) => ({ ...(METRICS[mm.id + SUL_TELEFONO] ?? mm), id: mm.id })) : TUTTE_LE_MISURE;
-const ACTIONS: Record<string, Action> = TELEFONO ? Object.fromEntries(Object.values(TUTTE_LE_AZIONI).map((x) => [x.id, azioneTelefono(x)])) : TUTTE_LE_AZIONI;
+const ACTIONS: Record<string, Action> = TELEFONO ? Object.fromEntries(Object.values(TUTTE_LE_AZIONI).map((x) => [x.id, azioneTelefono(x)])) : Object.fromEntries(Object.entries(TUTTE_LE_AZIONI).filter(([id]) => id !== 'portal-login'));
 
 // Centro guide: biblioteca di articoli, lettore con indice, glossario e
 // riferimento delle misure. Si raggiunge da qualunque punto con

@@ -4,7 +4,7 @@ import type { ReactNode, RefObject } from 'react';
 import { BLOAT_LABEL, mbpsText, primaryAdapter, SPEED_LEGAL_NOTE, speedBloat, speedBytes, speedCaveats, speedErr, speedLoadedText, speedMs, speedWhere } from '../engine';
 import type { Scan, SpeedDir, SpeedServer, SpeedTest } from '../engine';
 import { simulatedSpeed } from '../demo/simulate';
-import { datiMobili, qui } from '../engine/dispositivo';
+import { fuoriRete, qui } from '../engine/dispositivo';
 import { lossText } from '../engine/speedtest';
 import { QUI, TELEFONO } from './telefono';
 import { Caricamento } from './anim';
@@ -526,7 +526,7 @@ function SpeedResult({ r, wifi, scan, headRef }: { r: SpeedTest; wifi: boolean; 
   const b = speedBloat(r);
   const d = r.download;
   const u = r.upload;
-  const caveats = speedCaveats(r, wifi, qui(scan), !!datiMobili(scan));
+  const caveats = speedCaveats(r, wifi, qui(scan), fuoriRete(scan));
   const ok = (x?: SpeedDir) => !!x && x.bytes > 0 && x.mbps > 0;
   // Con le sonde senza risposta anche quando manca la mediana (coda oltre l'attesa).
   const loaded = (x?: SpeedDir) => speedLoadedText(r, x) || '—';

@@ -413,6 +413,8 @@ export function WifiMapCard({ scan, analysis, go, live, source, addSurvey, setSu
     .slice(0, 5);
   const ssids = Array.from(new Set(rooms.flatMap((r) => r.room.samples.map((s) => s.ssid))));
   const error = mine && !run ? job.error : undefined;
+  // Dal cliente si ripete per ogni stanza: sullo schermo di un telefono, dopo la prima, le istruzioni spingerebbero via il pulsante.
+  const breve = TELEFONO && rooms.length > 0;
 
   return (
     <m.section className="card wifimap-card" initial={false}>
@@ -420,9 +422,13 @@ export function WifiMapCard({ scan, analysis, go, live, source, addSurvey, setSu
         <span className="sub">{rooms.length ? `${rooms.length} ${rooms.length === 1 ? 'stanza' : 'stanze'}, misure fatte con questo ${qui(scan)}` : `circa ${DURATA} secondi per stanza`}</span>
       </div>
       <p className="muted wifimap-desc">
-        Vai nelle stanze in cui si lavora, scrivi il nome del locale e premi Misura qui: per circa {DURATA} secondi Polaris legge il segnale che il {QUI} riceve e
-        l'access point a cui è collegato, manda un ping al router ogni 200 ms (solo se ha un indirizzo privato) e alla fine fa una scansione delle reti. I valori
-        valgono per questo {QUI}: un altro dispositivo, con altre antenne, riceve in modo diverso.
+        {!breve && (
+          <>
+            Vai nelle stanze in cui si lavora, scrivi il nome del locale e premi Misura qui: per circa {DURATA} secondi Polaris legge il segnale che il {QUI} riceve e
+            l'access point a cui è collegato, manda un ping al router ogni 200 ms (solo se ha un indirizzo privato) e alla fine fa una scansione delle reti. I valori
+            valgono per questo {QUI}: un altro dispositivo, con altre antenne, riceve in modo diverso.
+          </>
+        )}
         {openGuide && (
           <>
             {' '}
@@ -446,7 +452,7 @@ export function WifiMapCard({ scan, analysis, go, live, source, addSurvey, setSu
               </span>
             </div>
           )}
-          <div className="wifimap-before">
+          {!breve && <div className="wifimap-before">
             <h3>Prima di ogni misura</h3>
             <ol>
               <li>Mettiti dove si lavora davvero: scrivania, letto, poltrona, bancone.</li>
@@ -464,7 +470,7 @@ export function WifiMapCard({ scan, analysis, go, live, source, addSurvey, setSu
                 </>
               )}
             </ol>
-          </div>
+          </div>}
           <form className="wifimap-form" onSubmit={start} noValidate>
             <div className="wifimap-field">
               <label htmlFor={`${ids}-room`}>Nome della stanza</label>
@@ -495,7 +501,7 @@ export function WifiMapCard({ scan, analysis, go, live, source, addSurvey, setSu
                 </span>
               )}
             </div>
-            <label className="wifimap-secs">
+            {DURATE.length > 1 && <label className="wifimap-secs">
               <span>Durata</span>
               <select className="field" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} disabled={!!run}>
                 {DURATE.map((n) => (
@@ -504,7 +510,7 @@ export function WifiMapCard({ scan, analysis, go, live, source, addSurvey, setSu
                   </option>
                 ))}
               </select>
-            </label>
+            </label>}
             <label className="consent wifimap-scan">
               <input type="checkbox" checked={withScan} onChange={(e) => setWithScan(e.target.checked)} disabled={!!run} />
               <span>Alla fine, una scansione delle reti (circa 4 secondi)</span>
@@ -513,11 +519,11 @@ export function WifiMapCard({ scan, analysis, go, live, source, addSurvey, setSu
               {run ? 'Misura in corso…' : live ? 'Misura qui' : 'Simula la misura qui'}
             </button>
           </form>
-          <p className="faint wifimap-note">
+          {(!TELEFONO || !target.ssid) && <p className="faint wifimap-note">
             {TELEFONO
               ? 'Senza il permesso di posizione si misurano segnale e risposte del router, ma non a quale access point è collegato il telefono, e le stanze restano solo nel rapporto.'
               : "Mentre Polaris legge il Wi-Fi, Windows mostra l'icona della posizione nella barra delle applicazioni: è normale. Su Windows 11 24H2 e successivi servono i permessi di posizione."}
-          </p>
+          </p>}
           {/* Annuncia solo l'avvio: la fine la annuncia il messaggio temporaneo. */}
           <p className="sr-only" aria-live="polite">
             {run && mine ? `Misura in «${run.room}» avviata: resta fermo per ${run.seconds} secondi.` : ''}

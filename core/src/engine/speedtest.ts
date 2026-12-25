@@ -1,4 +1,4 @@
-import { datiMobili, qui } from './dispositivo';
+import { fuoriRete, qui, type Fuori } from './dispositivo';
 import { fmt, thousands } from './fmt';
 import { dateIt } from './pc';
 import type { Adapter, Finding, Scan, Severity, SpeedDir, SpeedServer, SpeedTest } from './types';
@@ -287,10 +287,11 @@ export function speedLoadedText(r: SpeedTest, d?: SpeedDir): string {
 }
 
 /** Note di metodo che valgono per ogni risultato: Wi-Fi, proxy, linee molto veloci, simulazione. */
-export function speedCaveats(r: SpeedTest, wifi: boolean, chi: ReturnType<typeof qui> = 'PC', mobile = false): string[] {
+export function speedCaveats(r: SpeedTest, wifi: boolean, chi: ReturnType<typeof qui> = 'PC', fuori?: Fuori): string[] {
   const out: string[] = [];
   if (r.simulated) out.push('Risultato simulato sui dati dimostrativi: nessuna misura reale.');
-  if (mobile) out.push('Il telefono usava i dati mobili: è la velocità del suo operatore, non della rete da controllare.');
+  if (fuori === 'mobile' || fuori === 'misure') out.push('Il telefono usava i dati mobili: è la velocità del suo operatore, non della rete da controllare.');
+  if (fuori === 'vpn') out.push('Il telefono usava una VPN: è la velocità che passa da lì, non quella della linea.');
   if (wifi) out.push(`Il ${chi} era collegato in Wi-Fi: il risultato può dipendere dal Wi-Fi più che dalla linea; per il confronto con il contratto ripeti il test ${chi === 'PC' ? 'con il cavo' : 'vicino al router'}.`);
   if (r.viaProxy) out.push('Il test è passato dal proxy: misura il percorso attraverso il proxy, non solo la linea.');
   if (r.download && r.download.mbps >= SPEED_FAST_MBPS)
@@ -338,7 +339,7 @@ export function analyzeSpeed(scan: Scan, add: (f: Omit<Finding, 'actions'> & { a
     'Polaris non conosce la velocità del tuo contratto: confronta il risultato con la velocità minima indicata nell\'offerta, ripetendo il test in orari diversi. Il test non ha valore legale: per un reclamo serve la misura certificata AGCOM (Ne.Me.Sys., su misurainternet.it).',
   );
   const chi = qui(scan);
-  const caveats = speedCaveats(r, wifi, chi, !!datiMobili(scan));
+  const caveats = speedCaveats(r, wifi, chi, fuoriRete(scan));
   // Scheda di rete collegata a una velocità vicina al risultato: è lei il limite.
   const link = primary && primary.kind === 'ethernet' ? primary.linkMbps : undefined;
   if (link && d!.mbps >= 0.85 * link)

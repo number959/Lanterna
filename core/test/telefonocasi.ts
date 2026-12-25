@@ -16,6 +16,20 @@ const stanza = (room: string, altro: Partial<SurveySample> = {}): SurveySample =
   rxMbps: 520, txMbps: 390, bssids: ['aa:bb:cc:00:00:10'], roams: [], gateway: { target: '192.168.1.1', sent: 150, received: 150, lossPct: 0, medianMs: 4, p95Ms: 9, jitterMs: 2 }, ...altro,
 });
 
+/** Le parole esatte dell'agente (windows/telefono/guscio.go e wifi.go): da lì il motore riconosce i dati mobili, la VPN e la rete che non c'è. */
+export const DICE = {
+  muto: 'Android non ha ancora detto come è collegato il telefono: riprova tra qualche secondo',
+  senza: 'il telefono non è collegato a una rete locale: collega il telefono al Wi-Fi e ripeti l\'analisi',
+  mobili: 'Il telefono sta usando i dati mobili: spegnili e ripeti l\'analisi',
+  vpn: 'Il telefono sta usando una VPN: spegnila e ripeti l\'analisi',
+  permesso: 'manca il permesso di posizione: senza, Android nasconde il nome della rete, gli access point e le reti vicine',
+  approssimativa: 'il permesso di posizione è solo approssimativo: serve quello della posizione precisa, se no Android nasconde il nome della rete e le reti vicine',
+  posizione: 'la posizione del telefono è spenta: oltre al permesso di posizione va accesa, se no Android nasconde il nome della rete e le reti vicine',
+  spento: 'il Wi-Fi del telefono è spento: accendilo e ripeti',
+  limite: 'Android fa al massimo 4 ricerche delle reti ogni 2 minuti: riprova tra poco',
+};
+const errore = (message: string) => [{ probe: 'Schede di rete e indirizzi', message }];
+
 /** Fuori da Windows l'agente non verifica se un certificato è attendibile: il campo manca. */
 const senzaFiducia = ({ trust: _t, ...r }: CertResult): CertResult => r;
 
@@ -72,14 +86,42 @@ export const TELEFONO: Scan = {
   errors: [],
 } as Scan;
 
+const prova = (target: string, avgMs: number) => ({ target, sent: 20, received: 20, minMs: avgMs, avgMs, maxMs: avgMs + 1, jitterMs: 1, method: 'icmp' as const });
+/** Una casa sana vista senza il permesso di posizione, com'è arrivata dall'agente vero nella rete di prova: tutto a posto, reti vicine non lette. */
+export const SANO: Scan = {
+  schema: 1, agent: TELEFONO.agent, adapters: [wlan({ dhcpServer: '192.168.1.1', linkMbps: 866 }), mobile],
+  wifi: { source: 'android', connected: { interface: 'Wi-Fi', ssid: '', rssiDbm: -54, rxMbps: 780, txMbps: 866, phy: '802.11ax', band: '5', channel: 36, auth: 'WPA2-Personal' }, networks: [], error: DICE.permesso },
+  gateway: { ip: '192.168.1.1', ping: prova('192.168.1.1', 3), ports: [{ port: 23, service: 'telnet', open: false }, { port: 80, service: 'http', open: false }], upnp: { found: false, igd: false, devices: [] } },
+  internet: { targets: [prova('1.1.1.1', 12)], traceroute: [{ ttl: 1, ip: '192.168.1.1', rttMs: 3 }, { ttl: 2, ip: '1.1.1.1', rttMs: 12 }], traceTarget: '1.1.1.1', http: [{ url: 'https://www.google.com/generate_204', ok: true, status: 204, timeMs: 60 }] },
+  dns: { system: [{ server: '192.168.1.1', label: 'Router', ok: true, timeMs: 8 }], public: [{ server: '1.1.1.1', label: 'Cloudflare', ok: true, timeMs: 12 }] },
+  errors: [],
+} as Scan;
+const inventario = (hosts: NonNullable<NonNullable<Scan['infra']>['inventory']>['hosts']) => cambia(SANO, (s) => { s.infra = { inventory: { subnet: '192.168.1.0/24', startedAt: '2026-12-25T15:03:00+01:00', durationMs: 9000, scanned: 253, hosts } }; });
+const io = { ip: '192.168.1.57', self: true }, router = { ip: '192.168.1.1', gateway: true, name: 'router.lan', rttMs: 4 };
+
 const senzaPosizione = (perche: string) => cambia(TELEFONO, (s) => { Object.assign(s.wifi!, { networks: [], error: perche }); Object.assign(s.wifi!.connected!, { ssid: '', bssid: '' }); });
+/** La rete da controllare non c'è: l'agente non misura niente. */
+const senzaRete = (adapters: Adapter[], message: string, wifi: Partial<NonNullable<Scan['wifi']>> = {}) => cambia(SANO, (s) => {
+  s.adapters = adapters; s.errors = errore(message); s.wifi = { source: 'android', networks: [], ...wifi };
+  delete s.gateway; delete s.internet; delete s.dns;
+});
+/** Collegato al Wi-Fi, ma le misure uscirebbero da un'altra parte: l'agente non ne fa. */
+const fuori = (message: string) => cambia(SANO, (s) => { s.errors = errore(message); delete s.gateway; delete s.internet; delete s.dns; });
 export const CASI: Record<string, Scan> = {
   completo: TELEFONO,
-  'permesso negato': senzaPosizione('manca il permesso di posizione precisa'),
-  'posizione spenta': senzaPosizione('la posizione del telefono è spenta'),
+  'permesso negato': senzaPosizione(DICE.permesso),
+  'posizione spenta': senzaPosizione(DICE.posizione),
   'solo dati mobili': cambia(TELEFONO, (s) => { s.adapters = [mobile]; delete s.wifi!.connected; s.wifi!.networks = []; delete s.wifi!.survey; delete s.infra; s.gateway = { ip: '10.112.4.10', ping: { target: '10.112.4.10', sent: 20, received: 0 } }; }),
-  'misura uscita dai dati mobili': cambia(TELEFONO, (s) => { s.gateway!.ping!.received = 0; s.gateway!.ports = []; delete s.gateway!.upnp; delete s.gateway!.web; delete s.infra; s.errors = [{ probe: 'rete', message: 'Il telefono sta usando i dati mobili: spegnili e ripeti l\'analisi' }]; }),
-  'niente rete': cambia(TELEFONO, (s) => { s.adapters = [wlan({ up: false, ipv4: [], gateways: [], dns: [] })]; delete s.wifi!.connected; s.wifi!.networks = []; delete s.gateway; delete s.internet; delete s.dns; delete s.infra; }),
+  'misura uscita dai dati mobili': cambia(TELEFONO, (s) => { s.gateway!.ping!.received = 0; s.gateway!.ports = []; delete s.gateway!.upnp; delete s.gateway!.web; delete s.infra; s.errors = errore(DICE.mobili); }),
+  'niente rete': senzaRete([], DICE.senza, { networks: TELEFONO.wifi!.networks.map((b) => ({ ...b, connected: false })) }),
+  'Wi-Fi spento': senzaRete([], DICE.senza, { error: DICE.spento }),
+  'Android non ha ancora detto': senzaRete([], DICE.muto),
+  'VPN accesa': fuori(DICE.vpn),
+  'rete aperta senza permesso': cambia(SANO, (s) => { s.wifi!.connected!.auth = 'Aperta'; }),
+  'posizione approssimativa': cambia(SANO, (s) => { s.wifi!.error = DICE.approssimativa; }),
+  'ricerca negata': cambia(TELEFONO, (s) => { s.wifi!.error = `${DICE.limite}. Le reti qui sotto sono dell'ultima ricerca riuscita.`; }),
+  'uno risponde per tutti': inventario([io, router, ...volte(252, 0).map((_, i) => ({ ip: `192.168.1.${i + 2}`, rttMs: 9 })).filter((h) => h.ip !== io.ip)]),
+  'nessun apparecchio': inventario([io]),
   'Wi-Fi senza Internet': cambia(TELEFONO, (s) => { s.internet!.targets[0].received = 0; delete s.internet!.traceroute; delete s.internet!.speed; s.internet!.http = [{ url: 'https://www.google.com/generate_204', ok: false, error: 'timeout' }]; }),
   'portale di accesso': cambia(TELEFONO, (s) => { s.internet!.targets[0].received = 0; s.internet!.http = [{ url: 'http://connectivitycheck.gstatic.com/generate_204', ok: false, status: 302 }]; }),
   'senza DHCP': cambia(TELEFONO, (s) => { s.adapters = [wlan()]; }),
@@ -115,11 +157,14 @@ for (const [nome, base] of [['Casa', demoScan], ['Clinica', clinicScan]] as cons
 }
 
 /** Parole che su un telefono sono sbagliate o impossibili. */
-export const VIETATE = /\bPC\b|computer|Windows|PowerShell|Gestione dispositivi|Pannello di controllo|[Pp]rompt|ipconfig|\bdriver\b|[Pp]ortatile|Polaris\.exe|polaris-cli|come amministratore|serve l'amministratore|scheda Wi-Fi|sched[ae] di rete|\bARP\b|\bMAC\b|[Oo]gni secondo|nessuna rete vicina/g;
+export const VIETATE = /\bPC\b|computer|Windows|PowerShell|Gestione dispositivi|Pannello di controllo|\bprompt\b|ipconfig|\bdriver\b|portatile|Polaris\.exe|polaris-cli|come amministratore|serve l'amministratore|scheda Wi-Fi|sched[ae] di rete|\bARP\b|\bMAC\b|ogni secondo|nessuna rete vicina|\bclic\b|\bCtrl\b|\bmouse\b|tasto destro|\bTerminale\b/gi;
 /** Dove la parola è giusta: parla di altri apparecchi della rete, o di chi non è il telefono. */
 export const ECCEZIONI: [RegExp, string][] = [
-  [/\b(?:i|ai|dei|sui|un) PC\b|\bPC, ospiti|server, PC e\b/gi, 'gli altri PC della rete, o un PC da prendere apposta: mai chi misura'],
-  [/PC collegato al modem con il cavo|Polaris per Windows/g, 'quello che si fa solo da un PC: la misura certificata AGCOM (Ne.Me.Sys.) e l’attendibilità di un certificato'],
+  [/\b(?:i|ai|dei|sui) PC\b|\bPC, ospiti|server, PC e\b/gi, 'gli altri PC della rete: mai chi misura'],
+  [/PC collegato al modem con il cavo|misurata da un PC con il cavo|Polaris per Windows|Polaris su un PC della struttura/g, 'quello che si fa solo da un PC: la linea con il cavo, la misura certificata AGCOM (Ne.Me.Sys.) e l’attendibilità di un certificato'],
+  [/un PC o un altro telefono nello stesso punto/g, 'spiega che le misure valgono per questo telefono'],
+  [/PORTATILE-DEMO/g, 'il nome di un apparecchio della dimostrazione'],
+  [/Schede di rete e indirizzi/g, 'il nome della misura che non è riuscita, uguale per tutti'],
   [/Condivisione file Windows legacy/g, 'il servizio che il router espone si chiama così'],
   [/postazione Windows \(NetBIOS\)|tipico di Windows|produttore di PC o di schede di rete per PC|scheda di rete virtuale|telefono o un portatile/g, 'perché un altro apparecchio è riconosciuto come computer'],
   [/(?:righe|tabella) ARP|MAC per porta|Produttore \(dal MAC\)|MAC casuale(?: \(privacy\))?/g, 'li danno router e switch con la lettura SNMP del tecnico, non il telefono'],

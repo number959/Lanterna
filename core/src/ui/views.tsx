@@ -824,7 +824,7 @@ function Azione({ p, n, sistema, fatto, onFatto, mostra, ...v }: { p: PlanItem; 
 export function PlanView({ analysis: a, focus, scan, live, go, rescan }: ViewProps) {
   const [fatti, segna] = useFatti(scan);
   const nomi = useMemo(() => new Map(a.findings.map((f) => [f.id, corto(f.title)])), [a]);
-  if (!a.plan.length) return <div className="empty">Nessuna azione necessaria: la rete è in ordine.</div>;
+  if (!a.plan.length) return <div className="empty">{a.senzaVoto ? 'Prima va misurata la rete: il piano nasce da lì.' : 'Nessuna azione necessaria: la rete è in ordine.'}</div>;
   const n = a.plan.filter((p) => fatti.includes(p.action.id)).length;
   return (
     <>

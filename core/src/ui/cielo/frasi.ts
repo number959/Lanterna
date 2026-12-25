@@ -197,6 +197,8 @@ export const FRASI: Record<string, Frase> = {
 export const CASI: [id: string, quando: RegExp, risposta: string][] = [
   ['lan.gwloss', /^nessuna risposta$/, 'non risponde'],
   ['lan.address', /^nessuna$/, 'non è collegato a nessuna rete'],
+  ['net.http', /^pagina di accesso$/, 'C’è una pagina di accesso da completare'],
+  ['infra.inventory', /al posto degli altri/, 'Risponde quasi tutta la rete'],
   ['net.latency', /^nessuna risposta$/, 'non risponde'],
   ['dns.time', /^nessuna risposta$/, 'non arrivano'],
   ['wifi.security', /^Aperta/, 'Il Wi-Fi non ha protezione'],

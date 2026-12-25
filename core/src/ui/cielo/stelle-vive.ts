@@ -3,7 +3,8 @@ import type { Aria } from './corpi';
 import { forza, quante, SCIA, type Disegno } from './disegni';
 import type { Tono } from './figure';
 import { STELLE, type StellaId } from './frasi';
-import { bande, CHE, cupola, type Quadro, type Stella } from './stelle';
+import { TELEFONO } from '../telefono';
+import { bande, CHE, cupola, dettoDa, type Quadro, type Stella } from './stelle';
 
 // Le quattro stelle del Wi-Fi in diretta, un secondo alla volta. Giudizi e parole vengono dal motore (`engine/diretta.ts`).
 
@@ -43,7 +44,7 @@ const VISTO: Partial<Record<Viva, string>> = {
   velocita: `${CHE.velocita} Una cometa che si spegne in viaggio è una risposta persa.`,
 };
 /** Che cosa si vede nel disegno. */
-const visto = (id: Viva, d: Disegno) => (VISTO[id] ?? CHE[id]!) + (d.tipo === 'segnale' && d.altro !== undefined ? ' L’altra antenna è un access point della stessa rete, che all’ultima ricerca arrivava più forte.' : '');
+const visto = (id: Viva, d: Disegno) => dettoDa(VISTO[id] ?? CHE[id]!, TELEFONO) + (d.tipo === 'segnale' && d.altro !== undefined ? ' L’altra antenna è un access point della stessa rete, che all’ultima ricerca arrivava più forte.' : '');
 
 /** Che cosa ne mostra la costellazione. Quello che non si misura non si vede: niente perle senza velocità, niente ambra senza occupazione. */
 const aria = (c: Campione): Aria => ({

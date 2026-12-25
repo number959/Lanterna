@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { analyze, type Scan } from '../src/engine';
 import { momento, type MomentoVivo } from '../src/engine/diretta';
 import type { ViewProps } from '../src/ui/views';
-import { cambia, CASI, sbagliate, senzaHtml, TELEFONO } from './telefonocasi';
+import { cambia, CASI, dentro, sbagliate, senzaHtml, TELEFONO } from './telefonocasi';
 import { film, MIA, T0, volte } from './wififinto';
 
 // La stessa pagina dentro l'app Android: con il ponte del telefono al suo posto le schede dicono «telefono», e non chiedono cose che là non si possono fare.
@@ -27,7 +27,7 @@ const SCHEDE = { wifi: ['fermo', 'stanze', 'access-point', 'spettro', 'reti', 'c
 describe('le pagine dentro l’app del telefono', () => {
   it('nessuna scheda chiama PC il telefono o chiede cose impossibili', async () => {
     const { FOGLI } = await import('../src/ui/cielo/fogli'), testi: string[] = [];
-    const viste = [...Object.entries(CASI).slice(0, 14).map(([nome, s]) => [nome, props(s)] as const), ['da un file', props(TELEFONO, { live: false, source: 'file' })] as const];
+    const viste = [...Object.entries(CASI).slice(0, Object.keys(CASI).indexOf('Casa') + 2).map(([nome, s]) => [nome, props(s)] as const), ['da un file', props(TELEFONO, { live: false, source: 'file' })] as const];
     for (const [nome, p] of viste)
       for (const [pagina, schede] of Object.entries(SCHEDE)) for (const id of schede as readonly string[]) {
         const f = FOGLI[pagina as keyof typeof SCHEDE].find((x) => x.id === id);
@@ -47,11 +47,15 @@ describe('le pagine dentro l’app del telefono', () => {
 
   it('la misura di una stanza dura 30 secondi e dice come tenere il telefono', async () => {
     const { WifiMapCard } = await import('../src/ui/wifimap');
-    const t = renderToStaticMarkup(createElement(WifiMapCard, props(TELEFONO)));
+    const vede = (s: Scan) => renderToStaticMarkup(createElement(WifiMapCard, props(s))), t = vede(cambia(TELEFONO, (s) => { delete s.wifi!.survey; }));
     expect(t).toContain('per circa 30 secondi Polaris legge il segnale che il telefono riceve');
     expect(t).toContain('Tieni il telefono sempre allo stesso modo');
     expect(t).toContain('si confrontano solo misure fatte con lui');
-    expect(t).not.toMatch(/15 secondi|>10 s</);
+    expect(t).not.toMatch(/15 secondi|>10 s<|Durata/);
+    // Il permesso c'è: non si dice che manca. E dopo la prima stanza le istruzioni lasciano il posto al pulsante.
+    expect(t).not.toContain('Senza il permesso di posizione');
+    expect(vede(TELEFONO)).not.toMatch(/Tieni il telefono sempre|per circa 30 secondi/);
+    expect(vede(TELEFONO)).toContain('Misura qui');
   });
 
   it('il Wi-Fi in diretta spiega i gradini e una ricerca negata da Android', async () => {
@@ -61,6 +65,25 @@ describe('le pagine dentro l’app del telefono', () => {
     expect(vede(0, m)).toContain('circa ogni 3 secondi');
     expect(vede(1, { ...m, cercaNo: 'Android ne concede quattro ogni due minuti' })).toContain('L’elenco delle reti è quello di prima: Android ne concede quattro ogni due minuti.');
     expect(sbagliate([0, 1, 2, 3].flatMap((i) => senzaHtml(vede(i, m))))).toEqual([]);
+  });
+
+  it('senza una rete la scheda del Piano non dice che è in ordine', async () => {
+    const { PlanView } = await import('../src/ui/views'), vede = (s: Scan) => { const a = { ...analyze(s), plan: [] }; return renderToStaticMarkup(createElement(PlanView, { ...props(s), analysis: a })); };
+    expect(vede(CASI['niente rete'])).toContain('Prima va misurata la rete');
+    expect(vede(TELEFONO)).toContain('la rete è in ordine');
+  });
+
+  it('anche le stelle del Wi-Fi in diretta e del Monitor dicono telefono', async () => {
+    const { quadroVivo } = await import('../src/ui/cielo/stelle-vive'), { quadroMonitor } = await import('../src/ui/cielo/stelle-altre'), { SERIE, summarize } = await import('../src/ui/monitor'), testi: string[] = [];
+    for (const rssiDbm of [-50, -70, -88]) for (const altro of [{}, { ssid: '', bssid: '' }]) testi.push(...dentro(quadroVivo([momento(film(volte(8, { rssiDbm, ...altro })), [MIA], T0, undefined, 'telefono')!])));
+    // «dns» e «op» senza misure: con i soli dati mobili l'analisi non li ha trovati.
+    for (const v of [undefined, null, 5, 900]) for (const dns of [undefined, v]) for (const live of [true, false]) {
+      const samples = volte(20, v).map((x, t) => ({ t, gw: x, op: dns, dns, inet: x }));
+      testi.push(...dentro(quadroMonitor({ live, running: true, samples, riepilogo: Object.fromEntries(SERIE.map((k) => [k, summarize(samples, k)])) as Parameters<typeof quadroMonitor>[0]['riepilogo'] })));
+    }
+    expect(testi.join(' ')).toContain('il telefono è una stella');
+    expect(testi.join(' ')).toContain('collega il telefono al Wi-Fi');
+    expect(sbagliate(testi)).toEqual([]);
   });
 
   it('nella Guida le misure e le azioni della rete hanno le parole del telefono; quelle di un PC restano da consultare', async () => {
