@@ -146,7 +146,7 @@ func TestDefenderInProgramData(t *testing.T) {
 	}
 	// MsMpEng e MpCmdRun non sono programmi che eseguono comandi altrui.
 	for _, p := range []string{platform + `\MsMpEng.exe`, platform + `\MpCmdRun.exe`} {
-		if _, proxy := ProxyTarget(p, "Scan -ScheduleJob"); proxy {
+		if _, proxy := ProxyTargets(p, "Scan -ScheduleJob"); proxy {
 			t.Errorf("%s preso per un interprete", p)
 		}
 	}

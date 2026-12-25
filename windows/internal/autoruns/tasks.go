@@ -5,11 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
 	"lanterna/internal/scan"
-	"lanterna/internal/sign"
 )
 
 // TasksScript elenca le attività pianificate con l'oggetto COM documentato
@@ -263,12 +263,10 @@ func usesUserVars(s string) bool {
 	return false
 }
 
-// taskItems prepara la voce di un'attività: una sola per attività. Ogni
-// azione si prepara a sé, con il programma e gli argomenti come li dà
-// Utilità di pianificazione (Path e Arguments, senza ricomporre e dividere
-// di nuovo la riga); la voce mostra la prima azione che non sarebbe di
-// Windows e porta le altre in others, verificate come lei: dopo la verifica
-// settle mostra quella giusta. com risolve il ClassId di un'azione COM nella
+// taskItems prepara la voce di un'attività: la prima azione, con le altre in
+// others. Ogni azione si prepara a sé, con il programma e gli argomenti come
+// li dà Utilità di pianificazione (Path e Arguments, senza ricomporre e
+// dividere di nuovo la riga). com risolve il ClassId di un'azione COM nella
 // DLL registrata.
 func (rd reader) taskItems(t psTask, loc *time.Location, com func(string) string) item {
 	path := t.Path
@@ -299,12 +297,14 @@ func (rd reader) taskItems(t psTask, loc *time.Location, com func(string) string
 	// l'attività: si espandono con il profilo di chi usa Polaris solo se
 	// gira come lui o come chiunque abbia effettuato l'accesso.
 	own := e.RunAs == "user" || e.RunAs == "group"
-	var actions []item
+	var items []item
+	actions := len(t.Com)
 	for _, x := range t.Exec {
 		prog := strings.TrimSpace(x.Path)
 		if prog == "" {
 			continue
 		}
+		actions++
 		args := strings.TrimSpace(x.Args)
 		cmd := prog
 		if strings.Contains(cmd, " ") && !strings.HasPrefix(cmd, `"`) {
@@ -314,41 +314,44 @@ func (rd reader) taskItems(t psTask, loc *time.Location, com func(string) string
 			cmd += " " + args
 		}
 		file := strings.TrimSpace(strings.Trim(prog, `"`))
-		raw, proxy := ProxyTarget(file, args)
+		raw, proxy := ProxyTargets(file, args)
 		wd := strings.TrimRight(strings.TrimSpace(x.WD), `\`)
 		// Un programma senza cartella che non sta in quelle di sistema, o il
 		// file relativo che un interprete esegue, si cerca nella cartella di
 		// lavoro: con le variabili di un altro utente anche quella non si
 		// può espandere.
-		otherWD := !own && usesUserVars(wd) && (proxy && relativeName(raw) || !strings.ContainsAny(file, `\/`) && !rd.res.exists(rd.res.Locate(file, false)))
+		otherWD := !own && usesUserVars(wd) && (proxy && slices.ContainsFunc(raw, relativeName) || !strings.ContainsAny(file, `\/`) && !rd.res.exists(rd.res.Locate(file, false)))
 		if !own && usesUserVars(prog+" "+args) || otherWD {
 			// Il percorso si mostra come è scritto, senza espanderlo e senza
 			// verificarlo.
 			it := item{entry: e, unverified: true, file: file}
 			it.entry.Command = rd.cl.command(cmd)
-			if proxy {
-				it.target = raw
+			for _, r := range raw {
+				it.target = r
+				items = append(items, it)
 			}
-			actions = append(actions, it)
 			continue
 		}
 		it := rd.execItem(e, cmd, file, args, false)
 		// Nella cartella di lavoro dell'attività si cercano prima un programma
 		// indicato senza cartella e il file relativo che un interprete esegue
 		// (powershell -File update.ps1, wscript x.vbs, cmd /c avvio.bat).
-		if wd != "" {
-			if !strings.ContainsAny(file, `\/`) {
-				if p := rd.res.Locate(wd+`\`+file, false); rd.res.exists(p) {
-					it.file = p
+		for i, a := range append([]item{it}, it.others...) {
+			a.others = nil
+			if wd != "" {
+				if !strings.ContainsAny(file, `\/`) {
+					if p := rd.res.Locate(wd+`\`+file, false); rd.res.exists(p) {
+						a.file = p
+					}
+				}
+				if proxy && relativeName(raw[i]) {
+					if p := rd.res.Locate(wd+`\`+raw[i], false); rd.res.exists(p) {
+						a.target = p
+					}
 				}
 			}
-			if proxy && relativeName(raw) {
-				if p := rd.res.Locate(wd+`\`+raw, false); rd.res.exists(p) {
-					it.target = p
-				}
-			}
+			items = append(items, a)
 		}
-		actions = append(actions, it)
 	}
 	for _, c := range t.Com {
 		dll := ""
@@ -362,43 +365,18 @@ func (rd reader) taskItems(t psTask, loc *time.Location, com func(string) string
 			f, _, _ := rd.res.Split(dll, false)
 			it.file = rd.res.Locate(f, false)
 		}
-		actions = append(actions, it)
+		items = append(items, it)
 	}
-	if len(actions) == 0 {
+	if len(items) == 0 {
 		return item{entry: e}
 	}
-	if n := len(actions) - 1; n > 0 {
-		for i := range actions {
-			actions[i].entry.Command += fmt.Sprintf(" (+%d %s)", n, plural(n, "altra azione", "altre azioni"))
+	if n := actions - 1; n > 0 {
+		for i := range items {
+			items[i].entry.Command += fmt.Sprintf(" (+%d %s)", n, plural(n, "altra azione", "altre azioni"))
 		}
 	}
-	// Prima della verifica si sceglie la prima azione con il file o il file
-	// eseguito fuori dalla cartella di Windows, poi la prima con un comando
-	// interpretato o un file non verificabile, altrimenti la prima.
-	outside := func(p string) bool { return p != "" && sign.FolderOf(p, rd.cl.profile) != "windows" }
-	pick := -1
-	for i, a := range actions {
-		if !a.unverified && (outside(a.file) || outside(a.target)) {
-			pick = i
-			break
-		}
-	}
-	if pick < 0 {
-		pick = 0
-		for i, a := range actions {
-			if a.interpreted || a.unverified || a.file == "" {
-				pick = i
-				break
-			}
-		}
-	}
-	it := actions[pick]
-	for i, a := range actions {
-		if i != pick {
-			it.others = append(it.others, a)
-		}
-	}
-	return it
+	items[0].others = items[1:]
+	return items[0]
 }
 
 func plural(n int, one, many string) string {

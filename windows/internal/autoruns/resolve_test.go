@@ -324,12 +324,90 @@ func TestProxyTarget(t *testing.T) {
 		{`cmd.exe`, `/c %ProgramFiles%\PowerShell\7-preview\pwsh.exe -c x`, ``, true},
 		{`cmd.exe`, `/c "C:\Program Files\PowerShell\Tools\x\pwsh.exe" -c x`, `C:\Program Files\PowerShell\Tools\x\pwsh.exe`, true},
 		{`cmd.exe`, `/c C:\Users\anna\pwsh.exe -c x`, `C:\Users\anna\pwsh.exe`, true},
+		// Più comandi nella stessa riga di cmd: uno per programma (qui divisi da
+		// «|»), "" per quello che non si verifica con la firma.
+		{`cmd.exe`, `/c C:\Windows\System32\whoami.exe & C:\ProgramData\Bad.exe`, `C:\Windows\System32\whoami.exe|C:\ProgramData\Bad.exe`, true},
+		{`cmd.exe`, `/c "C:\x\a.exe & C:\x\b.exe"`, `C:\x\a.exe|C:\x\b.exe`, true},
+		{`cmd.exe`, `/s /c "C:\x\a.exe||C:\x\b.exe"`, `C:\x\a.exe|C:\x\b.exe`, true},
+		{`cmd.exe`, `/c ""C:\Program Files\App\a.exe" /x && "C:\Program Files\App\b.exe""`, `C:\Program Files\App\a.exe|C:\Program Files\App\b.exe`, true},
+		{`cmd.exe`, `/c ""C:\Program Files\App\a.exe" /x"`, `C:\Program Files\App\a.exe`, true},
+		// Qui cmd toglie la prima e l'ultima virgoletta e cerca C:\Program: non
+		// parte niente (TestCmdWindows lo chiede a cmd).
+		{`cmd.exe`, `/c "C:\Program Files\App\a.exe" & "C:\Program Files\App\b.exe"`, `C:\Program`, true},
+		{`cmd.exe`, `/c "C:\Program Files\App\a.exe" "x y"`, `C:\Program`, true},
+		{`cmd.exe`, `/s /c "C:\Program Files\App\a.exe"`, `C:\Program`, true},
+		{`cmd.exe`, `/c (C:\x\a.exe | C:\x\b.exe)`, `C:\x\a.exe|C:\x\b.exe`, true},
+		{`cmd.exe`, `/c start "" "C:\R&D\a.exe" /q`, `C:\R&D\a.exe`, true},
+		{`cmd.exe`, `/c C:\x\a.exe & C:\X\A.EXE /ancora`, `C:\x\a.exe`, true},
+		{`cmd.exe`, `/c C:\x\a.exe & powershell -enc AAAA`, `C:\x\a.exe|`, true},
+		{`cmd.exe`, `/c p^owershell -enc AAAA & C:\x\b.exe`, `|C:\x\b.exe`, true},
+		{`conhost.exe`, `--headless cmd /c C:\Windows\System32\whoami.exe & C:\x\b.exe`, `C:\Windows\System32\whoami.exe|C:\x\b.exe`, true},
+		// Le deviazioni dell'uscita non sono altri comandi; exit, echo e simili
+		// non eseguono niente; dopo cd un nome relativo non si sa dove sia.
+		{`cmd.exe`, `/c C:\x\backup.bat > C:\x\log.txt 2>&1`, `C:\x\backup.bat`, true},
+		{`cmd.exe`, `/c C:\x\a.exe>nul & exit`, `C:\x\a.exe`, true},
+		{`cmd.exe`, `/c echo avvio & C:\x\a.exe`, `C:\x\a.exe`, true},
+		{`cmd.exe`, `/c echo a^&b.exe`, ``, true},
+		{`cmd.exe`, `/c cd /d C:\x & b.exe`, ``, true},
+		{`cmd.exe`, `/c cd /d C:\x & C:\x\b.exe & exit`, `C:\x\b.exe`, true},
+		{`cmd.exe`, `/c D: & cd \x & b.exe`, ``, true},
+		{`cmd.exe`, `/c D: & D:\x\b.exe`, `D:\x\b.exe`, true},
 	} {
-		got, proxy := ProxyTarget(c.file, c.args)
-		if got != c.target || proxy != c.proxy {
-			t.Errorf("ProxyTarget(%q, %q) = %q, %v; atteso %q, %v", c.file, c.args, got, proxy, c.target, c.proxy)
+		targets, proxy := ProxyTargets(c.file, c.args)
+		if got := strings.Join(targets, "|"); got != c.target || proxy != c.proxy {
+			t.Errorf("ProxyTargets(%q, %q) = %q, %v; atteso %q, %v", c.file, c.args, got, proxy, c.target, c.proxy)
 		}
 	}
+}
+
+// Un comando che avvia più programmi: si elencano tutti quelli che non sono
+// di Windows, ognuno con la sua firma, anche se il primo è di Microsoft.
+func TestPiuProgrammiInUnComando(t *testing.T) {
+	rd := testReader(newFakeEnv(`C:\Windows\System32\cmd.exe`, `C:\Windows\System32\whoami.exe`, `C:\Program Files\Acme\a.exe`, `C:\ProgramData\Bad.exe`))
+	facts := func(it *item) {
+		for _, a := range append([]*item{it}, puntatori(it.others)...) {
+			a.entry.File = msFile("windows")
+			switch a.target {
+			case "":
+			case `C:\Windows\System32\whoami.exe`:
+				a.entry.Target = msFile("windows")
+			default:
+				a.entry.Target = &scan.FileFacts{Path: a.target}
+			}
+		}
+	}
+	const cmd = `cmd.exe /c C:\Windows\System32\whoami.exe & "C:\Program Files\Acme\a.exe" & C:\ProgramData\Bad.exe & powershell -enc AAAA`
+	run := rd.commandItem(scan.AutorunEntry{Category: "logon", Kind: "run", Name: "x", Enabled: true}, cmd, false)
+	svc := rd.serviceItem(rawService{Name: "Acme", Type: 0x10, Start: 2, Image: cmd, Account: "LocalSystem"})
+	for _, it := range []item{run, svc} {
+		facts(&it)
+		entries, counts := assemble([]item{it})
+		var got []string
+		for _, e := range entries {
+			if e.Name != it.entry.Name || !strings.Contains(e.Command, `Bad.exe`) {
+				t.Errorf("voce diversa dalla prima: %+v", e)
+			}
+			if e.Target == nil {
+				got = append(got, "")
+			} else {
+				got = append(got, e.Target.Path)
+			}
+		}
+		if !reflect.DeepEqual(got, []string{`C:\Program Files\Acme\a.exe`, `C:\ProgramData\Bad.exe`, ""}) {
+			t.Errorf("%s, programmi elencati: %q", it.entry.Category, got)
+		}
+		if c := counts[it.entry.Category]; c.Total != 3 || c.Microsoft != 0 {
+			t.Errorf("%s, conteggi: %+v", it.entry.Category, c)
+		}
+	}
+}
+
+func puntatori(v []item) []*item {
+	var out []*item
+	for i := range v {
+		out = append(out, &v[i])
+	}
+	return out
 }
 
 // Un programma di Windows che esegue ciò che riceve non rende «di Windows»

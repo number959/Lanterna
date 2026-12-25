@@ -966,7 +966,7 @@ const list: Metric[] = [
     id: 'pc.autoruns.missing',
     label: 'Avvio automatico: file mancanti',
     category: 'pc',
-    what: 'Le voci di avvio automatico (accesso, attività pianificate, servizi, driver, sottoscrizioni WMI, dirottamenti) che puntano a un file che non esiste più. Un «debugger» IFEO che non esiste non è qui ma tra i dirottamenti noti: non è una voce orfana, impedisce al programma indicato di partire.',
+    what: 'Le voci di avvio automatico (accesso, attività pianificate, servizi, driver, sottoscrizioni WMI, dirottamenti) che puntano a un file che non esiste più. Un «debugger» IFEO, una Shell, uno Userinit, una riga di BootExecute o una DLL di AppInit cambiati e che non esistono non sono qui ma tra i dirottamenti noti: non sono voci orfane, Windows li usa al posto dei suoi.',
     scale: [
       { range: 'voci di accesso, attività o altro con il file mancante', severity: 'info', meaning: 'Di solito un programma disinstallato male: la voce non fa nulla.' },
       { range: 'servizi automatici o driver che partono all\'avvio con il file mancante', severity: 'warn', meaning: 'Un errore a ogni accensione.' },
@@ -997,7 +997,7 @@ const list: Metric[] = [
       { range: 'valori di Windows e nessuna DLL senza firma', severity: 'ok', meaning: 'Nulla da segnalare.' },
       { range: 'DLL firmate da altri produttori in LSA, stampa o rete; AppInit impostato ma inattivo con Secure Boot; debugger IFEO firmato da Microsoft (non un programma di Windows che esegue altro codice, come cmd.exe o mshta.exe); controllo del disco programmato da Windows in BootExecute (autocheck autochk con un volume, per esempio /r \\??\\C:); nessuna voce da controllare ma categorie lette solo in parte per i permessi', severity: 'info', meaning: 'Normale per alcuni antivirus, VPN, stampanti e strumenti di diagnostica, o dopo un chkdsk programmato; le parti non lette restano da verificare.' },
       { range: 'debugger IFEO (anche uno che non esiste: blocca il programma), SilentProcessExit, righe di BootExecute diverse da quelle di Windows (autocheck autochk seguito solo da opzioni, asterisco o volumi), AppInit attivo senza Secure Boot, DLL senza firma valida in LSA, stampa o rete', severity: 'warn', meaning: 'Usati di rado anche da programmi legittimi: da riconoscere.' },
-      { range: 'Shell diversa da explorer.exe della cartella di Windows o Userinit diverso da userinit.exe di System32 (altra cartella, anche una cartella Windows su un altro disco, o argomenti), oppure con il file alterato dopo la firma; debugger IFEO su uno strumento di accessibilità della schermata di accesso (sethc.exe, utilman.exe, osk.exe...); DLL alterate in LSA, stampa o rete', severity: 'crit', meaning: 'Da controllare subito, da un tecnico.' },
+      { range: 'Shell diversa da explorer.exe della cartella di Windows o Userinit diverso da userinit.exe di System32 (altra cartella, anche una cartella Windows su un altro disco, o argomenti), oppure con il file alterato dopo la firma, anche se il file indicato non esiste; debugger IFEO su uno strumento di accessibilità della schermata di accesso (sethc.exe, utilman.exe, osk.exe...); DLL alterate in LSA, stampa o rete', severity: 'crit', meaning: 'Da controllare subito, da un tecnico.' },
     ],
     why: 'Sono tecniche note di persistenza (MITRE ATT&CK T1547.004, T1546.012, T1546.008, T1546.010, T1547.001): un programma messo lì parte prima di tutto il resto o al posto di un altro, spesso con i privilegi di sistema; dagli strumenti di accessibilità parte dalla schermata di accesso, senza password.',
     limits: 'Shell e Userinit si confrontano con il programma di Windows nella sua cartella e senza argomenti, come fa l\'agente: la cartella di Windows è quella in cui è installato Windows (%SystemRoot%), riconosciuta dall\'agente. Alcuni strumenti legittimi usano IFEO e BootExecute: Polaris dice che cosa c\'è, il tecnico decide.',
@@ -1043,7 +1043,7 @@ const list: Metric[] = [
     id: 'pc.autoruns.tasks',
     label: 'Attività pianificate di altri produttori',
     category: 'pc',
-    what: 'Le attività pianificate non di Microsoft: il programma che eseguono, con firma e cartella, quando partono (all\'accesso, all\'avvio, a orari), con quale account e se sono nascoste.',
+    what: 'Le attività pianificate non di Microsoft: il programma che eseguono, con firma e cartella, quando partono (all\'accesso, all\'avvio, a orari), con quale account e se sono nascoste. Se un\'attività avvia più programmi si guardano tutti, uno per riga.',
     scale: [
       { range: 'aggiornatori firmati nella cartella dell\'utente, comandi eseguiti da un programma di Windows che esegue altro codice (interprete o proxy), attività nascoste che partono all\'accesso', severity: 'info', meaning: 'Da conoscere.' },
       { range: 'programma senza firma valida in una cartella che un utente può scrivere, o attività nascosta o con privilegi elevati (di un utente o di un account di servizio) che esegue da lì, anche con autore dichiarato Microsoft', severity: 'warn', meaning: 'Da riconoscere: è il modo più comune per far ripartire un programma indesiderato.' },

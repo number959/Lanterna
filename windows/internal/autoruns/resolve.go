@@ -432,7 +432,7 @@ func tokens(s string) []token {
 //     register-cimprovider, wuauclt, xwizard, runas, wsl e bash, e le DLL
 //     «lanciatrici» di rundll32 (launchers).
 //
-// Per ognuno ProxyTarget sa dove sta il file eseguito; quando non lo sa (un
+// Per ognuno ProxyTargets sa dove sta il file eseguito; quando non lo sa (un
 // comando, un indirizzo, un file INF) la voce è un «comando interpretato»:
 // si elenca sempre e il motore dichiara il programma che lo esegue. L'elenco
 // va tenuto uguale a INTERPRETERS di core/src/engine/autoruns.ts (con .exe).
@@ -556,17 +556,31 @@ func proxyPath(p string) bool {
 	return false
 }
 
-// ProxyTarget estrae dagli argomenti di un programma di sistema che esegue
-// altro (proxies) il file che esegue davvero. proxy dice se file è uno di
+// ProxyTargets estrae dagli argomenti di un programma di sistema che esegue
+// altro (proxies) il file che esegue davvero: uno solo, o uno per ogni
+// comando di cmd («cmd /c A & B»). proxy dice se file è uno di
 // quei programmi usato in quel modo (msiexec e wuauclt lo sono solo con le
 // opzioni che eseguono un pacchetto o una DLL: il servizio di Windows
-// Installer è «msiexec.exe /V»); target è "" quando esegue un comando
+// Installer è «msiexec.exe /V»); un target è "" quando si esegue un comando
 // scritto negli argomenti, un indirizzo o un file che non si verifica con
 // la firma (powershell -Command, mshta javascript:..., regsvr32 /i:URL
 // scrobj.dll, cmstp file.inf): un comando interpretato, da controllare.
-func ProxyTarget(file, args string) (target string, proxy bool) {
-	return proxyTarget(file, args, 0)
+func ProxyTargets(file, args string) (targets []string, proxy bool) {
+	all, proxy := proxyTarget(file, args, 0)
+	seen := map[string]bool{}
+	for _, t := range strings.Split(all, manyTargets) {
+		if k := strings.ToLower(t); !seen[k] {
+			seen[k] = true
+			targets = append(targets, t)
+		}
+	}
+	return targets, proxy
 }
+
+// manyTargets divide, nel testo restituito da proxyTarget e dalle funzioni
+// che chiama, i file di più comandi di cmd: in un percorso di Windows «|»
+// non può esserci.
+const manyTargets = "|"
 
 func proxyTarget(file, args string, depth int) (string, bool) {
 	name := stem(strings.Trim(strings.TrimSpace(file), `"`))
@@ -849,17 +863,106 @@ func powershellTarget(t []token) string {
 	return ""
 }
 
-// cmdTarget: il programma o lo script eseguito da cmd /c (o /k), anche
-// attraverso start e call. I comandi interni di cmd non hanno file.
+// cmdTarget: i programmi o gli script eseguiti da cmd /c (o /k), uno per
+// comando (manyTargets), anche attraverso start e call. I comandi interni di
+// cmd non hanno file; quelli che non eseguono niente si saltano.
 func cmdTarget(args string, t []token, depth int) string {
-	rest := ""
+	rest, strip := "", false
 	for _, x := range t {
+		if strings.EqualFold(x.text, "/s") {
+			strip = true
+		}
 		if strings.EqualFold(x.text, "/c") || strings.EqualFold(x.text, "/k") || strings.EqualFold(x.text, "/r") {
 			rest = args[x.end:]
 			break
 		}
 	}
+	var out []string
+	moved := false
+	for _, c := range cmdCommands(cmdUnquote(rest, strip)) {
+		word := strings.ToLower(tokens(c)[0].text)
+		if word == "cd" || word == "chdir" || word == "pushd" || len(word) == 2 && word[1] == ':' {
+			moved = true
+			continue
+		}
+		if cmdIdle[word] && !strings.Contains(c, ">") {
+			continue
+		}
+		for _, f := range strings.Split(cmdProgram(c, depth), manyTargets) {
+			// Dopo un cambio di cartella o di unità un nome relativo non si sa
+			// dove sia.
+			if moved && relativeName(f) {
+				f = ""
+			}
+			out = append(out, f)
+		}
+	}
+	return strings.Join(out, manyTargets)
+}
+
+// cmdIdle sono i comandi interni di cmd che non eseguono e non cambiano
+// niente (echo solo se non scrive in un file).
+var cmdIdle = map[string]bool{"echo": true, "exit": true, "rem": true, "cls": true, "title": true, "ver": true, "pause": true, "setlocal": true, "endlocal": true, "popd": true}
+
+// cmdUnquote toglie la prima e l'ultima virgoletta di ciò che segue /c, come
+// fa cmd (cmd /?): restano solo se sono proprio due, senza /s, attorno al
+// percorso di un programma con spazi e senza caratteri speciali.
+func cmdUnquote(rest string, strip bool) string {
 	rest = strings.TrimSpace(rest)
+	last := strings.LastIndexByte(rest, '"')
+	if !strings.HasPrefix(rest, `"`) || last == 0 {
+		return rest
+	}
+	in := rest[1:last]
+	if !strip && strings.Count(rest, `"`) == 2 && hasExecExt(in) && strings.Contains(in, " ") && !strings.ContainsAny(in, "&<>()@^|") {
+		return rest
+	}
+	return in + rest[last+1:]
+}
+
+// cmdCommands divide una riga di cmd nei suoi comandi: fuori dalle
+// virgolette li separano &, &&, | e ||; «^» toglie il significato al
+// carattere che segue e in «2>&1» la & fa parte della deviazione. Le
+// parentesi che raggruppano i comandi si tolgono.
+func cmdCommands(line string) []string {
+	var out []string
+	var b strings.Builder
+	end := func() {
+		c := strings.TrimSpace(strings.TrimLeft(b.String(), " \t(@"))
+		b.Reset()
+		for strings.HasSuffix(c, ")") && strings.Count(c, ")") > strings.Count(c, "(") {
+			c = strings.TrimSpace(c[:len(c)-1])
+		}
+		if c != "" {
+			out = append(out, c)
+		}
+	}
+	quoted := false
+	for i := 0; i < len(line); i++ {
+		c := line[i]
+		switch {
+		case c == '"':
+			quoted = !quoted
+		case quoted:
+		case c == '^' && i+1 < len(line):
+			i++
+			c = line[i]
+		case c == '&' && i > 0 && (line[i-1] == '>' || line[i-1] == '<'):
+		case c == '&' || c == '|' || c == '\n' || c == '\r':
+			end()
+			continue
+		case c == '>' || c == '<':
+			b.WriteByte(' ') // «a.exe>nul»: il programma finisce prima
+		}
+		b.WriteByte(c)
+	}
+	end()
+	return out
+}
+
+// cmdProgram: il file eseguito da un solo comando di cmd, anche attraverso
+// start e call.
+func cmdProgram(rest string, depth int) string {
 	in := tokens(rest)
 	for len(in) > 0 && (strings.EqualFold(in[0].text, "call") || strings.HasPrefix(in[0].text, "/")) {
 		in = in[1:]

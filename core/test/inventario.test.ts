@@ -569,6 +569,18 @@ describe('pagina', () => {
     expect(con).toContain('value="Ingresso"');
   });
 
+  it('con nomi da salvare «Cambia struttura» è spento e dice perché: cambiando si perderebbero', async () => {
+    const perche = 'Prima salva o annulla i nomi che hai cambiato nella tabella.';
+    for (const modifica of [undefined, (inv: Inventario) => inv.modifica('pc1', 'stanza', 'Sala')]) {
+      const libero = await pagina(stato(), undefined, modifica);
+      expect(bottone(libero, 'Cambia struttura')).not.toContain('disabled');
+      expect(libero).not.toContain(perche);
+    }
+    const spento = await pagina(stato(), undefined, (inv) => inv.modifica('pc1', 'stanza', 'Ingresso'));
+    expect(bottone(spento, 'Cambia struttura')).toContain('disabled=""');
+    expect(spento).toContain(perche);
+  });
+
   it('sezione Rete: casella con il testo di Infrastruttura, «Scansiona la rete» e mappa vuota', async () => {
     const html = await pagina(stato({ rete: { scansioni: 0, ultima: null, firma: 'f0', firmaScansioni: 's0' } }));
     expect(html).toContain(TESTO_AUTORIZZAZIONE);

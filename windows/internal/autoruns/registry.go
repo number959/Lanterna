@@ -25,9 +25,8 @@ func (rd reader) commandItem(e scan.AutorunEntry, cmd string, wow32 bool) item {
 
 // execItem prepara una voce con il programma e gli argomenti già separati
 // (da Split, o dai campi Path e Arguments di un'attività); cmd è il comando
-// mostrato. Se il programma esegue altro (ProxyTarget), target è il file
-// eseguito davvero; se non c'è un file da verificare la voce è un comando
-// interpretato, che non si nasconde mai.
+// mostrato. Se il programma esegue altro (ProxyTargets) conta quello
+// (runs).
 func (rd reader) execItem(e scan.AutorunEntry, cmd, file, args string, wow32 bool) item {
 	it := item{entry: e}
 	it.entry.Command = rd.cl.command(cmd)
@@ -36,14 +35,29 @@ func (rd reader) execItem(e scan.AutorunEntry, cmd, file, args string, wow32 boo
 		return it
 	}
 	it.file = rd.res.Locate(file, wow32)
-	if target, proxy := ProxyTarget(file, args); proxy {
-		if target == "" {
-			it.interpreted = strings.TrimSpace(args) != ""
-		} else {
-			it.target = rd.res.Locate(target, wow32)
-		}
+	if targets, proxy := ProxyTargets(file, args); proxy {
+		return rd.runs(it, targets, args, wow32)
 	}
 	return it
+}
+
+// runs completa la voce di un programma che ne esegue altri: target è il file
+// eseguito davvero; se non c'è un file da verificare la voce è un comando
+// interpretato, che non si nasconde mai. Con più programmi («cmd /c A & B»)
+// c'è una voce per ognuno: quelle dopo la prima stanno in others.
+func (rd reader) runs(it item, targets []string, args string, wow32 bool) item {
+	var all []item
+	for _, t := range targets {
+		a := it
+		if t == "" {
+			a.interpreted = strings.TrimSpace(args) != ""
+		} else {
+			a.target = rd.res.Locate(t, wow32)
+		}
+		all = append(all, a)
+	}
+	all[0].others = all[1:]
+	return all[0]
 }
 
 // fileItem prepara una voce che carica un file (DLL, driver), senza

@@ -60,8 +60,9 @@ type item struct {
 	// always: si elenca anche se è di Windows (sottoscrizioni WMI permanenti,
 	// controllo del disco programmato in BootExecute): il motore la giudica.
 	always bool
-	// others sono le altre azioni di un'attività pianificata, verificate come
-	// la voce: se una non è di Windows si mostra quella (settle).
+	// others sono gli altri programmi della stessa voce (le azioni di
+	// un'attività pianificata, i comandi di «cmd /c A & B»), verificati come
+	// il primo: si elenca ognuno che non è di Windows (assemble).
 	others []item
 }
 
@@ -90,39 +91,25 @@ func windowsEntry(it item) bool {
 	return it.entry.Target == nil || usable(it.entry.Target)
 }
 
-// settle sceglie, per un'attività con più azioni, quella da mostrare dopo
-// la verifica dei file: la prima che non sarebbe nascosta come voce di
-// Windows. Se sono tutte di Windows resta la prima scelta.
-func settle(it item) item {
-	if len(it.others) == 0 || !windowsEntry(it) {
-		it.others = nil
-		return it
-	}
-	for _, a := range it.others {
-		if !windowsEntry(a) {
-			a.others = nil
-			return a
-		}
-	}
-	it.others = nil
-	return it
-}
-
 // assemble conta le voci per categoria e tiene in Entries solo quelle da
-// mostrare, nell'ordine delle categorie e poi di lettura.
+// mostrare, nell'ordine delle categorie e poi di lettura. Di una voce con più
+// programmi (others) si mostra, e si conta, ognuno che non è di Windows: il
+// motore li giudica tutti, e il primo non ne nasconde un altro.
 func assemble(items []item) (entries []scan.AutorunEntry, counts map[string]scan.AutorunCount) {
 	entries = []scan.AutorunEntry{}
 	counts = map[string]scan.AutorunCount{}
 	for _, it := range items {
-		it = settle(it)
 		c := counts[it.entry.Category]
-		c.Total++
-		switch {
-		case it.component:
-		case windowsEntry(it):
+		listed := 0
+		for _, a := range append([]item{it}, it.others...) {
+			if !a.component && !windowsEntry(a) {
+				entries = append(entries, a.entry)
+				listed++
+			}
+		}
+		c.Total += max(listed, 1)
+		if listed == 0 && !it.component {
 			c.Microsoft++
-		default:
-			entries = append(entries, it.entry)
 		}
 		counts[it.entry.Category] = c
 	}
@@ -171,8 +158,8 @@ func checkOrder(category, path, profile string) int {
 	return 0
 }
 
-// dest è un posto in cui mettere i fatti su un file: la voce idx, la sua
-// azione alt (0 la voce, k l'azione others[k-1]), il file o il target.
+// dest è un posto in cui mettere i fatti su un file: la voce idx, il suo
+// programma alt (0 la voce, k others[k-1]), il file o il target.
 type dest struct {
 	idx, alt int
 	target   bool
@@ -226,7 +213,7 @@ func gather(ctx context.Context, sources []source, facts factsFunc, plain func(s
 			}
 		}()
 	}
-	// at restituisce l'azione indicata da d.
+	// at restituisce il programma indicato da d.
 	at := func(d dest) *item {
 		if d.alt > 0 {
 			return &items[d.idx].others[d.alt-1]

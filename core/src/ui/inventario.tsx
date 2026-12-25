@@ -524,9 +524,11 @@ function Struttura({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; st
         <p className="muted">Polaris salva un PC solo quando confermi con «OK, salva»: a fine analisi, o con «Salva questo PC…».</p>
         {(stato.errore || snap.errore) && <Avviso testo={stato.errore || snap.errore} />}
         <div className="invt-azioni">
-          <button className="btn" onClick={() => setCambia(true)} disabled={scansioneInCorso}>
+          {/* I nomi non salvati sono di questa struttura: cambiandola si perderebbero. */}
+          <button className="btn" onClick={() => setCambia(true)} disabled={scansioneInCorso || cambiate > 0}>
             Cambia struttura
           </button>
+          {cambiate > 0 && <span className="muted">Prima salva o annulla i nomi che hai cambiato nella tabella.</span>}
         </div>
       </Intro>
       <Section id="foglio-pc-salvati" title={`PC salvati (${stato.pc.length})`}>

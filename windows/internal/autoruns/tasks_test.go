@@ -106,9 +106,12 @@ func TestParseTasksAndItems(t *testing.T) {
 		!reflect.DeepEqual(v.entry.Triggers, []string{"boot", "logon"}) || v.entry.RunAs != "other" {
 		t.Errorf("attività del fornitore: %+v", v.entry)
 	}
-	// Si mostra l'azione fuori dalla cartella di Windows, con il conto delle altre.
-	if v.file != `C:\Users\anna\AppData\Roaming\Vendor\upd.exe` || v.entry.Command != `%USERPROFILE%\AppData\Roaming\Vendor\upd.exe --mail ‹e-mail› (+2 altre azioni)` {
-		t.Errorf("azione mostrata: %q %q", v.file, v.entry.Command)
+	// Ogni azione ha la sua voce, con il conto delle altre.
+	if len(v.others) != 2 {
+		t.Fatalf("azioni: %+v", v)
+	}
+	if u := v.others[0]; u.file != `C:\Users\anna\AppData\Roaming\Vendor\upd.exe` || u.entry.Command != `%USERPROFILE%\AppData\Roaming\Vendor\upd.exe --mail ‹e-mail› (+2 altre azioni)` {
+		t.Errorf("seconda azione: %q %q", u.file, u.entry.Command)
 	}
 	c := items[3]
 	if c.file != `C:\Windows\System32\sistema.dll` || c.entry.RunAs != "group" || c.entry.Triggers != nil || !strings.Contains(c.entry.Command, "(COM {A})") {
@@ -197,9 +200,9 @@ func TestTaskFixes(t *testing.T) {
 	if !reflect.DeepEqual(got, []string{`C:\ProgramData\Vendor\update.ps1`, `C:\ProgramData\Vendor\x.vbs`, `C:\ProgramData\Vendor\run.bat`}) {
 		t.Errorf("file relativi alla cartella di lavoro: %q", got)
 	}
-	// B6: si sceglie l'azione il cui file eseguito sta fuori da Windows.
-	if p := items[5]; p.file != `C:\Windows\System32\rundll32.exe` || p.target != `C:\Users\anna\AppData\Local\evil.dll` || len(p.others) != 1 ||
-		!strings.HasSuffix(p.entry.Command, "(+1 altra azione)") {
+	// B6: ogni azione è pronta per la verifica, con il file che esegue davvero.
+	if p := items[5]; len(p.others) != 1 || p.others[0].file != `C:\Windows\System32\rundll32.exe` || p.others[0].target != `C:\Users\anna\AppData\Local\evil.dll` ||
+		!strings.HasSuffix(p.others[0].entry.Command, "(+1 altra azione)") {
 		t.Errorf("azione con rundll32: %+v", p)
 	}
 	// B6: tutte le azioni in Windows; dopo la verifica la seconda è senza
@@ -232,7 +235,17 @@ func TestTaskFixes(t *testing.T) {
 			t.Errorf("azione di un altro utente: file %q, target %q, non verificata %v", f, a.target, a.unverified)
 		}
 	}
+	// Nessuna delle due è di Windows: si elencano tutte e due, ognuna con la sua
+	// firma, e contano per due. La prima in ordine non nasconde l'altra.
+	w.entry.File = &scan.FileFacts{Path: `C:\Program Files\Acme\a.exe`, Folder: "programFiles", Signature: &scan.FileSignature{Status: "valid", Signer: "Acme"}}
+	w.others[0].entry.File = &scan.FileFacts{Path: `C:\ProgramData\b.exe`, Folder: "programData", Signature: &scan.FileSignature{Status: "tampered"}}
+	entries, counts = assemble([]item{w})
+	if len(entries) != 2 || entries[0].File.Path != `C:\Program Files\Acme\a.exe` || entries[1].File.Path != `C:\ProgramData\b.exe` ||
+		counts["tasks"] != (scan.AutorunCount{Total: 2}) {
+		t.Errorf("attività con due programmi: %+v %+v", entries, counts)
+	}
 	// Tutte di Microsoft: la voce si nasconde.
+	w.entry.File = msFile("windows")
 	w.others[0].entry.File = msFile("windows")
 	if entries, counts := assemble([]item{w}); len(entries) != 0 || counts["tasks"].Microsoft != 1 {
 		t.Errorf("attività di Windows con due azioni: %+v %+v", entries, counts)

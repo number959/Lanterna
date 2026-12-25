@@ -384,6 +384,64 @@ describe('regole dell\'agente rifatte nel motore', () => {
     expect(got[2].why).toContain('file modificato dopo la firma');
   });
 
+  it('una voce con più programmi: il giudizio dice quale, e l\'attività si conta una volta sola', () => {
+    const due = (f: FileFacts) => entry('tasks', 'Updater', f, { kind: 'task', location: '\\Acme\\Updater', runAs: 'system' });
+    const s = withAutoruns([
+      due(file('C:\\Program Files\\Acme\\Update.exe', 'programFiles', 'valid', 'Acme')),
+      due(file('C:\\ProgramData\\uno.exe', 'programData', 'tampered')),
+      due(file('C:\\ProgramData\\due.exe', 'programData', 'unsigned')),
+      entry('logon', 'Avvio', ms('C:\\Windows\\System32\\cmd.exe'), { kind: 'run', command: 'cmd.exe /c a.exe & b.exe', target: file('C:\\ProgramData\\b.exe', 'programData', 'unsigned') }),
+    ]);
+    const got = autorunIssues(s);
+    expect(got.map((x) => [x.kind, x.severity, x.why.split(':')[0]])).toEqual([
+      ['tasks', 'crit', 'uno.exe'],
+      ['tasks', 'crit', 'due.exe'],
+      ['unsigned', 'warn', 'b.exe'],
+    ]);
+    const f = find(s, 'pc.autoruns.tasks');
+    expect(f?.value).toBe('1 attività da controllare');
+    expect(f?.numeric).toBe(1);
+    expect(f?.severity).toBe('crit');
+    expect(f?.verdict).toContain('uno.exe');
+    expect(f?.verdict).toContain('due.exe');
+  });
+
+  it('Shell, Userinit, BootExecute e AppInit cambiati sono dirottamenti anche se il file non esiste', () => {
+    const gone = (path: string) => file(path, 'other', undefined, undefined, { missing: true });
+    const s = withAutoruns([
+      entry('winlogon', 'Shell', gone('C:\\Tools\\Gone.exe'), { kind: 'shell', command: 'C:\\Tools\\Gone.exe' }),
+      entry('winlogon', 'Userinit', gone('C:\\Tools\\Via.exe'), { kind: 'userinit', command: 'C:\\Tools\\Via.exe' }),
+      entry('hijacks', 'BootExecute', gone('C:\\Windows\\System32\\via.exe'), { kind: 'bootexecute', command: 'autocheck via' }),
+      entry('hijacks', 'via.dll', gone('C:\\Tools\\via.dll'), { kind: 'appinit', command: 'C:\\Tools\\via.dll' }),
+    ]);
+    s.pc!.hardware!.secureBoot = false; // con Secure Boot AppInit non carica niente
+    const got = autorunIssues(s);
+    expect(got.map((x) => [x.entry.name, x.kind, x.severity])).toEqual([
+      ['Shell', 'hijack', 'crit'],
+      ['Userinit', 'hijack', 'crit'],
+      ['BootExecute', 'hijack', 'warn'],
+      ['via.dll', 'hijack', 'warn'],
+    ]);
+    for (const x of got) expect(x.why, x.entry.name).toContain('non esiste');
+    expect(got[0].why).toContain('il desktop può non aprirsi');
+    const f = find(s, 'pc.autoruns.hijack');
+    expect(f?.severity).toBe('crit');
+    expect(f?.verdict).not.toContain('sono quelli di Windows');
+    expect(find(s, 'pc.autoruns.missing')).toBeUndefined();
+    // Il valore di Windows con il file che manca, e chi non parte più: restano file mancanti.
+    expect(
+      issues([
+        entry('winlogon', 'Shell', { ...gone('C:\\Windows\\explorer.exe'), folder: 'windows' }, { kind: 'shell', command: 'explorer.exe' }),
+        entry('hijacks', 'x.exe', gone('C:\\Tools\\mon.exe'), { kind: 'silentexit', command: 'C:\\Tools\\mon.exe' }),
+        entry('lsa', 'via', gone('C:\\Windows\\System32\\via.dll'), { kind: 'security' }),
+      ]),
+    ).toEqual([
+      ['Shell', 'missing', 'info'],
+      ['x.exe', 'missing', 'info'],
+      ['via', 'missing', 'info'],
+    ]);
+  });
+
   it('IFEO: strumenti di accessibilità sostituiti gravi, debugger mancante che blocca il programma, interpreti non rassicurano', () => {
     const cmd = ms('C:\\Windows\\System32\\cmd.exe');
     const gone = file('C:\\nonexistent.exe', 'other', undefined, undefined, { missing: true });

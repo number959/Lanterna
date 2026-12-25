@@ -241,6 +241,8 @@ const PRIVILEGED_SERVICE = (e: AutorunEntry) => e.category === 'drivers' || e.ac
 const ACTIVE_START = (e: AutorunEntry) => e.enabled && (e.start === 'auto' || e.start === 'delayed' || e.start === 'boot' || e.start === 'system');
 
 const sigWhy = (f: FileFacts) => `${lc1(signatureLabel(f.signature).text)}, ${folderLabel(f.folder)}`;
+/** Con il nome del file: una voce può avviare più programmi, e il giudizio è su uno. */
+const fileWhy = (f: FileFacts) => `${fileName(f.path)}: ${sigWhy(f)}`;
 
 /**
  * Il programma e gli argomenti di un comando di Winlogon, come Split
@@ -326,6 +328,9 @@ function hijackIssue(e: AutorunEntry, secureBoot?: boolean): AutorunIssue | unde
   const cmd = (e.command || (e.file && e.file.path) || '').trim();
   const f = entryFile(e);
   const issue = (severity: Severity, why: string): AutorunIssue => ({ entry: e, kind: 'hijack', severity, why });
+  // Il valore cambiato conta anche se il suo file non c'è: non è quello di Windows.
+  const gone = !!f && !!f.missing;
+  const shown = `${cmd || 'nessun valore'}${gone ? ', un file che non esiste' : ''}`;
   switch (e.kind) {
     case 'shell':
     case 'userinit': {
@@ -335,9 +340,10 @@ function hijackIssue(e: AutorunEntry, secureBoot?: boolean): AutorunIssue | unde
       // altro disco, non è quello di Windows anche se il comando gli somiglia).
       const home = !f || !f.folder || f.folder === 'windows';
       if (!home || !(shell ? isDefaultShell(cmd) : isDefaultUserinit(cmd)))
-        return shell
-          ? issue('crit', `la shell di Windows non è explorer.exe della cartella di Windows (${cmd || 'vuota'})`)
-          : issue('crit', `Userinit non è userinit.exe della cartella di sistema (${cmd || 'vuoto'})`);
+        return issue(
+          'crit',
+          `${shell ? 'la shell di Windows non è explorer.exe della cartella di Windows' : 'Userinit non è userinit.exe della cartella di sistema'} (${shown})${gone ? ': dopo l\'accesso il desktop può non aprirsi' : ''}`,
+        );
       // Il programma di Windows, ma con il file cambiato dopo la firma o il certificato revocato.
       const s = f && f.signature;
       return f && s && SIG_CRIT.indexOf(s.status) >= 0 ? issue('crit', `${fileName(f.path) || cmd}: ${sigWhy(f)}`) : undefined;
@@ -351,16 +357,18 @@ function hijackIssue(e: AutorunEntry, secureBoot?: boolean): AutorunIssue | unde
         ? issue('info', 'un programma firmato da Microsoft è impostato come «debugger» di un altro (per esempio Process Explorer al posto di Gestione attività)')
         : issue('warn', 'un altro programma parte al posto di quello indicato (debugger IFEO)');
     case 'silentexit':
+      if (gone) return undefined;
       return issue('warn', 'un programma viene avviato quando un altro si chiude (SilentProcessExit)');
     case 'bootexecute': {
       const k = bootExecuteKind(cmd);
       if (k === 'default') return undefined;
       if (k === 'scheduled') return issue('info', `controllo del disco programmato da Windows al prossimo riavvio, come chkdsk (${cmd})`);
-      return issue('warn', `BootExecute diverso da quello di Windows, «autocheck autochk *» (${cmd})`);
+      return issue('warn', `BootExecute diverso da quello di Windows, «autocheck autochk *» (${shown})`);
     }
     case 'appinit':
       if (!e.enabled || !cmd) return undefined;
-      return secureBoot ? issue('info', 'AppInit_DLLs impostato ma inattivo, perché Secure Boot è attivo') : issue('warn', 'AppInit_DLLs attivo: una DLL viene caricata in ogni programma con interfaccia grafica');
+      if (secureBoot) return issue('info', 'AppInit_DLLs impostato ma inattivo, perché Secure Boot è attivo');
+      return issue('warn', gone ? 'AppInit_DLLs attivo, con una DLL che non esiste: chi la mettesse lì la farebbe caricare in ogni programma con interfaccia grafica' : 'AppInit_DLLs attivo: una DLL viene caricata in ogni programma con interfaccia grafica');
   }
   if (e.category === 'lsa' || e.category === 'print' || e.category === 'network') {
     if (!f || f.missing || isMicrosoftSigned(f.signature)) return undefined;
@@ -384,16 +392,17 @@ export function autorunIssues(scan: Scan): AutorunIssue[] {
   for (const e of data.entries) {
     const f = entryFile(e);
     const s = f && f.signature;
-    // File mancante (tutte le categorie tranne le estensioni; per un debugger IFEO mancante decide hijackIssue: blocca il programma).
-    if (e.category !== 'browser' && e.kind !== 'ifeo' && f && f.missing) {
-      const svc = (e.category === 'services' || e.category === 'drivers') && ACTIVE_START(e);
-      push(e, 'missing', svc ? 'warn' : 'info', `file mancante${e.scope === 'machine32' ? ' (voce a 32 bit: da verificare anche in Program Files (x86))' : ''}`);
-      continue;
-    }
-    // Dirottamenti noti e componenti di sistema (Winlogon, IFEO, BootExecute, AppInit, LSA, stampa, rete).
+    // Dirottamenti noti e componenti di sistema (Winlogon, IFEO, BootExecute, AppInit, LSA, stampa, rete). Prima dei file mancanti: una Shell
+    // sostituita con un file che non esiste resta sostituita, e un debugger IFEO che non esiste blocca il programma.
     if (e.category === 'winlogon' || e.category === 'hijacks' || e.category === 'lsa' || e.category === 'print' || e.category === 'network') {
       const h = hijackIssue(e, secureBoot);
       if (h) out.push(h);
+      if (h || !f || !f.missing) continue;
+    }
+    // File mancante (tutte le categorie tranne le estensioni).
+    if (e.category !== 'browser' && f && f.missing) {
+      const svc = (e.category === 'services' || e.category === 'drivers') && ACTIVE_START(e);
+      push(e, 'missing', svc ? 'warn' : 'info', `file mancante${e.scope === 'machine32' ? ' (voce a 32 bit: da verificare anche in Program Files (x86))' : ''}`);
       continue;
     }
     if (e.category === 'wmi') {
@@ -422,17 +431,17 @@ export function autorunIssues(scan: Scan): AutorunIssue[] {
       // chi crea l'attività, ed è una tecnica nota di mascheramento (MITRE
       // T1036.004). Serve solo a non elencare tra le voci da conoscere le
       // attività di Windows che eseguono comandi interpretati o sono nascoste.
-      if (SIG_CRIT.indexOf(s.status) >= 0) push(e, 'tasks', 'crit', sigWhy(f));
+      if (SIG_CRIT.indexOf(s.status) >= 0) push(e, 'tasks', 'crit', fileWhy(f));
       else if (!e.enabled || microsoftEntry(e)) continue;
-      else if (SIG_WARN.indexOf(s.status) >= 0) push(e, 'tasks', 'warn', `${sigWhy(f)}${e.authorMicrosoft ? ', autore dichiarato Microsoft' : ''}`);
+      else if (SIG_WARN.indexOf(s.status) >= 0) push(e, 'tasks', 'warn', `${fileWhy(f)}${e.authorMicrosoft ? ', autore dichiarato Microsoft' : ''}`);
       else if (userWritable(f.folder)) {
         const sys = e.runAs === 'system';
         const priv = sys || e.runAs === 'service' || !!e.highest;
         const valid = s.status === 'valid';
         const author = e.authorMicrosoft ? ', autore dichiarato Microsoft' : '';
-        if (!valid && sys) push(e, 'tasks', 'crit', `${sigWhy(f)}, con privilegi di sistema${author}`);
-        else if (!valid || priv || e.hidden) push(e, 'tasks', 'warn', `${sigWhy(f)}${sys ? ', con privilegi di sistema' : priv ? ', con privilegi elevati' : ''}${e.hidden ? ', attività nascosta' : ''}${author}`);
-        else push(e, 'tasks', 'info', `${sigWhy(f)}: di solito un aggiornatore installato per l'utente`);
+        if (!valid && sys) push(e, 'tasks', 'crit', `${fileWhy(f)}, con privilegi di sistema${author}`);
+        else if (!valid || priv || e.hidden) push(e, 'tasks', 'warn', `${fileWhy(f)}${sys ? ', con privilegi di sistema' : priv ? ', con privilegi elevati' : ''}${e.hidden ? ', attività nascosta' : ''}${author}`);
+        else push(e, 'tasks', 'info', `${fileWhy(f)}: di solito un aggiornatore installato per l'utente`);
       } else if (e.authorMicrosoft) continue;
       else if (interpretedInline(e)) push(e, 'tasks', 'info', `comando eseguito da ${fileName(f.path)}: la firma di Microsoft di questo programma di Windows non dice nulla su ciò che esegue`);
       else if (e.hidden && (e.triggers || []).some((t) => t === 'logon' || t === 'boot')) push(e, 'tasks', 'info', 'attività di un altro produttore nascosta, che parte all\'accesso o all\'avvio');
@@ -441,11 +450,11 @@ export function autorunIssues(scan: Scan): AutorunIssue[] {
     if (e.category === 'logon' || e.category === 'services' || e.category === 'drivers') {
       // Account di un servizio non letto: non si sa se gira come SYSTEM, e non lo si presume.
       const account = PRIVILEGED_SERVICE(e) ? ', con privilegi di sistema' : e.category === 'services' && !e.account ? ', account non letto' : '';
-      if (SIG_CRIT.indexOf(s.status) >= 0) push(e, 'unsigned', 'crit', sigWhy(f));
+      if (SIG_CRIT.indexOf(s.status) >= 0) push(e, 'unsigned', 'crit', fileWhy(f));
       else if (!e.enabled || microsoftEntry(e)) continue;
-      else if (userWritable(f.folder) && s.status !== 'valid') push(e, 'unsigned', PRIVILEGED_SERVICE(e) ? 'crit' : 'warn', `${sigWhy(f)}${account}`);
-      else if (userWritable(f.folder) && PRIVILEGED_SERVICE(e)) push(e, 'unsigned', 'warn', `${sigWhy(f)}, con privilegi di sistema`);
-      else if (SIG_WARN.indexOf(s.status) >= 0) push(e, 'unsigned', 'warn', sigWhy(f));
+      else if (userWritable(f.folder) && s.status !== 'valid') push(e, 'unsigned', PRIVILEGED_SERVICE(e) ? 'crit' : 'warn', `${fileWhy(f)}${account}`);
+      else if (userWritable(f.folder) && PRIVILEGED_SERVICE(e)) push(e, 'unsigned', 'warn', `${fileWhy(f)}, con privilegi di sistema`);
+      else if (SIG_WARN.indexOf(s.status) >= 0) push(e, 'unsigned', 'warn', fileWhy(f));
       else if (interpretedInline(e)) push(e, 'unsigned', 'info', `comando eseguito da ${fileName(f.path)}: la firma di Microsoft di questo programma di Windows non dice nulla su ciò che esegue`);
     }
   }
@@ -660,6 +669,8 @@ export function analyzeAutoruns(scan: Scan, add: Add) {
   if (tasks.length || denied.indexOf('tasks') >= 0) {
     const sev: Severity = tasks.length ? worstOf(tasks) : 'unknown';
     const bad = tasks.filter((x) => x.severity === 'warn' || x.severity === 'crit');
+    // Un'attività con due programmi da guardare è una sola attività.
+    const count = (l: AutorunIssue[]) => new Set(l.map((x) => x.entry.location || x.entry.name)).size;
     add({
       id: 'pc.autoruns.tasks',
       metric: 'pc.autoruns.tasks',
@@ -667,12 +678,12 @@ export function analyzeAutoruns(scan: Scan, add: Add) {
       title: 'Attività pianificate di altri produttori',
       value: tasks.length
         ? bad.length
-          ? num(bad.length, 'attività da controllare', 'attività da controllare')
-          : num(tasks.length, 'attività da conoscere', 'attività da conoscere')
+          ? num(count(bad), 'attività da controllare', 'attività da controllare')
+          : num(count(tasks), 'attività da conoscere', 'attività da conoscere')
         : elevated
           ? 'alcune attività protette non lette'
           : 'da verificare da amministratore',
-      numeric: bad.length,
+      numeric: count(bad),
       severity: sev,
       verdict: tasks.length
         ? `${listText(byWorst(tasks))}. ` +

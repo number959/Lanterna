@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -209,6 +211,56 @@ func TestTasksWindows(t *testing.T) {
 	}
 	noPersonal(t, r.items)
 	t.Logf("%d attività (con file %d), trigger %v, eseguite come %v, negati %v", len(r.items), withFile, triggers, runAs, r.denied)
+}
+
+// ProxyTargets legge virgolette e separatori come il vero cmd: due script che scrivono il loro nome dicono che cosa è partito.
+func TestCmdWindows(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "con spazi")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal("cartella di prova non creata")
+	}
+	for _, n := range []string{"a", "b"} {
+		if err := os.WriteFile(filepath.Join(dir, n+".cmd"), []byte("@echo "+n+"\r\n"), 0o644); err != nil {
+			t.Fatal("script di prova non scritto")
+		}
+	}
+	for _, form := range []string{
+		`/c "D\a.cmd"`,
+		`/c "D\a.cmd" x`,
+		`/c "D\a.cmd" "x y"`,
+		`/c "D\a.cmd" & "D\b.cmd"`,
+		`/c ""D\a.cmd" /x && "D\b.cmd""`,
+		`/c ""D\a.cmd" /x"`,
+		`/s /c ""D\a.cmd" & "D\b.cmd""`,
+		`/s /c "D\a.cmd"`,
+		`/c ".\a.cmd & .\b.cmd"`,
+		`/c ".\a.cmd x"`,
+		`/c .\a.cmd & .\b.cmd`,
+		`/c .\a.cmd ^& .\b.cmd`,
+		`/c .\a.cmd "& .\b.cmd"`,
+		`/c (.\a.cmd & .\b.cmd)`,
+		`/c ver>nul & .\a.cmd`,
+		`/c .\a.cmd 2>&1`,
+		`/c call "D\a.cmd" & .\b.cmd`,
+		`/c @.\a.cmd&@.\b.cmd`,
+	} {
+		args := strings.ReplaceAll(form, `D\`, dir+`\`)
+		c := exec.Command("cmd.exe")
+		c.Dir = dir
+		c.SysProcAttr = &windows.SysProcAttr{CmdLine: "cmd.exe " + args}
+		out, _ := c.Output() // le forme che non trovano il programma escono con un errore
+		ran := strings.Fields(string(out))
+		read := []string{}
+		targets, _ := ProxyTargets("cmd.exe", args)
+		for _, x := range targets {
+			if extOf(x) == ".cmd" {
+				read = append(read, stem(x))
+			}
+		}
+		if !reflect.DeepEqual(ran, read) {
+			t.Errorf("%s: cmd ha eseguito %q, Polaris legge %q", form, ran, read)
+		}
+	}
 }
 
 func TestWMIWindows(t *testing.T) {
