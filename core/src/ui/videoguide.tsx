@@ -379,7 +379,7 @@ export function VideoPlayer({ video }: { video: VideoGuide }) {
       <ol className="vg-chapters" aria-label="Scene">
         {video.scenes.map((s, i) => (
           <li key={s.title}>
-            <button className={i === cur.si ? 'on' : ''} aria-current={i === cur.si ? 'step' : undefined} onClick={() => goScene(i)}>
+            <button style={TELEFONO ? { minHeight: 44 } : undefined} className={i === cur.si ? 'on' : ''} aria-current={i === cur.si ? 'step' : undefined} onClick={() => goScene(i)}>
               {i + 1}. {s.title}
             </button>
           </li>

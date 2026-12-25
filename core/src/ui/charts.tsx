@@ -19,6 +19,10 @@ const RANGE: Record<Band, { lo: number; hi: number; ticks: number[] }> = {
   '6': { lo: 5925, hi: 7125, ticks: [1, 33, 65, 97, 129, 161, 193, 225] },
 };
 
+/** I numeri dell'asse che ci stanno: su uno schermo stretto, dove si toccherebbero (una cifra è larga 8 px), qualcuno si salta. */
+export const senzaAccavallare = (tacche: number[], x: (t: number) => number) =>
+  tacche.reduce<number[]>((v, t) => (v.length && x(t) - x(v[v.length - 1]) < 4 * `${t}${v[v.length - 1]}`.length + 3 ? v : [...v, t]), []);
+
 const RSSI_TOP = -30;
 const RSSI_BOTTOM = -95;
 
@@ -181,7 +185,7 @@ export function SpectrumChart({ networks, band, mySsid }: { networks: Bss[]; ban
           <line x1={pad.l} x2={w - pad.r} y1={y(-67)} y2={y(-67)} stroke="var(--ok)" strokeOpacity="0.55" strokeDasharray="6 5" />
           <text x={w - pad.r} y={y(-67) - 6} textAnchor="end" style={{ fill: 'var(--ok)' }}>-67 dBm: soglia "buono"</text>
           <text x={8} y={pad.t - 10}>dBm</text>
-          {r.ticks.map((ch) => (
+          {senzaAccavallare(r.ticks, (ch) => x(channelToFreq(ch, band))).map((ch) => (
             <text key={ch} x={x(channelToFreq(ch, band))} y={h - 10} textAnchor="middle">{ch}</text>
           ))}
           <g clipPath={`url(#${gid}-clip)`}>

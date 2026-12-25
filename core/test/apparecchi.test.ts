@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { demoScan } from '../src/demo/sample';
 import { simulatedInventory } from '../src/demo/simulate';
 import type { InventoryHost, Scan } from '../src/engine';
-import { cerca, ordina, paginaWeb, servizi } from '../src/ui/apparecchi';
+import { cerca, ElencoReti, ordina, paginaWeb, servizi } from '../src/ui/apparecchi';
+import { senzaAccavallare } from '../src/ui/charts';
 import { scanTelefono } from './telefonofinto';
 
 // L'elenco degli apparecchi trovati dal telefono: righe da leggere in 360 pixel, al posto della tabella con i MAC.
@@ -73,5 +74,21 @@ describe('la scheda sul telefono', () => {
     expect(html.match(/class="appa"/g)).toHaveLength(inv.hosts.length);
     expect(html.match(/non risponde al ping/g)).toHaveLength(1);
     expect(html).toContain('questo telefono');
+  });
+});
+
+describe('le reti attorno', () => {
+  it('ogni riga dice segnale, canale e protezione, dalla rete più forte', () => {
+    const html = renderToStaticMarkup(createElement(ElencoReti, { scan: scanTelefono(demoScan) })), righe = html.split('<li').slice(1);
+    const dbm = righe.map((r) => Number(/(-\d+) dBm/.exec(r)![1]));
+    expect(dbm).toEqual([...dbm].sort((a, b) => b - a));
+    expect(righe.length).toBe(demoScan.wifi!.networks.length);
+    for (const r of righe) expect(r).toMatch(/canale \d+, (2,4|5|6) GHz.*(WPA|WEP|senza password)/);
+    expect(html).toContain('il telefono è collegato qui');
+  });
+  it('nello spettro si saltano solo i numeri che si accavallerebbero', () => {
+    const canali = [36, 44, 52, 60, 100, 108, 116, 124, 132, 140, 149, 157, 165], x = (largo: number) => (ch: number) => ((ch - 36) * 5 * (largo - 58)) / 680;
+    expect(senzaAccavallare(canali, x(354))).toEqual([36, 52, 100, 116, 132, 149, 165]);
+    expect(senzaAccavallare(canali, x(900))).toEqual(canali);
   });
 });

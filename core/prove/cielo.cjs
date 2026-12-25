@@ -115,6 +115,7 @@ async function wifi(q, u, stato) {
 function agente(stato) {
   const srv = http.createServer((q, r) => {
     const u = new URL(q.url, 'http://x'), p = u.pathname.slice(1), json = (o, c = 200) => (r.writeHead(c, { 'content-type': 'application/json' }), r.end(JSON.stringify(o)));
+    if (p === 'licenze.txt' && stato.licenze) return r.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }), r.end(stato.licenze);
     if (p.startsWith('api/')) {
       stato.chiamate?.push(`${q.method} ${p}${u.search}`);
       if (!stato.agente) return json({ error: 'nessun agente' }, 404);
@@ -478,6 +479,7 @@ function agente(stato) {
       await p.evaluate(() => document.querySelector('#foglio-mappa .nm-stage').scrollIntoView({ block: 'center' }));
       await sleep(400);
       let a = await mappa('#foglio-mappa'), b;
+      vero(`${qui} anche nella pagina i nomi della mappa si leggono`, a.k * 11 >= 11, a.k);
       await muovi([[a.cx, a.cy + 60]], [[a.cx, a.cy - 60]]);
       b = await mappa('#foglio-mappa');
       vero(`${qui} il dito sulla mappa fa scorrere la pagina`, b.scroll > a.scroll + 40 && b.x === a.x && b.y === a.y, JSON.stringify([a, b]));
@@ -497,7 +499,10 @@ function agente(stato) {
       vero(`${qui} un dito sposta la mappa e non la pagina`, Math.abs(a.x - b.x - 50) < 3 && Math.abs(a.y - b.y - 40) < 3 && a.k === b.k && a.scroll === b.scroll, JSON.stringify([a, b]));
       await p.locator('.nm-pieno button', { hasText: 'Adatta' }).click();
       await sleep(900);
-      vero(`${qui} «Adatta» mostra tutto`, /tutti in vista/.test(await p.locator('.nm-fuori').textContent()));
+      vero(`${qui} «Adatta» mostra tutto`, /tutti in vista/.test(await p.locator('.nm-pieno .nm-fuori').textContent()));
+      // I nomi o si leggono o non ci sono: le parole di 4 pixel non servono a nessuno.
+      const lontano = await p.evaluate(() => ({ k: Number(document.querySelector('.nm-pieno .nm-canvas > g').getAttribute('transform').match(/scale\(([\d.]+)/)[1]), scritte: [...document.querySelectorAll('.nm-pieno .nm-canvas text')].filter((e) => e.getClientRects().length).length, dice: document.querySelector('.nm-pieno .nm-fuori').textContent }));
+      vero(`${qui} da lontano restano i disegni, e dice come leggere i nomi`, lontano.k > 0.9 || (!lontano.scritte && /due dita/.test(lontano.dice)), JSON.stringify(lontano));
       // Un punto vuoto della mappa, per il doppio tocco.
       const vuoto = await p.evaluate(() => { const r = document.querySelector('.nm-pieno .nm-stage').getBoundingClientRect(); for (let y = r.top + 12; y < r.bottom; y += 12) for (let x = r.left + 12; x < r.right; x += 12) if (!document.elementFromPoint(x, y)?.closest('.nm-node')) return [x, y]; });
       b = await mappa('.nm-pieno');
@@ -533,8 +538,54 @@ function agente(stato) {
         await p.locator('.avviso button').first().click();
         vero(`${qui} e il suo pulsante chiede «${chiesto}»`, (await p.evaluate(() => detto.map((x) => x.join()).join(';'))) === chiesto, JSON.stringify([testo, await p.evaluate(() => detto)]));
       }
+      // Con i soli dati mobili lo dice anche la pagina della rete.
+      await vai(p, 'lan');
+      await quando(p, `${qui} l'avviso dei dati mobili c'è anche nella Rete locale`, () => document.querySelectorAll('.avviso').length === 1);
+      await p.evaluate(() => cambia({ rete: 'wifi', predefinita: 'wifi' }));
+      // Un salvataggio non riuscito si legge anche con il documento aperto.
+      await vai(p, 'overview');
+      await p.evaluate(() => [...document.querySelectorAll('.prima button')].find((e) => e.textContent === 'Documento da salvare').click());
+      await quando(p, `${qui} il documento si apre`, () => document.querySelector('.pdoc-modal'));
+      // I messaggi lasciano passare il dito, e così elementFromPoint non li vede: qui si guarda solo chi sta sopra.
+      await p.evaluate(() => (document.querySelector('.toasts').style.pointerEvents = 'auto'));
+      await p.evaluate(() => dispatchEvent(new CustomEvent('polaris-salvato', { detail: { esito: 'errore', motivo: 'spazio esaurito' } })));
+      await quando(p, `${qui} un salvataggio non riuscito si legge sopra il documento`, () => { const r = document.querySelector('.toast.error')?.getBoundingClientRect(); return r && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.toast'); });
+      await indietro();
+      // Le licenze: testo che si scorre, chiuso dal tasto indietro; senza il file lo dice.
+      const licenze = async () => { await p.click('.barra'); if (!(await p.locator('.leve[open]').count())) await p.click('.leve summary'); await p.locator('.leve button', { hasText: 'Licenze' }).click(); };
+      stato.licenze = 'Licenza <b>di prova</b>\n'.repeat(400);
+      await licenze();
+      await quando(p, `${qui} le licenze si leggono come testo, e si scorrono`, () => { const e = document.querySelector('.licenze pre'), r = document.querySelector('.licenze')?.getBoundingClientRect(); return e && !e.querySelector('b') && e.scrollHeight > e.clientHeight + 100 && r.top >= 0 && r.bottom <= innerHeight + 1; });
+      await indietro();
+      await quando(p, `${qui} indietro chiude le licenze`, () => !document.querySelector('.licenze'));
+      while (await p.evaluate(() => document.querySelector('.app').classList.contains('col-menu'))) await indietro();
+      // Nella Guida indietro torna ai risultati della ricerca, poi alla Guida, e solo dopo alla Panoramica.
+      await vai(p, 'guide');
+      await p.fill('.guide-bar input', 'canale');
+      await p.locator('#guide-results .result').first().click();
+      await quando(p, `${qui} dalla ricerca si apre un risultato`, () => !document.querySelector('#guide-results'));
+      const guida = [];
+      guida.push(await indietro()); await quando(p, `${qui} indietro torna ai risultati`, () => document.querySelector('#guide-results') && document.querySelector('.guide-bar input').value === 'canale');
+      guida.push(await indietro()); await quando(p, `${qui} poi la ricerca si svuota`, () => !document.querySelector('#guide-results') && document.querySelector('.prima').dataset.pag === 'guide');
+      guida.push(await indietro()); await quando(p, `${qui} e dalla Guida alla Panoramica`, () => document.querySelector('.prima').dataset.pag === 'overview');
+      vero(`${qui} e solo allora lascia uscire dalla Guida`, guida.concat(await indietro()).join() === 'true,true,true,false', guida.join());
       vero(`${qui} il computer non si interroga mai`, !stato.chiamate.some((c) => /api\/(inventario|trasferimento)/.test(c)), stato.chiamate.join(' '));
       await p.context().close();
+      // Senza il nome della rete la nuova analisi toglie quello che si è trovato: prima lo chiede.
+      const casa = telefoni.casa;
+      stato.scan = { ...casa, wifi: { ...casa.wifi, connected: { ...casa.wifi.connected, ssid: '', bssid: '' } } };
+      stato.licenze = undefined;
+      const s = await apri(w, h), parte = () => stato.chiamate.filter((c) => c === 'POST api/scan').length, prima = parte();
+      await premi(s, 'Rifai l’analisi');
+      await quando(s, `${qui} senza il nome della rete chiede prima di rifare l'analisi`, () => /si tolgono/.test(document.querySelector('.modal-dialog')?.innerText));
+      await s.evaluate(() => window.polarisIndietro());
+      await quando(s, `${qui} e chi torna indietro non perde niente`, () => !document.querySelector('.modal-dialog'));
+      vero(`${qui} l'analisi non è partita`, parte() === prima);
+      await premi(s, 'Rifai l’analisi');
+      await s.locator('.modal-dialog .btn.primary').click();
+      await sleep(600);
+      vero(`${qui} con il sì parte`, parte() === prima + 1, stato.chiamate.join(' '));
+      await s.context().close();
     }
   }
   // I casi difficili: niente scheda grafica, o che si perde; movimento ridotto; un test in corso; la stampa; chi usa la tastiera.

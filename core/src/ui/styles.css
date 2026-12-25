@@ -1399,6 +1399,7 @@ tr.proc-ctx td { color: var(--text-3); }
 .nm-pieno .nm-stage { flex: 1; min-height: 0; height: auto !important; }
 .nm-pieno .nm-list { flex: 1; min-height: 0; align-content: start; overflow: auto; }
 .nm-fuori { margin: 0; font-size: 14px; color: var(--text-2); }
+.netmap.icone :is(text, .nm-doubt, .nm-zone-note) { display: none; }
 /* Telefono girato: il titolo resta per chi ascolta, lo spazio va alla mappa. */
 @media (max-height: 480px) {
   .modal-dialog.nm-pieno h2 { position: absolute; clip-path: inset(50%); }
@@ -1522,6 +1523,8 @@ tr.proc-ctx td { color: var(--text-3); }
 .vg-visual { min-height: 220px; }
 .vg-visual .diagram { margin: 0; }
 .vg-map .netmap.compact .nm-stage { height: 360px !important; }
+/* Sul telefono la mappa è più bassa: sotto devono starci la frase e i comandi. */
+.vg-map .netmap.icone .nm-stage { height: 240px !important; }
 .vg-caption { margin: 0; font: 300 20px/1.45 var(--display); color: var(--text); min-height: 4.4em; max-width: 70ch; }
 .vg-scene { display: block; font: 600 14px/1.4 var(--font); color: var(--accent-text); margin-bottom: 3px; }
 .vg-progress i { transition: width 0.4s var(--ease-out); }

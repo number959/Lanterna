@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { ownRadios, win11Requirements, type PcData } from '../../engine';
 import { qui } from '../../engine/dispositivo';
 import { NO_WIFI } from '../../tools';
+import { ElencoReti } from '../apparecchi';
 import { AutorunsCard } from '../autoruns';
 import { CertsCard } from '../certs';
 import { FindingList } from '../components';
@@ -20,6 +21,7 @@ import { SensorsCard } from '../sensors';
 import { SpaceCard } from '../space';
 import { SpeedCard } from '../speedtest';
 import { AffidabilitaCard, AvvioCard } from '../stability';
+import { TELEFONO } from '../telefono';
 import { Toolbox, ToolShortcut } from '../toolbox';
 import { UsbCard } from '../usb';
 import {
@@ -93,7 +95,7 @@ export const FOGLI: Record<PaginaFogli, Foglio[]> = {
     { id: 'stanze', stelle: ['segnale'], titolo: 'Il segnale stanza per stanza', se: ({ scan: { wifi } }) => wifi && (wifi.error !== NO_WIFI || wifi.survey), C: WifiMapCard },
     { id: 'access-point', stelle: ['segnale'], titolo: 'Access point della rete', se: ({ scan }) => scan.wifi?.connected && ownRadios(scan.wifi.networks, scan.wifi.connected.ssid).length > 1, C: AccessPoint },
     { id: 'spettro', stelle: ['canale'], titolo: 'Spettro radio', se: ({ scan }) => scan.wifi?.networks.length, C: Spettro },
-    { id: 'reti', stelle: ['canale'], titolo: ({ scan }) => `Reti visibili (${scan.wifi!.networks.length})`, se: ({ scan }) => scan.wifi?.networks.length, C: RetiVisibili },
+    { id: 'reti', stelle: ['canale'], titolo: ({ scan }) => `Reti visibili (${scan.wifi!.networks.length})`, se: ({ scan }) => scan.wifi?.networks.length, C: TELEFONO ? ElencoReti : RetiVisibili },
     { id: 'collegamento', stelle: ['velocita'], titolo: 'Connessione attuale', se: ({ scan }) => scan.wifi?.connected, C: Collegamento },
   ],
   lan: [
