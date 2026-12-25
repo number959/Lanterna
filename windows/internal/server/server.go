@@ -71,7 +71,6 @@ import (
 	"mime"
 	"net"
 	"net/http"
-	"os"
 	"runtime"
 	"slices"
 	"strconv"
@@ -188,6 +187,11 @@ type Server struct {
 	// Trasferimento dati (vedi trasferimento.go): nil = non c'è.
 	Trasferimento *TrasferimentoDip
 	trasf         trasfJob
+	// CartellaDati è dove va lo storico quando il trasferimento non c'è ("" = niente storico).
+	CartellaDati string
+	// dopoAnalisi avvisa l'inventario tecnico, dove c'è. Un campo e non una chiamata: così il telefono non si porta dietro
+	// l'inventario.
+	dopoAnalisi func(analisi string)
 
 	// Survey misura il Wi-Fi in un punto per la mappa per stanza (nil = non
 	// disponibile). Non si sovrappone a un'analisi o a un inventario.
@@ -420,7 +424,9 @@ func (s *Server) startScan() error {
 		s.running = false
 		if result != nil {
 			s.last, _ = json.Marshal(result)
-			s.analisiFinita(result.Agent.StartedAt) // la lettura dei dati del PC parte in sottofondo
+			if s.dopoAnalisi != nil {
+				s.dopoAnalisi(result.Agent.StartedAt) // la lettura dei dati del PC parte in sottofondo
+			}
 			s.bersagli(result)
 		}
 	}()
@@ -466,7 +472,7 @@ func (s *Server) network() (infra.InventoryRequest, error) {
 		return infra.InventoryRequest{}, err
 	}
 	for _, a := range ads {
-		if !a.Up || a.Kind == "loopback" {
+		if !a.Up || a.Kind == "loopback" || a.Kind == "mobile" {
 			continue
 		}
 		gw := ""
@@ -817,9 +823,39 @@ func (s *Server) WaitBench() {
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	s.comuni(mux)
+	s.inventarioRoutes(mux)
+	s.trasferimentoRoutes(mux)
+	return guard(mux)
+}
+
+// HandlerTelefono è Handler per il telefono: niente inventario tecnico e niente trasferimento, e ogni API vuole il cookie
+// della pagina, perché su Android la porta la vedono tutte le app.
+func (s *Server) HandlerTelefono() http.Handler {
+	mux := http.NewServeMux()
+	s.comuni(mux)
+	return guard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, rotta := mux.Handler(r)
+		nota := strings.Contains(rotta, "/api/")
+		if nota || strings.HasPrefix(r.URL.Path, "/api/") {
+			if !s.trasf.dentro(r) {
+				writeJSON(w, http.StatusForbidden, map[string]string{"error": "La pagina non ha la chiave di Polaris: chiudi l'app e riaprila."})
+				return
+			}
+			if !nota {
+				writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "Questa funzione sul telefono non c'è."})
+				return
+			}
+		}
+		mux.ServeHTTP(w, r)
+	}))
+}
+
+// comuni sono le pagine e le API uguali su PC e telefono; quelle senza la loro funzione rispondono 501.
+func (s *Server) comuni(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/info", func(w http.ResponseWriter, r *http.Request) {
-		host, _ := os.Hostname()
-		writeJSON(w, 200, map[string]string{"name": "STARNET Polaris", "version": s.Version, "platform": "windows", "host": host})
+		sistema, host := s.Collector.Agente()
+		writeJSON(w, 200, map[string]string{"name": "STARNET Polaris", "version": s.Version, "platform": sistema, "host": host})
 	})
 	mux.HandleFunc("GET /api/scan", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
@@ -1527,10 +1563,7 @@ func (s *Server) Handler() http.Handler {
 	s.direttaRoutes(mux)
 	s.discoverRoutes(mux)
 	s.win11Routes(mux)
-	s.inventarioRoutes(mux)
-	s.trasferimentoRoutes(mux)
 	s.storicoRoutes(mux)
-	return guard(mux)
 }
 
 func isLocalHost(hostport string) bool {

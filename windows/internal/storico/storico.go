@@ -67,10 +67,23 @@ func Sigla(mac string) string {
 		}
 		return -1
 	}, strings.ToLower(mac))
-	if mac == "" {
+	return impronta(mac)
+}
+
+// SiglaRete è la sigla di chi non può leggere il MAC del router (il telefono): nome della rete e indirizzo del router. Senza
+// uno dei due è "": da solo «192.168.1.1» sarebbe la stessa rete per quasi tutti i clienti.
+func SiglaRete(nome, router string) string {
+	if nome == "" || router == "" {
 		return ""
 	}
-	h := sha256.Sum256([]byte("polaris " + mac))
+	return impronta(nome + " " + router)
+}
+
+func impronta(testo string) string {
+	if testo == "" {
+		return ""
+	}
+	h := sha256.Sum256([]byte("polaris " + testo))
 	return hex.EncodeToString(h[:4])
 }
 
