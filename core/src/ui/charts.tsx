@@ -19,9 +19,11 @@ const RANGE: Record<Band, { lo: number; hi: number; ticks: number[] }> = {
   '6': { lo: 5925, hi: 7125, ticks: [1, 33, 65, 97, 129, 161, 193, 225] },
 };
 
-/** I numeri dell'asse che ci stanno: su uno schermo stretto, dove si toccherebbero (una cifra è larga 8 px), qualcuno si salta. */
+/** I numeri dell'asse che ci stanno: su uno schermo stretto, dove si toccherebbero (una cifra è larga 8 px), qualcuno si salta. Mai 1, 6 e 11. */
 export const senzaAccavallare = (tacche: number[], x: (t: number) => number) =>
-  tacche.reduce<number[]>((v, t) => (v.length && x(t) - x(v[v.length - 1]) < 4 * `${t}${v[v.length - 1]}`.length + 3 ? v : [...v, t]), []);
+  [1, 6, 11, ...tacche]
+    .reduce<number[]>((v, t) => (!tacche.includes(t) || v.some((u) => Math.abs(x(t) - x(u)) < 4 * `${t}${u}`.length + 3) ? v : [...v, t]), [])
+    .sort((a, b) => a - b);
 
 const RSSI_TOP = -30;
 const RSSI_BOTTOM = -95;

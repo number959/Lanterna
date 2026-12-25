@@ -1399,7 +1399,7 @@ tr.proc-ctx td { color: var(--text-3); }
 .nm-pieno .nm-stage { flex: 1; min-height: 0; height: auto !important; }
 .nm-pieno .nm-list { flex: 1; min-height: 0; align-content: start; overflow: auto; }
 .nm-fuori { margin: 0; font-size: 14px; color: var(--text-2); }
-.netmap.icone :is(text, .nm-doubt, .nm-zone-note) { display: none; }
+.netmap.icone :is(text, .nm-doubt, .nm-zone-note, .nm-chip-pkt) { display: none; }
 /* Telefono girato: il titolo resta per chi ascolta, lo spazio va alla mappa. */
 @media (max-height: 480px) {
   .modal-dialog.nm-pieno h2 { position: absolute; clip-path: inset(50%); }
