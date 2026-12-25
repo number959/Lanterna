@@ -346,7 +346,7 @@ function agente(stato) {
               if (dove === 'chiusa') return;
               const su = R(document.querySelector('.riga.su')).top - cima, x = R(document.querySelector('.indietro')).top - R(palco).top;
               // Sotto le ultime stelle del telefono non c'è niente: lì la pagina finisce prima.
-              const inFondo = scrollY + innerHeight >= tutto.scrollHeight - 2;
+              const inFondo = window.PolarisTelefono && scrollY + innerHeight >= tutto.scrollHeight - 2;
               if (su < -2 || (su > 60 && !(inFondo && su < 120))) out.push(`${dove}: riga aperta a ${Math.round(su)} px`);
               if (x < 0 || x > 6) out.push(`${dove}: «Chiudi» a ${Math.round(x)} px dalla cima del cielo`);
               return;
