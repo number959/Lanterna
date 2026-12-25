@@ -47,11 +47,15 @@ describe('le pagine dentro l’app del telefono', () => {
 
   it('la misura di una stanza dura 30 secondi e dice come tenere il telefono', async () => {
     const { WifiMapCard } = await import('../src/ui/wifimap');
-    const t = renderToStaticMarkup(createElement(WifiMapCard, props(TELEFONO)));
+    const vede = (s: Scan) => renderToStaticMarkup(createElement(WifiMapCard, props(s))), t = vede(cambia(TELEFONO, (s) => { delete s.wifi!.survey; }));
     expect(t).toContain('per circa 30 secondi Polaris legge il segnale che il telefono riceve');
     expect(t).toContain('Tieni il telefono sempre allo stesso modo');
     expect(t).toContain('si confrontano solo misure fatte con lui');
-    expect(t).not.toMatch(/15 secondi|>10 s</);
+    expect(t).not.toMatch(/15 secondi|>10 s<|Durata/);
+    // Il permesso c'è: non si dice che manca. E dopo la prima stanza le istruzioni lasciano il posto al pulsante.
+    expect(t).not.toContain('Senza il permesso di posizione');
+    expect(vede(TELEFONO)).not.toMatch(/Tieni il telefono sempre|per circa 30 secondi/);
+    expect(vede(TELEFONO)).toContain('Misura qui');
   });
 
   it('il Wi-Fi in diretta spiega i gradini e una ricerca negata da Android', async () => {
