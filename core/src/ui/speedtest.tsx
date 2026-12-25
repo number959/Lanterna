@@ -11,6 +11,7 @@ import { runSpeed, speedStatus, stopSpeed } from './api';
 import type { SpeedState } from './api';
 import { fmtNum, SevIcon, useOpenGuide, useToast } from './components';
 import { ease, rise, spring } from './motion';
+import { consumo, useTelefono } from './telefono';
 import type { ViewProps } from './views';
 
 // Velocità di Internet con Measurement Lab (M-Lab, ndt7): l'agente misura
@@ -72,7 +73,10 @@ function linkify(text: string): ReactNode[] {
  * vale per un test.
  */
 export function ConsentDialog({ onCancel, onAccept }: { onCancel: () => void; onAccept: () => void }) {
-  const [checked, setChecked] = useState(false);
+  const [letto, setChecked] = useState(false);
+  const [paga, setPaga] = useState(false);
+  const costa = consumo(useTelefono());
+  const checked = letto && (paga || !costa);
   const id = useId();
   return (
     <Modale titolo={CONSENT_TITLE} onChiudi={onCancel}>
@@ -82,12 +86,18 @@ export function ConsentDialog({ onCancel, onAccept }: { onCancel: () => void; on
         ))}
       </div>
       <label className="speed-check">
-        <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+        <input type="checkbox" checked={letto} onChange={(e) => setChecked(e.target.checked)} />
         <span>{CONSENT_CHECK}</span>
       </label>
+      {costa && (
+        <label className="speed-check">
+          <input type="checkbox" checked={paga} onChange={(e) => setPaga(e.target.checked)} />
+          <span>{costa}: il test può usare fino a circa 500 MB, e mi va bene</span>
+        </label>
+      )}
       <div className="speed-dialog-actions">
         <span id={`${id}-hint`} className="faint">
-          {checked ? 'Il consenso vale solo per questo test.' : 'Spunta la casella per avviare il test.'}
+          {checked ? 'Il consenso vale solo per questo test.' : costa ? 'Spunta le due caselle per avviare il test.' : 'Spunta la casella per avviare il test.'}
         </span>
         <span className="spacer" />
         <button className="btn" onClick={onCancel}>

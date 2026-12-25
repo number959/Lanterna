@@ -149,6 +149,13 @@ export async function aSchermoAcceso<T>(lavoro: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Perché il test di velocità chiede una conferma in più, o niente se la rete non si paga a consumo. Nel dubbio la chiede. */
+export const consumo = (s: StatoTelefono | null | undefined): string | undefined =>
+  s === undefined ? undefined
+  : s?.predefinita === 'mobile' ? 'Adesso il telefono esce su Internet con i dati mobili'
+  : !s ? 'Polaris non sa se questa rete si paga a consumo'
+  : s.misurata ? 'Per Android questa rete si paga a consumo' : undefined;
+
 // ---- Il tasto indietro: quello che sta sopra la pagina si chiude per primo, a cominciare dall'ultimo aperto.
 
 const strati: (() => void)[] = [];

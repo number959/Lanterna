@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { TELEFONO } from './telefono';
 
 // Grafica leggera: niente trasparenze sfocate, bagliori e stelle in movimento e
 // filtri SVG di sfocatura. Si attiva da sola se i fotogrammi risultano lenti
@@ -69,10 +70,12 @@ export const sospendiMisura = (si: boolean) => {
 
 /** Mediana dei tempi tra fotogrammi sopra la quale si passa alla grafica leggera (~38 fps). */
 const SLOW_MS = 26;
+/** Fotogrammi di una finestra e quante finestre: su un telefono lento 90 fotogrammi sono sei secondi a scatti, quindi si decide prima. */
+const [FINESTRA, QUANTE] = TELEFONO ? [30, 12] : [90, 4];
 
 /**
  * Applica la preferenza salvata e, se è "auto", misura i fotogrammi per alcuni
- * secondi a pagina visibile: se la mediana di una finestra di 90 fotogrammi è
+ * secondi a pagina visibile: se la mediana di una finestra di fotogrammi è
  * lenta, attiva la grafica leggera.
  */
 export function initFx() {
@@ -90,14 +93,14 @@ export function initFx() {
     }
     if (last) samples.push(t - last);
     last = t;
-    if (samples.length >= 90) {
+    if (samples.length >= FINESTRA) {
       samples.sort((a, b) => a - b);
-      if (samples[45] > SLOW_MS && readFxPref() === 'auto') {
+      if (samples[FINESTRA / 2] > SLOW_MS && readFxPref() === 'auto') {
         set({ lite: true, auto: true });
         return;
       }
       samples = [];
-      if (++windows >= 4) return;
+      if (++windows >= QUANTE) return;
     }
     requestAnimationFrame(loop);
   };

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ping } from './api';
 import { play } from './sound';
+import { TELEFONO, tieniAcceso } from './telefono';
 
 // Sessione del monitor: una misura al secondo verso router, operatore, DNS e un sito. Vive
 // nell'App, non nella pagina, così continua mentre si consultano le altre
@@ -64,7 +65,10 @@ export function useMonitor(live: boolean): MonitorSession {
   useEffect(() => {
     if (!running) return;
     let alive = true;
+    // Sul telefono si misura a schermo acceso: con Polaris nascosto Android ferma la rete, e sembrerebbe un'interruzione.
+    const lascia = tieniAcceso();
     const ferma = ogniSecondo(async () => {
+      if (TELEFONO && document.hidden) return;
       n.current++;
       const t = Date.now();
       // Se è l'agente a non rispondere non si è misurato niente: non è una risposta persa.
@@ -92,6 +96,7 @@ export function useMonitor(live: boolean): MonitorSession {
     });
     return () => {
       alive = false;
+      lascia();
       ferma();
     };
   }, [running, live]);
