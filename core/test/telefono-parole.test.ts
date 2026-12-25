@@ -136,6 +136,19 @@ describe('i casi che ha solo un telefono', () => {
     expect(dentro(METRICS['infra.cert@telefono']).join(' ')).not.toMatch(/catena incompleta|CA non riconosciuta|come Windows/);
   });
 
+  // Con la ricerca negata l'agente dà la sola rete del telefono: «nessun'altra rete sul tuo canale» sarebbe inventato.
+  it('ricerca negata: delle reti vicine non si dice niente', () => {
+    const mia = TELEFONO.wifi!.networks.filter((b) => b.connected), errore = 'Android concede quattro ricerche ogni due minuti: riprova tra poco';
+    const negata = analyze(cambia(TELEFONO, (s) => Object.assign(s.wifi!, { networks: mia, error: errore })));
+    expect(negata.findings.map((f) => f.id)).not.toContain('wifi.cochannel');
+    expect(trova(negata, 'wifi.networks').verdict).toContain(errore);
+    expect(trova(negata, 'wifi.security').value).toContain('WPA2');
+    expect(negata.channels).toEqual([]);
+    const vecchie = analyze(cambia(TELEFONO, (s) => { s.wifi!.error = `${errore}. Le reti qui sotto sono dell'ultima ricerca riuscita.`; }));
+    expect(trova(vecchie, 'wifi.networks').verdict).toContain('ultima ricerca riuscita');
+    expect(trova(analyze(cambia(TELEFONO, (s) => { s.wifi!.networks = mia; })), 'wifi.cochannel').severity).toBe('ok');
+  });
+
   it('niente di quello che su un telefono non esiste: né voto, né «non misurato», né passi', () => {
     for (const s of Object.values(CASI)) {
       const a = analyze(s);
@@ -146,6 +159,7 @@ describe('i casi che ha solo un telefono', () => {
   });
 
   // Un voto a una rete che non si è vista sarebbe falso tutte e due le volte: 0 «critica» senza il test di velocità, 95 «ottima» con.
+
   it('sui soli dati mobili non dà un voto alla rete', () => {
     const conTest = CASI['solo dati mobili'];
     for (const s of [conTest, cambia(conTest, (x) => { delete x.internet; })]) {
@@ -157,5 +171,7 @@ describe('i casi che ha solo un telefono', () => {
       expect(doc).not.toMatch(/Situazione (ottima|critica)|\/100/);
     }
     expect(analyze(CASI.completo).senzaVoto).toBeUndefined();
+    // Senza nessuna rete prima ci si collega: il DHCP del router non c'entra ancora.
+    expect(trova(analyze(CASI['niente rete']), 'lan.address').actions).toEqual(['restart-network']);
   });
 });

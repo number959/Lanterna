@@ -35,6 +35,7 @@ import type {
   Scan,
   SecurityProtocol,
   Severity,
+  WifiData,
   WifiSecurity,
 } from './types';
 import {
@@ -169,10 +170,13 @@ class Collector {
 
 // ---------------------------------------------------------------- Wi-Fi
 
+/** Le reti sentite. Se Android nega la ricerca l'agente dà solo quella del telefono: delle vicine non si sa niente, e l'elenco vale vuoto. */
+const sentite = (scan: Scan, w: WifiData): Bss[] => (qui(scan) === 'telefono' && w.error && w.networks.every((b) => b.connected) ? [] : w.networks);
+
 function analyzeWifi(scan: Scan, c: Collector, primary?: Adapter) {
   const wifi = scan.wifi;
   if (!wifi) return;
-  const chi = qui(scan), tel = chi === 'telefono';
+  const chi = qui(scan), tel = chi === 'telefono', reti = sentite(scan, wifi);
   const conn = wifi.connected;
   if (!conn) {
     if (wifi.error && primary?.kind === 'wifi') {
@@ -186,7 +190,7 @@ function analyzeWifi(scan: Scan, c: Collector, primary?: Adapter) {
         verdict: `Non è stato possibile leggere lo stato del Wi-Fi: ${wifi.error.replace(/\.$/, '')}.`,
       });
     }
-    if (wifi.networks.length || tel) networksFinding(c, wifi.networks, tel, wifi.error);
+    if (reti.length || tel) networksFinding(c, reti, tel, wifi.error);
     return;
   }
 
@@ -365,7 +369,7 @@ function analyzeWifi(scan: Scan, c: Collector, primary?: Adapter) {
       .slice(0, 3)
       .map((b) => (b.ssid ? `"${b.ssid}"` : 'una rete nascosta') + ` (${b.rssiDbm} dBm)`)
       .join(', ');
-    c.add({
+    if (reti.length) c.add({
       id: 'wifi.cochannel',
       metric: 'wifi.cochannel',
       category: 'wifi',
@@ -491,7 +495,7 @@ function analyzeWifi(scan: Scan, c: Collector, primary?: Adapter) {
   }
 
   if (me) analyzeOwnNetwork(c, me, wifi.networks, chi);
-  networksFinding(c, wifi.networks, tel, wifi.error);
+  networksFinding(c, reti, tel, wifi.error);
 }
 
 // ---------------------------------------------------------------- Rete con più access point
@@ -693,7 +697,7 @@ function networksFinding(c: Collector, nets: Bss[], tel: boolean, errore?: strin
       (hidden ? ` ${hidden} ${hidden === 1 ? 'nascosta' : 'nascoste'}.` : '') +
       (insecure ? ` ${insecure} con protezione assente o obsoleta: se non sono tue, non collegarti.` : '') +
       (by('2.4') > 15 ? ' Ambiente radio molto affollato sul 2,4 GHz.' : '') +
-      (tel ? ' Quelle a 6 GHz possono mancare: Android non le cerca su tutti i canali.' : ''),
+      (tel ? ` Quelle a 6 GHz possono mancare: Android non le cerca su tutti i canali.${errore ? ` ${errore.charAt(0).toUpperCase()}${errore.slice(1)}` : ''}` : ''),
   });
 }
 
@@ -720,7 +724,7 @@ function analyzeLan(scan: Scan, c: Collector, primary?: Adapter, corp?: Corporat
             verdict: tel
               ? 'Il telefono non è collegato a nessuna rete. Accendi il Wi-Fi e scegli la rete da controllare: se non si collega, controlla la password.'
               : 'Nessuna scheda di rete attiva con un indirizzo IP: il PC non è collegato a nessuna rete.',
-            actions: ['restart-network', 'check-dhcp'],
+            actions: tel ? ['restart-network'] : ['restart-network', 'check-dhcp'],
           }),
     });
     return;
@@ -1662,6 +1666,6 @@ export function analyze(intero: Scan): Analysis {
     categories,
     findings,
     plan: buildPlan(findings, tel),
-    channels: scan.wifi ? adviseChannels(scan.wifi.networks, mySsid) : [],
+    channels: scan.wifi ? adviseChannels(sentite(scan, scan.wifi), mySsid) : [],
   };
 }
