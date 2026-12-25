@@ -34,10 +34,10 @@ describe('quello che il telefono non ha misurato', () => {
     expect(di('lan', s).stelle[0].sotto).toBe('Questo telefono non è collegato al Wi-Fi.');
     // Collegato al Wi-Fi ma con le misure uscite da un'altra strada: il router non c'entra.
     const fuori = CASI['misura uscita dai dati mobili'];
-    expect(di('router', fuori).perche).toBe('Il telefono sta usando i dati mobili.');
-    expect(di('router', cambia(fuori, (x) => { x.errors[0].message = 'Il telefono sta usando una VPN: spegnila e ripeti l\'analisi'; })).stelle[1].sotto).toBe('Il telefono sta usando una VPN.');
+    expect(di('router', fuori).perche).toBe('Il telefono sta usando i dati mobili: spegnili e ripeti l’analisi.');
+    expect(di('router', cambia(fuori, (x) => { x.errors[0].message = 'Il telefono sta usando una VPN: spegnila e ripeti l\'analisi'; })).stelle[1].sotto).toBe('Il telefono sta usando una VPN: spegnila e ripeti l’analisi.');
     const muto = cambia(s, (x) => { x.adapters = []; delete x.gateway; x.errors = [{ probe: 'rete', message: 'Android non ha ancora detto come è collegato il telefono: riprova tra qualche secondo' }]; });
-    expect(di('lan', muto).stelle[0].sotto).toBe('Android non ha ancora detto come è collegato il telefono.');
+    expect(di('lan', muto).stelle[0].sotto).toBe('Android non ha ancora detto come è collegato il telefono: riprova tra qualche secondo.');
   });
 
   it('con un cavo la stella del Wi-Fi resta spenta, anche se qui attorno ci sono reti', () => {

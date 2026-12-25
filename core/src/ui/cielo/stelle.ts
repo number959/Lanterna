@@ -233,7 +233,7 @@ function manca(id: StellaId, s: Scan): [titolo: string, perche: string] {
   if (id === 'porte' || id === 'upnp' || id === 'risposta') {
     // Dal telefono il router può non entrarci: le misure sono uscite da un'altra strada (lo dice l'agente, in guscio.go) o il Wi-Fi non c'è.
     const altrove = daTelefono(s) && s.errors.find((e) => /usando i dati mobili|usando una VPN|non ha ancora detto/.test(e.message));
-    if (altrove) return [NM, frasetta(altrove.message.split(':')[0])];
+    if (altrove) return [NM, frasetta(altrove.message)];
     if (daTelefono(s) && !s.adapters.some((a) => a.up && (a.kind === 'wifi' || a.kind === 'ethernet'))) return [NM, 'Questo PC non è collegato al Wi-Fi.'];
     return [NM, s.gateway ? 'Il router non ha dato questo dato.' : 'Il router non è stato trovato.'];
   }
