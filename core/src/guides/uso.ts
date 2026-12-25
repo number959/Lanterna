@@ -1,9 +1,34 @@
-import type { Guide } from './types';
+import type { Block, Guide } from './types';
+import { PERCORSI } from './percorsi';
 
 // Capitolo — Usare STARNET Polaris: primi passi, sezioni, piano ed
 // esportazioni, strumenti avanzati, riga di comando e domande frequenti.
 
 export const uso: Guide[] = [
+  {
+    id: 'percorsi-di-lettura',
+    chapter: 'uso',
+    title: 'Da dove comincio: i percorsi di lettura',
+    summary: 'Quattro strade già ordinate per leggere la Guida: parto da zero, la mia rete di casa, tecnico alle prime armi, studio o clinica.',
+    level: 'base',
+    tags: ['da dove comincio', 'da dove parto', 'percorso', 'percorsi', 'strada', 'strade', 'in che ordine', 'imparare', 'studiare', 'corso', 'lezioni', 'principiante', 'da zero', 'non so niente', 'tecnico', 'rete di casa', 'studio', 'clinica'],
+    blocks: [
+      { t: 'p', text: 'Nella Guida ci sono più di cento articoli. Per imparare non serve leggerli in fila: qui trovi quattro strade già ordinate, dal primo passo all\'ultimo. Scegli quella che ti somiglia.' },
+      { t: 'h', text: 'Come si usano' },
+      { t: 'list', items: [
+        'Vai in ordine: si comincia dalle cose che servono per capire le altre.',
+        'Se un argomento lo conosci già, saltalo. Ogni articolo si capisce anche da solo.',
+        'Polaris segna come letti gli articoli che apri e ricorda l\'ultimo. Resta tutto sull\'apparecchio che stai usando.',
+        'Ogni articolo dice il suo livello: base, intermedio o avanzato. Se uno è troppo difficile, passa oltre e torna dopo.',
+      ] },
+      { t: 'note', kind: 'tip', title: 'Hai un problema adesso?', text: 'Non partire da una strada. Scrivi che cosa succede nella ricerca, in cima alla Guida, oppure apri [[problemi-tipici]].' },
+      ...PERCORSI.flatMap((p): Block[] => [
+        { t: 'h', text: p.nome },
+        { t: 'p', text: p.perChi },
+        { t: 'list', ordered: true, items: p.guide.map((id) => `[[${id}]]`) },
+      ]),
+    ],
+  },
   {
     id: 'primi-passi',
     chapter: 'uso',
@@ -354,7 +379,7 @@ export const uso: Guide[] = [
       { t: 'h', text: 'Perché i valori sono diversi da quelli di altri programmi?' },
       { t: 'p', text: 'Ogni strumento misura a modo suo. Per esempio i test dei dischi dei produttori usano molte richieste in parallelo, mentre Polaris ne usa una alla volta, come accade nell\'uso quotidiano; il segnale Wi-Fi varia di qualche dB tra una scheda e l\'altra. Confronta sempre valori misurati con lo stesso strumento e nelle stesse condizioni.' },
       { t: 'h', text: 'Funziona senza Internet?' },
-      { t: 'p', text: 'Sì: le misure della rete locale e del computer funzionano, quelle verso Internet risulteranno non raggiungibili (che è già un\'informazione). Guide e glossario sono inclusi nel programma, come CrystalDiskInfo, CrystalDiskMark e BlueScreenView. Gli altri programmi della cassetta si portano con il kit preparato su un PC collegato (vedi [[strumenti-avanzati]]).' },
+      { t: 'p', text: 'Sì: le misure della rete locale e del computer funzionano, quelle verso Internet risulteranno non raggiungibili (che è già un\'informazione). Guide e glossario sono inclusi nel programma, come CrystalDiskInfo, CrystalDiskMark, BlueScreenView e UsbTreeView. Gli altri programmi della cassetta si portano con il kit preparato su un PC collegato (vedi [[strumenti-avanzati]]).' },
       { t: 'h', text: 'Perché CPU-Z e gli altri non sono già nel pacchetto?' },
       { t: 'p', text: 'Perché i produttori non ne consentono la ridistribuzione: anche la versione portable resta soggetta alla loro licenza. Polaris li scarica dal sito ufficiale solo quando lo chiedi, sul tuo PC, come faresti con il browser, e li avvia solo con la firma del produttore. Per averli sui PC senza Internet c\'è il kit.' },
       { t: 'h', text: 'Si possono spegnere i suoni?' },
@@ -362,7 +387,7 @@ export const uso: Guide[] = [
       { t: 'h', text: 'Il mio antivirus segnala Polaris o PowerShell' },
       { t: 'p', text: 'Per leggere dischi, eventi, antivirus e aggiornamenti Polaris avvia PowerShell in modo nascosto, con comandi di sola lettura. Se un prodotto di sicurezza lo blocca, quei dati mancano e una nota nella sezione Computer lo spiega; il resto dell\'analisi funziona.' },
       { t: 'h', text: 'Si può usare su più PC?' },
-      { t: 'p', text: 'Sì: non richiede installazione e può stare su una chiavetta. Salva il JSON da ogni PC e riaprilo con **Altro** > **Apri un rapporto** da un\'unica postazione, oppure raccogli i rapporti con la riga di comando (vedi [[riga-di-comando]]).' },
+      { t: 'p', text: 'Sì: non richiede installazione e può stare su una chiavetta. Salva il JSON da ogni PC e riaprilo con **Altro** > **Apri un rapporto** da un\'unica postazione, oppure raccogli i rapporti con la riga di comando (vedi [[riga-di-comando]]). C\'è anche l\'app per i telefoni Android: trova gli apparecchi della rete e misura il Wi-Fi stanza per stanza (vedi [[telefono-cosa-fa]]).' },
       { t: 'h', text: 'Ogni quanto conviene eseguirlo?' },
       { t: 'p', text: 'Quando c\'è un problema, prima e dopo ogni intervento, e come controllo periodico, per esempio una volta al mese: dischi che invecchiano, spazio che si esaurisce e aggiornamenti bloccati si scoprono prima che diventino guasti.' },
       { t: 'h', text: 'Che cosa significa "simulato"?' },

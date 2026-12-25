@@ -33,7 +33,7 @@ servizi interni** e, con il tuo consenso ogni volta, misura la **velocità di In
 
 Funziona in casa come in uno studio, in un'azienda o in una **struttura sanitaria**: riconosce le reti con più access point e
 con dominio, censisce la sottorete, verifica la separazione tra le zone e i servizi critici e guida un'autovalutazione delle
-misure organizzative. Una biblioteca di **91 guide** in italiano, con schemi animati e **videoguide narrate in
+misure organizzative. Una biblioteca di **103 guide** in italiano, con schemi animati e **videoguide narrate in
 italiano**, spiega come usare il programma, il computer e la rete, dalle basi alle reti cliniche.
 
 Il nome nasce dal marchio STARNET: Polaris è la stella polare, quella che indica la direzione. Qui indica cosa sistemare per primo.
@@ -402,8 +402,10 @@ La pagina **Inventario tecnico** serve a chi censisce i PC di uno studio, di un'
 
 ![Guide](docs/img/guide.webp)
 
-91 guide in dieci capitoli (usare STARNET Polaris, il computer, trasferimento dati, fondamenti, Wi-Fi, rete cablata, servizi, sicurezza, reti
-complesse e sanità, diagnosi), un glossario di 251 voci e la ricerca unificata su guide, glossario, misure e azioni. La guida
+103 guide in undici capitoli (usare STARNET Polaris, le basi dell'informatica, il computer, trasferimento dati, fondamenti, Wi-Fi, rete cablata,
+servizi, sicurezza, reti complesse e sanità, diagnosi), quattro percorsi di lettura già ordinati, un glossario di 314 voci e la ricerca unificata su
+guide, glossario, misure e azioni. Il capitolo sulle basi parte da zero: file e cartelle, Windows, programmi, bit e byte; da dove viene ogni frase è in
+[docs/guida-fonti](docs/guida-fonti/basi.md). La guida
 d'uso parte dai primi passi e arriva alla riga di comando e alla cassetta degli attrezzi; il capitolo sul computer spiega
 componenti, scheda tecnica, sensori in tempo reale, dischi HDD e SSD, attributi SMART, cosa occupa spazio e come liberarlo, test di velocità, memoria, avvio, aggiornamenti, antivirus e
 Microsoft Defender, registro eventi, file delle schermate blu, batteria e il metodo per un PC lento; quelli sulla rete anche il

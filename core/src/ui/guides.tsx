@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { ACTIONS as TUTTE_LE_AZIONI, CATEGORY_LABELS, METRIC_LIST as TUTTE_LE_MISURE, METRICS, stepLine, stepsText } from '../engine';
 import type { Action, Analysis, Category, Finding } from '../engine';
 import { azioneTelefono, misuraBase, soloPC, SUL_TELEFONO } from '../engine/kb/telefono';
-import { CHAPTERS, GLOSSARY, GUIDES, VIDEOS, chapterOf, fold, guideById, guidesForAction, guidesForMetric, guidesOf, headingsOf, neighbours, parseInline, readingMinutes, search } from '../guides';
+import { CHAPTERS, GLOSSARY, GUIDES, VIDEOS, chapterOf, fold, guideById, guidesForAction, guidesForMetric, guidesOf, headingsOf, neighbours, parlaDelPC, parseInline, readingMinutes, search } from '../guides';
 import type { Block, Guide, GlossaryTerm, Level, NoteKind, SearchHit } from '../guides';
 import { Segmented, SevIcon, TableWrap, useToast } from './components';
 import { copia } from './api';
@@ -54,6 +54,8 @@ const NOTE: Record<NoteKind, string> = {
   warn: 'Attenzione',
   clinic: 'In una struttura sanitaria',
 };
+
+const NOTA_PC: Block = { t: 'note', kind: 'tip', title: 'Qui si parla di Polaris sul PC', text: 'Sul telefono le pagine e i comandi sono altri: vedi [[telefono-cosa-fa]].' };
 
 const termAnchor = (t: string) => `gl-${fold(t).replace(/[^a-z0-9]+/g, '-')}`;
 
@@ -411,6 +413,7 @@ function Reader({ g, analysis, onOpen, onBack, backLabel, onMetric, onAction }: 
             </ol>
           </details>
         )}
+        {TELEFONO && parlaDelPC(g) && <BlockView b={NOTA_PC} onOpen={onOpen} />}
         <div className="prose">
           {g.blocks.map((b, i) => (
             <BlockView key={i} b={b} sec={secOf[i]} onOpen={onOpen} />

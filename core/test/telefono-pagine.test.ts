@@ -52,6 +52,12 @@ describe('le pagine dentro l’app del telefono', () => {
     expect(sbagliate(testi)).toEqual([]);
   });
 
+  it('la guida di Polaris sul PC lo dice in cima, le altre no', async () => {
+    const { GuideView } = await import('../src/ui/guides'), apre = (id: string) => renderToStaticMarkup(createElement(GuideView, props(TELEFONO, { focus: `g:${id}` })));
+    expect(apre('primi-passi')).toMatch(/Qui si parla di Polaris sul PC.*Polaris sul telefono: che cosa fa e che cosa no.*prose/s);
+    for (const id of ['percorsi-di-lettura', 'telefono-wifi', 'wifi-come-funziona']) expect(apre(id), id).not.toContain('Qui si parla di Polaris sul PC');
+  });
+
   it('la misura di una stanza dura 30 secondi e dice come tenere il telefono', async () => {
     const { WifiMapCard } = await import('../src/ui/wifimap');
     const vede = (s: Scan) => renderToStaticMarkup(createElement(WifiMapCard, props(s))), t = vede(cambia(TELEFONO, (s) => { delete s.wifi!.survey; }));

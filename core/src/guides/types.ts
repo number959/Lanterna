@@ -5,7 +5,7 @@
 // impagina a modo suo. Nel testo dei blocchi è ammesso un markup minimo:
 //   **grassetto**   `codice`   [[id-guida]] o [[id-guida|testo del collegamento]]
 
-export type ChapterId = 'uso' | 'pc' | 'trasferimento' | 'fondamenti' | 'wifi' | 'cablata' | 'servizi' | 'sicurezza' | 'complesse' | 'diagnosi';
+export type ChapterId = 'uso' | 'basi' | 'pc' | 'trasferimento' | 'fondamenti' | 'wifi' | 'cablata' | 'servizi' | 'sicurezza' | 'complesse' | 'diagnosi';
 
 export type DiagramId =
   | 'osi'
@@ -25,7 +25,10 @@ export type DiagramId =
   | 'ramtest'
   | 'bootphases'
   | 'printpath'
-  | 'memtestusb';
+  | 'memtestusb'
+  // Le basi dell'informatica.
+  | 'computer'
+  | 'binario';
 
 export type NoteKind = 'tip' | 'warn' | 'clinic';
 

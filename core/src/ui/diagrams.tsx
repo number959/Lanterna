@@ -1,11 +1,13 @@
 import {
   AppWindow,
   Cctv,
+  Cpu,
   Disc3,
   Ear,
   FileText,
   Globe,
   HardDrive,
+  Keyboard,
   Lock,
   MemoryStick,
   Monitor,
@@ -1505,6 +1507,125 @@ function MemtestUsb({ still }: DProps) {
   );
 }
 
+// ---------------------------------------------------------------- le basi: la strada di una lettera
+
+/** Un tratto di polvere: puntini, senza bordi. */
+function Polvere({ a, b, delay }: { a: Pt; b: Pt; delay: number }) {
+  return (
+    <m.g variants={fade(delay, 0.6)} fill="none" strokeLinecap="round" style={{ stroke: 'var(--accent)' }}>
+      <path d={poly([a, b])} strokeWidth={2.6} strokeDasharray="0.1 8" />
+      <path d={poly([a, b])} strokeWidth={1.5} strokeDasharray="0.1 11" strokeDashoffset={5} transform="translate(0 3)" opacity={0.6} />
+    </m.g>
+  );
+}
+
+function Computer({ still }: DProps) {
+  const lettera = (x: number, y: number, delay: number) => (
+    <g transform={`translate(${x} ${y})`}>
+      <m.text className="d-oct d-acc-t" textAnchor="middle" variants={pop(delay)}>A</m.text>
+    </g>
+  );
+  const pezzo = (I: LucideIcon, x: number, nome: string, riga: string, passo: string, delay: number) => (
+    <m.g variants={slide(delay)}>
+      {passo && <text className="d-h" x={x} y={24} textAnchor="middle">{passo}</text>}
+      <Glyph I={I} x={x} y={74} s={46} />
+      <text className="d-t" x={x} y={118} textAnchor="middle">{nome}</text>
+      <text className="d-s" x={x} y={135} textAnchor="middle">{riga}</text>
+    </m.g>
+  );
+  const viaggio = (pts: Pt[], delay: number) =>
+    !still && (
+      <Mover pts={pts} delay={delay} duration={0.9}>
+        <text className="d-oct d-acc-t" y={5} textAnchor="middle">A</text>
+      </Mover>
+    );
+  return (
+    <Stage still={still} w={640} h={270} label="Quattro passi. Ingresso: premi la A sulla tastiera. Elaborazione: il processore la mette nella RAM. Uscita: lo schermo la disegna. Archivio: quando salvi, una copia passa dalla RAM al disco. Senza corrente la RAM si svuota, sul disco la copia resta.">
+      {pezzo(Keyboard, 76, 'Tastiera', '1. premi la A', 'Ingresso', 0)}
+      {pezzo(Cpu, 232, 'Processore', '2. la mette nella RAM', '', 0.1)}
+      {pezzo(MemoryStick, 390, 'RAM', 'la tiene mentre lavori', '', 0.2)}
+      {pezzo(Monitor, 560, 'Schermo', '3. la disegna', 'Uscita', 0.3)}
+      <m.text className="d-h" x={311} y={24} textAnchor="middle" variants={fade(0.2)}>Elaborazione</m.text>
+      <m.text className="d-s d-warn-t" x={390} y={152} textAnchor="middle" variants={fade(4.4)}>senza corrente si svuota</m.text>
+      <Polvere a={[110, 74]} b={[200, 74]} delay={0.5} />
+      <Polvere a={[264, 74]} b={[356, 74]} delay={0.7} />
+      <Polvere a={[424, 74]} b={[526, 74]} delay={0.9} />
+      <Polvere a={[390, 164]} b={[390, 200]} delay={1.1} />
+      <m.g variants={slide(0.4)}>
+        <Glyph I={HardDrive} x={390} y={228} s={46} />
+        <text className="d-h" x={352} y={233} textAnchor="end">Archivio</text>
+        <text className="d-t" x={430} y={219}>Disco</text>
+        <text className="d-s" x={430} y={236}>4. una copia, quando salvi</text>
+      </m.g>
+      <m.text className="d-s d-ok-t" x={430} y={253} variants={fade(4.4)}>resta anche a PC spento</m.text>
+      {lettera(108, 54, 0.9)}
+      {lettera(422, 54, 2.8)}
+      {lettera(560, 76, 3.8)}
+      {lettera(360, 210, 4.2)}
+      {viaggio([[110, 74], [200, 74]], 1)}
+      {viaggio([[264, 74], [356, 74]], 1.9)}
+      {viaggio([[424, 74], [526, 74]], 2.9)}
+      {viaggio([[390, 160], [390, 204]], 3.3)}
+    </Stage>
+  );
+}
+
+// ---------------------------------------------------------------- le basi: un numero in tre modi
+
+const PESI = [128, 64, 32, 16, 8, 4, 2, 1];
+/** Un numero da 0 a 255 in binario, come somma dei suoi pesi e in esadecimale. */
+export function inTreModi(n: number) {
+  const bin = n.toString(2).padStart(8, '0');
+  return { bin, somma: PESI.filter((_, i) => bin[i] === '1').join(' + ') || '0', hex: n.toString(16).toUpperCase().padStart(2, '0') };
+}
+/** La stella a quattro punte di Polaris: qui vuol dire «acceso». */
+const punte = (r: number) => `M0 ${-r}Q${r * 0.14} ${-r * 0.14} ${r} 0Q${r * 0.14} ${r * 0.14} 0 ${r}Q${-r * 0.14} ${r * 0.14} ${-r} 0Q${-r * 0.14} ${-r * 0.14} 0 ${-r}Z`;
+
+function Binario({ still }: DProps) {
+  const [n, setN] = useState(192);
+  const { bin, somma, hex } = inTreModi(n);
+  const x = (i: number) => 61 + i * 74;
+  const meta = [bin.slice(0, 4), bin.slice(4)];
+  return (
+    <>
+      <Stage still={still} w={640} h={262} label={`Il ${n} in binario è ${bin}: sotto i pesi accesi c'è 1, sotto gli altri 0, e i pesi accesi sommati fanno ${n}. A gruppi di quattro bit, ${meta[0]} e ${meta[1]}, in esadecimale diventa ${hex}.`}>
+        {PESI.map((p, i) => {
+          const acceso = bin[i] === '1';
+          return (
+            <m.g key={p} variants={slide(0.1 + i * 0.12)}>
+              <text className="d-oct" x={x(i)} y={24} textAnchor="middle">{p}</text>
+              <g transform={`translate(${x(i)} 58)`}>
+                {acceso ? <path d={punte(17)} style={{ fill: 'var(--accent)' }} /> : <circle r={2.6} style={{ fill: 'var(--text-3)' }} />}
+              </g>
+              <text className={acceso ? 'd-big d-acc-t' : 'd-big'} x={x(i)} y={106} textAnchor="middle" style={acceso ? undefined : { fill: 'var(--text-2)' }}>{bin[i]}</text>
+            </m.g>
+          );
+        })}
+        {meta.map((m4, k) => (
+          <m.g key={k} variants={fade(1.3 + k * 0.2)}>
+            <path className={`d-brace ${k ? 'd-sig-s' : 'd-acc-s'}`} d={`M${x(k * 4) - 14} 120v7H${x(k * 4 + 3) + 14}v-7`} />
+            <text className={`d-t ${k ? 'd-sig-t' : 'd-acc-t'}`} x={x(k * 4 + 1.5)} y={148} textAnchor="middle">{m4} si scrive {hex[k]}</text>
+          </m.g>
+        ))}
+        <m.text className="d-t" x={320} y={186} textAnchor="middle" variants={fade(1.7)}>{somma} = {n}</m.text>
+        {([['in decimale', String(n), 111], ['in binario', bin, 320], ['in esadecimale', hex, 529]] as const).map(([dove, v, cx], i) => (
+          <m.g key={dove} variants={slide(1.9 + i * 0.12, 0, 8)}>
+            <text className="d-big" x={cx} y={230} textAnchor="middle">{v}</text>
+            <text className="d-s" x={cx} y={250} textAnchor="middle">{dove}</text>
+          </m.g>
+        ))}
+      </Stage>
+      <div className="diagram-controls" role="radiogroup" aria-label="Numero da scrivere nei tre modi">
+        {[192, 10, 255].map((v) => (
+          <button key={v} role="radio" aria-checked={v === n} className={v === n ? 'on' : undefined} onClick={() => setN(v)}>
+            {v}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
 const DIAGRAMS: Record<DiagramId, (p: DProps) => JSX.Element> = {
   osi: Osi,
   subnet: Subnet,
@@ -1523,6 +1644,8 @@ const DIAGRAMS: Record<DiagramId, (p: DProps) => JSX.Element> = {
   bootphases: BootPhases,
   printpath: PrintPath,
   memtestusb: MemtestUsb,
+  computer: Computer,
+  binario: Binario,
 };
 
 /** Identificativi dei disegni disponibili (per i controlli su guide e videoguide). */

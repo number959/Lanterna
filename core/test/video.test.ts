@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CHAPTERS, GUIDES, VIDEOS, guideById, videoById } from '../src/guides';
 import type { DiagramId } from '../src/guides';
-import { DIAGRAM_IDS, Diagram } from '../src/ui/diagrams';
+import { DIAGRAM_IDS, Diagram, inTreModi } from '../src/ui/diagrams';
 
 // Videoguide: la narrazione è registrata con una voce sintetica (o letta da
 // una voce di Windows) ed è anche il sottotitolo. Questi test tengono le frasi brevi e
@@ -113,9 +113,15 @@ describe('disegni', () => {
 
   it('ogni disegno nuovo compare in almeno una guida scritta', () => {
     const inGuides = new Set(GUIDES.flatMap((g) => g.blocks.flatMap((b) => (b.t === 'diagram' ? [b.id] : []))));
-    for (const id of ['netmap', 'lldp', 'intervlan', 'snmp', 'traceroute', 'usbspeed', 'ramtest', 'bootphases', 'printpath', 'memtestusb'] as DiagramId[]) {
+    for (const id of ['netmap', 'lldp', 'intervlan', 'snmp', 'traceroute', 'usbspeed', 'ramtest', 'bootphases', 'printpath', 'memtestusb', 'computer', 'binario'] as DiagramId[]) {
       expect(inGuides.has(id), id).toBe(true);
     }
+  });
+
+  it('il disegno del binario scrive ogni numero nei tre modi giusti', () => {
+    for (const [n, bin, somma, hex] of [[192, '11000000', '128 + 64', 'C0'], [10, '00001010', '8 + 2', '0A'], [255, '11111111', '128 + 64 + 32 + 16 + 8 + 4 + 2 + 1', 'FF']] as const) expect(inTreModi(n)).toMatchObject({ bin, somma, hex });
+    const html = renderToStaticMarkup(createElement(Diagram, { id: 'binario', caption: 'Didascalia di prova' }));
+    for (const t of ['11000000', '128 + 64 = 192', 'C0', 'role="radio"']) expect(html, t).toContain(t);
   });
 
   it('ogni disegno è un\'immagine con una descrizione in italiano, senza segnaposto', () => {

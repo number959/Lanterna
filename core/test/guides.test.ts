@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ACTIONS, METRICS } from '../src/engine';
-import { blockTexts, CHAPTERS, fold, GLOSSARY, GUIDES, guideById, guidesForAction, guidesOf, linksIn, parseInline, plainText, search } from '../src/guides';
+import { blockTexts, CHAPTERS, fold, GLOSSARY, GUIDES, guideById, guidesForAction, guidesOf, linksIn, parlaDelPC, parseInline, PERCORSI, plainText, search } from '../src/guides';
+import type { Block } from '../src/guides';
 import { STELLE } from '../src/ui/cielo/frasi';
 import { quadroVuoto } from '../src/ui/cielo/stelle';
 import { quadroMonitor } from '../src/ui/cielo/stelle-altre';
@@ -78,6 +79,15 @@ describe('biblioteca delle guide', () => {
         for (const r of b.rows) expect(r.length, `${g.id}: ${r[0]}`).toBe(b.head.length);
       }
     }
+  });
+
+  it('non ha segni di grassetto dove il testo esce com’è, né due colonne con lo stesso nome', () => {
+    const crudi = (b: Block) => (b.t === 'h' ? [b.text] : b.t === 'table' ? [b.caption ?? '', ...b.head] : b.t === 'diagram' ? [b.caption] : b.t === 'code' ? [b.caption ?? ''] : b.t === 'note' ? [b.title ?? ''] : []);
+    for (const g of GUIDES) {
+      for (const t of [g.title, g.summary, ...g.blocks.flatMap(crudi)]) expect(t, g.id).not.toMatch(/\*\*|\[\[|`/);
+      for (const b of g.blocks) if (b.t === 'table') expect(new Set(b.head).size, `${g.id}: ${b.head}`).toBe(b.head.length);
+    }
+    for (const v of GLOSSARY) expect(v.def, v.term).not.toMatch(/\*\*|\[\[|`/);
   });
 
   it('ha un glossario senza doppioni e con rimandi validi', () => {
@@ -262,6 +272,25 @@ describe('mappa della rete e scoperta delle VLAN', () => {
   });
 });
 
+describe('i percorsi di lettura', () => {
+  it('sono quattro, da un articolo base in poi, con articoli che esistono e senza doppioni', () => {
+    expect(PERCORSI.map((p) => p.id)).toEqual(['zero', 'casa', 'tecnico', 'struttura']);
+    for (const p of PERCORSI) {
+      expect(new Set(p.guide).size, p.nome).toBe(p.guide.length);
+      expect(p.guide.length, p.nome).toBeGreaterThanOrEqual(8);
+      for (const id of p.guide) expect(guideById(id), `${p.nome}: ${id}`).toBeDefined();
+      expect(guideById(p.guide[0])!.level, p.nome).toBe('base');
+    }
+  });
+
+  it('l’articolo che li spiega li elenca tutti, nello stesso ordine', () => {
+    const g = guideById('percorsi-di-lettura')!;
+    expect(guidesOf('uso')[0]).toBe(g);
+    const elenchi = g.blocks.filter((b) => b.t === 'list' && b.ordered).map((b) => blockTexts(b).flatMap(linksIn));
+    expect(elenchi).toEqual(PERCORSI.map((p) => p.guide));
+  });
+});
+
 describe('la guida del telefono', () => {
   it('nel piano del PC le guide del telefono vengono dopo le sue, sul telefono prima', () => {
     const sue = guidesOf('uso').filter((g) => g.id.startsWith('telefono-')).map((g) => g.id), azioni = [...new Set(sue.flatMap((id) => guideById(id)!.actions ?? []))];
@@ -272,6 +301,10 @@ describe('la guida del telefono', () => {
       expect(tel[0], a).toBe(true);
       expect(tel.length, a).toBe(pc.length);
     }
+  });
+
+  it('sul telefono avvisa in cima alle guide che spiegano Polaris sul PC, e solo a quelle', () => {
+    expect(GUIDES.filter(parlaDelPC).map((g) => g.id)).toEqual(['primi-passi', 'sezioni-del-programma', 'mappa-della-rete', 'piano-esportazioni', 'strumenti-avanzati', 'riga-di-comando', 'domande-frequenti', 'trasferimento-copia', 'trasferimento-ritorno', 'trasferimento-mega']);
   });
 
   const text = (id: string) => guideById(id)!.blocks.flatMap(blockTexts).join('\n');

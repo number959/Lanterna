@@ -11,12 +11,16 @@ import { pc } from './pc';
 import { trasferimento } from './trasferimento';
 import { uso } from './uso';
 import { telefono } from './telefono';
+import { basi } from './basi';
 import { misuraBase } from '../engine/kb/telefono';
 
 export type * from './types';
+export { PERCORSI } from './percorsi';
+export type { Percorso } from './percorsi';
 
 export const CHAPTERS: Chapter[] = [
-  { id: 'uso', title: 'Usare STARNET Polaris', summary: 'Primi passi, le sezioni del programma, la mappa della rete, piano d\'azione ed esportazioni, strumenti avanzati, riga di comando e domande frequenti.' },
+  { id: 'uso', title: 'Usare STARNET Polaris', summary: 'Da dove cominciare a leggere, primi passi, le sezioni del programma, la mappa della rete, piano d\'azione ed esportazioni, strumenti avanzati, riga di comando e domande frequenti.' },
+  { id: 'basi', title: 'Le basi dell\'informatica', summary: 'Da zero, con parole semplici: che cos\'è un computer, bit e byte, Windows e le sue scorciatoie, file e cartelle, programmi e licenze, foto e video, vista e postura, consumi e smaltimento.' },
   { id: 'pc', title: 'Il computer', summary: 'Come funziona un PC, dischi HDD e SSD e la loro salute, cosa occupa spazio e come liberarlo, test di velocità, memoria, avvio, processi e firme digitali, tutto ciò che parte da solo, requisiti di Windows 11, aggiornamenti, registro eventi, schermate blu e minidump, batteria e il metodo per un PC lento.' },
   { id: 'trasferimento', title: 'Trasferimento dati', summary: 'Copiare le cartelle di un PC su una penna USB o un disco esterno, controllare che la copia sia buona, recuperare i file rimasti fuori e rimettere tutto sul PC nuovo.' },
   { id: 'fondamenti', title: 'Fondamenti', summary: 'Come funziona una rete: livelli, indirizzi, DHCP, DNS, instradamento, porte, IPv6 e le misure di qualità.' },
@@ -28,7 +32,7 @@ export const CHAPTERS: Chapter[] = [
   { id: 'diagnosi', title: 'Diagnosi', summary: 'Il metodo, gli strumenti di Windows, i problemi tipici con le loro cause e il test di velocità di Internet.' },
 ];
 
-export const GUIDES: Guide[] = [...uso, ...telefono, ...pc, ...trasferimento, ...fondamenti, ...wifi, ...cablata, ...servizi, ...sicurezza, ...complesse, ...diagnosi];
+export const GUIDES: Guide[] = [...uso, ...telefono, ...basi, ...pc, ...trasferimento, ...fondamenti, ...wifi, ...cablata, ...servizi, ...sicurezza, ...complesse, ...diagnosi];
 
 const collator = new Intl.Collator('it', { sensitivity: 'base', numeric: true });
 export const GLOSSARY: GlossaryTerm[] = [...glossario].sort((a, b) => collator.compare(a.term, b.term));
@@ -52,6 +56,11 @@ export function guidesForMetric(metric: string): Guide[] {
   const di = (id: string) => GUIDES.filter((g) => g.metrics?.includes(id));
   const base = misuraBase(metric);
   return base === metric ? di(metric) : [...new Set([...di(metric), ...di(base)])];
+}
+
+/** Guide che spiegano Polaris sul PC: sul telefono va detto in cima, perché pagine e comandi sono altri. */
+export function parlaDelPC(g: Guide): boolean {
+  return g.chapter === 'trasferimento' || (g.chapter === 'uso' && !telefono.includes(g) && g.id !== 'percorsi-di-lettura');
 }
 
 /** Guide collegate a un'azione del catalogo: quelle dell'app per Android prima sul telefono, in fondo sul PC. */
