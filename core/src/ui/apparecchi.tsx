@@ -99,7 +99,7 @@ export function ElencoApparecchi({ hosts, kinds, scan }: { hosts: InventoryHost[
               </button>
               {su && (
                 <div className="appa-dentro">
-                  {tace(h) && <p>C’è, ma non risponde al ping: di solito è un firewall, o un apparecchio che dorme.</p>}
+                  {tace(h) && <p>C’è, ma non risponde al ping: di solito è un firewall, o un apparecchio che dorme. Se l’hai appena spento, ripeti la ricerca fra un minuto.</p>}
                   <dl>
                     {(
                       [
