@@ -2405,14 +2405,15 @@ Windows; un'attività vera con più programmi non di Windows; l'ascolto di music
   scheda di un browser lo chiede il browser. «Riavvia come amministratore» e «Riapri con l'utente di Windows», che chiudono Polaris senza domande, restano spenti finché i nomi non sono
   salvati o annullati.
 
-**Un difetto che c'era già.** Con la prima schermata alta fra 781 e 805 punti le quattro risposte del Piano non ci stavano tutte. Con il conto dei PC la barra è più bassa, e la finestra di
-partenza (1320×880) ci finiva dentro: ora ci stanno.
+**Un difetto che c'era già.** Con la prima schermata alta fra 781 e 805 punti le quattro risposte del Piano non ci stavano tutte. Con il conto dei PC la barra è più bassa, e una pagina di
+1320×880 cade proprio lì: ora le quattro risposte ci stanno. La finestra di partenza non ci cade: 1320×880 è la sua misura con i bordi, e la pagina è circa 1304×841. Nelle pagine larghe da
+1000 a 1280 punti, con la prima schermata alta da 786 a 846, qualche risposta si legge ancora scorrendo, come prima.
 
 **Provato.**
 - Prove automatiche: 65 file e 1352 prove dell'interfaccia e del motore, 26 nuove, viste fallire prima del codice; `go vet` nelle quattro varianti; `go test ./...`, 42 pacchetti; `-race` su
   server, inventario e finestra. `TestDomandaChiusura` controlla le frasi, `TestChiusuraConUnLavoro` che la domanda arrivi alla finestra e al browser di riserva.
 - La pagina vera in Chromium con un agente finto (`core/prove/cielo.cjs casi`): 18 controlli nuovi sul giro dal cliente, compresa la domanda del browser quando si ricarica con un nome non
-  salvato, e nessuna domanda quando non c'è niente da perdere.
+  salvato, e nessuna domanda quando non c'è niente da perdere. Le altre prove di `cielo.cjs` restano a posto: 350 misure, 104 casi, 156 fogli, 204 gesti, 129 della diretta.
 - La stessa pagina con il server vero in Go, su Linux e con tre PC inventati: due con lo stesso nome, uno cambiato dalla tabella e scritto nel suo file, l'agente che sente «sì» e «no» al
   momento giusto.
 - Foto a 1280×800 e a 390×844 nei due temi, guardate una per una.
