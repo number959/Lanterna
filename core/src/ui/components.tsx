@@ -4,12 +4,14 @@ import { createContext, useCallback, useContext, useEffect, useId, useRef, useSt
 import type { KeyboardEvent, ReactNode, SVGProps } from 'react';
 import { ACTIONS, METRICS } from '../engine';
 import type { Finding, Severity } from '../engine';
+import { azioneTelefono } from '../engine/kb/telefono';
 import { guidesForMetric } from '../guides';
 import { DI, Forma } from './cielo/segno';
 import { bello } from './cielo/stelle';
 import { ease, rise, spring, stagger } from './motion';
 import { play } from './sound';
 import type { Cue } from './suoni';
+import { TELEFONO } from './telefono';
 
 /** Apre una guida da qualunque punto dell'interfaccia (lo fornisce la shell). */
 export const GuideLinkContext = createContext<((id: string) => void) | null>(null);
@@ -123,7 +125,7 @@ export function FindingCard({ f, onAction }: { f: Finding; onAction?: (id: strin
                   <div className="chip-actions">
                     {f.actions.map((a) => (
                       <button key={a} className="btn small" onClick={() => onAction?.(a)}>
-                        {ACTIONS[a].title}
+                        {(TELEFONO ? azioneTelefono(ACTIONS[a]) : ACTIONS[a]).title}
                       </button>
                     ))}
                   </div>

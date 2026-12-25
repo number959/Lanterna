@@ -184,6 +184,8 @@ export interface MomentoVivo {
   risposte: RispostaViva[];
   frase: FraseViva;
   memoria: Memoria;
+  /** Perché l'ultima ricerca delle reti non è riuscita: l'elenco è quello di prima. Lo mette la pagina, sul telefono. */
+  cercaNo?: string;
 }
 
 /** Oltre, l'elenco delle reti è vecchio e non si giudica più. */

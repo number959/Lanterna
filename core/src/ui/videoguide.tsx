@@ -10,6 +10,7 @@ import type { VideoGuide } from '../guides';
 import { Diagram } from './diagrams';
 import { allRecorded, clipOf, VOCE } from './narrazione';
 import { NetMap } from './netmap';
+import { TELEFONO } from './telefono';
 
 // Videoguide: scene animate con la narrazione in italiano. La voce è una
 // registrazione inclusa nel programma, una per frase, generata una volta con
@@ -355,7 +356,7 @@ export function VideoPlayer({ video }: { video: VideoGuide }) {
               {hasRec && <option value={REC}>{VOCE ? `${VOCE.nome} (voce registrata)` : 'Voce registrata'}</option>}
               {voices.map((v) => (
                 <option key={v.voiceURI} value={v.voiceURI}>
-                  {hasRec ? `Windows: ${sysName(v)}` : sysName(v)}
+                  {hasRec ? `${TELEFONO ? 'Android' : 'Windows'}: ${sysName(v)}` : sysName(v)}
                 </option>
               ))}
             </select>
@@ -386,17 +387,17 @@ export function VideoPlayer({ video }: { video: VideoGuide }) {
       </ol>
       {noVoice ? (
         <p className="faint vg-note">
-          Su questo computer non c&apos;è una voce italiana per la lettura: la videoguida procede con i sottotitoli. Su Windows la voce italiana si chiama Microsoft
-          Elsa; se manca, si aggiunge dalle impostazioni della voce di Windows.
+          Su questo {TELEFONO ? 'telefono' : 'computer'} non c&apos;è una voce italiana per la lettura: la videoguida procede con i sottotitoli.
+          {!TELEFONO && ' Su Windows la voce italiana si chiama Microsoft Elsa; se manca, si aggiunge dalle impostazioni della voce di Windows.'}
         </p>
       ) : recorded ? (
         <p className="faint vg-note">
-          Voce registrata{VOCE ? ` (${VOCE.nome}, voce sintetica)` : ''}, inclusa nel programma: non serve una voce installata e nulla esce dal computer. Barra
-          spaziatrice per pausa e ripresa, frecce per cambiare scena.
+          Voce registrata{VOCE ? ` (${VOCE.nome}, voce sintetica)` : ''}, inclusa nel programma: non serve una voce installata e nulla esce dal{' '}
+          {TELEFONO ? 'telefono.' : 'computer. Barra spaziatrice per pausa e ripresa, frecce per cambiare scena.'}
         </p>
       ) : (
         <p className="faint vg-note">
-          Voce: {voice?.name.replace(/ - .*$/, '')}, letta da Windows su questo PC. Barra spaziatrice per pausa e ripresa, frecce per cambiare scena.
+          Voce: {voice?.name.replace(/ - .*$/, '')}, letta da {TELEFONO ? 'Android su questo telefono.' : 'Windows su questo PC. Barra spaziatrice per pausa e ripresa, frecce per cambiare scena.'}
         </p>
       )}
       {prefs.transcript && (

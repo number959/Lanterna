@@ -16,13 +16,19 @@ import {
   SURVEY_SECONDS,
 } from '../engine';
 import type { RoomResult, Scan, Severity, SurveyAliases, SurveySample, WifiSurvey } from '../engine';
+import { qui } from '../engine/dispositivo';
 import { simulatedSample } from '../demo/survey';
 import { runSurvey, stopSurvey, surveyStatus } from './api';
 import type { SurveyState } from './api';
 import { Caricamento } from './anim';
 import { fmtNum, SevIcon, useOpenGuide, useToast } from './components';
 import { ease, spring } from './motion';
+import { QUI, TELEFONO } from './telefono';
 import type { ViewProps } from './views';
+
+/** Il telefono rilegge il segnale circa ogni 3 secondi: gli serve il doppio del tempo. */
+const DURATE = TELEFONO ? [30] : [10, 15, 20];
+const DURATA = TELEFONO ? 30 : SURVEY_SECONDS;
 
 // Mappa del Wi-Fi per stanza: l'utente va in ogni stanza, scrive il nome del
 // locale e preme "Misura qui"; l'agente misura per circa 15 secondi segnale,
@@ -286,7 +292,7 @@ function startSurvey(
   p.then(
     (s) => {
       // Si conserva sotto la rete su cui è stata fatta, anche se il rapporto mostrato ora è un altro.
-      if (target.live && s.ssid === target.ssid) writeStored(storeKey(target), mergeSample(readStored(target), s));
+      if (target.live && target.ssid && s.ssid === target.ssid) writeStored(storeKey(target), mergeSample(readStored(target), s));
       if (!addSurvey(s, target)) return;
       toast(`Misura di «${s.room}» completata: ${dbmText(s.medianDbm)} dBm, ${rssiWord(s.medianDbm)}`, 'ok', 'complete');
     },
@@ -321,9 +327,9 @@ export function WifiMapCard({ scan, analysis, go, live, source, addSurvey, setSu
   const mine = sameSurveyTarget(job.target, scan, source);
   const survey = scan.wifi?.survey;
   const alias = useMemo(() => surveyAliases(survey), [survey]);
-  const rooms = useMemo(() => surveyRooms(survey, alias), [survey, alias]);
+  const rooms = useMemo(() => surveyRooms(survey, alias, qui(scan)), [survey, alias, scan]);
   const [room, setRoom] = useState('');
-  const [seconds, setSeconds] = useState(SURVEY_SECONDS);
+  const [seconds, setSeconds] = useState(DURATA);
   const [withScan, setWithScan] = useState(true);
   const [touched, setTouched] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -335,10 +341,11 @@ export function WifiMapCard({ scan, analysis, go, live, source, addSurvey, setSu
   // anche a scheda chiusa; qui si salvano le stanze tolte. Quando cambia la
   // rete del rapporto (nuova analisi altrove) si riprende la mappa di quella
   // rete, senza cancellarla. Una mappa importata non la sovrascrive mai.
+  // Senza il nome della rete (telefono senza permesso) si mescolerebbero quelle di clienti diversi: resta solo nel rapporto.
   const key = storeKey(target);
   const restored = useRef<string>();
   useEffect(() => {
-    if (source !== 'agent') return;
+    if (source !== 'agent' || target.ssid === '') return;
     const first = restored.current !== key;
     restored.current = key;
     syncStored(target, survey, first, setSurvey);
@@ -351,7 +358,7 @@ export function WifiMapCard({ scan, analysis, go, live, source, addSurvey, setSu
     let alive = true;
     surveyStatus()
       .then((st) => {
-        if (alive && st.running && st.room) startSurvey(surveyTargetOf(scan, true), scan, { room: st.room, seconds: st.progress?.seconds ?? SURVEY_SECONDS, scan: true }, addSurvey, toast, true);
+        if (alive && st.running && st.room) startSurvey(surveyTargetOf(scan, true), scan, { room: st.room, seconds: st.progress?.seconds ?? DURATA, scan: true }, addSurvey, toast, true);
       })
       .catch(() => undefined);
     return () => {
@@ -363,7 +370,7 @@ export function WifiMapCard({ scan, analysis, go, live, source, addSurvey, setSu
   const start = (e?: FormEvent) => {
     e?.preventDefault();
     // Una misura si unisce solo alla rete dell'analisi: se manca, si dice adesso e non dopo venti secondi.
-    if (live && target.ssid === undefined) return publish({ target, error: 'In quest’analisi non c’è la rete Wi-Fi a cui unire la misura: collega il PC al Wi-Fi, con la posizione accesa, rifai l’analisi e poi misura.' });
+    if (live && target.ssid === undefined) return publish({ target, error: 'In quest’analisi non c’è la rete Wi-Fi a cui unire la misura: collega il PC al Wi-Fi, con la posizione accesa, rifai l’analisi e poi misura.'.replace('PC', QUI) });
     setTouched(true);
     const problem = roomNameError(room);
     if (problem) {
@@ -410,16 +417,16 @@ export function WifiMapCard({ scan, analysis, go, live, source, addSurvey, setSu
   return (
     <m.section className="card wifimap-card" initial={false}>
       <div className="card-head">
-        <span className="sub">{rooms.length ? `${rooms.length} ${rooms.length === 1 ? 'stanza' : 'stanze'}, misure fatte con questo PC` : 'circa 15 secondi per stanza'}</span>
+        <span className="sub">{rooms.length ? `${rooms.length} ${rooms.length === 1 ? 'stanza' : 'stanze'}, misure fatte con questo ${qui(scan)}` : `circa ${DURATA} secondi per stanza`}</span>
       </div>
       <p className="muted wifimap-desc">
-        Vai nelle stanze in cui si lavora, scrivi il nome del locale e premi Misura qui: per circa 15 secondi Polaris legge il segnale che il PC riceve e
+        Vai nelle stanze in cui si lavora, scrivi il nome del locale e premi Misura qui: per circa {DURATA} secondi Polaris legge il segnale che il {QUI} riceve e
         l'access point a cui è collegato, manda un ping al router ogni 200 ms (solo se ha un indirizzo privato) e alla fine fa una scansione delle reti. I valori
-        valgono per questo PC: un altro dispositivo, con altre antenne, riceve in modo diverso.
+        valgono per questo {QUI}: un altro dispositivo, con altre antenne, riceve in modo diverso.
         {openGuide && (
           <>
             {' '}
-            <button className="link-btn" onClick={() => openGuide('wifi-stanza-per-stanza')}>
+            <button className="link-btn" onClick={() => openGuide(TELEFONO ? 'telefono-wifi' : 'wifi-stanza-per-stanza')}>
               Come si misura e come si legge
             </button>
           </>
@@ -443,9 +450,19 @@ export function WifiMapCard({ scan, analysis, go, live, source, addSurvey, setSu
             <h3>Prima di ogni misura</h3>
             <ol>
               <li>Mettiti dove si lavora davvero: scrivania, letto, poltrona, bancone.</li>
-              <li>Portatile aperto sul piano di lavoro, con lo schermo nella stessa posizione in ogni stanza.</li>
-              <li>Resta fermo fino alla fine della misura.</li>
-              <li>Collega l'alimentatore, se puoi.</li>
+              {TELEFONO ? (
+                <>
+                  <li>Tieni il telefono sempre allo stesso modo: stessa mano, stessa altezza, schermo verso di te.</li>
+                  <li>Resta fermo e lascia Polaris aperta fino alla fine: Android rilegge il segnale circa ogni 3 secondi, solo a schermo acceso.</li>
+                  <li>Usa sempre lo stesso telefono: si confrontano solo misure fatte con lui.</li>
+                </>
+              ) : (
+                <>
+                  <li>Portatile aperto sul piano di lavoro, con lo schermo nella stessa posizione in ogni stanza.</li>
+                  <li>Resta fermo fino alla fine della misura.</li>
+                  <li>Collega l'alimentatore, se puoi.</li>
+                </>
+              )}
             </ol>
           </div>
           <form className="wifimap-form" onSubmit={start} noValidate>
@@ -481,7 +498,7 @@ export function WifiMapCard({ scan, analysis, go, live, source, addSurvey, setSu
             <label className="wifimap-secs">
               <span>Durata</span>
               <select className="field" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} disabled={!!run}>
-                {[10, 15, 20].map((n) => (
+                {DURATE.map((n) => (
                   <option key={n} value={n}>
                     {n} secondi
                   </option>
@@ -497,8 +514,9 @@ export function WifiMapCard({ scan, analysis, go, live, source, addSurvey, setSu
             </button>
           </form>
           <p className="faint wifimap-note">
-            Mentre Polaris legge il Wi-Fi, Windows mostra l'icona della posizione nella barra delle applicazioni: è normale. Su Windows 11 24H2 e successivi
-            servono i permessi di posizione.
+            {TELEFONO
+              ? 'Senza il permesso di posizione si misurano segnale e risposte del router, ma non a quale access point è collegato il telefono, e le stanze restano solo nel rapporto.'
+              : "Mentre Polaris legge il Wi-Fi, Windows mostra l'icona della posizione nella barra delle applicazioni: è normale. Su Windows 11 24H2 e successivi servono i permessi di posizione."}
           </p>
           {/* Annuncia solo l'avvio: la fine la annuncia il messaggio temporaneo. */}
           <p className="sr-only" aria-live="polite">

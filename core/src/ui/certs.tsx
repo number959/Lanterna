@@ -1,6 +1,7 @@
 import { Copy, Trash2 } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { qui } from '../engine/dispositivo';
 import { CERT_MAX_TARGETS, CERT_TRUST_TEXT, certExpiryText, certFailHint, certIssues, certNormalize, certSeverity, certWhere, dateIt } from '../engine';
 import type { CertData, CertResult, CertTarget, Scan, Severity } from '../engine';
 import { simulatedCerts } from '../demo/simulate';
@@ -148,7 +149,7 @@ let restoreTried = false;
 
 export function CertsCard({ scan, live, source, addCerts }: ViewProps) {
   const toast = useToast();
-  const certs = scan.infra?.certs;
+  const certs = scan.infra?.certs, chi = qui(scan);
   // I servizi dipendono dalla rete: si ricordano per rete (gateway), separati dalla demo.
   const storeKey = `polaris.certs.${live ? reteDi(scan) : `demo-${scan.agent.host ?? ''}`}`;
   const fromResults = useMemo<CertTarget[] | null>(
@@ -203,7 +204,7 @@ export function CertsCard({ scan, live, source, addCerts }: ViewProps) {
       .then(
         (res) => {
           if (!addCerts(res, target)) return;
-          const sevs = res.results.map(certSeverity);
+          const sevs = res.results.map((r) => certSeverity(r, chi));
           const bad = sevs.filter((s) => s === 'crit' || s === 'warn').length;
           const failed = sevs.filter((s) => s === 'unknown').length;
           const tail = failed ? `, ${failed} non ${failed === 1 ? 'controllato' : 'controllati'}` : '';
@@ -225,7 +226,7 @@ export function CertsCard({ scan, live, source, addCerts }: ViewProps) {
 
   const counts = (certs?.results ?? []).reduce<Record<Severity, number>>(
     (acc, r) => {
-      acc[certSeverity(r)]++;
+      acc[certSeverity(r, chi)]++;
       return acc;
     },
     { ok: 0, info: 0, warn: 0, crit: 0, unknown: 0 },
@@ -235,13 +236,13 @@ export function CertsCard({ scan, live, source, addCerts }: ViewProps) {
     <m.section variants={rise} className="card certs-card">
       <p className="muted" style={{ marginTop: 0 }}>
         Indica i servizi della rete locale che usano una connessione cifrata (gestionale, PACS, NAS, pannello del router, posta): Polaris si collega, legge il
-        certificato durante la negoziazione TLS e chiude, senza inviare dati né credenziali. Vedi scadenza, nomi, emittente, versione di TLS e se questo PC lo
+        certificato durante la negoziazione TLS e chiude, senza inviare dati né credenziali. Vedi scadenza, nomi, emittente, versione di TLS e se questo {chi} lo
         considera attendibile. Solo indirizzi privati, al massimo {CERT_MAX_TARGETS} servizi; la revoca non si controlla.
       </p>
 
       {source === 'file' ? (
         <div className="notice">
-          <span>Rapporto importato: qui si consultano i certificati controllati allora. Il controllo si esegue dall'agente, dalla rete in cui si trova il PC.</span>
+          <span>Rapporto importato: qui si consultano i certificati controllati allora. Il controllo si esegue dall'agente, dalla rete in cui si trova il {chi}.</span>
         </div>
       ) : (
         <>
@@ -377,12 +378,14 @@ export function CertsCard({ scan, live, source, addCerts }: ViewProps) {
           </h3>
           <ul className="cert-list">
             {certs.results.map((r, i) => (
-              <CertItem key={`${certKey(r)}-${i}`} r={r} />
+              <CertItem key={`${certKey(r)}-${i}`} r={r} chi={chi} />
             ))}
           </ul>
           <p className="faint" style={{ fontSize: 14, marginBottom: 0 }}>
-            Attendibilità come la vede Windows su questo PC e per questo utente, con i soli certificati già presenti: il controllo non scarica nulla. Prima di
-            rendere attendibile un certificato, confronta l'impronta con quella che ti dà l'amministratore del dispositivo.
+            {chi === 'PC'
+              ? 'Attendibilità come la vede Windows su questo PC e per questo utente, con i soli certificati già presenti: il controllo non scarica nulla.'
+              : 'Attendibilità come la vede Android, che conosce solo le autorità pubbliche: la CA interna di una struttura risulta sempre sconosciuta. Il controllo non scarica nulla.'}{' '}
+            Prima di rendere attendibile un certificato, confronta l'impronta con quella che ti dà l'amministratore del dispositivo.
           </p>
         </div>
       ) : null}
@@ -396,10 +399,10 @@ const fmtWhen = (iso?: string) => {
   return isNaN(d.getTime()) ? iso : d.toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
 };
 
-function CertItem({ r }: { r: CertResult }) {
+function CertItem({ r, chi }: { r: CertResult; chi: ReturnType<typeof qui> }) {
   const toast = useToast();
-  const sev = certSeverity(r);
-  const issues = certIssues(r).filter((x) => x.id !== 'failed');
+  const sev = certSeverity(r, chi);
+  const issues = certIssues(r, chi).filter((x) => x.id !== 'failed');
   const names = [...(r.dnsNames ?? []), ...(r.ips ?? [])];
   const where = certWhere(r);
   const name = r.label || where;
@@ -477,8 +480,8 @@ function CertItem({ r }: { r: CertResult }) {
               </dd>
             </div>
             <div>
-              <dt>Su questo PC</dt>
-              <dd>{r.selfSigned && trust === 'trusted' ? 'attendibile (autofirmato, aggiunto ai certificati attendibili di questo PC)' : CERT_TRUST_TEXT[trust] ?? CERT_TRUST_TEXT['']}</dd>
+              <dt>Su questo {chi}</dt>
+              <dd>{(r.selfSigned && trust === 'trusted' ? 'attendibile (autofirmato, aggiunto ai certificati attendibili di questo PC)' : CERT_TRUST_TEXT[trust] ?? CERT_TRUST_TEXT['']).replace('questo PC', `questo ${chi}`).replace('Windows', chi === 'PC' ? 'Windows' : 'Android')}</dd>
             </div>
             {r.fingerprint && (
               <div className="cert-fp">

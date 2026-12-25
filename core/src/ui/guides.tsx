@@ -1,8 +1,9 @@
 import { m, useReducedMotion } from 'motion/react';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ACTIONS, CATEGORY_LABELS, METRIC_LIST, stepLine, stepsText } from '../engine';
-import type { Analysis, Category, Finding } from '../engine';
+import { ACTIONS as TUTTE_LE_AZIONI, CATEGORY_LABELS, METRIC_LIST as TUTTE_LE_MISURE, METRICS, stepLine, stepsText } from '../engine';
+import type { Action, Analysis, Category, Finding } from '../engine';
+import { azioneTelefono, misuraBase, soloPC, SUL_TELEFONO } from '../engine/kb/telefono';
 import { CHAPTERS, GLOSSARY, GUIDES, VIDEOS, chapterOf, fold, guideById, guidesForAction, guidesForMetric, guidesOf, headingsOf, neighbours, parseInline, readingMinutes, search } from '../guides';
 import type { Block, Guide, GlossaryTerm, Level, NoteKind, SearchHit } from '../guides';
 import { Segmented, SevIcon, TableWrap, useToast } from './components';
@@ -10,7 +11,12 @@ import { Diagram } from './diagrams';
 import { VideoBlock } from './videoguide';
 import { useLocalState } from './hooks';
 import { ease, spring } from './motion';
+import { TELEFONO } from './telefono';
 import type { ViewProps } from './views';
+
+/** Sul telefono le misure e le azioni della rete hanno le sue parole; quelle di un PC restano, per chi lo sistema con la guida in mano. */
+const METRIC_LIST = TELEFONO ? TUTTE_LE_MISURE.map((mm) => ({ ...(METRICS[mm.id + SUL_TELEFONO] ?? mm), id: mm.id })) : TUTTE_LE_MISURE;
+const ACTIONS: Record<string, Action> = TELEFONO ? Object.fromEntries(Object.values(TUTTE_LE_AZIONI).map((x) => [x.id, azioneTelefono(x)])) : TUTTE_LE_AZIONI;
 
 // Centro guide: biblioteca di articoli, lettore con indice, glossario e
 // riferimento delle misure. Si raggiunge da qualunque punto con
@@ -255,7 +261,7 @@ function LibraryHome({ read, last, onOpen }: { read: string[]; last?: string; on
             {GLOSSARY.length} voci di glossario. Tutto è incluso nel programma e si consulta anche senza connessione.
           </p>
           <div className="lib-paths">
-            <button className="btn primary" onClick={() => onOpen(resume?.id ?? 'primi-passi')}>
+            <button className="btn primary" onClick={() => onOpen(resume?.id ?? (TELEFONO ? 'telefono-cosa-fa' : 'primi-passi'))}>
               {resume ? `Continua: ${resume.title}` : 'Come si usa'}
             </button>
             <button className="btn" onClick={() => onOpen('pc-lento-metodo')}>
@@ -365,8 +371,8 @@ function Reader({ g, analysis, onOpen, onBack, backLabel, onMetric, onAction }: 
   };
 
   const measured = new Map<string, Finding>();
-  for (const f of analysis.findings) if (!measured.has(f.metric)) measured.set(f.metric, f);
-  const metrics = (g.metrics ?? []).filter((id) => METRIC_LIST.some((mm) => mm.id === id));
+  for (const f of analysis.findings) if (!measured.has(misuraBase(f.metric))) measured.set(misuraBase(f.metric), f);
+  const metrics = [...new Set((g.metrics ?? []).map(misuraBase))].filter((id) => METRIC_LIST.some((mm) => mm.id === id) && !(TELEFONO && soloPC(id)));
   const planIds = new Set(analysis.plan.map((p) => p.action.id));
   const others = guidesOf(g.chapter).filter((x) => x.id !== g.id);
 
@@ -564,9 +570,9 @@ function GlossaryView({ term, onOpen }: { term?: string; onOpen: (id: string) =>
 function Reference({ analysis: a, metric, action, onOpen }: { analysis: Analysis; metric?: string; action?: string; onOpen: (id: string) => void }) {
   const reduce = useReducedMotion();
   const measured = new Map<string, Finding>();
-  for (const f of a.findings) if (!measured.has(f.metric)) measured.set(f.metric, f);
+  for (const f of a.findings) if (!measured.has(misuraBase(f.metric))) measured.set(misuraBase(f.metric), f);
   const cats = Object.keys(CATEGORY_LABELS) as Category[];
-  const target = metric ? `m-${metric}` : action ? `a-${action}` : undefined;
+  const target = metric ? `m-${misuraBase(metric)}` : action ? `a-${action}` : undefined;
   useEffect(() => {
     if (!target) return;
     const id = setTimeout(() => {
@@ -622,7 +628,7 @@ function Reference({ analysis: a, metric, action, onOpen }: { analysis: Analysis
                     )}
                     <p style={{ marginBottom: 0 }}><b>Perché conta.</b> <span className="muted">{mm.why}</span></p>
                     {mm.limits && <p className="faint" style={{ fontSize: 14, marginBottom: 0 }}><b>Limiti:</b> {mm.limits}</p>}
-                    {guideLinks(guidesForMetric(mm.id))}
+                    {guideLinks(guidesForMetric(TELEFONO ? mm.id + SUL_TELEFONO : mm.id))}
                   </section>
                 );
               })}
