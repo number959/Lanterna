@@ -51,8 +51,8 @@ const mbs = (v: number) => `${fmt(v, v < 10 ? 1 : 0)} MB/s`;
 /**
  * Fine del supporto delle versioni di Windows 11 (aggiornamenti mensili di
  * sicurezza), per Home/Pro (24 mesi) ed Enterprise/Education (36 mesi).
- * Date pubblicate da Microsoft e note a metà 2026: vanno verificate sul sito
- * del ciclo di vita, perché Microsoft può modificarle.
+ * Date lette sul sito Microsoft il 25/12/2026: vanno rilette a ogni versione di
+ * Polaris, perché Microsoft può modificarle (a giugno 2026 ha allungato l'ESU).
  */
 export const WIN11_EOS: Record<string, { home: string; ent: string }> = {
   '21H2': { home: '2023-10-10', ent: '2024-10-08' },
@@ -60,11 +60,13 @@ export const WIN11_EOS: Record<string, { home: string; ent: string }> = {
   '23H2': { home: '2025-11-11', ent: '2026-11-10' },
   '24H2': { home: '2026-10-13', ent: '2027-10-12' },
   '25H2': { home: '2027-10-12', ent: '2028-10-10' },
+  '26H1': { home: '2028-03-14', ent: '2029-03-13' },
+  '26H2': { home: '2028-10-10', ent: '2029-10-09' },
 };
-const WIN11_BUILD: Record<number, string> = { 22000: '21H2', 22621: '22H2', 22631: '23H2', 26100: '24H2', 26200: '25H2' };
+const WIN11_BUILD: Record<number, string> = { 22000: '21H2', 22621: '22H2', 22631: '23H2', 26100: '24H2', 26200: '25H2', 26300: '26H2', 28000: '26H1' };
 /** Windows 10: fine del supporto e del programma ESU per i privati. */
 export const WIN10_EOS = '2025-10-14';
-export const WIN10_ESU_CONSUMER = '2026-10-13';
+export const WIN10_ESU_CONSUMER = '2027-10-12';
 
 const isLtsc = (edition = '') => /^(Enterprise|IoTEnterprise)SN?$/i.test(edition);
 export const isHome = (edition = '') => /^Core/i.test(edition);
@@ -91,7 +93,7 @@ function analyzeOs(pc: PcData, now: number, add: Add) {
     sev = 'info';
     verdict = 'Edizione LTSC (supporto a lungo termine): riceve aggiornamenti di sicurezza per più anni senza nuove funzioni. Verifica la data di fine supporto della tua edizione sul sito Microsoft.';
   } else if (build >= 10240 && build < 22000) {
-    // Windows 10: supporto terminato; ESU per i privati fino al 13/10/2026, per le aziende a pagamento fino a tre anni.
+    // Windows 10: supporto terminato; ESU per i privati fino al 12/10/2027, per le aziende a pagamento fino a tre anni.
     const ended = now >= day(WIN10_EOS);
     const esuOver = now >= day(WIN10_ESU_CONSUMER);
     if (!ended) {

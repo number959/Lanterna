@@ -95,7 +95,7 @@ Provati il 23/12/2026 su Linux, tutti riusciti:
 |---|---|
 | `cd core && npm ci` | 113 pacchetti |
 | `npm run typecheck` | ok |
-| `npm test` | 65 file, 1320 test (25/12) |
+| `npm test` | 65 file, 1324 test (25/12) |
 | `npm run build` | `dist/` e `dist-engine/engine.js` (Vite avvisa per il blocco da 2,5 MB) |
 | `cd windows && go mod verify` | all modules verified |
 | `go vet ./...`, poi con `GOOS=windows` e `GOARCH` amd64, arm64 e 386 | ok (le 4 varianti della CI) |
@@ -167,7 +167,7 @@ Windows.
 
 1. Porta la versione nuova in `core/package.json` (e nel lock), `windows/winres/winres.json`,
    `scripts/build-windows.sh:11` e `core/preview/main.tsx:59`. `ENGINE_VERSION` del motore (oggi 1.8.0) ha una
-   numerazione sua.
+   numerazione sua. Rileggi sul sito Microsoft le date di supporto in `core/src/engine/pc.ts`: scadono in silenzio.
 2. Scrivi `docs/release/<versione>.md` (sezioni Novità, Come si usa, Verifiche, Da sapere) e la sezione della
    versione in `docs/VERIFICHE.md`.
 3. Aspetta la CI verde sul commit. Il workflow Release non la controlla e prova meno: niente `-race`, 2 `go vet`
@@ -214,8 +214,6 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   bozze, senza tag.
 - **0.14.0 in bozza dal 25/12/2026** (`docs/release/0.14.0.md`, `docs/VERIFICHE.md` §26): la pubblica Giovanni. Una build fatta dal repository si presenta come
   `0.14.0+<commit>`.
-  **Difetto noto della bozza, da correggere con il sì di Giovanni:** gli aggiornamenti estesi (ESU) di Windows 10 per i privati arrivano al 12/10/2027, non al 13/10/2026
-  (`WIN10_ESU_CONSUMER` in `core/src/engine/pc.ts`): su Windows 10 Home il giudizio è «critico» anche se il PC è iscritto. Nella stessa tabella mancano Windows 11 26H1 e 26H2.
 - **Piano** (`docs/PIANO.md`): 0.15.0 rete, 0.16.0 tecnici e strutture, 0.17.0 inglese, poi Android ed ESP32.
   Decisioni aperte di STARNET: privacy e contributo per M-Lab, licenza (se Polaris si vende, BlueScreenView
   esce dal pacchetto), uscita dall'Italia.

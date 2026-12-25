@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { clinicScan } from '../src/demo/clinic';
 import { demoScan } from '../src/demo/sample';
-import { analyze, renderText } from '../src/engine';
+import { analyze, METRICS, renderText } from '../src/engine';
 import type { PcData, Scan } from '../src/engine';
 import { on } from '../src/engine/pc';
+import { guideById } from '../src/guides';
 import { cacheText, channelMode, coreLayout, memVendor } from '../src/engine/hardware';
 import { attrState, diskStatus, smartName, smartRaw } from '../src/engine/smart';
 import type { DefenderInfo, Hardware, HwModule, NVMeHealth, SmartAttr, Threat } from '../src/engine/types';
@@ -61,10 +62,13 @@ describe('computer: sistema operativo', () => {
     ['Windows 11 Pro', '25H2', 26200, 'Professional', '2026-10-15', 'ok'],
     ['Windows 10 Pro', '22H2', 19045, 'Professional', '2026-10-15', 'warn'],
     ['Windows 10 Home', '22H2', 19045, 'Core', '2026-06-01', 'warn'],
-    ['Windows 10 Home', '22H2', 19045, 'Core', '2026-10-15', 'crit'],
+    ['Windows 10 Home', '22H2', 19045, 'Core', '2026-12-25', 'warn'], // Microsoft ha allungato l'ESU dei privati al 12/10/2027
+    ['Windows 10 Home', '22H2', 19045, 'Core', '2027-10-15', 'crit'],
     ['Windows 10 Enterprise LTSC 2021', '21H2', 19044, 'EnterpriseS', '2026-10-15', 'info'],
     ['Windows 8.1', '', 9600, 'Core', '2026-10-15', 'crit'],
-    ['Windows 11 Pro', '26H2', 26300, 'Professional', '2026-10-15', 'info'],
+    ['Windows 11 Home', '26H1', 28000, 'Core', '2028-03-20', 'warn'],
+    ['Windows 11 Pro', '26H2', 26300, 'Professional', '2026-12-25', 'ok'],
+    ['Windows 11 Pro', '27H2', 29000, 'Professional', '2027-10-15', 'info'],
   ])('%s %s (%s) il %s → %s', (name, version, build, edition, date, sev) => {
     const p = edit((x) => (x.os = { name, version: version || undefined, build, edition }));
     expect(sevOf(p, 'pc.os', `${date}T12:00:00Z`)).toBe(sev);
@@ -74,6 +78,15 @@ describe('computer: sistema operativo', () => {
     const f = find(edit((x) => (x.os = { name: 'Windows 11 Pro', build: 22631, edition: 'Professional' })), 'pc.os');
     expect(f?.value).toContain('23H2');
     expect(f?.verdict).toContain("dall'11 novembre 2025");
+    const value = (build: number) => find(edit((x) => (x.os = { name: 'Windows 11 Pro', build, edition: 'Professional' })), 'pc.os')?.value;
+    expect([value(28000), value(26300)]).toEqual(['Windows 11 Pro 26H1 (build 28000)', 'Windows 11 Pro 26H2 (build 26300)']);
+  });
+
+  it('Windows 10: la fine dell\'ESU è la stessa nel giudizio, nella scala e nella guida', () => {
+    const f = find(edit((x) => (x.os = { name: 'Windows 10 Home', version: '22H2', build: 19045, edition: 'Core' })), 'pc.os', '2026-12-25T12:00:00Z');
+    expect(f?.verdict).toContain('per i privati fino al 12 ottobre 2027');
+    expect(METRICS['pc.os'].scale?.find((s) => s.severity === 'crit')?.range).toContain('Windows 10 Home dopo il 12/10/2027');
+    expect(JSON.stringify(guideById('aggiornamenti-sicurezza-pc'))).toContain('per i privati fino al 12/10/2027');
   });
 
   it('Windows Server: da verificare, senza calendario', () => {

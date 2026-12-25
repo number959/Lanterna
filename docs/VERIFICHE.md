@@ -2382,6 +2382,11 @@ correzioni e tutti corretti con una prova che prima falliva:
 - nel motore: un'attesa (`timeout /t 30 & a.exe`) passava per un altro programma; con più voci orfane, una sola faceva dire «non toglierla» di tutte; le attività di due utenti Entra ID, che
   hanno lo stesso nome mascherato, erano contate come una; la scheda contava i programmi e il giudizio le voci.
 
+**Date del supporto di Windows** (25/12/2026). Il giudizio sul sistema operativo usava ancora la vecchia fine degli aggiornamenti estesi (ESU) di Windows 10 per i privati, 13/10/2026:
+un PC con Windows 10 Home iscritto e aggiornato risultava «critico». Nel 2026 Microsoft li ha allungati al 12/10/2027, e ci si iscrive ancora. Rilette quel giorno tutte le date sulle pagine
+ufficiali (ciclo di vita di Windows 11 Home/Pro ed Enterprise/Education, «release information», fine del supporto ed ESU di Windows 10): le altre erano giuste, mancavano le versioni 26H1 e
+26H2. Corretti giudizio, scala, guida e spiegazione dei requisiti, con cinque prove che prima fallivano.
+
 **La penna.** L'inventario sta in `Inventario`, accanto a `Polaris.exe`. Letto il codice del launcher della penna: aggiornando Polaris sposta nella versione nuova ogni file e cartella
 che il pacchetto non contiene, quindi anche questa. Provato lì con un rapporto salvato accanto a Polaris, non con una cartella `Inventario`.
 
