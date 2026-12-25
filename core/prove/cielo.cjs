@@ -1,5 +1,6 @@
 // Prove della pagina vera in Chromium, con un agente finto. Prima `npm run build`, poi:
 //   NODE_PATH=$(npm root -g) node prove/cielo.cjs <misure [LxA]|fogli [LxA]|gesti|casi|diretta|film [cartella delle foto]>
+//   NODE_PATH=$(npm root -g) node prove/cielo.cjs telefono [LxA]   la pagina dentro l'app Android: guscio finto, analisi senza MAC, dita. Nelle foto: +telefono, +permesso, +studio
 //   NODE_PATH=$(npm root -g) node prove/cielo.cjs foto <L> <A> <cartella> pagina[:stella][+opzione]…   opzioni: demo, clinica, chiaro, cliente, fogli, buio, vuoto, attesa, errore, inventario, dialogo, lavoro, esito, clic=<testo>, secondi=<N> (il tempo passa in fretta: per il monitor), buco, lento, muto
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), vm = require('vm');
 const CORE = path.join(__dirname, '..'), PAGINE = ['overview', 'pc', 'wifi', 'lan', 'internet', 'router', 'infra', 'plan', 'monitor', 'guide', 'inventario', 'trasferimento'];
@@ -10,11 +11,15 @@ const sleep = (ms) => new Promise((f) => setTimeout(f, ms));
 
 /** Le due scansioni dimostrative e l'agente finto del trasferimento, presi dai sorgenti. */
 const [demo, TRASF] = (() => {
-  const r = require('esbuild').buildSync({ stdin: { contents: "export { demoScan as casa } from './src/demo/sample'; export { clinicScan as clinica } from './src/demo/clinic'; export { agenteDemo, infoDemo } from './src/demo/trasferimento'; export { direttaDemo } from './src/demo/diretta';", resolveDir: CORE, loader: 'ts' }, bundle: true, format: 'cjs', write: false });
+  const r = require('esbuild').buildSync({ stdin: { contents: "export { demoScan as casa } from './src/demo/sample'; export { clinicScan as clinica } from './src/demo/clinic'; export { agenteDemo, infoDemo } from './src/demo/trasferimento'; export { simulatedInventory } from './src/demo/simulate'; export { scanTelefono } from './test/telefonofinto'; export { direttaDemo } from './src/demo/diretta';", resolveDir: CORE, loader: 'ts' }, bundle: true, format: 'cjs', write: false });
   const m = { exports: {} };
   vm.runInNewContext(r.outputFiles[0].text, { module: m, exports: m.exports, console, Date, Math, Intl });
   return [JSON.parse(JSON.stringify({ casa: m.exports.casa, clinica: m.exports.clinica })), m.exports];
 })();
+/** Il telefono delle prove: quello che dice il guscio, gli schermi con la loro fittezza, le stesse due reti viste da lui. */
+const STATO = { modello: 'Prova P1', android: '16', api: 36, versione: '0.0.0-prova', posizione: 'precisa', chiedibile: true, posizioneAccesa: true, rete: 'wifi', predefinita: 'wifi', misurata: false };
+const SCHERMI = [[360, 740, 3], [390, 844, 3], [412, 915, 2.625], [740, 360, 3]], vedeTelefono = (s) => JSON.parse(JSON.stringify(TRASF.scanTelefono(s)));
+const telefoni = { casa: vedeTelefono(demo.casa), clinica: vedeTelefono({ ...demo.clinica, infra: { inventory: TRASF.simulatedInventory(demo.clinica) } }) };
 const PASSI = [['base', 'Schede di rete e connessione'], ['pc', 'Computer: sistema, dischi ed eventi'], ['load', 'Computer: carico e processi'], ['wifi', 'Reti Wi-Fi e segnale'], ['internet', 'Internet, percorso e DNS'], ['router', 'Router e servizi']];
 const STRUTTURA = { id: 's1', nome: 'Studio di prova', cartella: 'C:\\Inventario\\Studio di prova', pc: 3, aggiornato: '2026-12-20T10:00:00Z', salvato: '2026-12-20T10:00:00Z', errore: '' };
 const riga = (id, nome, stanza, utente, utenteRilevato, modello, seriale, salvato, corrente = false) => ({ id, nome, stanza, utente, utenteRilevato, note: '', nomeComputer: id.toUpperCase(), produttore: modello.split(' ')[0], modello: modello.split(' ').slice(1).join(' '), seriale, salvato, corrente });
@@ -108,14 +113,19 @@ function agente(stato) {
     if (p.startsWith('api/')) {
       stato.chiamate?.push(`${q.method} ${p}${u.search}`);
       if (!stato.agente) return json({ error: 'nessun agente' }, 404);
-      if (p === 'api/info') return json({ name: 'STARNET Polaris', version: '0.0.0-prova', platform: 'windows/amd64', host: 'PC-PROVA' });
+      if (p === 'api/info') return json({ name: 'STARNET Polaris', version: '0.0.0-prova', ...(stato.telefono ? { platform: 'android', host: 'Prova P1' } : { platform: 'windows/amd64', host: 'PC-PROVA' }) });
       if (p === 'api/scan' && q.method === 'POST') return (stato.passo = 0), json({ started: true });
       if (p === 'api/scan') return stato.scan ? json(stato.scan) : (r.writeHead(204), r.end());
       if (p === 'api/progress') {
         if (stato.errore) return json({ running: false, steps: [], error: stato.errore });
-        const n = stato.fermo ?? Math.min(PASSI.length, stato.passo++);
-        if (n >= PASSI.length) stato.scan = fresca(stato.dopo ?? demo.casa);
-        return json({ running: n < PASSI.length, steps: PASSI.map(([id, label], i) => ({ id, label, state: i < n ? 'done' : i === n ? 'running' : 'pending' })) });
+        const passi = stato.telefono ? PASSI.filter(([id]) => id !== 'pc' && id !== 'load') : PASSI, n = stato.fermo ?? Math.min(passi.length, stato.passo++);
+        if (n >= passi.length) stato.scan = fresca(stato.dopo ?? demo.casa);
+        return json({ running: n < passi.length, steps: passi.map(([id, label], i) => ({ id, label, state: i < n ? 'done' : i === n ? 'running' : 'pending' })) });
+      }
+      if (p === 'api/inventory') {
+        if (q.method === 'POST') return (stato.cerca = 0), json({ started: true });
+        const n = stato.cerca === undefined ? 9 : stato.cerca++;
+        return json({ running: n < 4, phase: n < 3 ? 'ping' : 'nomi', done: Math.min(254, n * 85), total: 254, ...(stato.cerca !== undefined && n >= 4 && { result: telefoni.casa.infra.inventory }) });
       }
       if (p === 'api/ping') {
         const chi = u.searchParams.get('target'), ms = stato.ping ? stato.ping(chi, chi === 'gateway' ? (stato.giri = (stato.giri ?? 0) + 1) : stato.giri) : PING[chi] + 2 * Math.random();
@@ -138,18 +148,25 @@ function agente(stato) {
 }
 
 (async () => {
-  const [parte, ...resto] = process.argv.slice(2), stato = { agente: true, scan: demo.casa, chiamate: [] }, srv = await agente(stato), URLO = `http://127.0.0.1:${srv.address().port}/`;
+  const [parte, ...resto] = process.argv.slice(2), stato = { agente: true, scan: demo.casa, chiamate: [] }, TEL = parte === 'telefono', srv = await agente(stato), URLO = `http://127.0.0.1:${srv.address().port}/`;
   // Due schermi affiancati, il secondo fitto il doppio.
   const LUCE = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--screen-info={0,0 2560x1440}{2560,0 2560x1440 devicePixelRatio=2.0}'], SENZA = ['--disable-gpu', '--disable-3d-apis'], browser = {};
   let guai = 0, prove = 0;
+  if (TEL) Object.assign(stato, { telefono: STATO, scan: Object.assign(demo, telefoni).casa });
   const vero = (cosa, si, extra = '') => { prove++; if (!si) { guai++; console.log('NO ', cosa, extra); } };
   /** Apre l'interfaccia. mosso: il cielo si muove come con una scheda grafica vera; altrimenti è fermo, come con il movimento ridotto. */
   const apri = async (w, h, { mosso, film, senza, chiaro, secondi, preferenze = {}, ...o } = {}) => {
     // Con la barra di scorrimento vera, come su Windows: Playwright di solito la nasconde.
     const b = (browser[senza ? 's' : 'l'] ??= await chromium.launch({ args: senza ? SENZA : LUCE, ignoreDefaultArgs: ['--hide-scrollbars'] }));
-    const p = await (await b.newContext({ viewport: { width: w, height: h }, colorScheme: chiaro ? 'light' : 'dark', reducedMotion: mosso || film ? 'no-preference' : 'reduce', ...o })).newPage();
+    const p = await (await b.newContext({ viewport: { width: w, height: h }, colorScheme: chiaro ? 'light' : 'dark', reducedMotion: mosso || film ? 'no-preference' : 'reduce', ...(stato.telefono && { isMobile: true, hasTouch: true, deviceScaleFactor: SCHERMI.find((x) => x[0] === w)?.[2] ?? 3 }), ...o })).newPage();
     p.on('pageerror', (e) => { guai++; console.log('ERRORE', String(e.stack || e).slice(0, 600)); });
     p.on('console', (m) => m.type() === 'error' && !/404 \(Not Found\)/.test(m.text()) && (guai++, console.log('CONSOLE', m.text().slice(0, 400))));
+    if (stato.telefono) await p.addInitScript((s) => {
+      // Il guscio finto: `detto` ricorda che cosa gli ha chiesto la pagina.
+      window.detto = [];
+      window.PolarisTelefono = { stato: () => JSON.stringify(s), ...Object.fromEntries(['chiediPosizione', 'impostazioni', 'schermoAcceso', 'tema', 'salva'].map((k) => [k, (...a) => (detto.push([k, ...a]), true)])) };
+      window.cambia = (o) => (Object.assign(s, o), window.dispatchEvent(new Event('polaris-telefono')));
+    }, stato.telefono);
     await p.addInitScript(({ film, secondi, preferenze }) => {
       // Chi guarda se il cielo si vede: la prova gli racconta due spostamenti insieme, come fa un PC lento.
       // La prova può far cadere la scheda grafica.
@@ -183,8 +200,8 @@ function agente(stato) {
     await p.waitForSelector(`.prima[data-pag="${id}"]`);
   };
   /** Tutte le pagine, poi il Wi-Fi un'altra volta con la lettura in diretta già accesa da mezzo minuto. */
-  const TUTTE = [...PAGINE, 'wifi in diretta'], vaiO = async (p, che) => {
-    const viva = che === TUTTE[12];
+  const TUTTE = [...PAGINE.filter((x) => !TEL || !['pc', 'inventario', 'trasferimento'].includes(x)), 'wifi in diretta'], vaiO = async (p, che) => {
+    const viva = che === 'wifi in diretta';
     Object.assign(stato, { diretta: viva ? 30 : undefined, lettura: null });
     await vai(p, viva ? 'wifi' : che);
     if (viva) await p.waitForFunction(() => /, in diretta$/.test(document.querySelector('.dati').textContent), null, { timeout: 60000, polling: 60 });
@@ -260,6 +277,7 @@ function agente(stato) {
     for (const q of quali) {
       const [chi, ...op] = q.split('+'), [id, stella] = chi.split(':'), con = (x) => op.includes(x);
       Object.assign(stato, { agente: !(con('demo') || con('clinica')), scan: con('vuoto') || con('attesa') || con('errore') ? null : con('storia') ? fresca(demo.casa) : demo.casa, fermo: con('attesa') ? 3 : undefined, errore: con('errore') ? 'PowerShell non risponde.' : undefined, inventario: con('inventario'), dialogo: con('dialogo'), lavoro: LAVORI[op.find((x) => LAVORI[x])], ping: GUAI[op.find((x) => GUAI[x])], giri: 0, storia: con('storia') ? STORIA.length : 0, diretta: con('diretta') ? 55 : undefined, lettura: null });
+      if (con('telefono')) Object.assign(stato, { telefono: { ...STATO, ...(con('permesso') && { posizione: 'no' }) }, scan: con('studio') ? telefoni.clinica : telefoni.casa });
       const secondi = +(op.find((x) => x.startsWith('secondi='))?.slice(8) ?? 0), p = await apri(+w, +h, { secondi, mosso: con('mosso'), senza: con('buio'), chiaro: con('chiaro'), preferenze: { ...(con('clinica') && { 'polaris.demo': 'clinic' }), ...(con('cliente') && { 'polaris.tecnico': false }) } });
       await vai(p, id);
       if (stella !== undefined) await p.evaluate((i) => document.querySelectorAll('.capo')[i].click(), +stella);
@@ -280,8 +298,8 @@ function agente(stato) {
       await p.context().close();
     }
   }
-  if (parte === 'misure') {
-    const quali = resto[0] ? [resto[0].split('x').map(Number)] : [[360, 640], [390, 844], [768, 1024], [1000, 640], [1240, 720], [1284, 690], [1320, 880], [1920, 1000], [642, 345], [844, 390], [856, 460], [1027, 552], [1188, 593]];
+  if (parte === 'misure' || TEL) {
+    const quali = resto[0] ? [resto[0].split('x').map(Number)] : TEL ? SCHERMI : [[360, 640], [390, 844], [768, 1024], [1000, 640], [1240, 720], [1284, 690], [1320, 880], [1920, 1000], [642, 345], [844, 390], [856, 460], [1027, 552], [1188, 593]];
     // Le ultime cinque sono finestre basse: è quello che resta con lo zoom al 125, 150 e 200 %, o su un portatile Full HD al 150 %. La clinica ha anche la barra dell'inventario in fondo, che toglie altezza alla pagina.
     for (const [w, h] of quali) for (const [quale, scan] of Object.entries(demo)) {
       // La casa ha già altre analisi: in fondo al cielo c'è la striscia del tempo.
@@ -363,8 +381,8 @@ function agente(stato) {
     }
   }
   // Le schede, tutte aperte: niente che esce di lato, testi leggibili (contrasto WCAG 2.1 AA e grandezza), bersagli per il dito.
-  if (parte === 'fogli') {
-    const quali = resto[0] ? [resto[0].split('x').map(Number)] : [[390, 844], [1000, 640], [1320, 880]];
+  if (parte === 'fogli' || TEL) {
+    const quali = resto[0] ? [resto[0].split('x').map(Number)] : TEL ? SCHERMI.slice(0, 3) : [[390, 844], [1000, 640], [1320, 880]];
     for (const [w, h] of quali) for (const [quale, scan] of Object.entries(demo)) for (const chiaro of [false, true]) {
       Object.assign(stato, { scan, inventario: true });
       const p = await apri(w, h, { chiaro, hasTouch: w < 1000 });
@@ -414,6 +432,96 @@ function agente(stato) {
         }, w < 1000);
         vero(`${w}x${h} ${quale} ${chiaro ? 'chiaro' : 'scuro'} ${id}`, !r.length, `(${r.length})\n   ` + r.slice(0, 14).join('\n   '));
       }
+      await p.context().close();
+    }
+  }
+  // L'app Android, dopo le misure e le schede di qui sopra: la scansione dall'inizio alla fine, la mappa con le dita, gli avvisi, il tasto indietro.
+  if (TEL) {
+    for (const [w, h] of resto[0] ? [resto[0].split('x').map(Number)] : SCHERMI) {
+      Object.assign(stato, { telefono: STATO, scan: { ...demo.casa, infra: undefined }, storia: 0, cerca: undefined, chiamate: [], diretta: undefined, lettura: null });
+      const p = await apri(w, h), cdp = await p.context().newCDPSession(p), qui = `${w}x${h}`, indietro = () => p.evaluate(() => window.polarisIndietro());
+      const dita = (type, ...v) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: v.map(([x, y], id) => ({ x, y, id })) });
+      /** Da un punto all'altro, un dito o due insieme. */
+      const muovi = async (da, a) => { await dita('touchStart', ...da); for (let i = 1; i <= 10; i++) { await dita('touchMove', ...da.map(([x, y], j) => [x + ((a[j][0] - x) * i) / 10, y + ((a[j][1] - y) * i) / 10])); await sleep(16); } await dita('touchEnd'); await sleep(350); };
+      const tocca = async (x, y) => { await dita('touchStart', [x, y]); await dita('touchEnd'); };
+      const mappa = (dove) => p.evaluate((dove) => { const e = document.querySelector(`${dove} .nm-stage`), r = e.getBoundingClientRect(), [x, y, k] = e.querySelector('.nm-canvas > g').getAttribute('transform').match(/-?[\d.]+/g).map(Number); return { x, y, k, cx: r.x + r.width / 2, cy: r.y + r.height / 2, h: r.height, scroll: Math.round(scrollY) }; }, dove);
+      // Dalla Panoramica un tocco porta alla scansione.
+      await premi(p, 'Cerca gli apparecchi');
+      await quando(p, `${qui} «Cerca gli apparecchi» porta alla scansione`, () => document.querySelector('.prima').dataset.pag === 'lan' && document.querySelector('#foglio-inventario'));
+      const parti = p.locator('#foglio-inventario .btn.primary');
+      vero(`${qui} senza autorizzazione la scansione non parte`, (await parti.isDisabled()) && !(await p.locator('.appa').count()));
+      await p.locator('#foglio-inventario input[type=checkbox]').check();
+      await parti.click();
+      await quando(p, `${qui} la scansione dice a che punto è`, () => document.querySelector('#foglio-inventario [role=progressbar]'));
+      await quando(p, `${qui} la scansione finisce e gli apparecchi si leggono`, () => document.querySelectorAll('#foglio-inventario .appa').length > 5);
+      vero(`${qui} lo schermo resta acceso mentre cerca, poi si lascia`, (await p.evaluate(() => detto.filter((x) => x[0] === 'schermoAcceso').map((x) => x[1]).join())) === 'true,false', JSON.stringify(await p.evaluate(() => detto)));
+      vero(`${qui} niente MAC e niente tabella`, await p.evaluate(() => !document.querySelector('#foglio-inventario table') && !/([0-9a-f]{2}[:-]){5}[0-9a-f]{2}/i.test(document.querySelector('#foglio-inventario').innerText)));
+      await p.locator('#foglio-inventario select').selectOption('tempo');
+      await p.locator('#foglio-inventario .appa-riga', { hasText: 'router' }).first().click();
+      vero(`${qui} il router ha «Apri nel browser»`, /^https?:\/\/192\.168\.1\.1\/$/.test(await p.locator('#foglio-inventario a.btn').first().getAttribute('href')));
+      // La mappa: nella pagina il dito fa scorrere la pagina, a tutto schermo muove la mappa.
+      await vai(p, 'lan');
+      await p.evaluate(() => { const c = document.querySelector('.capo[aria-expanded=true]'); if (c) c.click(); });
+      await quando(p, `${qui} la mappa è nella pagina`, () => document.querySelector('#foglio-mappa .nm-stage'));
+      await p.evaluate(() => document.querySelector('#foglio-mappa .nm-stage').scrollIntoView({ block: 'center' }));
+      await sleep(400);
+      let a = await mappa('#foglio-mappa'), b;
+      await muovi([[a.cx, a.cy + 60]], [[a.cx, a.cy - 60]]);
+      b = await mappa('#foglio-mappa');
+      vero(`${qui} il dito sulla mappa fa scorrere la pagina`, b.scroll > a.scroll + 40 && b.x === a.x && b.y === a.y, JSON.stringify([a, b]));
+      await p.locator('#foglio-mappa button', { hasText: 'A tutto schermo' }).click();
+      await quando(p, `${qui} la mappa si apre a tutto schermo`, () => document.querySelector('.nm-pieno .nm-node'));
+      await sleep(500);
+      a = await mappa('.nm-pieno');
+      const pieno = await p.evaluate(() => { const d = document.querySelector('.nm-pieno'), r = d.getBoundingClientRect(); return { tutto: r.width === innerWidth && Math.abs(r.height - innerHeight) < 1, sborda: d.scrollWidth - d.clientWidth, piccoli: [...d.querySelectorAll('button, input')].filter((e) => { const q = e.getBoundingClientRect(); return q.height < 43.5 || q.width < 43.5; }).map((e) => e.textContent || e.ariaLabel), titolo: document.activeElement?.tagName, carattere: Math.min(...[...d.querySelectorAll('.nm-label, .nm-ip')].map((e) => parseFloat(getComputedStyle(e).fontSize))), dice: d.querySelector('.nm-fuori').textContent }; });
+      vero(`${qui} tutto lo schermo, comandi da 44, fuoco dentro`, pieno.tutto && !pieno.sborda && !pieno.piccoli.length && pieno.titolo === 'H2', JSON.stringify(pieno));
+      vero(`${qui} i nomi si leggono (${(a.k * pieno.carattere).toFixed(1)} px) e la mappa ha posto`, a.k * pieno.carattere >= 11 && a.h > h * (w > h ? 0.55 : 0.6), JSON.stringify([a, pieno]));
+      vero(`${qui} dice quanti restano fuori`, /^\d+ su \d+ fuori vista|tutti in vista/.test(pieno.dice), pieno.dice);
+      await muovi([[a.cx - 30, a.cy], [a.cx + 30, a.cy]], [[a.cx - 90, a.cy], [a.cx + 90, a.cy]]);
+      b = await mappa('.nm-pieno');
+      vero(`${qui} due dita ingrandiscono`, b.k > a.k * 1.8, JSON.stringify([a.k, b.k]));
+      await muovi([[a.cx, a.cy]], [[a.cx + 50, a.cy + 40]]);
+      a = await mappa('.nm-pieno');
+      vero(`${qui} un dito sposta la mappa e non la pagina`, Math.abs(a.x - b.x - 50) < 3 && Math.abs(a.y - b.y - 40) < 3 && a.k === b.k && a.scroll === b.scroll, JSON.stringify([a, b]));
+      await p.locator('.nm-pieno button', { hasText: 'Adatta' }).click();
+      await sleep(900);
+      vero(`${qui} «Adatta» mostra tutto`, /tutti in vista/.test(await p.locator('.nm-fuori').textContent()));
+      // Un punto vuoto della mappa, per il doppio tocco.
+      const vuoto = await p.evaluate(() => { const r = document.querySelector('.nm-pieno .nm-stage').getBoundingClientRect(); for (let y = r.top + 12; y < r.bottom; y += 12) for (let x = r.left + 12; x < r.right; x += 12) if (!document.elementFromPoint(x, y)?.closest('.nm-node')) return [x, y]; });
+      b = await mappa('.nm-pieno');
+      await tocca(...vuoto), await sleep(90), await tocca(...vuoto), await sleep(900);
+      a = await mappa('.nm-pieno');
+      vero(`${qui} il doppio tocco ingrandisce`, a.k > b.k * 1.6, JSON.stringify([b.k, a.k]));
+      await p.locator('.nm-pieno button', { hasText: 'Adatta' }).click();
+      await sleep(900);
+      const nodo = await p.evaluate(() => { const r = [...document.querySelectorAll('.nm-pieno .nm-node')].find((e) => /Router/.test(e.ariaLabel ?? e.getAttribute('aria-label'))).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+      await tocca(...nodo);
+      await quando(p, `${qui} un tocco apre i dettagli dal basso, o di lato se è girato`, (basso) => { const e = document.querySelector('.nm-pieno .nm-panel')?.getBoundingClientRect(), s = document.querySelector('.nm-pieno .nm-stage').getBoundingClientRect(); return e && Math.abs(e.bottom - s.bottom) < 2 && (basso ? Math.abs(e.width - s.width) < 2 && e.height < s.height * 0.7 : e.right <= s.right + 1); }, w < 760 && w < h);
+      // Il tasto indietro: dettagli, mappa, stella, Panoramica, fuori.
+      const passi = [];
+      passi.push(await indietro()); await quando(p, `${qui} indietro chiude i dettagli`, () => !document.querySelector('.nm-panel') && document.querySelector('.nm-pieno'));
+      await p.locator('.nm-pieno button', { hasText: 'Elenco' }).click();
+      vero(`${qui} l'elenco sta nello schermo`, await p.evaluate(() => { const e = document.querySelector('.nm-pieno .nm-list'); return e.scrollWidth <= e.clientWidth && !e.querySelector('table') && e.querySelectorAll('.appa').length > 4; }));
+      passi.push(await indietro()); await quando(p, `${qui} poi la mappa, e il fuoco torna al pulsante`, () => !document.querySelector('.nm-pieno') && /A tutto schermo/.test(document.activeElement?.textContent));
+      await p.evaluate(() => document.querySelectorAll('.capo')[0].click());
+      await quando(p, `${qui} si apre una stella`, () => document.querySelector('.riga.su'));
+      await p.click('.barra');
+      passi.push(await indietro()); await quando(p, `${qui} poi il menu`, () => !document.querySelector('.app').classList.contains('col-menu') && document.querySelector('.riga.su'));
+      passi.push(await indietro()); await quando(p, `${qui} poi la stella`, () => !document.querySelector('.riga.su') && document.querySelector('.prima').dataset.pag === 'lan');
+      passi.push(await indietro()); await quando(p, `${qui} poi torna alla Panoramica`, () => document.querySelector('.prima').dataset.pag === 'overview');
+      passi.push(await indietro());
+      vero(`${qui} e solo allora lascia uscire`, passi.join() === 'true,true,true,true,true,false', passi.join());
+      // Gli avvisi: una volta sola per pagina, con il pulsante giusto.
+      const avviso = () => p.evaluate(() => [...document.querySelectorAll('.avviso')].map((e) => e.innerText.replace(/\s+/g, ' ')));
+      vero(`${qui} se va tutto bene, nessun avviso`, !(await avviso()).length);
+      for (const [cambia, parola, chiesto] of [[{ posizione: 'no' }, /posizione/, 'chiediPosizione'], [{ chiedibile: false }, /posizione/, 'impostazioni,app'], [{ posizione: 'precisa', posizioneAccesa: false }, /spenta/, 'impostazioni,posizione'], [{ posizioneAccesa: true, rete: 'mobile', predefinita: 'mobile' }, /Wi-Fi/, 'impostazioni,wifi']]) {
+        await p.evaluate((o) => ((detto.length = 0), cambia(o)), cambia);
+        await quando(p, `${qui} l'avviso ${JSON.stringify(cambia)} compare, uno solo`, (parola) => { const v = document.querySelectorAll('.avviso'); return v.length === 1 && RegExp(parola).test(v[0].innerText); }, parola.source);
+        const [testo] = await avviso();
+        await p.locator('.avviso button').first().click();
+        vero(`${qui} e il suo pulsante chiede «${chiesto}»`, (await p.evaluate(() => detto.map((x) => x.join()).join(';'))) === chiesto, JSON.stringify([testo, await p.evaluate(() => detto)]));
+      }
+      vero(`${qui} il computer non si interroga mai`, !stato.chiamate.some((c) => /api\/(inventario|trasferimento)/.test(c)), stato.chiamate.join(' '));
       await p.context().close();
     }
   }
