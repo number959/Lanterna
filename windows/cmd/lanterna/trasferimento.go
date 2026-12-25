@@ -31,16 +31,24 @@ func indirizzoFinestra(base, chiave, pagina string) string {
 	return u
 }
 
-// domandaChiusura è quello che Polaris chiede prima di chiudersi con un lavoro in corso; "" se non ce n'è.
-func domandaChiusura(lavoro string) string {
+// domandaChiusura è quello che Polaris chiede prima di chiudersi con un lavoro in corso o con nomi dell'inventario non
+// salvati (sospesi); "" se non c'è niente da perdere.
+func domandaChiusura(lavoro string, sospesi bool) string {
 	const avanti = " è ancora in corso.\n\nSì: va avanti, e Polaris resta aperto.\nNo: interrompo "
+	nomi := ""
+	if sospesi {
+		nomi = " I nomi cambiati nell'inventario e non salvati si perdono."
+	}
 	switch lavoro {
 	case "copia":
-		return "La copia" + avanti + "la copia ed esco. Quello che è già stato copiato resta e la copia si può riprendere."
+		return "La copia" + avanti + "la copia ed esco. Quello che è già stato copiato resta e la copia si può riprendere." + nomi
 	case "ritorno":
-		return "Il ritorno" + avanti + "il ritorno ed esco. I file già rimessi restano e il ritorno si può rifare: quelli si saltano."
+		return "Il ritorno" + avanti + "il ritorno ed esco. I file già rimessi restano e il ritorno si può rifare: quelli si saltano." + nomi
 	case "mega":
-		return "Il caricamento su MEGA" + avanti + "il caricamento ed esco. Quello che è già su MEGA resta e il caricamento si può riprendere."
+		return "Il caricamento su MEGA" + avanti + "il caricamento ed esco. Quello che è già su MEGA resta e il caricamento si può riprendere." + nomi
+	}
+	if sospesi {
+		return "Nell'inventario ci sono nomi cambiati e non salvati.\n\nSì: torno a Polaris, così li salvi.\nNo: esco, e quei nomi si perdono."
 	}
 	return ""
 }

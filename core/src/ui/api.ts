@@ -855,6 +855,8 @@ export async function salvaPC(r: RichiestaSalva): Promise<EsitoSalva> {
 }
 /** Nomi cambiati nella tabella, con tutti e quattro i nomi di ogni riga. */
 export const salvaNomi = (modifiche: (NomiInv & { id: string })[]) => chiedi<StatoInventario>('api/inventario/nomi', 'PUT', { modifiche });
+/** Nella pagina ci sono nomi non salvati: solo sì o no, mai quali. Prima di chiudersi Polaris lo chiede. */
+export const diciSospesi = (sospesi: boolean) => chiedi<void>('api/inventario/sospesi', 'PUT', { sospesi });
 /** Ricostruisce l'Excel in sottofondo. */
 export const aggiornaExcel = () => chiedi<{ started: boolean }>('api/inventario/excel', 'POST', {});
 /** Riepilogo della scansione appena finita, prima dell'OK. */

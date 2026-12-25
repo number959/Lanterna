@@ -253,6 +253,7 @@ var rotteInventario = []struct{ method, url, body string }{
 	{"POST", "/api/inventario/lettura", `{}`},
 	{"POST", "/api/inventario/salva", `{"analisi":"x","esito":"nuovo"}`},
 	{"PUT", "/api/inventario/nomi", `{"modifiche":[{"id":"x","nome":"x"}]}`},
+	{"PUT", "/api/inventario/sospesi", `{"sospesi":true}`},
 	{"POST", "/api/inventario/excel", `{}`},
 	{"POST", "/api/inventario/rete/anteprima", `{"sottorete":"192.168.1.0/24","inizio":"x"}`},
 	{"POST", "/api/inventario/rete/salva", `{"sottorete":"192.168.1.0/24","inizio":"x"}`},
@@ -748,6 +749,41 @@ func TestInventarioNomiAvvisoAggiornato(t *testing.T) {
 	}
 }
 
+// La pagina dice se ci sono nomi non salvati, e la finestra lo chiede prima di
+// chiudersi. Un corpo non valido non cambia niente; con un'altra struttura la
+// pagina li butta, e non ci sono più.
+func TestInventarioSospesi(t *testing.T) {
+	s, _ := invServer(t)
+	h := s.Handler()
+	sospesi := func(body string, codice int, dopo bool) {
+		t.Helper()
+		if r := doBody(t, h, "PUT", "/api/inventario/sospesi", "application/json", body); r.Code != codice || s.NomiInSospeso() != dopo {
+			t.Fatalf("%s: %d %s, nomi in sospeso %v", body, r.Code, r.Body, s.NomiInSospeso())
+		}
+	}
+	if s.NomiInSospeso() {
+		t.Fatal("nomi in sospeso all'avvio")
+	}
+	sospesi(`{"sospesi":false}`, http.StatusNoContent, false) // appena caricata, senza una struttura
+	scegli(t, h, `{"nuova":"Clinica Rossi"}`)
+	sospesi(`{"sospesi":true}`, http.StatusNoContent, true)
+	sospesi(`{"sospesi":"no"}`, http.StatusBadRequest, true)
+	if r := doBody(t, h, "PUT", "/api/inventario/sospesi", "text/plain", `{"sospesi":false}`); r.Code != http.StatusUnsupportedMediaType || !s.NomiInSospeso() {
+		t.Fatalf("corpo non JSON: %d, nomi in sospeso %v", r.Code, s.NomiInSospeso())
+	}
+	if scegli(t, h, `{"id":"Clinica Rossi"}`); !s.NomiInSospeso() {
+		t.Fatal("la stessa struttura non butta i nomi")
+	}
+	sospesi(`{"sospesi":false}`, http.StatusNoContent, false)
+	for _, altra := range []string{`{"nuova":"Studio Bianchi"}`, `{"id":"Clinica Rossi"}`, `{"nessuna":true}`} {
+		sospesi(`{"sospesi":true}`, http.StatusNoContent, true)
+		if scegli(t, h, altra); s.NomiInSospeso() {
+			t.Fatalf("scelta %s: restano i nomi della struttura di prima", altra)
+		}
+	}
+	s.WaitInventario()
+}
+
 // L'Excel si costruisce uno alla volta: le richieste arrivate durante la
 // costruzione diventano una sola in più. Excel aperto → «aperto».
 func TestInventarioExcel(t *testing.T) {
@@ -1191,7 +1227,7 @@ func TestInventarioGuard(t *testing.T) {
 			}
 		}
 	}
-	if _, err := os.Stat(s.InventarioDir); !errors.Is(err, os.ErrNotExist) || n.Load() != 0 {
+	if _, err := os.Stat(s.InventarioDir); !errors.Is(err, os.ErrNotExist) || n.Load() != 0 || s.NomiInSospeso() {
 		t.Fatal("una richiesta rifiutata ha toccato l'inventario")
 	}
 }

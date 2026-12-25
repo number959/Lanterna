@@ -1,11 +1,11 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Caricamento } from './anim';
 import { controlloInventario, rileggiPC } from './api';
-import type { ControlloInv, NomiInv, RichiestaSalva, StatoInventario, StrutturaInv } from './api';
+import type { ControlloInv, NomiInv, RichiestaSalva, RigaInv, StatoInventario, StrutturaInv } from './api';
 import { SevIcon, useToast } from './components';
 import { readError } from './errors';
-import type { Inventario } from './inventario';
+import type { Inventario, Istantanea } from './inventario';
 import { Modale } from './modale';
 
 // I due dialoghi dell'inventario tecnico: su quale struttura si lavora e il
@@ -33,6 +33,27 @@ export const ora = (iso: string) => {
 };
 /** «gg/mm alle hh:mm», o "". */
 export const giornoOra = (iso: string) => (data(iso) ? `${giorno(iso)} alle ${ora(iso)}` : '');
+
+/** I PC salvati nel giorno di adesso, dal più recente. Senza una data che si legge restano fuori. */
+export const salvatiOggi = (pc: RigaInv[], adesso = new Date()): RigaInv[] =>
+  pc.filter((r) => data(r.salvato)?.toDateString() === adesso.toDateString()).sort((a, b) => Date.parse(b.salvato) - Date.parse(a.salvato));
+
+const pulito = (nome: string) => nome.trim().replace(/\s+/g, ' ');
+/** I PC per nome della postazione, come si legge in tabella: valgono i nomi cambiati e non ancora salvati. */
+function perNome(pc: RigaInv[], modifiche: Istantanea['modifiche']): Map<string, RigaInv[]> {
+  const nomi = new Map<string, RigaInv[]>();
+  for (const x of pc) {
+    const r = { ...x, ...modifiche[x.id] };
+    r.nome = pulito(r.nome);
+    const chiave = r.nome.toLowerCase();
+    if (chiave) nomi.set(chiave, [...(nomi.get(chiave) ?? []), r]);
+  }
+  return nomi;
+}
+/** I PC che hanno questo nome di postazione: maiuscole e spazi in più non contano. */
+export const omonimi = (nome: string, pc: RigaInv[], modifiche: Istantanea['modifiche'] = {}): RigaInv[] => perNome(pc, modifiche).get(pulito(nome).toLowerCase()) ?? [];
+/** I nomi usati da più postazioni, un gruppo di PC per ciascuno. */
+export const nomiDoppi = (pc: RigaInv[], modifiche: Istantanea['modifiche'] = {}): RigaInv[][] => [...perNome(pc, modifiche).values()].filter((g) => g.length > 1);
 
 /** Messaggio e tipo dopo una scrittura riuscita: con l'avviso del server (dati scritti, inventario.json no) è di attenzione. */
 export const esitoScrittura = (testo: string, avviso = ''): [string, 'ok' | 'warn'] => (avviso ? [`${testo}. ${avviso}`, 'warn'] : [testo, 'ok']);
@@ -169,9 +190,9 @@ export function DialogoScelta({ inv, conNessuno, onChiudi }: { inv: Inventario; 
 }
 
 /** Riga di stato del dialogo di salvataggio. */
-function RigaStato({ testo, cls, icona, children }: { testo: string; cls: string; icona: ReactNode; children?: ReactNode }) {
+function RigaStato({ id, testo, cls, icona, children }: { id?: string; testo: string; cls: string; icona: ReactNode; children?: ReactNode }) {
   return (
-    <p className={`invt-stato${cls}`} role="status">
+    <p id={id} className={`invt-stato${cls}`} role="status">
       {icona}
       <span>{testo}</span>
       {children}
@@ -200,6 +221,14 @@ function fraseEsito(c: ControlloInv): string {
   }
 }
 
+/** L'avviso sotto il campo Nome, o "". suo è il PC che si aggiorna o si sostituisce: il suo nome non è un doppione. */
+export function avvisoNome(nome: string, pc: RigaInv[], suo = '', modifiche?: Istantanea['modifiche']): string {
+  const [r, ...altri] = omonimi(nome, pc, modifiche).filter((x) => x.id !== suo);
+  if (!r) return '';
+  const dove = [r.stanza && `stanza ${r.stanza}`, r.nomeComputer && `computer ${r.nomeComputer}`, altri.length && (altri.length === 1 ? 'e un altro PC' : `e altri ${altri.length} PC`)];
+  return `C'è già «${r.nome}»${traParentesi(dove.filter(Boolean).join(', '))}: se è un'altra postazione, cambia il nome.`;
+}
+
 /**
  * Toglie dal campo quello che l'agente rifiuta (a capo, tabulazioni, caratteri di controllo e
  * U+FFFD, anche incollati): uno spazio per ciascuno, così il cursore resta dov'era. Il valore
@@ -224,11 +253,15 @@ const CAMPI: [keyof NomiInv, string][] = [
 ];
 
 /** Contenuto del dialogo di salvataggio: riga di stato, scelta sui doppioni, i quattro nomi e «OK, salva». */
-export function ContenutoSalva({ stato, controllo, errore: erroreControllo = '', onRiprova, onSalva, onAnnulla }: {
+export function ContenutoSalva({ stato, modifiche, controllo, errore: erroreControllo = '', onTocco, onRiprova, onSalva, onAnnulla }: {
   stato: StatoInventario;
+  /** Nomi cambiati nella tabella e non ancora salvati. */
+  modifiche?: Istantanea['modifiche'];
   controllo: ControlloInv | null;
   /** Richiesta del controllo non riuscita. */
   errore?: string;
+  /** Il tecnico ha scritto in un campo. */
+  onTocco?: () => void;
   onRiprova: () => void;
   onSalva: (r: RichiestaSalva) => Promise<void>;
   onAnnulla: () => void;
@@ -248,6 +281,8 @@ export function ContenutoSalva({ stato, controllo, errore: erroreControllo = '',
   const base: NomiInv = si && altro ? { nome: altro.nome, stanza: altro.stanza, utente: altro.utente, note: altro.note } : controllo?.nomi ?? { nome: '', stanza: '', utente: '', note: '' };
   const nomi: NomiInv = { ...base, ...toccati };
   const puoi = pronta && (!doppione || si !== null) && nomi.nome.trim() !== '' && !invio;
+  // Prima dell'esito non si sa se quel nome è già di questo PC.
+  const avviso = pronta ? avvisoNome(nomi.nome, stato.pc, si || controllo.esito === 'salvato' ? altro?.id : '', modifiche) : '';
 
   const ok = async (e: FormEvent) => {
     e.preventDefault();
@@ -298,23 +333,28 @@ export function ContenutoSalva({ stato, controllo, errore: erroreControllo = '',
       <div className="invt-nomi">
         {/* Campi di una riga, come li vuole l'agente: niente a capo, tabulazioni o caratteri di controllo, nemmeno incollati. */}
         {CAMPI.map(([campo, label]) => (
-          <div key={campo} className={campo === 'note' ? 'invt-nome note' : 'invt-nome'}>
-            <label htmlFor={`${id}-${campo}`}>{label}</label>
-            <input
-              id={`${id}-${campo}`}
-              className="field"
-              value={nomi[campo]}
-              maxLength={LIMITI[campo]}
-              disabled={invio}
-              onChange={(e) => {
-                const v = senzaControllo(e.currentTarget);
-                setToccati((t) => ({ ...t, [campo]: v }));
-              }}
-              autoComplete="off"
-              required={campo === 'nome'}
-              placeholder={campo === 'utente' && controllo?.utenteRilevato ? `rilevato: ${controllo.utenteRilevato}` : undefined}
-            />
-          </div>
+          <Fragment key={campo}>
+            <div className={campo === 'note' ? 'invt-nome note' : 'invt-nome'}>
+              <label htmlFor={`${id}-${campo}`}>{label}</label>
+              <input
+                id={`${id}-${campo}`}
+                className="field"
+                value={nomi[campo]}
+                maxLength={LIMITI[campo]}
+                disabled={invio}
+                onChange={(e) => {
+                  const v = senzaControllo(e.currentTarget);
+                  setToccati((t) => ({ ...t, [campo]: v }));
+                  onTocco?.();
+                }}
+                autoComplete="off"
+                required={campo === 'nome'}
+                aria-describedby={campo === 'nome' && avviso ? `${id}-avviso` : undefined}
+                placeholder={campo === 'utente' && controllo?.utenteRilevato ? `rilevato: ${controllo.utenteRilevato}` : undefined}
+              />
+            </div>
+            {campo === 'nome' && avviso && <RigaStato id={`${id}-avviso`} testo={avviso} cls=" warn" icona={<SevIcon sev="warn" />} />}
+          </Fragment>
         ))}
       </div>
       {errore && (
@@ -349,7 +389,7 @@ export const chiaveControllo = (c?: StatoInventario['corrente']) => (c ? `${c.le
  * si ferma, e il tecnico deve vederne l'esito.
  */
 export function DialogoSalva({ inv, onChiudi }: { inv: Inventario; onChiudi: () => void }) {
-  const { stato } = useSyncExternalStore(inv.ascolta, inv.leggi, inv.leggi);
+  const { stato, modifiche } = useSyncExternalStore(inv.ascolta, inv.leggi, inv.leggi);
   const toast = useToast();
   const occupato = useRef(false);
   const [controllo, setControllo] = useState<ControlloInv | null>(null);
@@ -379,6 +419,7 @@ export function DialogoSalva({ inv, onChiudi }: { inv: Inventario; onChiudi: () 
       clearTimeout(t);
     };
   }, [chiave, giro]);
+  useEffect(() => () => inv.tocca(false), [inv]);
 
   if (!stato?.scelta) return null;
   const struttura = stato.scelta.nome;
@@ -386,8 +427,10 @@ export function DialogoSalva({ inv, onChiudi }: { inv: Inventario; onChiudi: () 
     <Modale titolo={titoloSalva(struttura)} onChiudi={() => !occupato.current && onChiudi()} clicFuori={false}>
       <ContenutoSalva
         stato={stato}
+        modifiche={modifiche}
         controllo={controllo}
         errore={errore}
+        onTocco={() => inv.tocca(true)}
         onRiprova={() => {
           setControllo(null);
           setErrore('');

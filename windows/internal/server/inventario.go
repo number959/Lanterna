@@ -27,6 +27,7 @@ import (
 //	POST /api/inventario/lettura         rilegge i dati del PC («Riprova»), 202
 //	POST /api/inventario/salva           l'OK del dialogo: salva questo PC, poi l'Excel
 //	PUT  /api/inventario/nomi            nomi dalla tabella: {"modifiche": [{"id", "nome", …}]}
+//	PUT  /api/inventario/sospesi         {"sospesi": true} se nella pagina ci sono nomi non salvati, 204
 //	POST /api/inventario/excel           ricostruisce l'Excel, 202
 //	POST /api/inventario/rete/anteprima  riepilogo della scansione di rete appena fatta
 //	POST /api/inventario/rete/salva      l'OK della scansione di rete
@@ -87,6 +88,10 @@ type inventarioJob struct {
 	copia     *copiaRete // la scansione vista nell'anteprima, fino all'OK
 	esitoRete *inventario.EsitoRete
 	firmaRete string // Firma della struttura scelta quando si è calcolato esitoRete
+
+	// Nella pagina ci sono nomi non salvati: solo sì o no, mai quali.
+	// shortcut: uno per tutte le pagine aperte, vale l'ultima che parla; uno per pagina se Polaris si userà in più schede insieme.
+	sospesi bool
 }
 
 // copiaRete è la copia di s.invLast presa per l'anteprima.
@@ -370,6 +375,13 @@ func (s *Server) sceltaCorrente() (inventario.Struttura, error) {
 	return *s.invTec.scelta, nil
 }
 
+// NomiInSospeso dice se nella pagina ci sono nomi dell'inventario non ancora salvati: chiudendo Polaris si perdono.
+func (s *Server) NomiInSospeso() bool {
+	s.invTec.mu.Lock()
+	defer s.invTec.mu.Unlock()
+	return s.invTec.sospesi
+}
+
 // codiceInventario sceglie il codice HTTP per un errore dell'inventario.
 func codiceInventario(err error) int {
 	var tnv inventario.TestoNonValido
@@ -448,8 +460,9 @@ func (s *Server) inventarioRoutes(mux *http.ServeMux) {
 		j.mu.Lock()
 		if j.scelta == nil || scelta == nil || j.scelta.ID != scelta.ID {
 			// Un'altra struttura: Excel e scansione erano di quella di prima (il PC
-			// salvato resta in salvati, con la sua struttura).
-			j.excel, j.copia, j.esitoRete = excel, nil, nil
+			// salvato resta in salvati, con la sua struttura), e la pagina butta i
+			// nomi non salvati.
+			j.excel, j.copia, j.esitoRete, j.sospesi = excel, nil, nil, false
 		}
 		j.scelto, j.scelta = true, scelta
 		if !s.running { // durante l'analisi la lettura la avvia la sua fine
@@ -571,6 +584,20 @@ func (s *Server) inventarioRoutes(mux *http.ServeMux) {
 		st := s.statoInventario()
 		st.Avviso = string(avviso)
 		writeJSON(w, http.StatusOK, st)
+		return nil
+	})
+
+	rotta("PUT /api/inventario/sospesi", func(w http.ResponseWriter, r *http.Request) error {
+		var body struct {
+			Sospesi bool `json:"sospesi"`
+		}
+		if !leggi(w, r, &body) {
+			return nil
+		}
+		j.mu.Lock()
+		j.sospesi = body.Sospesi
+		j.mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
 		return nil
 	})
 

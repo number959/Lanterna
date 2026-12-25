@@ -1519,6 +1519,7 @@ tr.proc-ctx td { color: var(--text-3); }
 .invt-frase { flex: 1 1 auto; min-width: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--text-2); }
 .invt-frase b { color: var(--text); font-weight: 600; }
 .invt-stato { margin: 0; display: inline-flex; align-items: center; gap: 9px; min-width: 0; font-weight: 600; color: var(--text); }
+.invt-stato svg { flex: none; }
 .invt-stato.ok { color: var(--ok); }
 .invt-stato.warn { color: var(--warn); }
 .invt-stato.crit { color: var(--crit); }
@@ -1540,7 +1541,9 @@ tr.proc-ctx td { color: var(--text-3); }
 .invt-scelta.rotta, .invt-scelta.rotta input { font-weight: 500; color: var(--text-2); cursor: not-allowed; }
 .invt-nuova { display: grid; gap: 5px; padding-left: 32px; }
 .invt-nuova label, .invt-nome label { font-size: 14px; font-weight: 600; color: var(--text-2); }
-.invt-nomi { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 14px; }
+.invt-nomi { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); grid-auto-flow: dense; gap: 10px 14px; }
+/* L'avviso sul nome sta sotto, largo quanto il dialogo: gli altri campi restano accanto al Nome. */
+.invt-nomi > .invt-stato { grid-column: 1 / -1; }
 .invt-nome { display: grid; gap: 5px; min-width: 0; }
 .invt-nome.note { grid-column: 1 / -1; }
 .invt-nome .field { width: 100%; }
@@ -1567,6 +1570,9 @@ tr.proc-ctx td { color: var(--text-3); }
 .invt-tab td { font-size: 14px; }
 .invt-tab td .mono { font-size: 14px; }
 .invt-tab td .field { width: 100%; }
+/* La nota sotto il nome allunga la riga: le altre celle restano all'altezza del nome. */
+.invt-tab td .sev { align-items: baseline; margin-top: 4px; white-space: normal; }
+.invt-tab tr:has(.sev) td { vertical-align: baseline; }
 /* Il nome è un campo largo quanto la cella: qui basta «questo PC» accanto al nome del computer. */
 .invt-tab tr.mine td:first-child::before { content: none; }
 .invt-tab th:nth-child(1) { width: 17%; }

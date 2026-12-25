@@ -71,24 +71,33 @@ func TestDipTrasferimento(t *testing.T) {
 
 // Come il vecchio Vega: chiudere la finestra non ferma una copia senza chiederlo.
 func TestDomandaChiusura(t *testing.T) {
-	if d := domandaChiusura(""); d != "" {
+	if d := domandaChiusura("", false); d != "" {
 		t.Errorf("senza lavori in corso: %q", d)
 	}
-	if d := domandaChiusura("copia"); !strings.Contains(d, "Sì: ") || !strings.Contains(d, "No: interrompo la copia ed esco.") {
+	if d := domandaChiusura("copia", false); !strings.Contains(d, "Sì: ") || !strings.Contains(d, "No: interrompo la copia ed esco.") {
 		t.Errorf("con una copia in corso: %q", d)
 	}
-	if d := domandaChiusura("ritorno"); !strings.HasPrefix(d, "Il ritorno è ancora in corso.") ||
+	if d := domandaChiusura("ritorno", false); !strings.HasPrefix(d, "Il ritorno è ancora in corso.") ||
 		!strings.Contains(d, "Sì: ") || !strings.Contains(d, "No: interrompo il ritorno ed esco.") {
 		t.Errorf("con un ritorno in corso: %q", d)
 	}
-	if d := domandaChiusura("mega"); !strings.HasPrefix(d, "Il caricamento su MEGA è ancora in corso.") || !strings.Contains(d, "Sì: ") ||
+	if d := domandaChiusura("mega", false); !strings.HasPrefix(d, "Il caricamento su MEGA è ancora in corso.") || !strings.Contains(d, "Sì: ") ||
 		!strings.HasSuffix(d, "No: interrompo il caricamento ed esco. Quello che è già su MEGA resta e il caricamento si può riprendere.") {
 		t.Errorf("con un caricamento in corso: %q", d)
 	}
+	if d := domandaChiusura("", true); d != "Nell'inventario ci sono nomi cambiati e non salvati.\n\n"+
+		"Sì: torno a Polaris, così li salvi.\nNo: esco, e quei nomi si perdono." {
+		t.Errorf("con nomi non salvati: %q", d)
+	}
+	for _, lavoro := range []string{"copia", "ritorno", "mega"} {
+		if d := domandaChiusura(lavoro, true); d != domandaChiusura(lavoro, false)+" I nomi cambiati nell'inventario e non salvati si perdono." {
+			t.Errorf("%s e nomi non salvati: %q", lavoro, d)
+		}
+	}
 }
 
-// Con un lavoro in corso Polaris chiede prima di chiudersi, con la finestra e senza WebView2; e se si chiude lo ferma bene:
-// il rapporto c'è.
+// Con un lavoro in corso, o con nomi dell'inventario non salvati, Polaris chiede prima di chiudersi, con la finestra e senza
+// WebView2; e se si chiude ferma bene il lavoro: il rapporto c'è.
 func TestChiusuraConUnLavoro(t *testing.T) {
 	if !assets.Ready() {
 		t.Skip("manca l'interfaccia: prima npm run build")
@@ -121,22 +130,34 @@ func TestChiusuraConUnLavoro(t *testing.T) {
 			} else {
 				r.Body.Close()
 			}
-			if v := domanda(); v != "" {
-				t.Errorf("senza lavori chiede %q", v)
-			}
-			copia, _ := json.Marshal(map[string]string{"copia": dir})
-			for _, x := range [][2]string{{"mega/accesso", `{"email":"copie@esempio.it","password":"x"}`}, {"mega", string(copia)}} {
-				r, err := c.Post(base+"api/trasferimento/"+x[0], "application/json", strings.NewReader(x[1]))
+			manda := func(metodo, api, corpo string) {
+				q, _ := http.NewRequest(metodo, base+"api/"+api, strings.NewReader(corpo))
+				q.Header.Set("Content-Type", "application/json")
+				r, err := c.Do(q)
 				if err != nil {
 					t.Fatal(err)
 				}
 				b, _ := io.ReadAll(r.Body)
 				r.Body.Close()
 				if r.StatusCode/100 != 2 {
-					t.Fatalf("%s: %d %s", x[0], r.StatusCode, b)
+					t.Fatalf("%s: %d %s", api, r.StatusCode, b)
 				}
 			}
-			if v := domanda(); !strings.HasPrefix(v, "Il caricamento su MEGA è ancora in corso.") {
+			if v := domanda(); v != "" {
+				t.Errorf("senza lavori chiede %q", v)
+			}
+			manda("PUT", "inventario/sospesi", `{"sospesi":true}`)
+			if v := domanda(); v != domandaChiusura("", true) {
+				t.Errorf("con nomi non salvati chiede %q", v)
+			}
+			copia, _ := json.Marshal(map[string]string{"copia": dir})
+			manda("POST", "trasferimento/mega/accesso", `{"email":"copie@esempio.it","password":"x"}`)
+			manda("POST", "trasferimento/mega", string(copia))
+			if v := domanda(); v != domandaChiusura("mega", true) {
+				t.Errorf("con un caricamento in corso e nomi non salvati chiede %q", v)
+			}
+			manda("PUT", "inventario/sospesi", `{"sospesi":false}`)
+			if v := domanda(); v != domandaChiusura("mega", false) {
 				t.Errorf("con un caricamento in corso chiede %q", v)
 			}
 		}

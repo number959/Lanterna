@@ -1071,7 +1071,7 @@ func finestra(srv *server.Server, url, pagina string, apri func(url string, doma
 	ripiego func(indirizzo, domanda func() string)) error {
 	defer srv.ChiudiTrasferimento(attesaChiusura)
 	indirizzo := func() string { return indirizzoFinestra(url, srv.NuovaChiave(), pagina) }
-	domanda := func() string { return domandaChiusura(srv.LavoroInCorso()) }
+	domanda := func() string { return domandaChiusura(srv.LavoroInCorso(), srv.NomiInSospeso()) }
 	if err := apri(indirizzo(), domanda); !errors.Is(err, gui.ErrNoWebView2) {
 		return err
 	}

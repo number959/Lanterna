@@ -1,10 +1,11 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   aggiornaExcel,
   anteprimaRete,
   controlloInventario,
+  diciSospesi,
   inventarioStato,
   reteInventario,
   rileggiPC,
@@ -16,7 +17,7 @@ import {
 import type { RigaInv, StatoInventario } from '../src/ui/api';
 import { readError } from '../src/ui/errors';
 import { TESTO_AUTORIZZAZIONE } from '../src/ui/infra';
-import { inventario, InventarioView, testoAnteprima, testoConteggi, vistoInRete } from '../src/ui/inventario';
+import { inventario, InventarioView, nonSalvati, testoAnteprima, testoConteggi, vistoInRete } from '../src/ui/inventario';
 import type { Inventario } from '../src/ui/inventario';
 
 // Inventario tecnico nell'interfaccia: chiamate all'agente e stato condiviso
@@ -112,6 +113,7 @@ describe("chiamate all'agente", () => {
     await rileggiPC();
     await salvaPC({ analisi: '2026-12-17T09:00:00Z', esito: 'stesso-nome', altro: 'pc2', sostituisci: true, nomi });
     await salvaNomi([{ id: 'pc1', ...nomi }]);
+    await diciSospesi(true);
     await aggiornaExcel();
     await anteprimaRete('192.168.1.0/24', '2026-12-17T10:00:00Z');
     await salvaRete('192.168.1.0/24', '2026-12-17T10:00:00Z');
@@ -125,6 +127,7 @@ describe("chiamate all'agente", () => {
       { metodo: 'POST', url: 'api/inventario/lettura', corpo: {} },
       { metodo: 'POST', url: 'api/inventario/salva', corpo: { analisi: '2026-12-17T09:00:00Z', esito: 'stesso-nome', altro: 'pc2', sostituisci: true, nomi } },
       { metodo: 'PUT', url: 'api/inventario/nomi', corpo: { modifiche: [{ id: 'pc1', ...nomi }] } },
+      { metodo: 'PUT', url: 'api/inventario/sospesi', corpo: { sospesi: true } },
       { metodo: 'POST', url: 'api/inventario/excel', corpo: {} },
       { metodo: 'POST', url: 'api/inventario/rete/anteprima', corpo: { sottorete: '192.168.1.0/24', inizio: '2026-12-17T10:00:00Z' } },
       { metodo: 'POST', url: 'api/inventario/rete/salva', corpo: { sottorete: '192.168.1.0/24', inizio: '2026-12-17T10:00:00Z' } },
@@ -513,6 +516,106 @@ describe("stato dell'inventario", () => {
   });
 });
 
+describe('nomi non salvati, detti a Polaris', () => {
+  const SOSPESI = 'PUT api/inventario/sospesi';
+  /** Che cosa è stato detto all'agente finora: solo sì o no, mai quali nomi. */
+  const detti = (a: ReturnType<typeof agenteFinto>) => a.chiamate.filter((c) => `${c.metodo} ${c.url}` === SOSPESI).map((c) => c.corpo);
+  const si = { sospesi: true }, no = { sospesi: false };
+  async function segue(s = stato()) {
+    vi.useFakeTimers();
+    const a = agenteFinto(s), inv = inventario();
+    const smetti = inv.segui();
+    await giro();
+    return { a, inv, smetti };
+  }
+
+  it('«no» appena caricata, poi solo quando cambia', async () => {
+    const { a, inv, smetti } = await segue();
+    expect(inv.leggi().stato).toEqual(stato()); // legge anche lo stato
+    expect(detti(a)).toEqual([no]);
+    inv.modifica('pc1', 'stanza', 'Ingresso');
+    await giro();
+    expect(detti(a)).toEqual([no, si]);
+    inv.modifica('pc1', 'stanza', 'Ingresso 2');
+    inv.modifica('pc2', 'nome', 'Cassa');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(detti(a)).toEqual([no, si]);
+    inv.modifica('pc1', 'stanza', 'Sala'); // com'era
+    inv.modifica('pc2', 'nome', 'PC2');
+    await giro();
+    expect(detti(a)).toEqual([no, si, no]);
+    inv.modifica('pc1', 'stanza', 'Ingresso');
+    await giro();
+    inv.annullaModifiche();
+    await giro();
+    expect(detti(a)).toEqual([no, si, no, si, no]);
+    smetti();
+    inv.modifica('pc1', 'stanza', 'Ingresso');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(detti(a)).toHaveLength(5);
+  });
+
+  it('«Salva le modifiche» e un\'altra struttura: non ce ne sono più', async () => {
+    const { a, inv } = await segue();
+    inv.modifica('pc1', 'stanza', 'Ingresso');
+    await giro();
+    a.stato.pc[0].stanza = 'Ingresso';
+    await inv.salvaModifiche();
+    await giro();
+    expect(detti(a)).toEqual([no, si, no]);
+    inv.modifica('pc1', 'stanza', 'Atrio');
+    await giro();
+    a.stato.scelta = { ...clinica, id: 'Studio Bianchi' };
+    await inv.scegli({ id: 'Studio Bianchi' });
+    await giro();
+    expect(detti(a)).toEqual([no, si, no, si, no]);
+  });
+
+  it('un campo toccato nel dialogo conta finché il dialogo è aperto; i nomi della tabella restano', async () => {
+    const { a, inv } = await segue();
+    inv.tocca(true);
+    inv.tocca(true);
+    await giro();
+    expect(detti(a)).toEqual([no, si]);
+    inv.tocca(false);
+    await giro();
+    expect(detti(a)).toEqual([no, si, no]);
+    inv.modifica('pc1', 'stanza', 'Ingresso');
+    inv.tocca(true);
+    inv.tocca(false);
+    await giro();
+    expect(detti(a)).toEqual([no, si, no, si]);
+    expect(nonSalvati(inv.leggi())).toBe(true);
+  });
+
+  it('se la richiesta non riesce il tecnico non se ne accorge, e si riprova', async () => {
+    const { a, inv } = await segue();
+    a.risposte[SOSPESI] = { status: 500, body: { error: 'non risponde' } };
+    inv.modifica('pc1', 'stanza', 'Ingresso');
+    await giro();
+    expect(detti(a)).toEqual([no, si]);
+    expect(inv.leggi()).toMatchObject({ errore: '', erroreNomi: '' });
+    delete a.risposte[SOSPESI];
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(detti(a)).toEqual([no, si, si]);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(detti(a)).toHaveLength(3);
+  });
+
+  it("una alla volta: quello che cambia mentre l'agente risponde si dice dopo", async () => {
+    const { a, inv } = await segue();
+    a.trattieni = true;
+    inv.modifica('pc1', 'stanza', 'Ingresso');
+    inv.annullaModifiche();
+    await giro();
+    expect(detti(a)).toEqual([no, si]);
+    a.trattieni = false;
+    a.chiamate.at(-1)!.consegna();
+    await giro();
+    expect(detti(a)).toEqual([no, si, no]);
+  });
+});
+
 describe('pagina', () => {
   /** Pagina resa dopo una lettura dello stato (e della rete) dall'agente finto. */
   async function pagina(s: StatoInventario, prima?: (a: ReturnType<typeof agenteFinto>) => void, dopo?: (inv: Inventario) => void) {
@@ -579,6 +682,82 @@ describe('pagina', () => {
     const spento = await pagina(stato(), undefined, (inv) => inv.modifica('pc1', 'stanza', 'Ingresso'));
     expect(bottone(spento, 'Cambia struttura')).toContain('disabled=""');
     expect(spento).toContain(perche);
+  });
+
+  describe('giro dal cliente: PC di oggi e nomi doppi', () => {
+    const alle = (g: number, h: number) => new Date(2026, 11, g, h).toISOString();
+    const giornata = () => stato({ pc: [riga('pc1', { nome: 'Reception', salvato: alle(25, 8) }), riga('pc2', { nome: 'Cassa', salvato: alle(24, 18) }), riga('pc3', { nome: 'Sala 1', salvato: alle(25, 10) })] });
+    beforeEach(() => vi.useFakeTimers({ now: new Date(2026, 11, 25, 12), toFake: ['Date'] }));
+    /** Le righe della tabella: nome del computer, e la nota a cui rimanda il campo Nome. */
+    const righe = (html: string) =>
+      (html.match(/<tbody>(.*?)<\/tbody>/)?.[1].split('</tr>').filter(Boolean) ?? []).map((r) => {
+        const rif = r.match(/<input[^>]*aria-label="Nome postazione [^>]*>/)![0].match(/aria-describedby="([^"]+)"/)?.[1];
+        return [r.match(/<span class="mono">([^<]*)</)![1], rif ? r.match(new RegExp(`<span id="${rif}" class="sev warn"><svg.*?</svg>\\s*([^<]*)</span>`))?.[1] ?? 'nota non trovata' : ''];
+      });
+
+    it('«Tutti» e «Salvati oggi» con i conteggi: la stessa tabella, solo con le righe di oggi e dalla più recente', async () => {
+      const tutti = await pagina(giornata());
+      expect(tutti).toContain('role="group" aria-label="Quali PC"');
+      expect(bottone(tutti, 'Tutti \\(3\\)')).toContain('aria-pressed="true"');
+      expect(bottone(tutti, 'Salvati oggi \\(2\\)')).toContain('aria-pressed="false"');
+      expect(righe(tutti).map(([pc]) => pc)).toEqual(['PC1', 'PC2', 'PC3']);
+      const oggi = await pagina(giornata(), undefined, (inv) => inv.mostra(true));
+      expect(bottone(oggi, 'Tutti \\(3\\)')).toContain('aria-pressed="false"');
+      expect(bottone(oggi, 'Salvati oggi \\(2\\)')).toContain('aria-pressed="true"');
+      expect(righe(oggi).map(([pc]) => pc)).toEqual(['PC3', 'PC1']);
+    });
+
+    it('nessuno di oggi: lo dice al posto della tabella; senza PC i due pulsanti non servono', async () => {
+      const html = await pagina(stato(), undefined, (inv) => inv.mostra(true));
+      expect(html).toContain('Oggi non hai ancora salvato nessun PC.');
+      expect(bottone(html, 'Tutti \\(2\\)')).not.toBe('');
+      expect(righe(html)).toEqual([]);
+      const vuoto = await pagina(stato({ pc: [] }), undefined, (inv) => inv.mostra(true));
+      expect(vuoto).toContain('Nessun PC salvato: a fine analisi');
+      expect(vuoto).not.toContain('Quali PC');
+    });
+
+    it("le modifiche valgono in tutte e due le viste; se una riga cambiata non si vede, accanto ai pulsanti c'è scritto", async () => {
+      const cambia = (inv: Inventario) => {
+        inv.modifica('pc1', 'stanza', 'Atrio');
+        inv.modifica('pc2', 'stanza', 'Ingresso');
+      };
+      expect(await pagina(giornata(), undefined, cambia)).not.toContain('qui non si');
+      const una = await pagina(giornata(), undefined, (inv) => (cambia(inv), inv.mostra(true)));
+      expect(una).toContain('value="Atrio"');
+      expect(una).not.toContain('value="Ingresso"');
+      expect(una).toMatch(/Salva le modifiche<\/button>.*Compresa 1 riga che qui non si vede\./);
+      const due = await pagina(stato(), undefined, (inv) => (cambia(inv), inv.mostra(true)));
+      expect(due).toMatch(/Salva le modifiche<\/button>.*Comprese 2 righe che qui non si vedono\./);
+    });
+
+    it('un nome doppio: la nota sotto i due campi e il riepilogo sopra la tabella, finché non se ne cambia uno', async () => {
+      expect(righe(await pagina(giornata()))).toEqual([['PC1', ''], ['PC2', ''], ['PC3', '']]);
+      const doppio = (inv: Inventario) => inv.modifica('pc3', 'nome', ' reception ');
+      const html = await pagina(giornata(), undefined, doppio);
+      expect(righe(html)).toEqual([['PC1', 'Stesso nome di PC3'], ['PC2', ''], ['PC3', 'Stesso nome di PC1']]);
+      expect(html).toMatch(/<p class="invt-stato warn" role="status"><svg.*?<\/svg><span>Due postazioni si chiamano «Reception»: cambiane una\.<\/span><\/p>.*<table/);
+      const risolto = await pagina(giornata(), undefined, (inv) => (doppio(inv), inv.modifica('pc1', 'nome', 'Reception 2')));
+      expect(risolto).not.toContain('Stesso nome');
+      expect(risolto).not.toContain('si chiamano');
+    });
+
+    it('in tanti con lo stesso nome la nota resta corta', async () => {
+      const cinque = ['pc1', 'pc2', 'pc3', 'pc4', 'pc5'].map((id) => riga(id, { nome: 'Ufficio' }));
+      expect(righe(await pagina(stato({ pc: cinque })))[0]).toEqual(['PC1', 'Stesso nome di PC2, PC3 e altri 2']);
+    });
+
+    it('con un’altra struttura si riparte da tutti i PC', async () => {
+      const a = agenteFinto(giornata());
+      const inv = inventario();
+      await inv.ricarica();
+      inv.mostra(true);
+      await inv.ricarica();
+      expect(inv.leggi().soloOggi).toBe(true);
+      a.stato = { ...giornata(), scelta: { ...clinica, id: 'Studio Bianchi' } };
+      await inv.scegli({ id: 'Studio Bianchi' });
+      expect(inv.leggi().soloOggi).toBe(false);
+    });
   });
 
   it('sezione Rete: casella con il testo di Infrastruttura, «Scansiona la rete» e mappa vuota', async () => {

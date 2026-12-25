@@ -1,6 +1,6 @@
 /* Pagina «Trasferimento dati». */
 .trasf-testa { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; }
-.trasf-testa > .muted { flex: 1 1 240px; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.trasf-testa > p.muted { flex: 1 1 240px; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .trasf-ammin { display: inline-flex; align-items: center; gap: 9px; margin: 0; font-weight: 600; color: var(--ok); }
 .trasf-attesa { display: flex; align-items: center; gap: 10px; }
 
@@ -70,7 +70,7 @@ p.trasf-totale { display: flex; align-items: center; gap: 8px; color: var(--text
 .trasf-copie li:last-child { padding-bottom: 0; }
 .trasf-copie li > div:first-child { flex: 1 1 320px; min-width: 0; overflow-wrap: anywhere; }
 .trasf-copie .mono { font-size: 14px; }
-.trasf-azioni { display: flex; flex-wrap: wrap; gap: 2px 26px; }
+.trasf-azioni { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 26px; }
 
 /* Copia in corso e finita */
 .trasf-lavoro { display: grid; gap: 14px; margin-top: 14px; }

@@ -1,9 +1,9 @@
 import { thousands } from '../../engine/fmt';
 import { sizeText } from '../../engine/space';
 import { METRICS, type Analysis, type Finding, type PlanItem, type Scan } from '../../engine';
-import type { ReteInventario, StatoInventario } from '../api';
+import type { ReteInventario, RigaInv, StatoInventario } from '../api';
 import type { Scansione } from '../inventario';
-import { giornoOra, ora as alle } from '../inventario-dialoghi';
+import { giornoOra, nomiDoppi, ora as alle, salvatiOggi } from '../inventario-dialoghi';
 import { PER_STRADA, percentile, SERIE, type MonitorEvent, type MonitorSession, type Serie } from '../monitor';
 import { quantita } from '../trasferimento/comuni';
 import type { Avanzamento, InfoTrasferimento, StatoCopia, StatoMega, StatoRitorno } from '../trasferimento/tipi';
@@ -206,8 +206,15 @@ export interface DatiInventario {
   cambiate: number;
   scansione: Pick<Scansione, 'fase' | 'attesa'>;
 }
+/** Pochi nomi, poi quanti altri sono. */
+export const pochi = (v: string[]) => elenco(v.length > 3 ? [...v.slice(0, 2), `altri ${v.length - 2}`] : v);
+/** Le postazioni con lo stesso nome, come le raggruppa nomiDoppi. */
+export function fraseDoppi(doppi: RigaInv[][]): string {
+  const parola = (n: number) => PAROLE[n] ?? String(n), nomi = doppi.map((g) => `«${g[0].nome}»`), n = doppi[0].length;
+  return doppi.length > 1 ? `${parola(doppi.length)} nomi sono usati da più postazioni: ${pochi(nomi)}.` : `${parola(n)} postazioni si chiamano ${nomi[0]}: cambiane ${parola(n - 1).toLowerCase()}.`;
+}
 /** A che punto è l'inventario della struttura scelta. I dati dei PC restano qui: nessun rapporto e nessun altro file li prende. */
-export function quadroInventario({ agente, stato, errore, rete, cambiate, scansione }: DatiInventario): Quadro {
+export function quadroInventario({ agente, stato, errore, rete, cambiate, scansione }: DatiInventario, adesso?: Date): Quadro {
   const tutte = (frase: string, perche: string, p: Partial<Stella>): Quadro => ({ stelle: POSTI_INVENTARIO.map(([id, nome]) => ({ ...SPENTA, id, nome, ...p })), frase, perche, misura: '', fare: '' });
   if (!agente) return tutte('L’inventario si fa dal PC.', 'Apri Polaris.exe dalla penna e scegli la struttura: ogni PC si salva solo quando lo confermi tu.', { titolo: 'Da qui non si vede', sotto: 'serve Polaris avviato su un PC' });
   if (!stato) return errore ? tutte('L’inventario non si legge.', errore, { titolo: 'Non si legge', sotto: 'leggi il motivo', perche: errore }) : tutte('Leggo l’inventario.', 'Un momento.', { tono: 'attesa', titolo: 'Leggo' });
@@ -227,6 +234,12 @@ export function quadroInventario({ agente, stato, errore, rete, cambiate, scansi
     : !c.analisi ? { titolo: 'Da analizzare', sotto: 'prima di salvarlo serve l’analisi' }
     : { tono: 'attenzione', titolo: 'Da salvare', sotto: 'questa analisi non è ancora nell’inventario', breve: 'da salvare', perche: 'Con «Salva questo PC…» scrivi nome e stanza: Polaris scrive solo dopo il tuo OK.' };
   const palazzo = stanze.length ? { tipo: 'piano' as const, stanze } : null;
+  const doppi = nomiDoppi(pc), oggi = salvatiOggi(pc, adesso).length, comeSi = 'Nome, stanza e utente si cambiano dalla tabella qui sotto.';
+  const salvati: Partial<Stella> =
+    !pc.length ? { titolo: 'Nessuno ancora', sotto: 'il primo si salva a fine analisi' }
+    : cambiate ? { tono: 'attenzione', titolo: `Hai cambiato ${conta(cambiate, 'riga', 'righe')}`, sotto: 'salva le modifiche nella tabella' }
+    : doppi.length ? { tono: 'attenzione', titolo: doppi.length > 1 ? `Ci sono ${doppi.length} nomi doppi` : 'C’è un nome doppio', sotto: pochi(doppi.map((g) => `«${g[0].nome}»`)), perche: `${fraseDoppi(doppi)} ${comeSi}` }
+    : { tono: 'ok', titolo: pc.length === 1 ? 'Ce n’è uno' : `Ce ne sono ${pc.length}`, sotto: dove + (oggi ? `, ${conta(oggi, 'salvato oggi', 'salvati oggi')}` : '') };
   const n = stato.rete.scansioni, u = stato.rete.ultima, noto = !!rete && rete.firmaScansioni === stato.rete.firmaScansioni, attesa = scansione.attesa?.struttura === stato.scelta.id ? scansione.attesa : null;
   const inRete: Partial<Stella> =
     scansione.fase ? { tono: 'attesa', titolo: 'Sto cercando', sotto: scansione.fase.phase === 'nomi' ? 'chiedo i nomi agli apparecchi' : `${scansione.fase.done} indirizzi su ${scansione.fase.total || '…'}` }
@@ -244,9 +257,7 @@ export function quadroInventario({ agente, stato, errore, rete, cambiate, scansi
   };
   const stelle = [
     stella(0, { disegno: palazzo && (qui < 0 ? palazzo : { ...palazzo, qui }), che: qui < 0 ? 'Il palazzo della struttura con i PC già salvati: questo non c’è ancora.' : 'Il palazzo della struttura: la stanza accesa è quella di questo PC.', misura: c.nonLetti.length ? `Non letti: ${c.nonLetti.join(', ')}.` : '', ...questo }),
-    stella(1, pc.length
-      ? { tono: cambiate ? 'attenzione' : 'ok', titolo: cambiate ? `Hai cambiato ${conta(cambiate, 'riga', 'righe')}` : pc.length === 1 ? 'Ce n’è uno' : `Ce ne sono ${pc.length}`, sotto: cambiate ? 'salva le modifiche nella tabella' : dove, breve: `${pc.length} PC`, disegno: palazzo, che: 'Ogni stella è un PC salvato, nella sua stanza.', perche: 'Nome, stanza e utente si cambiano dalla tabella qui sotto.' }
-      : { titolo: 'Nessuno ancora', sotto: 'il primo si salva a fine analisi' }),
+    stella(1, { ...(pc.length ? { breve: `${pc.length} PC`, disegno: palazzo, che: 'Ogni stella è un PC salvato, nella sua stanza.', perche: comeSi } : {}), ...salvati }),
     stella(2, { disegno: visti, che: visti ? 'Attorno al router girano i PC salvati. L’orbita a tratti è di chi, nelle scansioni, non si è visto.' : '', perche: 'La rete si cerca solo quando lo chiedi tu, e solo dove sei autorizzato.', ...inRete }),
     stella(3, { perche: 'Polaris lo riscrive a ogni OK. Se l’hai cambiato a mano, prima ne tiene una copia.', misura: e.file ? `${e.file}.` : '', ...FOGLIO[e.stato], ...(e.stato === 'nessuno' ? {} : { disegno: { tipo: 'righe', livello: 0 }, che: 'Il foglio, riga per riga.' }) }),
   ];
@@ -259,6 +270,7 @@ export function quadroInventario({ agente, stato, errore, rete, cambiate, scansi
   if (stelle[0].tono === 'attenzione') return di('Questo PC non è ancora salvato.', 'Premi «Salva questo PC…»: scrivi nome e stanza, e finisce anche nel foglio.');
   if (stelle[2].tono === 'attenzione') return di('La scansione della rete aspetta un OK.', 'Il riepilogo è qui sotto, alla voce «Rete».');
   if (!pc.length) return di('L’inventario è ancora vuoto.', 'Il primo PC si salva a fine analisi, quando lo confermi.');
+  if (doppi.length) return di(doppi.length > 1 ? 'Ci sono nomi doppi.' : 'C’è un nome doppio.', fraseDoppi(doppi));
   return di('L’inventario è in ordine.', `${pc.length} PC ${pc.length === 1 ? 'salvato' : 'salvati'}${dove && ` ${dove}`}${e.stato === 'aggiornato' ? ', e il foglio Excel è aggiornato' : ''}.`);
 }
 

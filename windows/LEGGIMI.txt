@@ -115,10 +115,11 @@ INVENTARIO TECNICO
   3. LA RETE. Con l'autorizzazione, la scansione degli indirizzi si abbina ai
      PC salvati.
   4. EXCEL. Un solo foglio per struttura, sempre aggiornato: PC, rete e mappa.
-  I nomi si correggono nella tabella e si confermano con "Salva le
-  modifiche": se chiudi prima, si perdono. Numeri di serie, nomi e utenti
-  stanno solo in quella cartella: tienila con cura, e tienila quando
-  aggiorni Polaris a mano.
+  "Salvati oggi" mostra solo i PC fatti in giornata. Se due postazioni hanno
+  lo stesso nome, Polaris lo dice. I nomi si correggono nella tabella e si
+  confermano con "Salva le modifiche": se chiudi prima, Polaris te lo chiede.
+  Numeri di serie, nomi e utenti stanno solo in quella cartella: tienila con
+  cura, e tienila quando aggiorni Polaris a mano.
 
 TRASFERIMENTO DATI: LA COPIA DAL PC VECCHIO
   La pagina "Trasferimento dati" copia le cartelle di un PC su una penna USB

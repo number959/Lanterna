@@ -261,7 +261,7 @@ button.barra { position: fixed; z-index: 31; left: 0; right: 0; bottom: 0; displ
 }
 /* Finestra bassa: vanno via prima la misura, le istruzioni lunghe del Wi-Fi e le righe piccole, poi ogni perché. Restano dentro le stelle: mai una parola sopra l'altra. */
 @container prima (max-height: 840px) { .adesso :is(.misura, .lungo) { display: none; } .righe { margin-top: 16px; } }
-@container prima (max-height: 780px) {
+@container prima (max-height: 810px) {
   .riga:not(.su) small, .adesso .fare { display: none; }
   /* Le azioni del piano hanno titoli lunghi: due righe qui, per intero dentro la stella. */
   [data-pag='plan'] .riga:not(.su) .detto b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 16px; line-height: 21px; }

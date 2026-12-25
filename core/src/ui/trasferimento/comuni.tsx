@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { thousands } from '../../engine/fmt';
 import { dateIt } from '../../engine/pc';
@@ -106,8 +106,12 @@ export const DatiCopia = ({ c }: { c: Copia }) => (
   </div>
 );
 
+/** Nell'inventario ci sono nomi non salvati: riaprire Polaris li butterebbe. Lo dice App. */
+export const NomiNonSalvati = createContext(false);
+
 /** Pulsante che apre un altro Polaris e chiude questo. */
 export function Riapertura({ agente, chiedi, title, titolo, children }: { agente: boolean; chiedi: () => Promise<unknown>; title?: string; /** Finestra d'attesa. */ titolo: string; children: ReactNode }) {
+  const nomi = useContext(NomiNonSalvati);
   const [stato, setStato] = useState<'fermo' | 'chiede' | 'riapre'>('fermo');
   const [errore, setErrore] = useState('');
   const riapri = async () => {
@@ -122,9 +126,10 @@ export function Riapertura({ agente, chiedi, title, titolo, children }: { agente
   };
   return (
     <>
-      <button className="btn" onClick={riapri} disabled={!agente || stato !== 'fermo'} title={title}>
+      <button className="btn" onClick={riapri} disabled={!agente || nomi || stato !== 'fermo'} title={title}>
         {stato !== 'fermo' && <Caricamento size={16} />} {children}
       </button>
+      {nomi && <span className="muted">Prima salva o annulla i nomi cambiati nell'Inventario.</span>}
       {stato === 'riapre' && (
         <Modale titolo={titolo} onChiudi={() => {}} clicFuori={false}>
           <p>Questa finestra si chiude da sola: ne sta arrivando una nuova.</p>

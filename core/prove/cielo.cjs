@@ -1,6 +1,6 @@
 // Prove della pagina vera in Chromium, con un agente finto. Prima `npm run build`, poi:
 //   NODE_PATH=$(npm root -g) node prove/cielo.cjs <misure [LxA]|fogli [LxA]|gesti|casi|diretta|film [cartella delle foto]>
-//   NODE_PATH=$(npm root -g) node prove/cielo.cjs foto <L> <A> <cartella> pagina[:stella][+opzione]…   opzioni: demo, clinica, chiaro, cliente, fogli, buio, vuoto, attesa, errore, inventario, dialogo, lavoro, esito, clic=<testo>, secondi=<N> (il tempo passa in fretta: per il monitor), buco, lento, muto
+//   NODE_PATH=$(npm root -g) node prove/cielo.cjs foto <L> <A> <cartella> pagina[:stella][+opzione]…   opzioni: demo, clinica, chiaro, cliente, fogli, buio, vuoto, attesa, errore, inventario, giro (PC salvati oggi e un nome doppio), dialogo, lavoro, esito, clic=<testo>, secondi=<N> (il tempo passa in fretta: per il monitor), buco, lento, muto
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), vm = require('vm');
 const CORE = path.join(__dirname, '..'), PAGINE = ['overview', 'pc', 'wifi', 'lan', 'internet', 'router', 'infra', 'plan', 'monitor', 'guide', 'inventario', 'trasferimento'];
 const TIPI = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.ogg': 'audio/ogg', '.json': 'application/json' };
@@ -19,9 +19,14 @@ const PASSI = [['base', 'Schede di rete e connessione'], ['pc', 'Computer: siste
 const STRUTTURA = { id: 's1', nome: 'Studio di prova', cartella: 'C:\\Inventario\\Studio di prova', pc: 3, aggiornato: '2026-12-20T10:00:00Z', salvato: '2026-12-20T10:00:00Z', errore: '' };
 const riga = (id, nome, stanza, utente, utenteRilevato, modello, seriale, salvato, corrente = false) => ({ id, nome, stanza, utente, utenteRilevato, note: '', nomeComputer: id.toUpperCase(), produttore: modello.split(' ')[0], modello: modello.split(' ').slice(1).join(' '), seriale, salvato, corrente });
 const PC = [riga('reception-01', 'Reception 1', 'Ingresso', '', 'segreteria', 'HP EliteDesk 800 G6', 'PROVA0001', '2026-12-20T09:12:00Z'), riga('amb-02', 'Ambulatorio 2', 'Ambulatorio 2', 'Dott.ssa Prova', 'medico2', 'LENOVO ThinkCentre M70q', 'PROVA0002', '2026-12-20T10:00:00Z'), riga('pc-prova', 'Ufficio', 'Primo piano', '', 'mario', 'LENOVO ThinkPad T14 Gen 3', 'PROVA0003', '2026-12-22T08:40:00Z', true)];
-const inventario = (si, dialogo) => ({ radice: 'C:\\Inventario', esiste: si, daScegliere: false, strutture: si ? [STRUTTURA, { ...STRUTTURA, id: 's2', nome: 'Casa di riposo di prova', pc: 14 }] : [], scelta: si ? STRUTTURA : null, pc: si ? PC : [], errore: '', corrente: { analisi: dialogo ? '2026-12-22T08:30:00Z' : '', lettura: 'pronta', errore: '', nonLetti: [], id: '', nome: '', salvato: '' }, excel: { stato: si ? 'aperto' : 'nessuno', file: 'Inventario.xlsx', quando: '2026-12-20T10:00:00Z', errore: '' }, rete: { scansioni: si ? 2 : 0, ultima: si ? { salvato: '2026-12-20T10:15:00Z', nomeComputer: 'AMB-02' } : null, firma: 'f', firmaScansioni: 'f' } });
+/** Il giro di oggi dal cliente: tre PC, e due postazioni che si chiamano allo stesso modo. */
+const oggi = (h, m) => new Date(new Date().setHours(h, m, 0, 0)).toISOString();
+const GIRO = [PC[0], PC[1], riga('pc-03', 'Reception', 'Ingresso', '', 'accoglienza', 'HP EliteDesk 800 G6', 'PROVA0004', oggi(8, 12)), riga('pc-07', 'reception', 'Primo piano', '', 'segreteria2', 'LENOVO ThinkCentre M70q', 'PROVA0005', oggi(8, 40)), { ...PC[2], salvato: oggi(9, 5) }];
+const inventario = ({ inventario: si, dialogo, giro, excel }) => ({ radice: 'C:\\Inventario', esiste: si, daScegliere: false, strutture: si ? [STRUTTURA, { ...STRUTTURA, id: 's2', nome: 'Casa di riposo di prova', pc: 14 }] : [], scelta: si ? STRUTTURA : null, pc: si ? (giro ? GIRO : PC) : [], errore: '', corrente: { analisi: dialogo || giro ? '2026-12-22T08:30:00Z' : '', lettura: 'pronta', errore: '', nonLetti: [], ...(giro && !dialogo ? { id: 'pc-prova', nome: 'Ufficio', salvato: oggi(9, 5) } : { id: '', nome: '', salvato: '' }) }, excel: { stato: excel ?? (si ? 'aperto' : 'nessuno'), file: 'Inventario.xlsx', quando: excel ? oggi(9, 6) : '2026-12-20T10:00:00Z', errore: '' }, rete: { scansioni: si ? 2 : 0, ultima: si ? { salvato: '2026-12-20T10:15:00Z', nomeComputer: 'AMB-02' } : null, firma: 'f', firmaScansioni: 'f' } });
 const RETE = { scan: demo.clinica, opzioni: {}, postazioni: { 'reception-01': { stato: 'visto', ip: '192.168.10.21', come: 'MAC' }, 'amb-02': { stato: 'non visto', ip: '', come: '' } }, dispositivi: 41, reti: ['192.168.10.0/24'], firma: 'f', firmaScansioni: 'f' };
 const CONTROLLO = { analisi: '2026-12-22T08:30:00Z', lettura: 'pronta', errore: '', nonLetti: [], esito: 'stesso-nome', altro: PC[0], nomi: { nome: 'Reception 1', stanza: 'Ingresso', utente: '', note: '' }, utenteRilevato: 'segreteria', nomeComputer: 'RECEPTION-01' };
+/** Un PC nuovo, che la sua descrizione di Windows chiama come altri due. */
+const CONTROLLO_GIRO = { ...CONTROLLO, esito: 'nuovo', altro: null, nomi: { nome: 'Reception', stanza: '', utente: '', note: '' }, nomeComputer: 'PC-11' };
 const COPIA = { cartella: 'E:\\SalvaDati_RECEPTION_2026-12-22_1030', trovati: 13234, corrente: 'C:\\Users\\mario\\Pictures\\2024\\Vacanze al mare con tutta la famiglia\\IMG_20240815_183211.jpg' };
 const LAVORI = {
   lavoro: { tipo: 'copia', inCorso: true, stato: { ...COPIA, verifica: 'completa', fase: 'copia', avanzamento: { fase: 'copia', file: 3308, fileTotali: 13234, byte: 7.6e9, byteTotali: 30e9, corrente: COPIA.corrente, velocita: 41e6, restano: 540, errori: 2 } } },
@@ -122,9 +127,11 @@ function agente(stato) {
         return ms === undefined ? json({ error: 'non si conosce' }, 404) : json({ ms });
       }
       if (p === 'api/storico') return corpo(q).then(async (o) => (await sleep(300), json([...STORIA.map(([g, stelle]) => ({ quando: new Date(Date.parse(o.analisi) - g * 864e5).toISOString(), stelle })).slice(0, stato.storia ?? 0), { quando: o.analisi, stelle: o.stelle }])));
-      if (p === 'api/inventario') return json(inventario(!!stato.inventario, stato.dialogo));
+      if (p === 'api/inventario') return json(inventario(stato));
+      if (p === 'api/inventario/sospesi') return corpo(q).then((c) => (stato.sospesi?.push(c.sospesi), r.writeHead(204), r.end()));
+      if (p === 'api/inventario/nomi') return corpo(q).then((c) => ((stato.salvati = c.modifiche), json(inventario(stato))));
       if (p === 'api/inventario/rete') return json(RETE);
-      if (p === 'api/inventario/controllo') return json(CONTROLLO);
+      if (p === 'api/inventario/controllo') return json(stato.giro ? CONTROLLO_GIRO : CONTROLLO);
       if (p.startsWith('api/wifi/diretta')) return wifi(q, u, stato).then(json, (e) => json({ error: e.message }, 404));
       if (p.startsWith('api/trasferimento')) return trasferimento(q, u, stato).then(json, (e) => json({ error: e.message }, 422));
       return json({ error: 'non previsto nella prova' }, 404);
@@ -259,7 +266,7 @@ function agente(stato) {
     fs.mkdirSync(dove, { recursive: true });
     for (const q of quali) {
       const [chi, ...op] = q.split('+'), [id, stella] = chi.split(':'), con = (x) => op.includes(x);
-      Object.assign(stato, { agente: !(con('demo') || con('clinica')), scan: con('vuoto') || con('attesa') || con('errore') ? null : con('storia') ? fresca(demo.casa) : demo.casa, fermo: con('attesa') ? 3 : undefined, errore: con('errore') ? 'PowerShell non risponde.' : undefined, inventario: con('inventario'), dialogo: con('dialogo'), lavoro: LAVORI[op.find((x) => LAVORI[x])], ping: GUAI[op.find((x) => GUAI[x])], giri: 0, storia: con('storia') ? STORIA.length : 0, diretta: con('diretta') ? 55 : undefined, lettura: null });
+      Object.assign(stato, { agente: !(con('demo') || con('clinica')), scan: con('vuoto') || con('attesa') || con('errore') ? null : con('storia') ? fresca(demo.casa) : demo.casa, fermo: con('attesa') ? 3 : undefined, errore: con('errore') ? 'PowerShell non risponde.' : undefined, inventario: con('inventario') || con('giro'), giro: con('giro'), excel: con('giro') ? 'aggiornato' : undefined, dialogo: con('dialogo'), lavoro: LAVORI[op.find((x) => LAVORI[x])], ping: GUAI[op.find((x) => GUAI[x])], giri: 0, storia: con('storia') ? STORIA.length : 0, diretta: con('diretta') ? 55 : undefined, lettura: null });
       const secondi = +(op.find((x) => x.startsWith('secondi='))?.slice(8) ?? 0), p = await apri(+w, +h, { secondi, mosso: con('mosso'), senza: con('buio'), chiaro: con('chiaro'), preferenze: { ...(con('clinica') && { 'polaris.demo': 'clinic' }), ...(con('cliente') && { 'polaris.tecnico': false }) } });
       await vai(p, id);
       if (stella !== undefined) await p.evaluate((i) => document.querySelectorAll('.capo')[i].click(), +stella);
@@ -285,7 +292,7 @@ function agente(stato) {
     // Le ultime cinque sono finestre basse: è quello che resta con lo zoom al 125, 150 e 200 %, o su un portatile Full HD al 150 %. La clinica ha anche la barra dell'inventario in fondo, che toglie altezza alla pagina.
     for (const [w, h] of quali) for (const [quale, scan] of Object.entries(demo)) {
       // La casa ha già altre analisi: in fondo al cielo c'è la striscia del tempo.
-      Object.assign(stato, { scan, inventario: quale === 'clinica', storia: quale === 'casa' ? STORIA.length : 0 });
+      Object.assign(stato, { scan, inventario: quale === 'clinica', giro: true, storia: quale === 'casa' ? STORIA.length : 0 });
       const p = await apri(w, h);
       if (stato.storia) await p.waitForSelector('[role="slider"]');
       for (const id of TUTTE) {
@@ -366,7 +373,7 @@ function agente(stato) {
   if (parte === 'fogli') {
     const quali = resto[0] ? [resto[0].split('x').map(Number)] : [[390, 844], [1000, 640], [1320, 880]];
     for (const [w, h] of quali) for (const [quale, scan] of Object.entries(demo)) for (const chiaro of [false, true]) {
-      Object.assign(stato, { scan, inventario: true });
+      Object.assign(stato, { scan, inventario: true, giro: quale === 'clinica' });
       const p = await apri(w, h, { chiaro, hasTouch: w < 1000 });
       for (const id of TUTTE) {
         await vaiO(p, id);
@@ -610,6 +617,55 @@ function agente(stato) {
         return [viste, coperte];
       });
       vero(`${w} «Avvia la copia» non è mai coperto`, r[0] > 3 && !r[1], r.join(' '));
+      await p.context().close();
+    }
+    // Il giro dal cliente: i PC di oggi, due postazioni con lo stesso nome, e i nomi non salvati che non si perdono per sbaglio.
+    {
+      Object.assign(stato, { giro: true, sospesi: [] });
+      const p = await apri(1284, 690), FOGLIO = '#foglio-pc-salvati', foglio = () => p.locator(FOGLIO).innerText(), domande = [];
+      const campo = (pc) => p.getByLabel(`Nome postazione di ${pc}`), nota = async (e) => p.evaluate((id) => document.getElementById(id)?.innerText ?? '', await e.getAttribute('aria-describedby'));
+      const detto = async (cosa, attesi) => { for (let i = 0; i < 100 && stato.sospesi.join() !== attesi; i++) await sleep(50); vero(cosa, stato.sospesi.join() === attesi, stato.sospesi.join()); };
+      p.on('dialog', (d) => (domande.push(d.type()), d.dismiss()));
+      await detto('appena aperta la pagina dice che non ci sono nomi non salvati', 'false');
+      await vai(p, 'inventario');
+      await premi(p, 'Salvati oggi (3)', FOGLIO);
+      const nomi = () => p.evaluate(() => [...document.querySelectorAll('.invt-tab td:first-child input')].map((e) => e.value).join(', '));
+      vero('«Salvati oggi»: solo quelli, dal più recente', (await nomi()) === 'Ufficio, reception, Reception', await nomi());
+      vero('un nome doppio dice di chi è', (await nota(campo('PC-07'))) === 'Stesso nome di PC-03', await nota(campo('PC-07')));
+      await campo('PC-07').fill('Segreteria');
+      vero('cambiato il nome, gli avvisi se ne vanno', !(await p.locator(`${FOGLIO} .warn`).count()), await foglio());
+      await premi(p, 'Tutti (5)', FOGLIO);
+      await campo('RECEPTION-01').fill('Ingresso');
+      await premi(p, 'Salvati oggi (3)', FOGLIO);
+      vero('una riga cambiata che non si vede: c’è scritto', /Compresa 1 riga che qui non si vede/.test(await foglio()), await foglio());
+      await detto('i nomi cambiati si dicono una volta sola', 'false,true');
+      await p.reload({ timeout: 3000 }).catch(() => {}); // fermata dalla domanda, la pagina non si ricarica
+      vero('ricaricare chiede prima', domande.join() === 'beforeunload' && (await campo('PC-07').inputValue()) === 'Segreteria', domande.join());
+      await vai(p, 'trasferimento');
+      const riapri = p.getByRole('button', { name: 'Riavvia come amministratore' });
+      await riapri.waitFor();
+      vero('Polaris non si riapre da sé, e dice perché', (await riapri.isDisabled()) && /Prima salva o annulla i nomi cambiati nell'Inventario\./.test(await p.locator('.trasf-testa').innerText()));
+      await vai(p, 'inventario');
+      await premi(p, 'Salva le modifiche', FOGLIO);
+      await detto('salvate, non ce ne sono più', 'false,true,false');
+      vero('salvate tutte, anche quella che non si vede', stato.salvati.map((r) => r.nome).join() === 'Ingresso,Segreteria', JSON.stringify(stato.salvati));
+      // Il dialogo: il nome è già di un'altra postazione, e quello che si scrive non si perde.
+      await premi(p, 'Salva questo PC…');
+      const nome = p.getByRole('dialog').getByLabel('Nome', { exact: true });
+      await quando(p, 'il dialogo avvisa', () => /C'è già «Reception» \(stanza Ingresso, computer PC-03, e un altro PC\)/.test(document.querySelector('.invt-nomi .invt-stato')?.textContent));
+      vero('l’avviso è del campo, e l’OK resta', /^C'è già/.test(await nota(nome)) && (await p.getByRole('button', { name: 'OK, salva' }).isEnabled()));
+      await nome.fill('Reception 5');
+      vero('cambiato il nome, l’avviso se ne va', !(await p.locator('.invt-nomi .invt-stato').count()));
+      await detto('un campo scritto nel dialogo conta', 'false,true,false,true');
+      await p.getByRole('dialog').getByRole('button', { name: 'Annulla' }).click();
+      await detto('chiuso il dialogo non più', 'false,true,false,true,false');
+      stato.giro = false; // adesso il controllo dice che c'è già un PC con lo stesso nome
+      await premi(p, 'Salva questo PC…');
+      await quando(p, 'finché non si sa se è lo stesso, avvisa', () => /C'è già «Reception 1»/.test(document.querySelector('.invt-nomi .invt-stato')?.textContent));
+      await p.getByLabel('Sì, sostituiscilo').check();
+      vero('sostituito, non è un doppione di se stesso', !(await p.locator('.invt-nomi .invt-stato').count()));
+      await p.reload();
+      vero('senza nomi da perdere non chiede niente', domande.length === 1, domande.join());
       await p.context().close();
     }
   }

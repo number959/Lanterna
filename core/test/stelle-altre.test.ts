@@ -4,7 +4,7 @@ import { clinicScan } from '../src/demo/clinic';
 import { demoScan } from '../src/demo/sample';
 import { bello, corto, gradino } from '../src/ui/cielo/stelle';
 import type { ReteInventario, RigaInv, StatoInventario } from '../src/ui/api';
-import { fattiDi, gruppoDelPiano, quadroGuida, quadroInventario, quadroMonitor, quadroPiano, quadroTrasferimento } from '../src/ui/cielo/stelle-altre';
+import { fattiDi, fraseDoppi, gruppoDelPiano, quadroGuida, quadroInventario, quadroMonitor, quadroPiano, quadroTrasferimento } from '../src/ui/cielo/stelle-altre';
 import type { Avanzamento, EsitoCopia, EsitoMega, EsitoRitorno, Gruppo, InfoTrasferimento, StatoCopia, StatoMega, StatoRitorno } from '../src/ui/trasferimento/tipi';
 import { monitorCsv, SERIE, summarize, type MonitorSample, type Riepilogo } from '../src/ui/monitor';
 
@@ -329,6 +329,37 @@ describe('Inventario tecnico', () => {
     expect(q.frase).toBe('Il foglio Excel non è aggiornato.');
     expect(q.stelle[3]).toMatchObject({ tono: 'problema', sotto: 'disco pieno' });
     expect(quadro({ corrente: { ...stato().corrente, lettura: 'errore', errore: 'WMI non risponde' }, excel: errore }).frase).toBe('I dati di questo PC non si leggono.');
+  });
+
+  it('quanti PC sono di oggi, dopo le stanze', () => {
+    const adesso = new Date(2026, 11, 20, 18), di = (pc: RigaInv[], quando = adesso) => quadroInventario({ agente: true, stato: stato({ pc, corrente: SALVATO }), errore: '', rete, cambiate: 0, scansione: { fase: null, attesa: null } }, quando).stelle[1];
+    expect(di(nostro)).toMatchObject({ tono: 'ok', titolo: 'Ce ne sono 4', sotto: 'in 2 stanze, 4 salvati oggi' });
+    expect(di([PC[0], pc('Medico', 'Ambulatorio 2', { salvato: '2026-12-19T23:59:59' })])).toMatchObject({ sotto: 'in 2 stanze, 1 salvato oggi' });
+    expect(di(nostro, new Date(2026, 11, 21))).toMatchObject({ sotto: 'in 2 stanze' });
+  });
+
+  it('due postazioni con lo stesso nome: la stella lo segnala, dopo le modifiche da salvare e prima di «in ordine»', () => {
+    const doppi = [pc('a', 'Ingresso', { nome: 'Reception' }), pc('b', 'Atrio', { nome: 'reception' }), pc('Medico 2', 'Ambulatorio 2')];
+    const q = quadro({ pc: doppi, corrente: SALVATO });
+    expect(q.stelle[1]).toMatchObject({ tono: 'attenzione', titolo: 'C’è un nome doppio', sotto: '«Reception»', breve: '3 PC' });
+    expect(q.stelle[1].perche).toContain('Due postazioni si chiamano «Reception»: cambiane una.');
+    expect([q.frase, q.perche]).toEqual(['C’è un nome doppio.', 'Due postazioni si chiamano «Reception»: cambiane una.']);
+    const due = quadro({ pc: [...doppi, pc('c', '', { nome: 'Cassa' }), pc('d', '', { nome: 'Cassa' })], corrente: SALVATO });
+    expect(due.stelle[1]).toMatchObject({ titolo: 'Ci sono 2 nomi doppi', sotto: '«Reception» e «Cassa»' });
+    expect(due.frase).toBe('Ci sono nomi doppi.');
+    // Prima viene quello che si può perdere, o che non è ancora salvato.
+    expect(quadro({ pc: doppi, corrente: SALVATO }, { cambiate: 1 }).stelle[1]).toMatchObject({ titolo: 'Hai cambiato 1 riga', sotto: 'salva le modifiche nella tabella' });
+    expect(quadro({ pc: doppi, corrente: SALVATO }, { cambiate: 1 }).frase).toBe('Ci sono nomi da salvare.');
+    expect(quadro({ pc: doppi }).frase).toBe('Questo PC non è ancora salvato.');
+  });
+
+  it('la frase dei nomi doppi resta corta', () => {
+    const gruppo = (nome: string, n: number) => Array.from({ length: n }, (_, i) => pc(nome + i, '', { nome }));
+    expect(fraseDoppi([gruppo('Reception', 2)])).toBe('Due postazioni si chiamano «Reception»: cambiane una.');
+    expect(fraseDoppi([gruppo('Ufficio', 3)])).toBe('Tre postazioni si chiamano «Ufficio»: cambiane due.');
+    expect(fraseDoppi([gruppo('Ufficio', 12)])).toBe('12 postazioni si chiamano «Ufficio»: cambiane 11.');
+    expect(fraseDoppi([gruppo('Reception', 2), gruppo('Cassa', 4)])).toBe('Due nomi sono usati da più postazioni: «Reception» e «Cassa».');
+    expect(fraseDoppi(['A', 'B', 'C', 'D', 'E'].map((n) => gruppo(n, 2)))).toBe('Cinque nomi sono usati da più postazioni: «A», «B» e altri 3.');
   });
 
   it('mentre lavora la stella aspetta, e la scansione finita aspetta un OK', () => {

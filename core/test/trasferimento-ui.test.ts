@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { infoDemo } from '../src/demo/trasferimento';
+import { NomiNonSalvati } from '../src/ui/trasferimento/comuni';
 import { PaginaTrasferimento } from '../src/ui/trasferimento/pagina';
 import { trasferimento } from '../src/ui/trasferimento/stato';
 import type { InfoTrasferimento } from '../src/ui/trasferimento/tipi';
@@ -68,6 +69,14 @@ describe('pagina del trasferimento', () => {
     expect(html).toMatch(/<button(?![^>]*disabled)[^>]*>(?:(?!<\/button>).)*Riavvia come amministratore/);
     expect(html).not.toContain('dati dimostrativi');
     expect(html).not.toContain('Polaris è aperto come amministratore');
+  });
+
+  it('con nomi non salvati nell\'inventario Polaris non si chiude da qui, e c\'è scritto perché', async () => {
+    const { t } = await apri({ amministratore: false, riavvio: true });
+    const html = (nomi: boolean) => testo(renderToStaticMarkup(createElement(NomiNonSalvati.Provider, { value: nomi }, createElement(PaginaTrasferimento, { t, agente: true }))));
+    expect(html(true)).toMatch(/<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*Riavvia come amministratore<\/button><span class="muted">Prima salva o annulla i nomi cambiati nell'Inventario\.<\/span>/);
+    expect(html(false)).toMatch(/<button(?![^>]*disabled)[^>]*>(?:(?!<\/button>).)*Riavvia come amministratore/);
+    expect(html(false)).not.toContain('Prima salva o annulla');
   });
 
   it('già amministratore', async () => {

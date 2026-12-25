@@ -3,12 +3,13 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import type { FormEvent, ReactNode } from 'react';
 import type { VistoInRete } from '../engine/inventario';
 import { Caricamento } from './anim';
-import { aggiornaExcel, anteprimaRete, inventarioStato, reteInventario, runInventory, salvaNomi, salvaPC, salvaRete, scegliStruttura } from './api';
+import { aggiornaExcel, anteprimaRete, diciSospesi, inventarioStato, reteInventario, runInventory, salvaNomi, salvaPC, salvaRete, scegliStruttura } from './api';
 import type { AnteprimaRete, EsitoSalva, NomiInv, ReteInventario, RichiestaSalva, RigaInv, StatoInventario } from './api';
+import { fraseDoppi, pochi } from './cielo/stelle-altre';
 import { SevIcon, TableWrap, useToast } from './components';
 import { readError } from './errors';
 import { TESTO_AUTORIZZAZIONE } from './infra';
-import { ContenutoScelta, DialogoScelta, esitoScrittura, giornoOra, LIMITI, ora } from './inventario-dialoghi';
+import { ContenutoScelta, DialogoScelta, esitoScrittura, giornoOra, LIMITI, nomiDoppi, ora, salvatiOggi } from './inventario-dialoghi';
 import type { SceltaStruttura } from './inventario-dialoghi';
 import { ease, rise, spring } from './motion';
 import { NetMap } from './netmap';
@@ -37,6 +38,10 @@ export interface Istantanea {
    * trova i nomi già scritti (errore arrivato dopo la scrittura).
    */
   erroreNomi: string;
+  /** Nel dialogo «Salvo questo PC…» il tecnico ha scritto qualcosa, e non l'ha ancora salvato. */
+  dialogo: boolean;
+  /** La tabella mostra solo i PC salvati oggi. */
+  soloOggi: boolean;
   /** Scansioni salvate: si rilegge quando cambia stato.rete.firma. */
   rete: ReteInventario | null;
   erroreRete: string;
@@ -54,10 +59,13 @@ export function righeCambiate(pc: RigaInv[], modifiche: Istantanea['modifiche'])
   return out;
 }
 
+/** Ci sono nomi che si perdono se Polaris si chiude adesso. */
+export const nonSalvati = (s: Istantanea) => s.dialogo || righeCambiate(s.stato?.pc ?? [], s.modifiche).length > 0;
+
 export type Inventario = ReturnType<typeof inventario>;
 
 export function inventario() {
-  let snap: Istantanea = { stato: null, errore: '', modifiche: {}, erroreNomi: '', rete: null, erroreRete: '' };
+  let snap: Istantanea = { stato: null, errore: '', modifiche: {}, erroreNomi: '', dialogo: false, soloOggi: false, rete: null, erroreRete: '' };
   const ascolti = new Set<() => void>();
   // Vale solo la risposta all'ultima richiesta dello stato: una lettura
   // partita prima di un'azione non riporta indietro il suo risultato.
@@ -67,6 +75,8 @@ export function inventario() {
   let mostrata = ''; // analisi per cui il dialogo di salvataggio è già comparso
   let chiaveRete = ''; // struttura e firma della rete letta (o in lettura)
   let ultimaRete = 0;
+  let detto: boolean | null = null; // che cosa sa l'agente dei nomi non salvati; null: può avere ancora il «sì» di prima che la pagina si ricaricasse
+  let dico = false;
 
   const metti = (p: Partial<Istantanea>) => {
     snap = { ...snap, ...p };
@@ -74,6 +84,12 @@ export function inventario() {
   };
   const agisci = () => {
     fino = Date.now() + DOPO_AZIONE;
+  };
+  const ascolta = (f: () => void) => {
+    ascolti.add(f);
+    return () => {
+      ascolti.delete(f);
+    };
   };
 
   async function leggiRete(chiave: string) {
@@ -94,7 +110,7 @@ export function inventario() {
     const prima = snap.stato?.scelta?.id;
     const id = stato.scelta?.id;
     // La rete e le modifiche della tabella di un'altra struttura non si mostrano neanche per un momento.
-    metti(id === prima ? { stato, errore: '' } : { stato, errore: '', rete: null, erroreRete: '', modifiche: {}, erroreNomi: '' });
+    metti(id === prima ? { stato, errore: '' } : { stato, errore: '', rete: null, erroreRete: '', modifiche: {}, erroreNomi: '', soloOggi: false });
     if (!id) {
       chiaveRete = '';
       ultimaRete++;
@@ -120,6 +136,22 @@ export function inventario() {
     const s = snap.stato;
     if (letture) return; // l'ultima non ha ancora risposto
     if (!s || s.corrente.lettura === 'in corso' || s.excel.stato === 'in corso' || Date.now() < fino) void ricarica();
+  }
+
+  /** Dice all'agente se ci sono nomi non salvati, solo quando cambia: la finestra lo chiede prima di chiudersi. */
+  async function avvisa() {
+    const si = nonSalvati(snap);
+    if (dico || si === detto) return;
+    dico = true;
+    try {
+      await diciSospesi(si);
+      detto = si;
+    } catch {
+      return; // al tecnico non serve saperlo: ci riprova il prossimo giro di segui
+    } finally {
+      dico = false;
+    }
+    void avvisa(); // intanto può essere cambiato
   }
 
   async function scegli(s: SceltaStruttura) {
@@ -190,20 +222,34 @@ export function inventario() {
   }
 
   return {
-    ascolta: (f: () => void) => {
-      ascolti.add(f);
-      return () => {
-        ascolti.delete(f);
-      };
-    },
+    ascolta,
     leggi: () => snap,
     ricarica,
     tick,
+    /** Legge lo stato e lo tiene aggiornato; intanto dice all'agente se ci sono nomi non salvati. Restituisce come smettere. */
+    segui: () => {
+      void ricarica();
+      void avvisa();
+      const smetti = ascolta(avvisa);
+      const t = setInterval(() => {
+        tick();
+        void avvisa();
+      }, OGNI);
+      return () => {
+        clearInterval(t);
+        smetti();
+      };
+    },
     scegli,
     salva,
     modifica,
     annullaModifiche: () => metti({ modifiche: {}, erroreNomi: '' }),
     salvaModifiche,
+    mostra: (soloOggi: boolean) => metti({ soloOggi }),
+    /** Il dialogo «Salvo questo PC…»: il tecnico ha scritto in un campo (true), o il dialogo si è chiuso (false). */
+    tocca: (dialogo: boolean) => {
+      if (dialogo !== snap.dialogo) metti({ dialogo });
+    },
     excel,
     salvaScansione,
     /** Analisi per cui aprire il dialogo di salvataggio, o "". */
@@ -221,12 +267,7 @@ export function inventario() {
 /** L'inventario dell'agente: si legge all'avvio e si aggiorna mentre qualcosa è in corso. */
 export function useInventario(agente: boolean): Inventario {
   const [inv] = useState(inventario);
-  useEffect(() => {
-    if (!agente) return;
-    void inv.ricarica();
-    const t = setInterval(inv.tick, OGNI);
-    return () => clearInterval(t);
-  }, [agente, inv]);
+  useEffect(() => (agente ? inv.segui() : undefined), [agente, inv]);
   return inv;
 }
 
@@ -307,10 +348,12 @@ export function InventarioBarra({ inv, inCorso, onSalva }: { inv: Inventario; in
   }, [visibile]);
   if (!stato || !scelta) return null;
   const excel = statoExcel(stato.excel);
+  const oggi = salvatiOggi(stato.pc).length;
   return (
     <section ref={ref} className="invt-bar" aria-label={`Inventario ${scelta.nome}`}>
       <p className="invt-frase">
         <b>{`Inventario «${scelta.nome}»`}</b>
+        {oggi > 0 && <span>{conta(oggi, 'PC salvato oggi', 'PC salvati oggi')}</span>}
       </p>
       <Stato r={statoPC(stato.corrente)} />
       <Stato r={excel} />
@@ -504,7 +547,10 @@ function Struttura({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; st
   const [salvo, setSalvo] = useState(false);
   // Fino al riepilogo la struttura non si cambia: l'agente lo calcolerebbe su quella scelta in quel momento.
   const scansioneInCorso = !!useScansione().fase;
-  const cambiate = righeCambiate(stato.pc, snap.modifiche).length;
+  const righe = righeCambiate(stato.pc, snap.modifiche), cambiate = righe.length;
+  const oggi = salvatiOggi(stato.pc), viste = snap.soloOggi ? oggi : stato.pc;
+  const nascoste = righe.filter((c) => !viste.some((r) => r.id === c.id)).length;
+  const doppi = nomiDoppi(stato.pc, snap.modifiche), id = useId();
   const salvaNomiTabella = async () => {
     setSalvo(true);
     try {
@@ -532,7 +578,18 @@ function Struttura({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; st
         </div>
       </Intro>
       <Section id="foglio-pc-salvati" title={`PC salvati (${stato.pc.length})`}>
-        {stato.pc.length ? (
+        {stato.pc.length > 0 && (
+          <div className="chips-row" role="group" aria-label="Quali PC">
+            <button className="chip" aria-pressed={!snap.soloOggi} onClick={() => inv.mostra(false)}>
+              {`Tutti (${stato.pc.length})`}
+            </button>
+            <button className="chip" aria-pressed={snap.soloOggi} onClick={() => inv.mostra(true)}>
+              {`Salvati oggi (${oggi.length})`}
+            </button>
+          </div>
+        )}
+        {doppi.length > 0 && <Stato r={{ cls: ' warn', icona: <SevIcon sev="warn" />, testo: fraseDoppi(doppi) }} />}
+        {viste.length ? (
           <TableWrap label="PC salvati nell'inventario">
             <table className="invt-tab">
               <thead>
@@ -547,38 +604,48 @@ function Struttura({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; st
                 </tr>
               </thead>
               <tbody>
-                {stato.pc.map((r) => (
-                  <tr key={r.id} className={r.corrente ? 'mine' : undefined}>
-                    {COLONNE.map(([campo, label]) => (
-                      <td key={campo}>
-                        <input
-                          className="field"
-                          value={snap.modifiche[r.id]?.[campo] ?? r[campo]}
-                          maxLength={LIMITI[campo]}
-                          required={campo === 'nome'}
-                          placeholder={campo === 'utente' ? r.utenteRilevato || undefined : undefined}
-                          aria-label={`${label} di ${r.nomeComputer}`}
-                          autoComplete="off"
-                          spellCheck={false}
-                          disabled={salvo}
-                          onChange={(e) => inv.modifica(r.id, campo, e.target.value)}
-                        />
+                {viste.map((r, i) => {
+                  const altri = doppi.find((g) => g.some((x) => x.id === r.id))?.filter((x) => x.id !== r.id);
+                  return (
+                    <tr key={r.id} className={r.corrente ? 'mine' : undefined}>
+                      {COLONNE.map(([campo, label]) => (
+                        <td key={campo}>
+                          <input
+                            className="field"
+                            value={snap.modifiche[r.id]?.[campo] ?? r[campo]}
+                            maxLength={LIMITI[campo]}
+                            required={campo === 'nome'}
+                            placeholder={campo === 'utente' ? r.utenteRilevato || undefined : undefined}
+                            aria-label={`${label} di ${r.nomeComputer}`}
+                            aria-describedby={campo === 'nome' && altri ? `${id}-${i}` : undefined}
+                            autoComplete="off"
+                            spellCheck={false}
+                            disabled={salvo}
+                            onChange={(e) => inv.modifica(r.id, campo, e.target.value)}
+                          />
+                          {campo === 'nome' && altri && (
+                            <span id={`${id}-${i}`} className="sev warn">
+                              <SevIcon sev="warn" size={14} />
+                              {`Stesso nome di ${pochi(altri.map((x) => x.nomeComputer || 'un altro PC'))}`}
+                            </span>
+                          )}
+                        </td>
+                      ))}
+                      <td>
+                        <span className="mono">{r.nomeComputer}</span>
+                        {r.corrente && <> <span className="tag accent">questo PC</span></>}
                       </td>
-                    ))}
-                    <td>
-                      <span className="mono">{r.nomeComputer}</span>
-                      {r.corrente && <> <span className="tag accent">questo PC</span></>}
-                    </td>
-                    <td>{r.modello || '—'}</td>
-                    <td>{vistoInRete(snap.rete?.postazioni[r.id])}</td>
-                    <td>{giornoOra(r.salvato) || '—'}</td>
-                  </tr>
-                ))}
+                      <td>{r.modello || '—'}</td>
+                      <td>{vistoInRete(snap.rete?.postazioni[r.id])}</td>
+                      <td>{giornoOra(r.salvato) || '—'}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </TableWrap>
         ) : (
-          <div className="card empty">Nessun PC salvato: a fine analisi Polaris chiede se salvare il PC, e lo salva con «OK, salva».</div>
+          <div className="card empty">{stato.pc.length ? 'Oggi non hai ancora salvato nessun PC.' : 'Nessun PC salvato: a fine analisi Polaris chiede se salvare il PC, e lo salva con «OK, salva».'}</div>
         )}
         {cambiate > 0 && (
           <div className="invt-azioni">
@@ -588,6 +655,7 @@ function Struttura({ inv, snap, stato }: { inv: Inventario; snap: Istantanea; st
             <button className="btn" onClick={inv.annullaModifiche} disabled={salvo}>
               Annulla le modifiche
             </button>
+            {nascoste > 0 && <span className="muted">{nascoste === 1 ? 'Compresa 1 riga che qui non si vede.' : `Comprese ${nascoste} righe che qui non si vedono.`}</span>}
           </div>
         )}
         {cambiate > 0 && snap.erroreNomi && <Avviso testo={snap.erroreNomi} />}

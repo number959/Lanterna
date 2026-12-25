@@ -29,7 +29,7 @@ import { GuideLinkContext, ToastProvider, useToast } from './components';
 import { readError } from './errors';
 import { setFxPref, useFx } from './fx';
 import { reteDi, useLocalState } from './hooks';
-import { InventarioBarra, InventarioView, righeCambiate, useExcel, useInventario, useIstantanea, useScansione } from './inventario';
+import { InventarioBarra, InventarioView, nonSalvati, righeCambiate, useExcel, useInventario, useIstantanea, useScansione } from './inventario';
 import { DialogoSalva, DialogoScelta } from './inventario-dialoghi';
 import { dataOra, monitorCsv, riepiloga, SERIE, useMonitor } from './monitor';
 import { installAudioUnlock, play, useSound } from './sound';
@@ -50,6 +50,7 @@ import { allora, momentiDi, useMisure, useStorico } from './storico';
 import { apply, effective as temaVero, useTheme } from './theme';
 import type { ThemePref } from './theme';
 import { LOCATION_MARK } from '../tools';
+import { NomiNonSalvati } from './trasferimento/comuni';
 import { PaginaTrasferimento, SCHEDE } from './trasferimento/pagina';
 import { useIstantaneaTrasferimento, useTrasferimento, type Scheda } from './trasferimento/stato';
 import { Fatto, PassiAzione, useFatti } from './views';
@@ -209,6 +210,7 @@ function Shell() {
   const quadriRef = useRef({} as Record<PaginaId, Quadro>);
   const inv = useInventario(!!agent);
   const invSnap = useIstantanea(inv);
+  const sospesi = nonSalvati(invSnap);
   const trasf = useTrasferimento(agent === undefined ? undefined : !!agent);
   const { info: infoTrasf, errore: erroreTrasf } = useIstantaneaTrasferimento(trasf);
   const [salvaAperto, setSalvaAperto] = useState(false);
@@ -219,6 +221,16 @@ function Shell() {
     const t = setTimeout(() => setSlow(true), 350);
     return () => clearTimeout(t);
   }, []);
+  // Chiudere o ricaricare la scheda del browser butta i nomi non salvati: lo chiede il browser. Per la finestra lo chiede Polaris.
+  useEffect(() => {
+    if (!sospesi) return;
+    const chiedi = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = true; // i browser più vecchi guardano solo questo
+    };
+    addEventListener('beforeunload', chiedi);
+    return () => removeEventListener('beforeunload', chiedi);
+  }, [sospesi]);
   // In un browser i suoni partono solo dopo il primo gesto nella pagina; nella finestra di Polaris da subito.
   useEffect(() => installAudioUnlock(), []);
 
@@ -923,7 +935,11 @@ function Shell() {
               )}
               {view === 'trasferimento' ? (
                 // Una copia si prepara e si segue anche mentre Polaris analizza.
-                trasf && <PaginaTrasferimento t={trasf} agente={!!agent} />
+                trasf && (
+                  <NomiNonSalvati.Provider value={sospesi}>
+                    <PaginaTrasferimento t={trasf} agente={!!agent} />
+                  </NomiNonSalvati.Provider>
+                )
               ) : scanning && view !== 'monitor' && view !== 'guide' ? null : view === 'inventario' ? (
                 // L'inventario non usa l'analisi: si apre anche se non ce n'è una (per esempio non riuscita).
                 <InventarioView inv={inv} agente={!!agent} />

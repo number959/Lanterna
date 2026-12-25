@@ -5,7 +5,22 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ControlloInv, RigaInv, StatoInventario, StrutturaInv } from '../src/ui/api';
 import { inventario, InventarioBarra } from '../src/ui/inventario';
 import type { Inventario } from '../src/ui/inventario';
-import { chiaveControllo, ContenutoSalva, ContenutoScelta, DialogoSalva, DialogoScelta, esitoScrittura, giornoOra, senzaControllo, TITOLO_SCELTA, titoloSalva } from '../src/ui/inventario-dialoghi';
+import {
+  avvisoNome,
+  chiaveControllo,
+  ContenutoSalva,
+  ContenutoScelta,
+  DialogoSalva,
+  DialogoScelta,
+  esitoScrittura,
+  giornoOra,
+  nomiDoppi,
+  omonimi,
+  salvatiOggi,
+  senzaControllo,
+  TITOLO_SCELTA,
+  titoloSalva,
+} from '../src/ui/inventario-dialoghi';
 
 // Il Modale vero va in un portale, che qui non c'è: questo scrive solo se il clic sullo sfondo chiude.
 vi.mock('../src/ui/modale', async () => {
@@ -268,6 +283,84 @@ describe('salvataggio con l\'OK', () => {
   });
 });
 
+describe('due postazioni con lo stesso nome', () => {
+  const id = (r: RigaInv[]) => r.map((x) => x.id);
+
+  it('maiuscole e spazi in più non contano, un nome vuoto non è un nome', () => {
+    const pc = [riga({ id: 'a', nome: 'Reception' }), riga({ id: 'b', nome: 'Sala 1' }), riga({ id: 'c', nome: '' }), riga({ id: 'd', nome: ' ' })];
+    expect(id(omonimi('  recepTION ', pc))).toEqual(['a']);
+    expect(id(omonimi('sala   1', pc))).toEqual(['b']);
+    expect(omonimi('Reception 2', pc)).toEqual([]);
+    expect(omonimi('  ', pc)).toEqual([]);
+    expect(nomiDoppi(pc)).toEqual([]);
+  });
+
+  it('conta il nome che si legge in tabella, anche se non è ancora salvato', () => {
+    const pc = [riga({ id: 'a', nome: 'Reception' }), riga({ id: 'b', nome: 'Cassa' }), riga({ id: 'c', nome: 'Cassa' })];
+    expect(nomiDoppi(pc).map(id)).toEqual([['b', 'c']]);
+    const modifiche = { b: { nome: ' RECEPTION', stanza: 'Atrio' } };
+    expect(id(omonimi('Cassa', pc, modifiche))).toEqual(['c']);
+    expect(nomiDoppi(pc, modifiche).map(id)).toEqual([['a', 'b']]);
+    expect(omonimi('reception', pc, modifiche)[1]).toMatchObject({ nome: 'RECEPTION', stanza: 'Atrio' });
+    expect(pc[1].nome).toBe('Cassa');
+  });
+
+  it("l'avviso dice dov'è l'altra, senza parentesi vuote, e non vale per il PC che si aggiorna o si sostituisce", () => {
+    const pc = [riga({ id: 'a', nome: 'Reception', stanza: 'Ingresso', nomeComputer: 'PC-03' })];
+    expect(avvisoNome('reception', pc)).toBe("C'è già «Reception» (stanza Ingresso, computer PC-03): se è un'altra postazione, cambia il nome.");
+    expect(avvisoNome('Reception', [{ ...pc[0], stanza: '' }])).toBe("C'è già «Reception» (computer PC-03): se è un'altra postazione, cambia il nome.");
+    expect(avvisoNome('Reception', [{ ...pc[0], stanza: '', nomeComputer: '' }])).toBe("C'è già «Reception»: se è un'altra postazione, cambia il nome.");
+    expect(avvisoNome('Reception', pc, 'a')).toBe('');
+    expect(avvisoNome('Cassa', pc)).toBe('');
+    // Tante con lo stesso nome: si dice della prima, e quante sono le altre.
+    const tre = [...pc, riga({ id: 'b', nome: 'Reception' }), riga({ id: 'c', nome: 'Reception' })];
+    expect(avvisoNome('Reception', tre)).toBe("C'è già «Reception» (stanza Ingresso, computer PC-03, e altri 2 PC): se è un'altra postazione, cambia il nome.");
+    expect(avvisoNome('Reception', tre, 'c')).toContain('PC-03, e un altro PC)');
+  });
+
+  /** Il campo Nome, e l'avviso a cui rimanda; "" se non rimanda a niente. */
+  const sottoNome = (html: string) => {
+    const campo = html.match(/<input[^>]*id="[^"]*-nome"[^>]*>/)![0], rif = campo.match(/aria-describedby="([^"]+)"/)?.[1];
+    return rif ? html.match(new RegExp(`<p id="${rif}" class="invt-stato warn" role="status"><svg.*?</svg><span>(.*?)</span></p>`))?.[1].replace(/&#x27;/g, "'") ?? 'avviso non trovato' : '';
+  };
+  const nomi = { nome: 'Reception 1', stanza: '', utente: '', note: '' };
+
+  it("nel dialogo: l'avviso sotto il campo Nome, collegato, e l'OK resta attivo", () => {
+    const html = salva(controllo({ nomi }));
+    expect(sottoNome(html)).toBe("C'è già «Reception 1» (stanza Ingresso, computer PC-VECCHIO): se è un'altra postazione, cambia il nome.");
+    expect(ok(html)).not.toContain('disabled');
+    expect(sottoNome(salva(controllo()))).toBe('');
+  });
+
+  it('il PC già salvato non è un doppione di se stesso, ma di un altro sì', () => {
+    const salvato = controllo({ esito: 'salvato', altro: riga(), nomi });
+    expect(sottoNome(salva(salvato))).toBe('');
+    expect(sottoNome(salva(salvato, stato({ pc: [riga(), riga({ id: 'pc2', stanza: '', nomeComputer: 'PC-07' })] })))).toContain('(computer PC-07)');
+  });
+
+  it('finché il controllo non è pronto non si sa se è lo stesso PC: niente avviso', () => {
+    expect(sottoNome(salva(controllo({ lettura: 'in corso', esito: '', nomi })))).toBe('');
+  });
+});
+
+describe('PC salvati oggi', () => {
+  it("il giorno è quello di questo PC, dal più recente; senza una data che si legge restano fuori", () => {
+    const alle = (g: number, h: number, m: number) => new Date(2026, 11, g, h, m).toISOString();
+    const pc = [
+      riga({ id: 'mattina', salvato: alle(25, 0, 1) }),
+      riga({ id: 'ieri', salvato: alle(24, 23, 59) }),
+      riga({ id: 'sera', salvato: alle(25, 23, 59) }),
+      riga({ id: 'domani', salvato: alle(26, 0, 0) }),
+      riga({ id: 'un anno fa', salvato: new Date(2025, 11, 25, 12).toISOString() }),
+      riga({ id: 'senza', salvato: '' }),
+      riga({ id: 'rotta', salvato: 'ieri sera' }),
+    ];
+    expect(salvatiOggi(pc, new Date(2026, 11, 25, 12)).map((r) => r.id)).toEqual(['sera', 'mattina']);
+    expect(pc[0].id).toBe('mattina'); // l'elenco dello stato non si riordina
+    expect(salvatiOggi([riga({ salvato: new Date().toISOString() }), riga({ salvato: alle(24, 9, 0) })])).toHaveLength(1);
+  });
+});
+
 describe('barra in basso', () => {
   /** Barra resa dopo una lettura dello stato dall'agente finto. */
   async function barra(s: StatoInventario, inCorso = false) {
@@ -292,6 +385,13 @@ describe('barra in basso', () => {
     expect(salvato).toContain('Salvato come «Reception 1» alle 10:42');
     expect(await barra(stato({ corrente: { ...stato().corrente, lettura: 'in corso' } }))).toContain('Lettura dei dati del PC in corso');
     expect(await barra(stato({ corrente: { ...stato().corrente, lettura: 'errore', errore: 'WMI non risponde' } }))).toContain('Errore: WMI non risponde');
+  });
+
+  it('quanti PC salvati oggi, accanto alla struttura; se nessuno, niente', async () => {
+    const oggi = new Date().toISOString();
+    expect(await barra(stato())).not.toContain('oggi');
+    expect(await barra(stato({ pc: [riga(), riga({ id: 'pc2', salvato: oggi })] }))).toMatch(/Inventario «Clinica Rossi»<\/b>\s*<span>1 PC salvato oggi<\/span>/);
+    expect(await barra(stato({ pc: [riga({ salvato: oggi }), riga({ id: 'pc2', salvato: oggi })] }))).toContain('2 PC salvati oggi');
   });
 
   it('«Salva questo PC…» disattivato senza analisi o durante un\'analisi', async () => {
