@@ -21,13 +21,13 @@ const scena = (s: Scan) => {
 describe('la prima vista a tutto schermo', () => {
   for (const [nome, s] of [['casa', demoScan], ['clinica', clinicScan]] as const)
     for (const [w, h] of [[360, 560], [390, 660], [412, 730], [844, 260]])
-      it(`${nome}, ${w}×${h}: i nomi sono di almeno 11 pixel, e il router si vede`, () => {
+      it(`${nome}, ${w}×${h}: i nomi sono di almeno 11 pixel, e si vede il router o chi misura`, () => {
         const { map, scene } = scena(telefono(s)), v = primaVista(map, scene, frameView(scene.bounds, { x0: 14, y0: 14, x1: w - 14, y1: h - 30 }, 0.08, 1.3), w, h);
         // Il carattere più piccolo della mappa è quello degli indirizzi: 11 pixel a grandezza 1.
         expect(v.k * 11).toBeGreaterThanOrEqual(11);
-        const router = scene.nodes.find((n) => n.n.gateway)!, [x, y] = toScreen(v, router.p);
-        expect(x > 0 && x < w && y > 0 && y < h).toBe(true);
-        expect(fuoriVista(scene.nodes, v, w, h)).toBeLessThan(scene.nodes.length);
+        expect(fuoriVista(scene.nodes.filter((n) => n.n.gateway || n.n.self), v, w, h)).toBeLessThan(2);
+        // Con la clinica, 28 apparecchi, il router da solo ne mostrerebbe 4.
+        expect(scene.nodes.length - fuoriVista(scene.nodes, v, w, h)).toBeGreaterThanOrEqual(7);
         // Niente strisce vuote accanto alla mappa mentre altri apparecchi restano fuori.
         const { x0, y0, x1, y1 } = scene.bounds, [sx, su] = toScreen(v, [x0, y0]), [dx, giu] = toScreen(v, [x1, y1]);
         if (dx - sx >= w) expect(sx < 1 && dx > w - 1).toBe(true);

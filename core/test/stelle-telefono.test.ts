@@ -26,7 +26,14 @@ describe('una scansione del telefono', () => {
   it('quello che un telefono non può misurare dice dove si misura, e non manca all’appello', () => {
     const [, , difese, accessi] = q.router.stelle;
     expect([difese.titolo, accessi.titolo, q.lan.stelle[2].titolo]).toEqual(['Solo sul PC', 'Solo sul PC', 'Solo sul PC']);
+    // Qui «PC» è proprio il computer: non diventa «telefono» come nelle altre frasi.
+    for (const s of [difese, accessi, q.lan.stelle[2]]) expect(s.perche).toMatch(/\bPC\b/);
     for (const p of PAGINE) expect(q[p].perche).not.toMatch(/Da misurare:.*(Difese|Accessi|Switch)/i);
+  });
+
+  it('i disegni dicono chi ha misurato, se non è il dispositivo su cui si guardano', () => {
+    expect(q.wifi.stelle[0].disegno).toMatchObject({ tipo: 'segnale', chi: 'telefono' });
+    expect(quadro('wifi', demoScan, analyze(demoScan)).stelle[0].disegno).not.toHaveProperty('chi');
   });
 
   it('nessuna frase di queste pagine chiama computer il telefono', () => {

@@ -6,7 +6,7 @@ import { Tendina } from './menu';
 import { Palco } from './palco';
 import { ScalaVista } from './scala';
 import { DI, Forma, Segno } from './segno';
-import { bello, type Quadro, type Stella } from './stelle';
+import { bello, SOLO_PC, type Quadro, type Stella } from './stelle';
 import './cielo.css';
 
 // La prima schermata di ogni pagina: il cielo, la frase che racconta la stella che sta peggio, le quattro risposte, i comandi.
@@ -168,9 +168,11 @@ export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati,
         </section>
         <div className="comandi">
           {comandi.filter((c) => !c.subito).map((c) => (c.scelte ? <Tendina key={c.id} nome={c.nome}>{c.scelte.map(bottone)}</Tendina> : bottone(c)))}
-          <button type="button" className="tasto giu" onClick={allaFine}>
-            {pagina === 'guide' ? 'Tutte le guide' : 'Tabelle'}
-          </button>
+          {stelle[aperta]?.titolo !== SOLO_PC && (
+            <button type="button" className="tasto giu" onClick={allaFine}>
+              {pagina === 'guide' ? 'Tutte le guide' : 'Tabelle'}
+            </button>
+          )}
         </div>
       </div>
     </section>

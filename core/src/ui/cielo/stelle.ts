@@ -207,7 +207,8 @@ export const SONDE: Record<StellaId, string[]> = {
 const dettoDa = (t: string, telefono: boolean) => (telefono ? t.replace(/\bPC\b/g, 'telefono') : t);
 const daTelefono = (s: Pick<Scan, 'agent'>) => qui(s) === 'telefono';
 /** Quello che un telefono non può misurare. */
-const SOLO_PC = 'Solo sul PC', SUL_PC: Partial<Record<StellaId, string>> = {
+export const SOLO_PC = 'Solo sul PC';
+const SUL_PC: Partial<Record<StellaId, string>> = {
   switch: 'Lo switch si presenta solo a un PC attaccato con il cavo: qui serve Polaris per Windows.',
   difese: 'Firewall, antivirus e aggiornamenti si controllano da Polaris sul PC da proteggere.',
   accessi: 'Disco cifrato e password si controllano da Polaris sul PC da proteggere.',
@@ -218,7 +219,6 @@ const inWifi = (s: Scan) => s.adapters.some((a) => a.kind === 'wifi' && a.up);
 const SENZA_SCHEDA = 'Questo PC non ha una scheda Wi-Fi.';
 export const senzaScheda = (s: Scan | null) => s?.wifi?.error === NO_WIFI;
 function manca(id: StellaId, s: Scan): [titolo: string, perche: string] {
-  if (daTelefono(s) && SUL_PC[id]) return [SOLO_PC, SUL_PC[id]!];
   if (id in WIFI) return s.wifi?.connected ? [NM, 'La scheda Wi-Fi non dà questo valore.'] : inWifi(s) ? [NM, s.wifi?.error ? frasetta(s.wifi.error) : 'Il Wi-Fi è collegato, ma la sua scheda non ha detto niente.'] : ['Non in uso', senzaScheda(s) ? SENZA_SCHEDA : 'Questo PC non è collegato al Wi-Fi.'];
   if (id === 'cavi') {
     const k = primaryAdapter(s)?.kind;
@@ -417,12 +417,13 @@ function stella(id: StellaId, nome: string, s: Scan, a: Analysis): Stella {
   if (!q) {
     // Il motivo, dal più preciso: quello della sonda, quello del giudizio che non si è potuto dare, quello che si sa da sé.
     const nomi = SONDE[id].map((x) => PASSI[x]), e = s.errors.find((x) => nomi.indexOf(x.probe) >= 0), ignoto = suoi.find((f) => f.severity === 'unknown' && f.id !== 'wifi.unavailable' && f.id !== 'lan.switchport');
-    const [t, grezzo] = telefono && SUL_PC[id] ? manca(id, s) : e && !(id in WIFI && s.wifi?.source === 'none') ? [NM, frasetta(e.message)] : ignoto ? [SONDE[id].length ? NM : 'Prova non riuscita', perche(ignoto)[0]] : manca(id, s), motivo = dettoDa(grezzo, telefono);
+    if (telefono && SUL_PC[id]) return { ...spenta(id, nome, SOLO_PC, SUL_PC[id]!), giudizi: suoi };
+    const [t, grezzo] = e && !(id in WIFI && s.wifi?.source === 'none') ? [NM, frasetta(e.message)] : ignoto ? [SONDE[id].length ? NM : 'Prova non riuscita', perche(ignoto)[0]] : manca(id, s), motivo = dettoDa(grezzo, telefono);
     return { ...spenta(id, nome, t, motivo), sotto: frasetta(inBreve(motivo)), giudizi: suoi };
   }
   const [motivo, resto] = perche(q), tono = DI_TONO[q.severity] ?? 'ok', g = scala(q, s), piano = guasto && passo(guasto, a);
   // Un giudizio può pesare più cose insieme: se il gradino dicesse altro, la scala non si mostra.
-  const mostra = g && gradino(g, q.numeric!)[2] === tono, disegno = DISEGNI[id](s, q, suoi);
+  const mostra = g && gradino(g, q.numeric!)[2] === tono, nudo = DISEGNI[id](s, q, suoi), disegno = nudo && telefono !== TELEFONO ? { ...nudo, chi: qui(s) } : nudo;
   return {
     id, nome, che: disegno ? dettoDa(CHE[id], telefono) : '', tono, titolo, sotto: sotto(q, s), breve: bello(valoreBreve(q)), perche: motivo, misura: `${misura(q)}${resto ? ` ${resto}` : ''}`,
     ...(piano ? { azione: { id: piano.action.id, titolo: bello(piano.action.title) } } : {}),
