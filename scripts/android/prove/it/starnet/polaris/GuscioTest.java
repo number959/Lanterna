@@ -16,6 +16,7 @@ import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Insets;
 import android.location.LocationManager;
 import android.net.ConnectivityManager;
 import android.net.IpPrefix;
@@ -35,6 +36,7 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
@@ -902,6 +904,19 @@ public class GuscioTest {
         shadowOf(Looper.getMainLooper()).idle();
         assertEquals(0, a.getWindow().getAttributes().flags & acceso);
         assertEquals(a.getColor(R.color.notte), a.getWindow().getStatusBarColor());
+    }
+
+    /** Niente finisce sotto l'orologio, la tacca, i tasti di Android o la tastiera. */
+    @Test
+    public void barreETastiera() {
+        parti();
+        View r = campo("radice");
+        WindowInsets.Builder w = new WindowInsets.Builder();
+        if (Build.VERSION.SDK_INT < 30) w.setSystemWindowInsets(Insets.of(0, 80, 0, 900));
+        else w.setInsets(WindowInsets.Type.systemBars(), Insets.of(0, 80, 0, 48)).setInsets(WindowInsets.Type.displayCutout(), Insets.of(60, 0, 0, 0))
+                .setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, 900));
+        r.dispatchApplyWindowInsets(w.build());
+        assertEquals(Insets.of(Build.VERSION.SDK_INT < 30 ? 0 : 60, 80, 0, 900), Insets.of(r.getPaddingLeft(), r.getPaddingTop(), r.getPaddingRight(), r.getPaddingBottom()));
     }
 
     /** Un errore del guscio chiude l'app: alla riapertura si vede che cosa è successo, una volta sola. */
