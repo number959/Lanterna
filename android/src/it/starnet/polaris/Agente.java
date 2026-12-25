@@ -29,11 +29,13 @@ final class Agente {
 
         void messaggio(JSONObject m);
 
+        /** Si è fermato da solo e sta per ripartire: quello che stava facendo è perso. */
+        void caduto(String dettagli);
+
         /** Non parte, o si ferma di continuo: da solo non riprova più. */
         void guasto(String titolo, String dettagli);
     }
 
-    private static final int MORTI = 3, FINESTRA_MS = 60_000, RIGHE = 60;
     private static Agente attuale;
 
     private final String programma;
@@ -46,7 +48,7 @@ final class Agente {
     /** Un filo solo per scrivere: chi manda non aspetta mai. Se l'agente non legge, si perdono i messaggi più vecchi. */
     private final ThreadPoolExecutor scrittore = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(64),
             r -> new Thread(r, "agente-stdin"), new ThreadPoolExecutor.DiscardOldestPolicy());
-    private final ArrayDeque<String> righe = new ArrayDeque<>();
+    private final List<String> righe = new ArrayList<>();
     private volatile Process processo;
     private boolean davanti = true, chiuso;
 
@@ -80,21 +82,25 @@ final class Agente {
                     return;
                 }
                 if (p == null) return;
+                synchronized (righe) {
+                    righe.clear();
+                }
                 Thread errori = new Thread(() -> leggiErrori(p.getErrorStream()), "agente-stderr");
                 errori.start();
                 ascolto.partito();
                 leggi(p.getInputStream());
-                String uscita = Dati.uscita(p.waitFor());
+                int codice = p.waitFor();
+                // In secondo piano Android chiude i programmi quando gli serve memoria: non è un guasto.
+                boolean diAndroid = codice == 137 && !eDavanti();
                 errori.join(1000);
-                long ora = System.nanoTime() / 1_000_000;
-                morti.add(ora);
-                while (ora - morti.peek() > FINESTRA_MS) morti.poll();
                 if (eChiuso()) return;
-                aggiungi("(il motore si è fermato: " + uscita + ")");
-                if (morti.size() >= MORTI) {
-                    ascolto.guasto("Il motore di Polaris continua a fermarsi", "Codice d'uscita: " + uscita);
+                if (diAndroid) continue;
+                String uscita = "Codice d'uscita: " + Dati.uscita(codice);
+                if (Dati.troppeCadute(morti, System.nanoTime() / 1_000_000)) {
+                    ascolto.guasto("Il motore di Polaris continua a fermarsi", uscita);
                     return;
                 }
+                ascolto.caduto(uscita);
                 Thread.sleep(500L * morti.size());
             }
         } catch (InterruptedException e) {
@@ -106,6 +112,10 @@ final class Agente {
     private synchronized boolean aspettaDavanti() throws InterruptedException {
         while (!davanti && !chiuso) wait();
         return !chiuso;
+    }
+
+    private synchronized boolean eDavanti() {
+        return davanti;
     }
 
     private synchronized boolean eChiuso() {
@@ -149,18 +159,15 @@ final class Agente {
 
     private void aggiungi(String riga) {
         synchronized (righe) {
-            if (righe.size() == RIGHE) righe.poll();
-            righe.add(riga.length() > 300 ? riga.substring(0, 300) + "…" : riga);
+            Dati.accoda(righe, riga.length() > 300 ? riga.substring(0, 300) + "…" : riga);
         }
     }
 
-    /** Le ultime righe di stderr che servono a capire un guasto. */
+    /** Le righe di stderr che servono a capire un guasto, dall'ultimo avvio. */
     String ultimeRighe() {
-        List<String> copia;
         synchronized (righe) {
-            copia = new ArrayList<>(righe);
+            return Dati.righeUtili(righe);
         }
-        return Dati.righeUtili(copia);
     }
 
     void manda(JSONObject m) {

@@ -2,11 +2,14 @@ package it.starnet.polaris;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.net.InetAddress;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -111,5 +114,33 @@ public class DatiTest {
         assertEquals("panic: assurdo", Dati.righeUtili(r).split("\n")[0]);
         assertEquals(37, Dati.righeUtili(r).split("\n").length);
         assertEquals("", Dati.righeUtili(Arrays.asList()));
+    }
+
+    /** Una chiamata vietata da Android: la causa sta nelle prime righe, e dopo ne arrivano più di cento con lo stato del processore. */
+    @Test
+    public void tracciaLunga() {
+        List<String> r = new ArrayList<>();
+        for (int i = 0; i < 100; i++) Dati.accoda(r, "Polaris: riga di prima");
+        assertEquals(61, r.size());
+        Dati.accoda(r, "SIGSYS: bad system call");
+        for (int i = 2; i <= 150; i++) Dati.accoda(r, "riga " + i);
+        String[] s = Dati.righeUtili(r).split("\n");
+        assertEquals(61, s.length);
+        assertEquals("SIGSYS: bad system call", s[0]);
+        assertEquals("riga 40", s[39]);
+        assertEquals("(…)", s[40]);
+        assertEquals("riga 131", s[41]);
+        assertEquals("riga 150", s[60]);
+    }
+
+    @Test
+    public void cadute() {
+        ArrayDeque<Long> c = new ArrayDeque<>();
+        // Una ogni quattro minuti: è lo stesso lavoro che cade ogni volta.
+        assertFalse(Dati.troppeCadute(c, 0));
+        assertFalse(Dati.troppeCadute(c, 240_000));
+        assertTrue(Dati.troppeCadute(c, 480_000));
+        c.clear();
+        for (int i = 0; i < 5; i++) assertFalse(Dati.troppeCadute(c, i * 400_000L));
     }
 }

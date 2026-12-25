@@ -6,6 +6,7 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Locale;
 
@@ -114,15 +115,37 @@ final class Dati {
         }
     }
 
+    /** Segna una caduta e dice se sono troppe: tre in dieci minuti, perché chi rifà lo stesso lavoro cade sempre allo stesso punto. */
+    static boolean troppeCadute(ArrayDeque<Long> cadute, long ora) {
+        cadute.add(ora);
+        while (ora - cadute.peek() > 600_000) cadute.poll();
+        return cadute.size() >= 3;
+    }
+
+    /** Dove comincia l'errore con cui si è fermato un programma Go, -1 se non c'è. Un segnale, come SIGSYS, si presenta con il suo nome. */
+    private static int errore(List<String> righe) {
+        for (int i = 0; i < righe.size(); i++) {
+            String r = righe.get(i);
+            if (r.startsWith("panic:") || r.startsWith("fatal error:") || r.startsWith("SIG")) return i;
+        }
+        return -1;
+    }
+
+    /** Accoda una riga e ne tiene una sessantina, le ultime. Un errore di Go dice subito la causa e poi va avanti per centinaia: le sue prime 40 restano. */
+    static void accoda(List<String> righe, String riga) {
+        righe.add(riga);
+        if (righe.size() <= 61) return;
+        if (errore(righe) == 0) {
+            righe.remove(41);
+            righe.set(40, "(…)");
+        } else {
+            righe.remove(0);
+        }
+    }
+
     /** Le righe da mostrare: dall'inizio dell'errore di Go se c'è, se no le ultime. Una schermata ne contiene poche. */
     static String righeUtili(List<String> righe) {
-        int da = Math.max(0, righe.size() - 25);
-        for (int i = 0; i < righe.size(); i++) {
-            if (righe.get(i).startsWith("panic:") || righe.get(i).startsWith("fatal error:")) {
-                da = i;
-                break;
-            }
-        }
+        int errore = errore(righe), da = errore >= 0 ? errore : Math.max(0, righe.size() - 25);
         return String.join("\n", righe.subList(da, righe.size()));
     }
 }

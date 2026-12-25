@@ -11,8 +11,12 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Application;
 import android.content.ClipboardManager;
+import android.content.ContentProvider;
+import android.content.ContentValues;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -56,9 +60,11 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowActivity;
+import org.robolectric.shadows.ShadowAlertDialog;
 import org.robolectric.shadows.ShadowNetwork;
 import org.robolectric.shadows.ShadowNetworkCapabilities;
 import org.robolectric.shadows.ShadowSystemClock;
+import org.robolectric.shadows.ShadowWebSettings;
 import org.robolectric.shadows.ShadowWebView;
 import org.robolectric.shadows.ShadowWifiInfo;
 import org.robolectric.util.ReflectionHelpers;
@@ -238,6 +244,28 @@ public class GuscioTest {
         throw new AssertionError("Manca il pulsante " + pulsante);
     }
 
+    private static void webView(String pacchetto, String versione, String chromium) {
+        PackageInfo w = new PackageInfo();
+        w.packageName = pacchetto;
+        w.versionName = versione;
+        ShadowWebView.setCurrentWebViewPackage(w);
+        ShadowWebSettings.setDefaultUserAgent("Mozilla/5.0 (Linux; Android 13; K; wv) Version/4.0 Chrome/" + chromium + " Mobile Safari/537.36");
+    }
+
+    private CharSequence copiato() {
+        return app.getSystemService(ClipboardManager.class).getPrimaryClip().getItemAt(0).getText();
+    }
+
+    private void uccidiAgente() throws IOException {
+        ProcessHandle.of(Long.parseLong(nati().get(nati().size() - 1))).get().destroyForcibly();
+    }
+
+    /** Aspetta la pagina di un agente che non è il primo. */
+    private void paginaNuova() throws Exception {
+        String prima = (40000 + Long.parseLong(nati().get(0)) % 20000) + "/?k=prova";
+        attendi("la pagina nuova", () -> pagina().getLastLoadedUrl() != null && !pagina().getLastLoadedUrl().endsWith(prima));
+    }
+
     private void permesso(String... quali) {
         shadowOf(app).grantPermissions(quali);
     }
@@ -280,6 +308,30 @@ public class GuscioTest {
         assertEquals(2, nati().size());
         attendi("i messaggi d'avvio al secondo agente", () -> ricevute("telefono").size() == 1);
         assertEquals("", schermata());
+        // Il lavoro perso si dice, con quello che serve a capire.
+        AlertDialog d = ShadowAlertDialog.getLatestAlertDialog();
+        assertEquals("Polaris si è fermata ed è ripartita", shadowOf(d).getTitle());
+        d.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+        shadowOf(Looper.getMainLooper()).idle();
+        String s = copiato().toString();
+        assertTrue(s, s.contains("Codice d'uscita: 2") && s.contains("panic: prova di guasto") && s.contains("STARNET Polaris 0.14.0+prova"));
+    }
+
+    /** Se l'app si chiude prima di averlo detto, lo dice alla riapertura, una volta sola. */
+    @Test
+    public void cadutaDelMotoreDettaDopo() throws Exception {
+        parti("rinasce");
+        attendi("la caduta", () -> new File(dati, "ripartita.txt").exists());
+        c.pause().stop().destroy();
+        assertNull(ShadowAlertDialog.getLatestAlertDialog());
+        parti("");
+        apriPagina();
+        assertTrue(ShadowAlertDialog.getLatestAlertDialog().isShowing());
+        ShadowAlertDialog.reset();
+        c.recreate();
+        a = c.get();
+        apriPagina();
+        assertNull(ShadowAlertDialog.getLatestAlertDialog());
     }
 
     @Test
@@ -290,13 +342,13 @@ public class GuscioTest {
         assertTrue(s, s.contains("Il motore di Polaris continua a fermarsi"));
         assertTrue(s, s.contains("Codice d'uscita: 2"));
         assertTrue(s, s.contains("panic: prova di guasto"));
+        assertEquals("solo le righe dell'ultimo avvio", s.indexOf("panic:"), s.lastIndexOf("panic:"));
         assertTrue(s, s.contains("Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")"));
         assertTrue(s, s.contains("WebView 139.0.7258.62"));
         assertEquals(3, nati().size());
         tocca("Copia i dettagli");
-        CharSequence copiato = app.getSystemService(ClipboardManager.class).getPrimaryClip().getItemAt(0).getText();
-        assertTrue(copiato.toString(), copiato.toString().contains("panic: prova di guasto"));
-        assertTrue(s.contains(copiato));
+        assertTrue(copiato().toString(), copiato().toString().contains("panic: prova di guasto"));
+        assertTrue(s.contains(copiato()));
 
         // «Riprova» riparte da capo.
         Files.delete(new File(dati, "modo").toPath());
@@ -305,6 +357,7 @@ public class GuscioTest {
         a = c.get();
         apriPagina();
         assertEquals("", schermata());
+        assertNull("la schermata l'aveva già detto", ShadowAlertDialog.getLatestAlertDialog());
     }
 
     @Test
@@ -368,12 +421,13 @@ public class GuscioTest {
         apri();
         c.pause().stop();
         attendi("lo sfondo", () -> ultima("sfondo") != null && ultima("sfondo").getBoolean("si"));
-        ProcessHandle.of(Long.parseLong(nati().get(0))).get().destroyForcibly();
+        uccidiAgente();
         Thread.sleep(1500);
         assertEquals(1, nati().size());
         c.start().resume();
         attendi("un agente nuovo", () -> nati().size() == 2);
-        attendi("la pagina nuova", () -> !pagina().getLastLoadedUrl().endsWith("" + (40000 + Long.parseLong(nati().get(0)) % 20000) + "/?k=prova"));
+        paginaNuova();
+        assertNull("è normale: non si dice", ShadowAlertDialog.getLatestAlertDialog());
     }
 
     private static HttpURLConnection chiedi(String url, String cookie) throws IOException {
@@ -462,6 +516,16 @@ public class GuscioTest {
         assertEquals(origine, pagina().getLastLoadedUrl());
         assertNotNull(ponte());
         finita();
+        assertEquals("Polaris si è fermata ed è ripartita", shadowOf(ShadowAlertDialog.getLatestAlertDialog()).getTitle());
+        // In secondo piano Android la chiude per liberare memoria: è normale, e si riapre quando l'app torna davanti.
+        ShadowAlertDialog.reset();
+        c.pause().stop();
+        for (int i = 0; i < 3; i++) pagina().getWebViewClient().onRenderProcessGone(campo("pagina"), d);
+        assertNull(pagina().getLastLoadedUrl());
+        c.start().resume();
+        assertEquals(origine, pagina().getLastLoadedUrl());
+        assertNull(ShadowAlertDialog.getLatestAlertDialog());
+        assertEquals("", schermata());
         for (int i = 0; i < 2; i++) pagina().getWebViewClient().onRenderProcessGone(campo("pagina"), d);
         assertTrue(schermata(), schermata().contains("La pagina di Polaris continua a chiudersi"));
     }
@@ -904,6 +968,26 @@ public class GuscioTest {
         shadowOf(Looper.getMainLooper()).idle();
         assertEquals(0, a.getWindow().getAttributes().flags & acceso);
         assertEquals(a.getColor(R.color.notte), a.getWindow().getStatusBarColor());
+    }
+
+    /** Chi misurava era la pagina di prima: quella nuova non sa di dover spegnere. */
+    @Test
+    public void schermoAccesoSoloFinchéSiMisura() throws Exception {
+        int acceso = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+        apri();
+        ponte().schermoAcceso(true);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(acceso, a.getWindow().getAttributes().flags & acceso);
+        uccidiAgente();
+        attendi("un agente nuovo", () -> nati().size() == 2);
+        paginaNuova();
+        assertEquals(0, a.getWindow().getAttributes().flags & acceso);
+        assertTrue("in primo piano si dice", ShadowAlertDialog.getLatestAlertDialog().isShowing());
+
+        ponte().schermoAcceso(true);
+        shadowOf(Looper.getMainLooper()).idle();
+        ReflectionHelpers.callInstanceMethod(a, "mostraGuasto", ClassParameter.from(String.class, "prova"), ClassParameter.from(String.class, ""));
+        assertEquals(0, a.getWindow().getAttributes().flags & acceso);
     }
 
     /** Niente finisce sotto l'orologio, la tacca, i tasti di Android o la tastiera. */
