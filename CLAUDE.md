@@ -30,8 +30,8 @@ Ha una storia sua: non va unito agli altri branch. Si apre in una cartella a par
 - Il progetto è di Giovanni. Scrive in italiano: risposte, interfacce, messaggi, commenti e documentazione
   vanno in italiano.
 - **A ogni consegna vuole vedere e sentire** quello che è cambiato, dal telefono: foto delle pagine, video, musica (25/12/2026).
-- **Per tutti i compiti si usa la squadra di IA** (25/12/2026): ChatGPT e Gemini in consultazione dal suo PC, oltre agli aiutanti di Claude. Le risposte sono pareri da provare; mai dati suoi
-  o dei clienti.
+- **Per tutti i compiti si usa la squadra di IA, tutta** (25/12/2026): in consultazione dal suo PC ChatGPT, Gemini e i modelli locali gemma, qwen e libero (lenti: uno alla volta, richieste corte),
+  oltre agli aiutanti di Claude. Le risposte sono pareri da provare; mai dati suoi o dei clienti a ChatGPT e Gemini.
 - Non vuole consegne fatte a metà. Prima di dire che una cosa è pronta, provala davvero. Quello che non si è
   potuto provare va detto chiaramente, come fa `docs/VERIFICHE.md`.
 - Ogni versione: ricerca, costruzione, revisione indipendente, verifiche (Wine e CI su Windows),
@@ -95,7 +95,7 @@ Provati il 23/12/2026 su Linux, tutti riusciti:
 |---|---|
 | `cd core && npm ci` | 113 pacchetti |
 | `npm run typecheck` | ok |
-| `npm test` | 65 file, 1326 test (25/12) |
+| `npm test` | 65 file, 1352 test (25/12) |
 | `npm run build` | `dist/` e `dist-engine/engine.js` (Vite avvisa per il blocco da 2,5 MB) |
 | `cd windows && go mod verify` | all modules verified |
 | `go vet ./...`, poi con `GOOS=windows` e `GOARCH` amd64, arm64 e 386 | ok (le 4 varianti della CI) |
@@ -252,9 +252,9 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   ESP32-C5, che ordina lui, con un piano suo.
 - **La v0.13.1 pubblicata può aprirsi con la finestra vuota, o chiudersi da sola**: a volte, non sempre (`docs/VERIFICHE.md` §23). Corretto il 23/12/2026 nelle
   versioni di sviluppo; una versione corretta da pubblicare la decide Giovanni.
-- **Chiesti da Giovanni il 25/12/2026, uno alla volta in quest'ordine:** inventario più comodo (PC salvati oggi, postazioni con lo stesso nome, avviso prima di chiudere con nomi non
-  salvati); app Android con scansione degli IP, diagramma di rete e guida; la stessa app per segnale, copertura e velocità del Wi-Fi; guida completa su reti, PC e informatica, sul PC e sul
-  telefono; programma per la scheda Waveshare ESP32-C5-Touch-LCD-3.5, che ha ordinato; tester dei cavi, comprato o costruito da noi; prova vera del trasferimento con una penna.
+- **Chiesti da Giovanni il 25/12/2026, in quest'ordine:** inventario più comodo (PC salvati oggi, postazioni con lo stesso nome, avviso prima di chiudere con nomi non salvati), fatto il 25/12
+  (`docs/VERIFICHE.md` §27); app Android con scansione degli IP, diagramma di rete, guida, segnale, copertura e velocità del Wi-Fi, in costruzione (progetto e contratti in
+  `docs/superpowers/specs/2026-12-25-app-android-design.md`); guida completa su reti, PC e informatica, sul PC e sul telefono; programma per la scheda Waveshare ESP32-C5-Touch-LCD-3.5, che ha ordinato; tester dei cavi, comprato o costruito da noi; prova vera del trasferimento con una penna.
   Le ricerche di fattibilità sono in `docs/superpowers/specs/2026-12-25-ricerche/`: si parte da lì.
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la
   funzione non c'è. In che versione: da decidere con lui (`docs/PIANO.md:18` dà alla 0.14.0 altro).

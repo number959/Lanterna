@@ -75,7 +75,7 @@ export function inventario() {
   let mostrata = ''; // analisi per cui il dialogo di salvataggio è già comparso
   let chiaveRete = ''; // struttura e firma della rete letta (o in lettura)
   let ultimaRete = 0;
-  let detto: boolean | null = null; // che cosa sa l'agente dei nomi non salvati; null: può avere ancora il «sì» di prima che la pagina si ricaricasse
+  let detto: boolean | null = null; // che cosa sa l'agente dei nomi non salvati; null: non lo sappiamo (pagina ricaricata, risposta persa)
   let dico = false;
 
   const metti = (p: Partial<Istantanea>) => {
@@ -147,7 +147,8 @@ export function inventario() {
       await diciSospesi(si);
       detto = si;
     } catch {
-      return; // al tecnico non serve saperlo: ci riprova il prossimo giro di segui
+      detto = null; // può essersi persa solo la risposta: al tecnico non serve saperlo, ci riprova il prossimo giro di segui
+      return;
     } finally {
       dico = false;
     }
@@ -168,7 +169,13 @@ export function inventario() {
   async function salva(r: RichiestaSalva): Promise<EsitoSalva> {
     agisci();
     try {
-      return await salvaPC(r);
+      const es = await salvaPC(r);
+      // Il dialogo partiva da quei nomi (nomiProposti): dopo l'OK, quelli di prima non tornano come modifiche.
+      if (r.sostituisci || r.esito === 'salvato') {
+        const { [r.altro]: _, ...resto } = snap.modifiche;
+        metti({ modifiche: resto });
+      }
+      return es;
     } finally {
       // Anche dopo un minuto senza risposta: il server può aver scritto lo stesso, la barra lo deve vedere.
       agisci();

@@ -252,6 +252,14 @@ const CAMPI: [keyof NomiInv, string][] = [
   ['note', 'Note'],
 ];
 
+/** I nomi da cui parte il dialogo. Del PC che si aggiorna o si sostituisce valgono anche quelli cambiati nella tabella e non ancora salvati. */
+export function nomiProposti(c: ControlloInv | null, si: boolean | null, modifiche?: Istantanea['modifiche']): NomiInv {
+  if (!c) return { nome: '', stanza: '', utente: '', note: '' };
+  if (!c.altro || !(si || c.esito === 'salvato')) return c.nomi;
+  const { nome, stanza, utente, note } = si ? c.altro : c.nomi;
+  return { nome, stanza, utente, note, ...modifiche?.[c.altro.id] };
+}
+
 /** Contenuto del dialogo di salvataggio: riga di stato, scelta sui doppioni, i quattro nomi e «OK, salva». */
 export function ContenutoSalva({ stato, modifiche, controllo, errore: erroreControllo = '', onTocco, onRiprova, onSalva, onAnnulla }: {
   stato: StatoInventario;
@@ -278,8 +286,7 @@ export function ContenutoSalva({ stato, modifiche, controllo, errore: erroreCont
   const altro = controllo?.altro ?? null;
   const doppione = pronta && altro !== null && controllo.esito !== 'salvato';
   const si = doppione && scelta?.per === altro.id ? scelta.si : null;
-  const base: NomiInv = si && altro ? { nome: altro.nome, stanza: altro.stanza, utente: altro.utente, note: altro.note } : controllo?.nomi ?? { nome: '', stanza: '', utente: '', note: '' };
-  const nomi: NomiInv = { ...base, ...toccati };
+  const nomi: NomiInv = { ...nomiProposti(controllo, si, modifiche), ...toccati };
   const puoi = pronta && (!doppione || si !== null) && nomi.nome.trim() !== '' && !invio;
   // Prima dell'esito non si sa se quel nome è già di questo PC.
   const avviso = pronta ? avvisoNome(nomi.nome, stato.pc, si || controllo.esito === 'salvato' ? altro?.id : '', modifiche) : '';

@@ -15,6 +15,7 @@ import {
   esitoScrittura,
   giornoOra,
   nomiDoppi,
+  nomiProposti,
   omonimi,
   salvatiOggi,
   senzaControllo,
@@ -193,6 +194,21 @@ describe('salvataggio con l\'OK', () => {
     expect(html).toContain('Già salvato il 14/12 come «Reception 1»: aggiorno i dati');
     expect(html).toContain('value="Ingresso"');
     expect(ok(html)).not.toContain('disabled');
+  });
+
+  it('i campi partono anche dai nomi cambiati nella tabella e non ancora salvati: se no con l\'OK sparirebbero', () => {
+    const m = { pc1: { stanza: 'Atrio' }, pc2: { stanza: 'Sala' } };
+    const nuovo = { nome: 'PC-NUOVO', stanza: '', utente: 'anna', note: '' };
+    expect(nomiProposti(controllo({ esito: 'stesso-nome', altro: riga(), nomi: nuovo }), true, m)).toEqual({ nome: 'Reception 1', stanza: 'Atrio', utente: '', note: 'vicino alla porta' });
+    expect(nomiProposti(controllo({ esito: 'stesso-nome', altro: riga(), nomi: nuovo }), false, m)).toEqual(nuovo); // «No, tienili tutti e due»
+    expect(nomiProposti(controllo({ esito: 'stesso-nome', altro: riga(), nomi: nuovo }), null, m)).toEqual(nuovo);
+    expect(nomiProposti(controllo({ esito: 'nuovo', nomi: nuovo }), null, m)).toEqual(nuovo);
+    expect(nomiProposti(null, null, m)).toEqual({ nome: '', stanza: '', utente: '', note: '' });
+    const gia = controllo({ esito: 'salvato', altro: riga(), nomi: { nome: 'Reception 1', stanza: 'Ingresso', utente: '', note: '' } });
+    expect(nomiProposti(gia, null, m).stanza).toBe('Atrio');
+    const html = renderToStaticMarkup(createElement(ContenutoSalva, { stato: stato(), modifiche: m, controllo: gia, onRiprova: niente, onSalva: niente, onAnnulla: niente }));
+    expect(html).toContain('value="Atrio"');
+    expect(html).not.toContain('value="Ingresso"');
   });
 
   it('i tre doppioni: la frase, la scelta senza risposta segnata e l\'OK disattivato', () => {

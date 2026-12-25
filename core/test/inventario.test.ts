@@ -14,7 +14,7 @@ import {
   salvaRete,
   scegliStruttura,
 } from '../src/ui/api';
-import type { RigaInv, StatoInventario } from '../src/ui/api';
+import type { RichiestaSalva, RigaInv, StatoInventario } from '../src/ui/api';
 import { readError } from '../src/ui/errors';
 import { TESTO_AUTORIZZAZIONE } from '../src/ui/infra';
 import { inventario, InventarioView, nonSalvati, testoAnteprima, testoConteggi, vistoInRete } from '../src/ui/inventario';
@@ -489,6 +489,24 @@ describe("stato dell'inventario", () => {
     expect(a.chiamate.slice(n).map((c) => `${c.metodo} ${c.url}`)).toEqual(['POST api/inventario/salva', 'GET api/inventario']);
   });
 
+  it("salva: i nomi in sospeso del PC aggiornato o sostituito se ne vanno con l'OK, che li ha già in mano; gli altri restano", async () => {
+    const nomi = { nome: 'Cassa', stanza: 'Ingresso', utente: '', note: '' };
+    const prova = async (esito: RichiestaSalva['esito'], sostituisci: boolean, status = 200) => {
+      const a = agenteFinto(stato()), inv = inventario();
+      await inv.ricarica();
+      a.risposte['POST api/inventario/salva'] = status === 200 ? { status, body: { id: 'pc9', nome: 'Cassa', salvato: '', avviso: '' } } : { status, body: { error: 'i dati sono cambiati' } };
+      inv.modifica('pc1', 'nome', 'Reception');
+      inv.modifica('pc2', 'stanza', 'Atrio');
+      await inv.salva({ analisi: '2026-12-17T09:00:00Z', esito, altro: 'pc1', sostituisci, nomi }).catch(() => undefined);
+      return inv.leggi().modifiche;
+    };
+    const atrio = { pc2: { stanza: 'Atrio' } }, tutte = { pc1: { nome: 'Reception' }, ...atrio };
+    expect(await prova('salvato', false)).toEqual(atrio);
+    expect(await prova('stesso-nome', true)).toEqual(atrio);
+    expect(await prova('stesso-nome', false)).toEqual(tutte); // «No, tienili tutti e due»: l'altro PC resta com'era
+    expect(await prova('salvato', false, 409)).toEqual(tutte);
+  });
+
   it('salva: anche un OK non riuscito rilegge lo stato, e lo segue per 30 secondi da allora (F3)', async () => {
     // Dopo un minuto senza risposta il server può aver scritto lo stesso: la barra lo deve vedere.
     vi.useFakeTimers();
@@ -600,6 +618,17 @@ describe('nomi non salvati, detti a Polaris', () => {
     expect(detti(a)).toEqual([no, si, si]);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(detti(a)).toHaveLength(3);
+  });
+
+  it("se la risposta si perde non si sa che cosa crede l'agente: si ridice, anche se intanto è tornato com'era", async () => {
+    const { a, inv } = await segue();
+    a.risposte[SOSPESI] = { status: 500, body: { error: 'non risponde' } }; // l'agente può averlo scritto lo stesso
+    inv.modifica('pc1', 'stanza', 'Ingresso');
+    await giro();
+    delete a.risposte[SOSPESI];
+    inv.annullaModifiche();
+    await giro();
+    expect(detti(a)).toEqual([no, si, no]);
   });
 
   it("una alla volta: quello che cambia mentre l'agente risponde si dice dopo", async () => {

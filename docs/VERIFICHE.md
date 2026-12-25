@@ -2,7 +2,7 @@
 
 Cosa è stato verificato, come, e cosa resta da provare. Versione attuale: 0.14.0 (25 dicembre 2026), riassunta nella sezione 26: trasferimento
 dati (19), apertura (20), interfaccia nuova (21), Wi-Fi in diretta (22), prova sul PC di Giovanni (23), scelte che restano (24), avvio
-automatico e inventario (25). Le sezioni 17 e 18 descrivono la 0.13.0 e la 0.13.1, la 16 la 0.12.0 (il computer, seconda parte); la sezione 15 descrive
+automatico e inventario (25), inventario più comodo (27). Le sezioni 17 e 18 descrivono la 0.13.0 e la 0.13.1, la 16 la 0.12.0 (il computer, seconda parte); la sezione 15 descrive
 la 0.11.0, con i passi guidati nel piano d'azione e i programmi utili dentro le azioni; la sezione 14 la 0.10.0 (schermate blu come
 BlueScreenView, mappa del Wi-Fi per stanza, test di velocità di Internet, certificati dei servizi interni), le sezioni dalla 10
 alla 13 le versioni dalla 0.6.0 alla 0.9.0. Fino alla versione 0.2.0 il programma si chiamava LANterna:
@@ -2358,7 +2358,7 @@ comando da guardare. Smentito dalla prova: un arresto con le virgolette vuote.
 ## 26. Versione 0.14.0
 
 Il codice di processi, avvio automatico e requisiti di Windows 11 c'era dal 17/11/2026; con questa versione si pubblicano anche l'inventario tecnico, il trasferimento
-dati, l'interfaccia nuova con l'apertura e il Wi-Fi in diretta. Che cosa si è provato di ognuno sta nelle sezioni da 19 a 25.
+dati, l'interfaccia nuova con l'apertura e il Wi-Fi in diretta. Che cosa si è provato di ognuno sta nelle sezioni da 19 a 25 e nella 27.
 
 **Undici casi rari dell'avvio automatico** (commit 6bf51a7), trovati il 25/12 da tre controlli indipendenti sul lavoro del §25, che ne aveva causati sette:
 - un file mancante non fa più dire che la voce «si può togliere» se la stessa voce avvia anche un altro programma; il giudizio dice quale file manca;
@@ -2393,3 +2393,40 @@ che il pacchetto non contiene, quindi anche questa. Provato lì con un rapporto 
 
 **Da provare.** La copia su una penna vera e MEGA con un account vero; il Wi-Fi in diretta con la scheda collegata e la posizione accesa; «Riavvia come amministratore» con la domanda di
 Windows; un'attività vera con più programmi non di Windows; l'ascolto di musica e suoni.
+
+## 27. Inventario più comodo (25/12/2026)
+
+**Che cosa è cambiato.** Serve a non perdere lavoro durante il giro dal cliente, un PC dopo l'altro con Polaris sulla penna.
+- *I PC salvati oggi.* Sopra la tabella si sceglie fra «Tutti» e «Salvati oggi», dal più recente. Quanti sono lo dicono anche la stella «PC salvati» e la barra in fondo alle altre pagine.
+  «Salva le modifiche» salva tutte le righe cambiate, e se qualcuna in quella vista non si vede c'è scritto accanto.
+- *Due postazioni con lo stesso nome.* Polaris confrontava solo il nome del computer e il numero di serie. Ora avvisa nel dialogo di salvataggio, nella tabella, nella stella e nella frase
+  in cima, e guarda anche i nomi cambiati e non ancora salvati; maiuscole e spazi in più non contano. È un avviso: si può salvare lo stesso, e per il PC stesso non scatta.
+- *Nomi non salvati.* La pagina dice all'agente solo se ce ne sono (`PUT /api/inventario/sospesi`: sì o no, mai quali), e Polaris lo chiede prima di chiudersi. Se si chiude o si ricarica la
+  scheda di un browser lo chiede il browser. «Riavvia come amministratore» e «Riapri con l'utente di Windows», che chiudono Polaris senza domande, restano spenti finché i nomi non sono
+  salvati o annullati.
+
+**Un difetto che c'era già.** Con la prima schermata alta fra 781 e 805 punti le quattro risposte del Piano non ci stavano tutte. Con il conto dei PC la barra è più bassa, e la finestra di
+partenza (1320×880) ci finiva dentro: ora ci stanno.
+
+**Provato.**
+- Prove automatiche: 65 file e 1352 prove dell'interfaccia e del motore, 26 nuove, viste fallire prima del codice; `go vet` nelle quattro varianti; `go test ./...`, 42 pacchetti; `-race` su
+  server, inventario e finestra. `TestDomandaChiusura` controlla le frasi, `TestChiusuraConUnLavoro` che la domanda arrivi alla finestra e al browser di riserva.
+- La pagina vera in Chromium con un agente finto (`core/prove/cielo.cjs casi`): 18 controlli nuovi sul giro dal cliente, compresa la domanda del browser quando si ricarica con un nome non
+  salvato, e nessuna domanda quando non c'è niente da perdere.
+- La stessa pagina con il server vero in Go, su Linux e con tre PC inventati: due con lo stesso nome, uno cambiato dalla tabella e scritto nel suo file, l'agente che sente «sì» e «no» al
+  momento giusto.
+- Foto a 1280×800 e a 390×844 nei due temi, guardate una per una.
+- La finestra vera sul PC di Giovanni (Windows 11, 25/12/2026), con una copia di Polaris in una cartella di prova poi tolta: con un nome scritto e non salvato la X fa comparire una
+  domanda sola; «Sì» torna a Polaris e il nome è ancora nel campo, «No» chiude subito; con «Annulla» al posto del salvataggio Polaris si chiude senza domande. Provato anche riaprendo
+  Polaris con la struttura già scelta: il dialogo di salvataggio si apre da solo e vale lo stesso.
+
+**Revisione di un'altra IA (ChatGPT) sul codice inviato: 11 osservazioni, 3 accolte e corrette**, ognuna con una prova vista fallire.
+- Se la risposta dell'agente si perdeva, la pagina credeva di non averglielo detto: dopo «Annulla» l'agente poteva restare convinto che ci fossero nomi da salvare.
+- Con «Sì, sostituiscilo», i nomi già cambiati nella tabella per il PC vecchio sparivano senza avviso. Ora il dialogo parte da quelli, anche quando aggiorna un PC già salvato.
+- Dopo l'OK del dialogo, un nome di prima poteva ricomparire nella tabella come modifica da salvare, e coprire quello nuovo.
+- Le altre: due schede del browser aperte insieme (limite già scritto qui sotto), la mezzanotte durante il giro, una rilettura che si corregge da sola in due secondi, casi solo supposti.
+
+**Da provare.**
+- La stessa domanda da amministratore (porta 28738) e su un PC con Windows 10.
+- Con Polaris aperto in più schede del browser vale l'ultima che ha parlato: chiudendo, dei nomi scritti in un'altra può non chiedere niente.
+- «Salvati oggi» si fida dell'orologio di ogni PC: uno con la data sbagliata resta fuori dal conto.
