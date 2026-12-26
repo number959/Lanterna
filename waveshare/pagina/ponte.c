@@ -47,7 +47,7 @@ int16_t *FUORI(suono)(void) {
   catena_suono(&c, pcm, 1024);
   return pcm;
 }
-void FUORI(ora)(int minuti) { c.scheda.minuti = (int16_t)minuti; }
+void FUORI(ora)(int minuti) { c.ora = minuti; }
 void FUORI(stanza)(int quale) { c.finta.stanza = quale; }
 void FUORI(disturbo)(bool si) { c.finta.disturbo = si; }
 void FUORI(raffica)(bool si) { c.finta.raffica = si; }

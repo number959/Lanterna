@@ -153,7 +153,7 @@ async function calma(b) {
 }
 
 /** Dal permesso al suono, come farebbe una persona: il permesso, la prima rete, la stella Segnale, «Ascolta». Ogni volta x, y e quanto si aspetta. */
-const STRADA = [[160, 440, 7000], [150, 136, 1500], [180, 78, 1000]], ASCOLTA = [275, 460];
+const STRADA = [[160, 440, 6000], [160, 140, 1500], [160, 78, 1000]], ASCOLTA = [278, 460];
 async function suono(b) {
   const { p, d, chiudi } = await apri(b, TELEFONO, true), vetro = await d.locator('#schermo').boundingBox();
   const tocca = async (x, y, poi) => { await p.touchscreen.tap(vetro.x + (x * vetro.width) / 320, vetro.y + (y * vetro.height) / 480); await attendi(poi); };

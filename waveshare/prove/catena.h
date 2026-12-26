@@ -17,11 +17,13 @@ typedef struct {
   uint32_t adesso, cambio;  // millisecondi: adesso, e quando la radio passa al prossimo turno
   uint8_t canale;           // quello che la radio ascolta, indice in CANALI
   struct { bool giu; int x, y; } dito;
+  int ora, scarto;          // minuti: l'ora vera (-1 = orologio mai regolato), e di quanto l'app l'ha fatto spostare
 } Catena;
 
 static inline void catena_avvia(Catena *c, uint32_t seme) {
   memset(c, 0, sizeof *c);
-  c->scheda = (Scheda){ .batteria = 82, .minuti = 10 * 60 + 24, .audio = true };
+  c->scheda = (Scheda){ .batteria = 82, .audio = true };
+  c->ora = 10 * 60 + 24;
   finta_avvia(&c->finta, seme);
   turni_avvia(&c->turni);
   aria_avvia(&c->aria, 0);
@@ -61,6 +63,12 @@ static inline void catena_passo(Catena *c, uint32_t ms) {
     c->adesso = a;
     aria_tempo(&c->aria, a);
   }
+  if (c->app.regola >= 0) {
+    c->ora = massimo(c->ora, 0);
+    c->scarto = c->app.regola - c->ora;
+    c->app.regola = -1;
+  }
+  c->scheda.minuti = (int16_t)(c->ora < 0 ? -1 : (c->ora + c->scarto + 1440) % 1440);
   app_dito(&c->app, &c->aria, c->dito.giu, c->dito.x, c->dito.y, c->adesso);
   app_disegna(&c->app, &c->aria, &c->scheda, &c->tela, c->adesso);
   tela_pronta(&c->tela);
