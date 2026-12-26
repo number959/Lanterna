@@ -208,7 +208,7 @@ void aria_trama(Aria *a, const Trama *t, uint32_t adesso) {
     x->rssi = media(x->rssi, t->rssi * 16, 4);
     if (t->rumore) x->rumore = x->rumore == NIENTE ? (int16_t)(t->rumore * 16) : media(x->rumore, t->rumore * 16, 16);
   }
-  x->visto = segno(a->adesso);
+  if (!x->visto || x->incerto || !di_lato) x->visto = segno(a->adesso); // l'ora è quella della misura
   x->canale = t->canale;
   x->largo = t->largo;
   x->centro = t->centro ? t->centro : t->canale;
