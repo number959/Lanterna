@@ -104,7 +104,7 @@ Provati il 23/12/2026 su Linux, tutti riusciti:
 |---|---|
 | `cd core && npm ci` | 113 pacchetti |
 | `npm run typecheck` | ok |
-| `npm test` | 76 file, 1616 test (26/12) |
+| `npm test` | 77 file, 1630 test (26/12) |
 | `npm run build` | `dist/` e `dist-engine/engine.js` (Vite avvisa per il blocco da 2,5 MB) |
 | `cd windows && go mod verify` | all modules verified |
 | `go vet ./...`, poi con `GOOS=windows` e `GOARCH` amd64, arm64 e 386 | ok (le 4 varianti della CI, più `GOOS=android GOARCH=arm64`) |
@@ -144,12 +144,14 @@ Windows. «APK Android (prova)» costruisce l'APK con una chiave usa e getta e p
   stampabile maschera MAC e IP pubblici. La CI su Windows cerca nell'output nome utente, SID completi e ID dei
   dispositivi. «Trasferimento dati» ha un'eccezione, come l'inventario tecnico: nomi utente e percorsi stanno solo nei
   file dentro la cartella della copia, in `Dati dal PC vecchio` e nelle API della pagina (`/api/trasferimento*`, con la
-  chiave della finestra); mai in `s.last`, `/api/scan`, nei rapporti, nel documento stampabile o in localStorage. In `storico.json` (la striscia del tempo) stanno solo giudizi,
+  chiave della finestra); mai in `s.last`, `/api/scan`, nei rapporti, nel documento stampabile o in localStorage. Lo stesso vale per i percorsi del
+  «Controllo virus», che stanno solo in memoria e in `/api/defender`, con la chiave. In `storico.json` (la striscia del tempo) stanno solo giudizi,
   numeri con la loro unità e una lista chiusa di parole; le stelle di Inventario e Trasferimento non ci vanno mai.
 - **Sola lettura, tranne la pagina «Trasferimento dati».** Lì la copia parte solo quando il tecnico la avvia e scrive solo
   sull'unità scelta, in una cartella `SalvaDati_*`; il PC da copiare si apre solo in lettura (`GENERIC_READ`). Il ritorno
   parte solo con «Avvia il ritorno» e scrive nelle cartelle dell'utente senza mai sostituire, spostare o cancellare un file:
-  ogni file nasce con `sistema.RinominaSenzaSostituire`, mai con `os.Rename`, che sostituisce. Ovunque: API di Windows
+  ogni file nasce con `sistema.RinominaSenzaSostituire`, mai con `os.Rename`, che sostituisce. Il «Controllo virus» passa a Defender sempre
+  `-DisableRemediation`: dice che cosa trova e non tocca i file. Ovunque: API di Windows
   documentate, nessun driver in kernel. La cartella del programma resta portatile: i dati vanno in
   `%LOCALAPPDATA%\STARNET Polaris`; accanto all'exe va solo il kit `strumenti-scaricati`, su richiesta.
 - **Rete e sistema.** Inventario e verifiche solo su richiesta e con conferma, verso indirizzi privati, senza
@@ -279,7 +281,7 @@ le cartelle degli utenti di Windows, anche con BitLocker.
 - **Chiesti da Giovanni il 25/12/2026, in quest'ordine:** inventario più comodo (PC salvati oggi, postazioni con lo stesso nome, avviso prima di chiudere con nomi non salvati), fatto il 25/12
   (`docs/VERIFICHE.md` §27); app Android con scansione degli IP, diagramma di rete, guida, segnale, copertura e velocità del Wi-Fi, consegnata il
   25/12 come versione di prova e mai provata su un telefono (`docs/ANDROID.md`, `docs/VERIFICHE.md` §28; contratti in `docs/superpowers/specs/2026-12-25-app-android-design.md`); guida completa su reti, PC e informatica, sul PC e sul telefono: pagina nuova e capitolo sulle basi fatti il 26/12
-  (`docs/VERIFICHE.md` §29), gli altri capitoli del piano si propongono uno alla volta; programma per la scheda Waveshare ESP32-C5-Touch-LCD-3.5, che ha ordinato: costruito il 26/12 e provato solo con un'aria inventata (`docs/WAVESHARE.md`, `docs/VERIFICHE.md` §30; il disegno è quello delle proposte 1-5, scelte da lui), con le spiegazioni e la musica all'accensione chieste lo stesso giorno (§31); tester dei cavi: progetto fatto il 26/12 (`docs/superpowers/specs/2026-12-26-tester-cavi-design.md`), niente costruito, che cosa comprare lo decide lui; «Controllo virus» sul PC e pagina «Telefono» su Android, approvati il 26/12; prova vera del trasferimento con una penna.
+  (`docs/VERIFICHE.md` §29), gli altri capitoli del piano si propongono uno alla volta; programma per la scheda Waveshare ESP32-C5-Touch-LCD-3.5, che ha ordinato: costruito il 26/12 e provato solo con un'aria inventata (`docs/WAVESHARE.md`, `docs/VERIFICHE.md` §30; il disegno è quello delle proposte 1-5, scelte da lui), con le spiegazioni e la musica all'accensione chieste lo stesso giorno (§31); tester dei cavi: progetto fatto il 26/12 (`docs/superpowers/specs/2026-12-26-tester-cavi-design.md`), niente costruito, che cosa comprare lo decide lui; «Controllo virus» sul PC con Microsoft Defender, fatto il 26/12 (`docs/VERIFICHE.md` §32); pagina «Telefono» su Android, approvata il 26/12; prova vera del trasferimento con una penna.
   Le ricerche di fattibilità sono in `docs/superpowers/specs/2026-12-25-ricerche/`: si parte da lì.
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la
   funzione non c'è. In che versione: da decidere con lui (`docs/PIANO.md:18` dà alla 0.14.0 altro).

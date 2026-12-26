@@ -5,6 +5,7 @@ package gui
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 	"unsafe"
@@ -12,22 +13,26 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// La finestra vera di Windows: una volta si annulla, una volta si scrive una cartella e si conferma. Sta davanti a tutto e la sua
-// padrona è nostra: quella di un altro programma resterebbe bloccata, se Polaris si chiudesse.
+// La finestra vera di Windows. Con Polaris davanti la ferma finché non si è scelto, e si annulla. Con un altro programma davanti,
+// come quando la pagina è nel browser, sta sopra a tutto senza bloccarlo: si scrive una cartella e si preme «Controlla».
 func TestScegliCartellaWindows(t *testing.T) {
-	const wmSetText, wmCommand, conferma, annulla = 0x000C, 0x0111, 1, 2
+	const wmSetText, wmClose, bmClick, conferma, annulla = 0x000C, 0x0010, 0x00F5, 1, 2
 	user32 := windows.NewLazySystemDLL("user32.dll")
 	trova, manda, posta := user32.NewProc("FindWindowExW"), user32.NewProc("SendMessageW"), user32.NewProc("PostMessageW")
-	parente, stile := user32.NewProc("GetWindow"), user32.NewProc("GetWindowLongW")
+	parente, stile, bottone := user32.NewProc("GetWindow"), user32.NewProc("GetWindowLongW"), user32.NewProc("GetDlgItem")
 	testo := func(s string) *uint16 {
 		p, _ := windows.UTF16PtrFromString(s)
 		return p
 	}
-	classe, titolo, edit := testo("#32770"), testo("Che cosa controllo?"), testo("Edit")
+	static, classe, titolo, edit := testo("Static"), testo("#32770"), testo("Che cosa controllo?"), testo("Edit")
 	nostra := func(h uintptr) bool {
 		var pid uint32
 		_, err := windows.GetWindowThreadProcessId(windows.HWND(h), &pid)
 		return err == nil && pid == windows.GetCurrentProcessId()
+	}
+	accesa := func(h uintptr) bool {
+		r, _, _ := user32.NewProc("IsWindowEnabled").Call(h)
+		return r != 0
 	}
 	dialogo := func() uintptr {
 		for h := uintptr(0); ; {
@@ -39,6 +44,21 @@ func TestScegliCartellaWindows(t *testing.T) {
 			}
 		}
 	}
+	// Una finestra come quella di Polaris, con i suoi messaggi. In primo piano ci va se Windows lo permette.
+	aperta := make(chan uintptr)
+	go func() {
+		runtime.LockOSThread()
+		h, _, _ := user32.NewProc("CreateWindowExW").Call(0, uintptr(unsafe.Pointer(static)), 0, 0x10CF0000, 0, 0, 400, 300, 0, 0, 0, 0) // WS_OVERLAPPEDWINDOW, WS_VISIBLE
+		user32.NewProc("SetForegroundWindow").Call(h)
+		aperta <- h
+		for msg := new([6]uint64); ; {
+			if r, _, _ := user32.NewProc("GetMessageW").Call(uintptr(unsafe.Pointer(msg)), 0, 0, 0); int32(r) <= 0 {
+				return
+			}
+			user32.NewProc("DispatchMessageW").Call(uintptr(unsafe.Pointer(msg)))
+		}
+	}()
+	polaris := <-aperta
 	dir := filepath.Join(t.TempDir(), "Università 日本")
 	if err := os.Mkdir(dir, 0o777); err != nil {
 		t.Fatal(err)
@@ -48,6 +68,11 @@ func TestScegliCartellaWindows(t *testing.T) {
 		err error
 	}
 	for _, scrivi := range []string{"", dir} {
+		if scrivi != "" {
+			manda.Call(polaris, wmClose, 0, 0)
+		}
+		davanti := uintptr(windows.GetForegroundWindow()) == polaris
+		t.Logf("Polaris davanti: %v", davanti)
 		fatto := make(chan risposta, 1)
 		go func() {
 			d, err := ScegliCartella()
@@ -61,11 +86,13 @@ func TestScegliCartellaWindows(t *testing.T) {
 		if h == 0 {
 			t.Fatal("la finestra non si è aperta")
 		}
-		if padrona, _, _ := parente.Call(h, 4); !nostra(padrona) { // GW_OWNER
-			t.Error("la padrona è di un altro programma")
+		padrona, _, _ := parente.Call(h, 4)     // GW_OWNER
+		ex, _, _ := stile.Call(h, ^uintptr(19)) // GWL_EXSTYLE
+		if davanti && (padrona != polaris || accesa(polaris)) {
+			t.Error("Polaris non aspetta la scelta")
 		}
-		if ex, _, _ := stile.Call(h, ^uintptr(19)); ex&0x8 == 0 { // GWL_EXSTYLE, WS_EX_TOPMOST
-			t.Error("può aprirsi dietro alle altre finestre")
+		if !davanti && (!nostra(padrona) || ex&0x8 == 0) { // WS_EX_TOPMOST
+			t.Error("la scelta può finire dietro o bloccare un altro programma")
 		}
 		time.Sleep(time.Second) // finisce di riempirsi
 		tasto := uintptr(annulla)
@@ -82,7 +109,8 @@ func TestScegliCartellaWindows(t *testing.T) {
 			if i == 10 {
 				t.Fatal("la finestra non si è chiusa")
 			}
-			posta.Call(h, wmCommand, tasto, 0) // la prima conferma entra nella cartella scritta, la seconda la sceglie
+			b, _, _ := bottone.Call(h, tasto)
+			posta.Call(b, bmClick, 0, 0) // un clic può solo entrare nella cartella scritta: il successivo la sceglie
 			select {
 			case r = <-fatto:
 				chiusa = true
@@ -95,6 +123,9 @@ func TestScegliCartellaWindows(t *testing.T) {
 		if scrivi == "" {
 			if r.dir != "" {
 				t.Error("annullata, ma dà una cartella")
+			}
+			if !accesa(polaris) {
+				t.Error("chiusa la scelta, Polaris resta bloccata")
 			}
 			continue
 		}

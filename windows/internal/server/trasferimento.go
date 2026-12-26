@@ -496,6 +496,10 @@ func (s *Server) trasferimentoRoutes(mux *http.ServeMux) {
 		if !leggi(w, r, &body) {
 			return
 		}
+		if s.controllaVirus() { // anche partito da un'altra finestra: quello che trova deve restare nella copia
+			errore(w, http.StatusConflict, "Il controllo virus non è ancora finito: aspetta la fine o interrompilo.")
+			return
+		}
 		body.Scelte.Infetti = s.infetti(body.Copia)
 		avvia(w, func(lavoroTrasf) (lavoroTrasf, error) { return ritorno.AvviaRitorno(body, d.Ritorno()), nil })
 	})

@@ -177,7 +177,7 @@ export function VirusCard({ live }: ViewProps) {
   return (
     <section className="card">
       <p className="muted bench-desc">
-        Microsoft Defender guarda tutti i file che scegli, anche dentro gli archivi, e dice che cosa ha trovato. Polaris non cancella e non sposta niente. Un disco
+        Microsoft Defender guarda i file che scegli, anche dentro gli archivi senza password, e dice che cosa ha trovato. Polaris non cancella e non sposta niente. Un disco
         intero può richiedere ore: si interrompe quando vuoi.
         {guida && (
           <>
@@ -209,7 +209,7 @@ export function VirusCard({ live }: ViewProps) {
       {controllo && (
         <Esito c={controllo} r={controllo.result} found={controllo.result?.found ?? []} dove={`in ${controllo.path}`}>
           {(uno) =>
-            `${uno ? 'Polaris non ha toccato il file: non aprirlo. Se non ti serve, cancellalo da Esplora file; se ti serve,' : 'Polaris non ha toccato i file: non aprirli. Se non ti servono, cancellali da Esplora file; se ti servono,'} chiedi un secondo parere a uno scanner della Cassetta degli attrezzi: a volte è un falso allarme.`
+            `${uno ? 'Il file è ancora al suo posto: non aprirlo. Se non ti serve, cancellalo da Esplora file; se ti serve,' : 'I file sono ancora al loro posto: non aprirli. Se non ti servono, cancellali da Esplora file; se ti servono,'} chiedi un secondo parere a uno scanner della Cassetta degli attrezzi: a volte è un falso allarme.`
           }
         </Esito>
       )}
@@ -226,7 +226,7 @@ export function ControlloCopia({ copia, agente }: { copia: string; agente: boole
   return (
     <section className="card">
       <h3>Controllo virus</h3>
-      <p className="muted">Microsoft Defender può guardare i file della copia prima che tornino. Quelli con una minaccia restano nella copia, sul PC nuovo non arrivano.</p>
+      <p className="muted">Microsoft Defender può guardare la copia prima di rimettere i file sul PC nuovo: quelli con una minaccia restano nella copia.</p>
       <div className="chip-actions">
         <button className="btn" disabled={!!run} onClick={() => avvia(copia)}>
           Controlla la copia
@@ -235,7 +235,7 @@ export function ControlloCopia({ copia, agente }: { copia: string; agente: boole
       <InCorso live={agente}>la copia</InCorso>
       {sua && (
         <Esito c={sua} r={sua.result} found={found} dove="nella copia">
-          {(uno) => (uno ? 'Il file resta nella copia: sul PC nuovo non arriva.' : 'I file restano nella copia: sul PC nuovo non arrivano.')}
+          {(uno) => `${uno ? 'Il file resta nella copia: sul PC nuovo non arriva.' : 'I file restano nella copia: sul PC nuovo non arrivano.'} Se chiudi Polaris prima del ritorno, ripeti il controllo.`}
         </Esito>
       )}
     </section>

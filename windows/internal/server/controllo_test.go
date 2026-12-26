@@ -25,8 +25,12 @@ func TestControlloVirus(t *testing.T) {
 	trovate := []defender.Found{{Name: "Trojan:Win32/Prova", Files: []string{infetto, `E:\altro.exe`}}}
 	var fatti []string
 	var errore error
+	var aspetta chan struct{}
 	s.DefenderRun = func(_ context.Context, action, path string) (*defender.Result, error) {
 		fatti = append(fatti, action+" "+path)
+		if aspetta != nil {
+			<-aspetta
+		}
 		if errore != nil {
 			return nil, errore
 		}
@@ -105,6 +109,17 @@ func TestControlloVirus(t *testing.T) {
 	if want := []string{"custom " + penna, "custom " + copia, "custom " + copia}; !slices.Equal(fatti, want) {
 		t.Fatalf("controlli: %q", fatti)
 	}
+
+	// Finché un controllo è in corso il ritorno non parte, nemmeno da un'altra finestra.
+	aspetta = make(chan struct{})
+	if r := chiama("POST", "/api/defender", `{"action":"custom","path":"E:\\"}`, true); r.Code != http.StatusAccepted {
+		t.Fatalf("avvio: %d %s", r.Code, r.Body)
+	}
+	if r := chiama("POST", "/api/trasferimento/ritorno", `{"copia":"x"}`, true); r.Code != http.StatusConflict || !strings.Contains(r.Body.String(), "controllo virus") {
+		t.Fatalf("ritorno durante il controllo: %d %s", r.Code, r.Body)
+	}
+	close(aspetta)
+	s.WaitDefender()
 
 	// L'anteprima del ritorno li riceve da qui, non dalla pagina.
 	var r ritorno.RichiestaRitorno

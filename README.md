@@ -136,7 +136,7 @@ script PowerShell nascosto: nessuna impostazione viene modificata.
 - **Microsoft Defender**: protezione in tempo reale e da manomissioni, firme, ultime scansioni e cronologia delle minacce (nome,
   gravità e stato, senza percorsi dei file né nomi utente). Su richiesta, scansione rapida o completa e aggiornamento delle firme
   con lo strumento ufficiale `MpCmdRun`; una scansione si può interrompere.
-- **Controllo virus**: Microsoft Defender guarda una penna, un disco o una cartella a scelta, anche dentro gli archivi, e Polaris
+- **Controllo virus**: Microsoft Defender guarda una penna, un disco o una cartella a scelta, anche dentro gli archivi senza password, e Polaris
   dice che cosa ha trovato, in quale file e che cosa vuol dire quel nome. Non cancella e non sposta niente. La copia di un PC
   vecchio si controlla prima del ritorno: i file con una minaccia restano nella copia.
 - **Scheda tecnica**, come in CPU-Z: processore (famiglia, modello e stepping, core P ed E, cache per livello, istruzioni,

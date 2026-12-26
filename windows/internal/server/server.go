@@ -842,6 +842,13 @@ func (s *Server) infetti(dir string) []string {
 	return ff
 }
 
+// controllaVirus dice se un controllo virus è in corso.
+func (s *Server) controllaVirus() bool {
+	s.defMu.Lock()
+	defer s.defMu.Unlock()
+	return s.defRunning && s.defAction == defender.Custom
+}
+
 // staIn dice se file sta nella cartella dir, senza badare alle maiuscole, come Windows.
 func staIn(dir, file string) bool {
 	dir = strings.TrimRight(dir, `\`) + `\`

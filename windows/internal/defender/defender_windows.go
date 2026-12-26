@@ -114,6 +114,9 @@ func Run(ctx context.Context, action, path string) (*Result, error) {
 		for i := range res.Found {
 			var files []string
 			for _, f := range res.Found[i].Files {
+				if ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
 				files = append(files, veri(f)...)
 			}
 			res.Found[i].Files = files

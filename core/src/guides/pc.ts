@@ -602,7 +602,7 @@ export const pc: Guide[] = [
       ] },
       { t: 'p', text: 'In Router e sicurezza > Difese puoi avviare la scansione rapida o completa e l\'aggiornamento delle firme: Polaris usa lo strumento ufficiale di Defender (MpCmdRun), come se partissero da Sicurezza di Windows. Le minacce trovate le gestisce Defender secondo le sue impostazioni, di norma con la quarantena; la scansione si può interrompere. L\'analisi offline si avvia da Sicurezza di Windows > Protezione da virus e minacce > Opzioni di analisi.' },
       { t: 'h', text: 'Controllare una penna, un disco o una cartella' },
-      { t: 'p', text: 'In **Router e sicurezza > Difese > Controllo virus** scegli una penna, un disco o una cartella: Microsoft Defender guarda tutti i file, anche dentro gli archivi, e Polaris dice che cosa ha trovato e in quale file. A differenza delle scansioni qui sopra **non cancella e non sposta niente**: che cosa farne lo decidi tu.' },
+      { t: 'p', text: 'In **Router e sicurezza > Difese > Controllo virus** scegli una penna, un disco o una cartella: Microsoft Defender guarda i file, anche dentro gli archivi senza password, e Polaris dice che cosa ha trovato e in quale file. A differenza delle scansioni qui sopra **non cancella e non sposta niente**: che cosa farne lo decidi tu.' },
       { t: 'list', items: [
         'Serve Microsoft Defender acceso: se c\'è un altro antivirus di solito è spento, e Polaris lo dice.',
         'Guarda anche le cartelle che qualcuno ha escluso nelle impostazioni di Defender.',

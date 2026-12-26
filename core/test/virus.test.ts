@@ -96,6 +96,11 @@ describe('la scheda', () => {
     expect(t).toMatch(/una minaccia appena nata può sfuggire/);
   });
 
+  it('l\'esito è della cartella guardata davvero, anche se un\'altra finestra ne ha appena controllata un\'altra', async () => {
+    await controlla(PENNA, [{ running: false, action: 'custom', result: esito('F:\\') }]);
+    expect(testo(vede(scheda()))).toMatch(/Nessuna minaccia trovata in F:\\/);
+  });
+
   it('una minaccia: il nome, che cosa vuol dire, dove sta e che cosa fare', async () => {
     await controlla(PENNA, [{ running: false, action: 'custom', result: esito(PENNA, minaccia) }]);
     const h = vede(scheda()), t = testo(h);
@@ -103,7 +108,7 @@ describe('la scheda', () => {
     expect(t).toContain('HackTool:Win32/AutoKMS');
     expect(t).toContain('aggirare una licenza');
     expect(t).toContain(INFETTO);
-    expect(t).toMatch(/Polaris non ha toccato il file: non aprirlo/);
+    expect(t).toMatch(/Il file è ancora al suo posto: non aprirlo/);
     // Mai solo con il colore.
     expect(h).toMatch(/<svg(?:(?!<\/svg>).)*<\/svg>(?:<[^>]*>)*\s*(?:<[^>]*>)*Trovata 1 minaccia/);
   });

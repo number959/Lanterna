@@ -102,7 +102,7 @@ export function startDefender(live: boolean, action: DefenderAction, { scan, pat
   metti({ run: { action, path, startedAt: (startedAt && Date.parse(startedAt)) || Date.now() }, ...(virus && { controllo: null }) });
   (live ? runDefender(action, { resume, path }) : simula(action, path, scan)).then(
     (result) => {
-      metti({ run: null, ...(virus && { controllo: { path, result } }) });
+      metti({ run: null, ...(virus && { controllo: { path: result.path || path, result } }) }); // il percorso è quello guardato davvero
       done?.(result);
     },
     (e) => {
