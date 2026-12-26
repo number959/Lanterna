@@ -9,7 +9,7 @@ export const fondamenti: Guide[] = [
     title: 'Come funziona una rete: livelli e pacchetti',
     summary: 'Dal cavo all\'applicazione: i livelli che ogni dato attraversa, come viene impacchettato e perché questo schema guida ogni diagnosi.',
     level: 'base',
-    tags: ['osi', 'tcp/ip', 'incapsulamento', 'pacchetto', 'frame', 'livelli'],
+    tags: ['osi', 'tcp/ip', 'incapsulamento', 'pacchetto', 'frame', 'livelli', 'cos’è una rete', 'come viaggiano i dati', 'a cosa serve una rete', 'spiegazione', 'strati'],
     blocks: [
       { t: 'p', text: 'Una rete è un insieme di dispositivi che si scambiano dati divisi in piccoli **pacchetti**. Ogni pacchetto viaggia da solo, attraversa cavi, onde radio, switch e router, e viene ricomposto a destinazione. Per tenere ordine in questo viaggio, le funzioni sono organizzate a **livelli**: ognuno risolve un problema e si appoggia a quello sotto.' },
       { t: 'diagram', id: 'osi', caption: 'I sette livelli OSI raggruppati come nel modello TCP/IP usato da Internet: il mittente scende i livelli aggiungendo intestazioni, il destinatario li risale togliendole.' },
@@ -44,7 +44,7 @@ export const fondamenti: Guide[] = [
     level: 'base',
     metrics: ['lan.address', 'lan.gateway', 'lan.subnet'],
     actions: ['check-dhcp'],
-    tags: ['ip', 'ipv4', 'cidr', 'maschera', 'subnet mask', 'sottorete', 'rfc 1918', 'apipa', '169.254', 'broadcast'],
+    tags: ['ip', 'ipv4', 'cidr', 'maschera', 'subnet mask', 'sottorete', 'rfc 1918', 'apipa', '169.254', 'broadcast', 'numero del computer', 'indirizzo del computer', '192.168', '192.168.1.1', '10.0.0.1', 'ip strano', 'che cos’è un ip', 'numeri con i punti'],
     blocks: [
       { t: 'p', text: 'Un indirizzo **IPv4** è un numero di 32 bit scritto come quattro numeri da 0 a 255 separati da punti, per esempio `192.168.1.20`. Una parte dell\'indirizzo identifica la **rete**, il resto identifica il **dispositivo** dentro quella rete. Quanto è lunga la parte di rete lo dice la **maschera** (subnet mask), scritta per esteso (`255.255.255.0`) o in forma compatta **CIDR** (`/24`, cioè i primi 24 bit indicano la rete).' },
       { t: 'video', id: 'indirizzi-dhcp' },
@@ -86,7 +86,7 @@ export const fondamenti: Guide[] = [
     summary: 'Come i dispositivi si trovano nella stessa rete locale, come lo switch decide dove inoltrare e quali problemi nascono a questo livello.',
     level: 'intermedio',
     metrics: ['lan.neighbors', 'lan.dupmac'],
-    tags: ['mac', 'arp', 'switch', 'broadcast', 'tabella mac', 'mac casuale', 'arp spoofing', 'conflitto ip'],
+    tags: ['mac', 'arp', 'switch', 'broadcast', 'tabella mac', 'mac casuale', 'arp spoofing', 'conflitto ip', 'indirizzo fisico', 'numero della scheda di rete', 'stesso indirizzo', 'due pc con lo stesso ip', 'lettere e numeri', 'mac address'],
     blocks: [
       { t: 'p', text: 'Ogni scheda di rete ha un **indirizzo MAC** di 48 bit, scritto come `3c:58:c2:aa:bb:cc`. Le prime tre coppie identificano di solito il produttore (OUI), le altre la singola scheda. Dentro una rete locale i frame Ethernet e Wi-Fi sono indirizzati al MAC, non all\'IP.' },
       { t: 'h', text: 'ARP: dall\'indirizzo IP al MAC' },
@@ -114,7 +114,7 @@ export const fondamenti: Guide[] = [
     level: 'base',
     metrics: ['lan.address'],
     actions: ['check-dhcp', 'restart-network'],
-    tags: ['dhcp', 'dora', 'lease', 'prenotazione', 'reservation', 'relay', 'helper', 'rogue dhcp', 'opzioni'],
+    tags: ['dhcp', 'dora', 'lease', 'prenotazione', 'reservation', 'relay', 'helper', 'rogue dhcp', 'opzioni', 'ip automatico', 'non prende l’indirizzo', 'non prende l’ip', 'ip strano', 'indirizzo strano', '169', '169.254', 'indirizzo che cambia', 'cambia sempre ip', 'ip fisso', 'indirizzo fisso', 'dare gli indirizzi', 'assegnare', 'assegna'],
     blocks: [
       { t: 'p', text: 'Il **DHCP** assegna automaticamente a ogni dispositivo indirizzo IP, maschera, gateway, server DNS e altre impostazioni. Senza DHCP ogni dispositivo andrebbe configurato a mano, con il rischio di errori e conflitti.' },
       { t: 'video', id: 'indirizzi-dhcp' },
@@ -158,7 +158,7 @@ export const fondamenti: Guide[] = [
     level: 'intermedio',
     metrics: ['dns.time', 'dns.compare', 'lan.domain'],
     actions: ['change-dns', 'internal-dns'],
-    tags: ['dns', 'risoluzione', 'record', 'ttl', 'cache', 'split dns', 'active directory', 'doh', 'dot', 'ptr', 'nslookup'],
+    tags: ['dns', 'risoluzione', 'record', 'ttl', 'cache', 'split dns', 'active directory', 'doh', 'dot', 'ptr', 'nslookup', 'non apre i siti', 'sito che non si apre', 'le pagine non si aprono', 'siti', 'sito non trovato', 'nome del sito', 'internet c’è ma', 'rubrica', '8.8.8.8'],
     blocks: [
       { t: 'p', text: 'Il **DNS** traduce nomi come `www.esempio.it` o `pacs.clinica.local` negli indirizzi IP che i dispositivi usano davvero. Ogni pagina web può richiedere decine di risoluzioni: un DNS lento rende lento tutto, anche con una linea velocissima.' },
       { t: 'h', text: 'Come avviene una risoluzione' },
@@ -198,7 +198,7 @@ export const fondamenti: Guide[] = [
     level: 'intermedio',
     metrics: ['lan.gateway', 'router.upnp'],
     actions: ['disable-upnp', 'close-router-port'],
-    tags: ['gateway', 'router', 'routing', 'tabella di routing', 'nat', 'pat', 'port forwarding', 'doppio nat', 'cgnat', 'hairpin'],
+    tags: ['gateway', 'router', 'routing', 'tabella di routing', 'nat', 'pat', 'port forwarding', 'doppio nat', 'cgnat', 'hairpin', 'aprire le porte', 'aprire una porta', 'porte del router', 'modem', 'console', 'giochi', 'uscire su internet', 'nat chiuso'],
     blocks: [
       { t: 'p', text: 'Il **gateway predefinito** è il router a cui il dispositivo consegna tutto ciò che non è destinato alla propria sottorete. Senza gateway il PC parla solo con i vicini; con un gateway sbagliato parla con i vicini ma non esce.' },
       { t: 'h', text: 'Come decide un router' },
@@ -224,7 +224,7 @@ export const fondamenti: Guide[] = [
     summary: 'Come i programmi si parlano sopra IP: connessioni affidabili, messaggi veloci, porte che identificano i servizi e il ruolo di ping e traceroute.',
     level: 'intermedio',
     metrics: ['router.port', 'net.trace'],
-    tags: ['tcp', 'udp', 'porte', 'handshake', 'syn', 'icmp', 'ping', 'traceroute', 'porta aperta', 'filtrata', 'servizi'],
+    tags: ['tcp', 'udp', 'porte', 'handshake', 'syn', 'icmp', 'ping', 'traceroute', 'porta aperta', 'filtrata', 'servizi', 'numero di porta', 'porta chiusa', 'porta bloccata', 'che cos’è una porta'],
     blocks: [
       { t: 'p', text: 'IP consegna pacchetti da un dispositivo all\'altro; sono i protocolli di trasporto a farli arrivare al **programma** giusto, identificato da un numero di **porta**.' },
       { t: 'h', text: 'TCP: la connessione affidabile' },
@@ -261,7 +261,7 @@ export const fondamenti: Guide[] = [
     summary: 'Indirizzi a 128 bit, configurazione automatica, privacy, firewall e i problemi tipici della convivenza con IPv4.',
     level: 'avanzato',
     metrics: ['lan.ipv6'],
-    tags: ['ipv6', 'slaac', 'dhcpv6', 'link-local', 'fe80', 'ula', 'prefisso', 'dual stack', 'privacy extensions'],
+    tags: ['ipv6', 'slaac', 'dhcpv6', 'link-local', 'fe80', 'ula', 'prefisso', 'dual stack', 'privacy extensions', 'indirizzo lungo', 'indirizzi lunghi', 'disattivare ipv6', 'due punti'],
     blocks: [
       { t: 'p', text: '**IPv6** usa indirizzi di 128 bit scritti in esadecimale, per esempio `2001:db8:12:3::20`. Gli indirizzi sono così tanti che non serve il NAT: ogni dispositivo può avere un indirizzo globale. La sicurezza la garantisce il firewall del router, che deve bloccare le connessioni in ingresso non richieste.' },
       { t: 'table', caption: 'Tipi di indirizzo IPv6', head: ['Prefisso', 'Tipo', 'A che cosa serve'], rows: [
@@ -294,7 +294,7 @@ export const fondamenti: Guide[] = [
     level: 'base',
     metrics: ['lan.gwlatency', 'lan.gwloss', 'net.jitter', 'net.latency', 'net.loss'],
     actions: ['use-ethernet', 'contact-isp'],
-    tags: ['latenza', 'ping', 'perdite', 'packet loss', 'jitter', 'banda', 'throughput', 'bufferbloat', 'voip', 'videochiamata'],
+    tags: ['latenza', 'ping', 'perdite', 'packet loss', 'jitter', 'banda', 'throughput', 'bufferbloat', 'voip', 'videochiamata', 'gioco online', 'giochi', 'giocare', 'a scatti', 'scatti', 'lag', 'ritardo', 'in ritardo', 'ping alto', 'voce a scatti', 'voce robotica', 'video che si blocca', 'riunioni online', 'teams', 'zoom', 'meet'],
     blocks: [
       { t: 'list', items: [
         '**Latenza**: il tempo che un pacchetto impiega ad andare e tornare (RTT), in millisecondi. Dipende dalla distanza, dal numero di apparati attraversati e dalle code.',

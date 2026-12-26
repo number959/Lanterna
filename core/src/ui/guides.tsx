@@ -4,8 +4,10 @@ import type { ReactNode } from 'react';
 import { ACTIONS as TUTTE_LE_AZIONI, CATEGORY_LABELS, METRIC_LIST as TUTTE_LE_MISURE, METRICS, stepLine, stepsText } from '../engine';
 import type { Action, Analysis, Category, Finding } from '../engine';
 import { azioneTelefono, misuraBase, soloPC, SUL_TELEFONO } from '../engine/kb/telefono';
-import { CHAPTERS, GLOSSARY, GUIDES, PERCORSI, VIDEOS, chapterOf, fold, guideById, guidesForAction, guidesForMetric, guidesOf, headingsOf, neighbours, parlaDelPC, parseInline, readingMinutes, search } from '../guides';
-import type { Block, Guide, GlossaryTerm, Level, NoteKind, Percorso, SearchHit } from '../guides';
+import { CHAPTERS, GLOSSARY, GUIDES, PERCORSI, VIDEOS, chapterOf, fold, guideById, guidesForAction, guidesForMetric, guidesOf, headingsOf, neighbours, parlaDelPC, parseInline, readingMinutes, vociGuida } from '../guides';
+import type { Block, Cosa, Guide, GlossaryTerm, Level, NoteKind, Percorso, SearchHit } from '../guides';
+import { cerca, inParole, paroleDi, radici } from '../guides/cerca';
+import type { Voce } from '../guides/cerca';
 import { Segmented, SevIcon, TableWrap, useToast } from './components';
 import { copia } from './api';
 import { caso } from './cielo/disegni';
@@ -96,30 +98,9 @@ export function Rich({ text, onOpen }: { text: string; onOpen: (id: string) => v
   );
 }
 
-/** Evidenzia nel testo le parole cercate (confronto senza accenti né maiuscole). */
+/** Evidenzia nel testo le parole cercate, anche con un altro finale o con il nome che usa la guida. */
 function Hl({ text, toks }: { text: string; toks: string[] }) {
-  const f = fold(text);
-  const r: [number, number][] = [];
-  for (const t of toks) {
-    for (let i = f.indexOf(t); i >= 0; i = f.indexOf(t, i + t.length)) r.push([i, i + t.length]);
-  }
-  if (!r.length) return <>{text}</>;
-  r.sort((a, b) => a[0] - b[0]);
-  const merged: [number, number][] = [];
-  for (const x of r) {
-    const last = merged[merged.length - 1];
-    if (last && x[0] <= last[1]) last[1] = Math.max(last[1], x[1]);
-    else merged.push([...x]);
-  }
-  const out: ReactNode[] = [];
-  let at = 0;
-  merged.forEach(([s, e], i) => {
-    if (s > at) out.push(text.slice(at, s));
-    out.push(<mark key={i}>{text.slice(s, e)}</mark>);
-    at = e;
-  });
-  if (at < text.length) out.push(text.slice(at));
-  return <>{out}</>;
+  return <>{inParole(text).map((x, i) => (i % 2 && radici(x).some((r) => toks.includes(r)) ? <mark key={i}>{x}</mark> : x))}</>;
 }
 
 function CodeBlock({ text, caption }: { text: string; caption?: string }) {
@@ -707,35 +688,16 @@ function Reference({ analysis: a, metric, action, onOpen }: { analysis: Analysis
 
 type Hit = SearchHit | { kind: 'metric'; id: string; label: string; text: string; score: number } | { kind: 'action'; id: string; label: string; text: string; score: number };
 
-function tokensOf(q: string) {
-  return fold(q)
-    .split(/[\s,;:!?()"']+/)
-    .filter((t) => t.length >= 2 || /\d/.test(t));
-}
+let elenco: Voce<Cosa | { kind: 'metric' | 'action'; id: string; label: string; text: string }>[] | undefined;
 
+/** Articoli, glossario, misure e azioni si cercano in un elenco solo: così i punti si possono confrontare. */
 function searchAll(q: string): Hit[] {
-  const toks = tokensOf(q);
-  const out: Hit[] = search(q, 40);
-  const score = (title: string, hay: string) => {
-    const ft = fold(title);
-    const fh = fold(hay);
-    let s = 0;
-    for (const t of toks) {
-      if (ft.includes(t)) s += 9;
-      else if (fh.includes(t)) s += 1.5;
-      else return 0;
-    }
-    return s;
-  };
-  for (const mm of METRIC_LIST) {
-    const s = score(mm.label, [mm.what, mm.why, mm.limits ?? '', ...(mm.scale ?? []).map((x) => `${x.range} ${x.meaning}`)].join(' '));
-    if (s) out.push({ kind: 'metric', id: mm.id, label: mm.label, text: mm.what, score: s });
-  }
-  for (const x of Object.values(ACTIONS)) {
-    const s = score(x.title, `${x.why} ${stepsText(x)}`);
-    if (s) out.push({ kind: 'action', id: x.id, label: x.title, text: x.why, score: s });
-  }
-  return out.sort((a, b) => b.score - a.score).slice(0, 40);
+  elenco ??= [
+    ...vociGuida(),
+    ...METRIC_LIST.map((mm) => ({ cosa: { kind: 'metric' as const, id: mm.id, label: mm.label, text: mm.what }, titolo: mm.label, testo: [mm.what, mm.why, mm.limits ?? '', ...(mm.scale ?? []).map((x) => `${x.range} ${x.meaning}`)] })),
+    ...Object.values(ACTIONS).map((x) => ({ cosa: { kind: 'action' as const, id: x.id, label: x.title, text: x.why }, titolo: x.title, testo: [x.why, stepsText(x)] })),
+  ];
+  return cerca(q, elenco).map(({ cosa, punti, estratto }) => ({ ...cosa, score: punti, snippet: estratto }));
 }
 
 const ESEMPI = ['Perché cade il Wi-Fi?', 'Il PC è lento', 'Mi hanno truffato?', 'Come salvo le foto?'];
@@ -743,14 +705,14 @@ const doveVa = (h: Hit) => (h.kind === 'guide' ? `g:${h.guide.id}` : h.kind === 
 
 /** La ricerca con parole tue. Finché c'è scritto qualcosa, i risultati stanno al posto delle quattro strade: il primo è il più vicino. */
 export function Domande({ go }: Pick<ViewProps, 'go'>) {
-  const [q, setQ] = useState(''), hits = useMemo(() => (q.trim() ? searchAll(q) : null), [q]), toks = tokensOf(q), casa = useRef<HTMLDivElement>(null), campo = useRef<HTMLInputElement>(null), era = useRef(false), cerca = !!hits;
+  const [q, setQ] = useState(''), hits = useMemo(() => (q.trim() ? searchAll(q) : null), [q]), toks = paroleDi(q), casa = useRef<HTMLDivElement>(null), campo = useRef<HTMLInputElement>(null), era = useRef(false), cercando = !!hits;
   // Il tasto indietro del telefono: dall'articolo ai risultati, dai risultati alle strade.
   useIndietro(() => setQ(''), TELEFONO && !!q);
   // Nella finestra stretta il cielo copre mezza pagina: con i risultati scorre via, e svuotando il campo torna.
   useEffect(() => {
-    if (cerca !== era.current && !matchMedia('(min-width: 1000px)').matches) (cerca ? casa.current! : casa.current!.closest('.parole')!).scrollIntoView({ block: 'start' });
-    era.current = cerca;
-  }, [cerca]);
+    if (cercando !== era.current && !matchMedia('(min-width: 1000px)').matches) (cercando ? casa.current! : casa.current!.closest('.parole')!).scrollIntoView({ block: 'start' });
+    era.current = cercando;
+  }, [cercando]);
   return (
     <div className="domande" role="search" ref={casa}>
       <input
@@ -770,7 +732,7 @@ export function Domande({ go }: Pick<ViewProps, 'go'>) {
         aria-controls={hits ? 'guide-results' : undefined}
         data-search
       />
-      {!cerca && (
+      {!cercando && (
         <div className="esempi">
           {ESEMPI.map((x) => <button key={x} type="button" className="tasto" onClick={() => (setQ(x), TELEFONO || campo.current!.focus())}>{x}</button>)}
         </div>

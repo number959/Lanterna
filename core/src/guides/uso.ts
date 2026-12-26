@@ -11,7 +11,7 @@ export const uso: Guide[] = [
     title: 'Da dove comincio: i percorsi di lettura',
     summary: 'Quattro strade già ordinate per leggere la Guida: parto da zero, la mia rete di casa, tecnico alle prime armi, studio o clinica.',
     level: 'base',
-    tags: ['da dove comincio', 'da dove parto', 'percorso', 'percorsi', 'strada', 'strade', 'in che ordine', 'imparare', 'studiare', 'corso', 'lezioni', 'principiante', 'da zero', 'non so niente', 'tecnico', 'rete di casa', 'studio', 'clinica'],
+    tags: ['da dove comincio', 'da dove parto', 'percorso', 'percorsi', 'strada', 'strade', 'in che ordine', 'imparare', 'studiare', 'corso', 'lezioni', 'principiante', 'da zero', 'non so niente', 'tecnico', 'rete di casa', 'studio', 'clinica', 'inizio', 'iniziare', 'cominciare', 'leggere', 'non ci capisco niente', 'capire', 'tecnologia', 'negato', 'imbranato', 'per primo'],
     blocks: [
       { t: 'p', text: 'Nella Guida ci sono più di cento articoli. Per imparare non serve leggerli in fila: qui trovi quattro strade già ordinate, dal primo passo all\'ultimo. Scegli quella che ti somiglia. Sono le quattro stelle in cima alla pagina **Guida**.' },
       { t: 'h', text: 'Come si usano' },
@@ -35,7 +35,7 @@ export const uso: Guide[] = [
     title: 'Primi passi con STARNET Polaris',
     summary: 'Avviare il programma, eseguire la prima analisi e leggere la Panoramica: la stella con le sue quattro risposte, il problema più urgente, forme e colori, le schede che spiegano ogni valore.',
     level: 'base',
-    tags: ['come si usa', 'guida rapida', 'iniziare', 'avvio', 'prima analisi', 'stella', 'punteggio', 'panoramica', 'colori', 'amministratore', 'webview2', 'demo', 'privacy', 'dati'],
+    tags: ['come si usa', 'guida rapida', 'iniziare', 'avvio', 'prima analisi', 'stella', 'punteggio', 'panoramica', 'colori', 'amministratore', 'webview2', 'demo', 'privacy', 'dati', 'a che serve polaris', 'aprire il programma', 'tutto verde', 'giallo', 'rosso', 'appena scaricato', 'prima volta'],
     blocks: [
       { t: 'p', text: 'STARNET Polaris analizza insieme il computer e la rete a cui è collegato: lo stato di Windows, dei dischi e della memoria, il Wi-Fi, il router, la connessione a Internet e i DNS. Per ogni valore spiega che cosa significa e, quando qualcosa non va, propone un piano d\'azione in ordine di priorità.' },
       { t: 'video', id: 'prima-analisi' },
@@ -79,7 +79,7 @@ export const uso: Guide[] = [
     title: 'Le sezioni del programma',
     summary: 'Le dodici pagine e quando usarle, come è fatta una pagina, i comandi e il menu, la striscia del tempo, le scorciatoie da tastiera e le schede dei giudizi.',
     level: 'base',
-    tags: ['sezioni', 'menu', 'navigazione', 'tastiera', 'scorciatoie', 'panoramica', 'computer', 'wi-fi', 'rete locale', 'internet', 'router', 'infrastruttura', 'piano', 'monitor', 'guida', 'stelle', 'costellazione', 'cliente', 'tecnico', 'striscia del tempo', 'storico', 'prima e dopo', 'luce rossa', 'grafica leggera', 'tema', 'documento', 'suoni', 'audio', 'animazioni'],
+    tags: ['sezioni', 'menu', 'navigazione', 'tastiera', 'scorciatoie', 'panoramica', 'computer', 'wi-fi', 'rete locale', 'internet', 'router', 'infrastruttura', 'piano', 'monitor', 'guida', 'stelle', 'costellazione', 'cliente', 'tecnico', 'striscia del tempo', 'storico', 'prima e dopo', 'luce rossa', 'grafica leggera', 'tema', 'documento', 'suoni', 'audio', 'animazioni', 'pagine', 'schede', 'pulsanti', 'dove trovo', 'musica', 'togliere la musica', 'volume', 'silenzio'],
     blocks: [
       { t: 'table', head: ['Tasto', 'Sezione', 'Le quattro stelle', 'Nelle tabelle', 'Quando usarla'], rows: [
         ['1', 'Panoramica', 'Internet, Sicurezza, Rete, Computer', 'tutti i giudizi, le misure non riuscite', 'sempre, come punto di partenza'],
@@ -134,7 +134,7 @@ export const uso: Guide[] = [
     level: 'base',
     metrics: ['lan.neighbors', 'infra.inventory'],
     actions: ['identify-devices'],
-    tags: ['mappa', 'mappa della rete', 'topologia', 'schema', 'zone', 'sottorete', 'vlan', 'wi-fi', 'dispositivi', 'icone', 'tipo di dispositivo', 'riconoscimento', 'confidenza', 'punto interrogativo', 'tratteggiato', 'dedotto', 'percorsi', 'traffico', 'pacchetti', 'traffico passo passo', 'sequenza', 'tabella dei pacchetti', 'analizzatore di rete', 'handshake', 'stop', 'bloccato', 'produttore', 'mac', 'oui', 'ieee', 'mdns', 'bonjour', 'upnp', 'ssdp', 'netbios', 'ttl', 'mac casuale', 'bssid', 'filtri', 'cerca', 'zoom', 'elenco', 'legenda', 'inventario'],
+    tags: ['mappa', 'mappa della rete', 'topologia', 'schema', 'zone', 'sottorete', 'vlan', 'wi-fi', 'dispositivi', 'icone', 'tipo di dispositivo', 'riconoscimento', 'confidenza', 'punto interrogativo', 'tratteggiato', 'dedotto', 'percorsi', 'traffico', 'pacchetti', 'traffico passo passo', 'sequenza', 'tabella dei pacchetti', 'analizzatore di rete', 'handshake', 'stop', 'bloccato', 'produttore', 'mac', 'oui', 'ieee', 'mdns', 'bonjour', 'upnp', 'ssdp', 'netbios', 'ttl', 'mac casuale', 'bssid', 'filtri', 'cerca', 'zoom', 'elenco', 'legenda', 'inventario', 'disegno della rete', 'chi è collegato', 'apparecchi collegati', 'che cosa c’è in rete'],
     blocks: [
       { t: 'p', text: 'Nella sezione **Rete locale** la mappa disegna ciò che Polaris ha trovato intorno al PC, in prospettiva isometrica come uno schema tecnico: in fondo a destra Internet e la rete dell\'operatore, poi il router o il firewall, davanti le zone della rete come piattaforme con i dispositivi sopra, ognuno disegnato secondo il suo tipo. All\'apertura la mappa parte vicina a questo PC e si allarga mentre compaiono le zone e i dispositivi. I pacchetti che scorrono, con l\'etichetta del protocollo (HTTPS, DNS, TCP con la porta), mostrano da dove passa il traffico di questo PC: una corsia per l\'andata e una per il ritorno.' },
       { t: 'video', id: 'mappa-della-rete' },
@@ -214,7 +214,7 @@ export const uso: Guide[] = [
     title: 'Piano d\'azione, rapporti ed esportazioni',
     summary: 'Come Polaris ordina le azioni, come seguire i passi guidati per la versione di Windows del PC (pagine da aprire, comandi da copiare, programmi utili), come usare la lista di controllo, il documento da stampare o salvare in PDF, che cosa contengono JSON, rapporto di testo e CSV, e come confrontare due analisi.',
     level: 'base',
-    tags: ['piano', 'azioni', 'priorità', 'spunta', 'passi', 'passo passo', 'windows 11', 'windows 10', 'apri', 'pannello del router', 'comando', 'copia', 'terminale', 'amministratore', 'programmi utili', 'esportare', 'json', 'rapporto', 'txt', 'csv', 'importare', 'confronto', 'tecnico', 'privacy', 'documento', 'stampa', 'pdf', 'html', 'firma', 'consegna', 'cliente'],
+    tags: ['piano', 'azioni', 'priorità', 'spunta', 'passi', 'passo passo', 'windows 11', 'windows 10', 'apri', 'pannello del router', 'comando', 'copia', 'terminale', 'amministratore', 'programmi utili', 'esportare', 'json', 'rapporto', 'txt', 'csv', 'importare', 'confronto', 'tecnico', 'privacy', 'documento', 'stampa', 'pdf', 'html', 'firma', 'consegna', 'cliente', 'che cosa devo fare', 'che cosa devo sistemare', 'mandare al tecnico', 'inviare', 'spedire', 'risultati', 'che cosa ha trovato', 'stampare il rapporto', 'excel', 'foglio con i risultati'],
     blocks: [
       { t: 'h', text: 'Il piano d\'azione' },
       { t: 'p', text: 'Ogni problema rilevato punta a una o più azioni correttive; il piano le raccoglie una sola volta, anche quando un\'azione risolve più problemi insieme, e le ordina per priorità.' },
@@ -254,7 +254,7 @@ export const uso: Guide[] = [
     title: 'Strumenti avanzati: test, antivirus, cassetta degli attrezzi, monitor e infrastruttura',
     summary: 'Gli strumenti che partono solo su richiesta: test di velocità, scansioni di Microsoft Defender, cassetta degli attrezzi con programmi inclusi, versioni portable scaricate dal sito ufficiale e kit per i PC senza Internet, monitor continuo, inventario della sottorete, verifiche di segmentazione, certificati dei servizi interni e autovalutazione.',
     level: 'intermedio',
-    tags: ['strumenti', 'test di velocità', 'benchmark', 'monitor', 'ping continuo', 'interruzioni', 'inventario', 'segmentazione', 'verifiche', 'certificati', 'tls', 'autovalutazione', 'amministratore', 'autorizzazione', 'defender', 'scansione', 'cassetta degli attrezzi', 'crystaldiskinfo', 'crystaldiskmark', 'bluescreenview', 'usbtreeview', 'rufus', 'memtest86+', 'test della ram', 'programmi inclusi', 'portable', 'scaricare', 'firma digitale', 'cpu-z', 'hwinfo', 'sensori', 'spazio', 'wiztree', 'kit', 'senza internet', 'chiavetta', 'offline', 'tcpview', 'process monitor', 'sysinternals'],
+    tags: ['strumenti', 'test di velocità', 'benchmark', 'monitor', 'ping continuo', 'interruzioni', 'inventario', 'segmentazione', 'verifiche', 'certificati', 'tls', 'autovalutazione', 'amministratore', 'autorizzazione', 'defender', 'scansione', 'cassetta degli attrezzi', 'crystaldiskinfo', 'crystaldiskmark', 'bluescreenview', 'usbtreeview', 'rufus', 'memtest86+', 'test della ram', 'programmi inclusi', 'portable', 'scaricare', 'firma digitale', 'cpu-z', 'hwinfo', 'sensori', 'spazio', 'wiztree', 'kit', 'senza internet', 'chiavetta', 'offline', 'tcpview', 'process monitor', 'sysinternals', 'strumenti del tecnico', 'altri programmi', 'provare la ram'],
     blocks: [
       { t: 'p', text: 'Oltre all\'analisi automatica, Polaris offre strumenti che generano più carico sul PC o più traffico in rete. Per questo partono solo quando li avvii, e alcuni chiedono una conferma esplicita.' },
       { t: 'table', head: ['Strumento', 'Dove', 'Che cosa fa', 'Conferma'], rows: [
@@ -319,7 +319,7 @@ export const uso: Guide[] = [
     title: 'La riga di comando (polaris-cli)',
     summary: 'I comandi di polaris-cli.exe per rapporti e documento stampabile, interfaccia nel browser, test di velocità, Microsoft Defender, certificati dei servizi interni, processi, avvio automatico, requisiti di Windows 11 e kit per i PC senza Internet, con esempi per raccogliere rapporti da più PC.',
     level: 'avanzato',
-    tags: ['riga di comando', 'cli', 'polaris-cli', 'prompt dei comandi', 'powershell', 'report', 'json', 'html', 'documento', 'serve', 'bench', 'space', 'spazio', 'certs', 'certificati', 'crashes', 'schermate blu', 'procs', 'processi', 'autoruns', 'avvio automatico', 'win11', 'tools', 'kit', 'senza internet', 'script', 'automazione', 'utilità di pianificazione', 'codici di uscita'],
+    tags: ['riga di comando', 'cli', 'polaris-cli', 'prompt dei comandi', 'powershell', 'report', 'json', 'html', 'documento', 'serve', 'bench', 'space', 'spazio', 'certs', 'certificati', 'crashes', 'schermate blu', 'procs', 'processi', 'autoruns', 'avvio automatico', 'win11', 'tools', 'kit', 'senza internet', 'script', 'automazione', 'utilità di pianificazione', 'codici di uscita', 'finestra nera', 'comandi da scrivere', 'terminale', 'lanciare da solo'],
     blocks: [
       { t: 'p', text: 'Nella cartella del programma, accanto a Polaris.exe, c\'è **polaris-cli.exe**: accetta gli stessi comandi ma scrive nella console, utile per script, assistenza remota e raccolta di rapporti.' },
       { t: 'table', head: ['Comando', 'Che cosa fa'], rows: [
@@ -368,7 +368,7 @@ export const uso: Guide[] = [
     title: 'Domande frequenti',
     summary: 'Sicurezza, dati, permessi, differenze con altri strumenti e uso su più PC: le risposte alle domande più comuni.',
     level: 'base',
-    tags: ['domande frequenti', 'faq', 'sicurezza', 'privacy', 'modifiche', 'amministratore', 'speed test', 'velocità della linea', 'offline', 'senza internet', 'kit', 'chiavetta', 'ridistribuzione', 'suoni', 'antivirus', 'windows 10', 'più pc'],
+    tags: ['domande frequenti', 'faq', 'sicurezza', 'privacy', 'modifiche', 'amministratore', 'speed test', 'velocità della linea', 'offline', 'senza internet', 'kit', 'chiavetta', 'ridistribuzione', 'suoni', 'antivirus', 'windows 10', 'più pc', 'cambia qualcosa', 'tocca i miei file', 'fa danni', 'rompe', 'è sicuro', 'fidarsi', 'posso fidarmi', 'ogni quanto', 'quante volte', 'guai', 'combina guai', 'danni', 'manda i miei dati', 'chi vede i miei dati'],
     blocks: [
       { t: 'h', text: 'Polaris modifica qualcosa sul PC o sulla rete?' },
       { t: 'p', text: 'No. Legge configurazioni e stati e misura la rete, senza cambiare impostazioni. Le uniche scritture sono il file temporaneo del test del disco, che parte solo con la tua conferma e viene cancellato, le preferenze dell\'interfaccia (tema, suoni, guide lette, spunte del piano) e la storia delle analisi, solo giudizi e numeri, salvate sul PC, i file dell\'inventario tecnico, nella cartella Inventario accanto a Polaris e solo con un tuo comando («OK, salva», «Nuova struttura», «Aggiorna Excel» e gli altri pulsanti dell\'inventario), la pagina **Trasferimento dati**, che scrive solo quando avvii tu: la copia solo sull\'unità che hai scelto (vedi [[trasferimento-copia]]), il ritorno nelle cartelle dell\'utente, senza mai sostituire o cancellare un file che c\'è già (vedi [[trasferimento-ritorno]]); le impostazioni di quella pagina stanno in %LOCALAPPDATA%\\STARNET Polaris, e un piccolo file in %LOCALAPPDATA%\\STARNET Polaris con il giorno, il numero di test di velocità di Internet fatti e l\'ora dell\'ultimo, per rispettarne i limiti. Fanno qualcosa solo i comandi che avvii tu: le scansioni e l\'aggiornamento delle firme di Microsoft Defender, l\'apertura di strumenti e programmi dalla cassetta degli attrezzi, delle pagine di Windows e del pannello del router dai passi del piano, e il download dei programmi che chiedi (in %LOCALAPPDATA%\\STARNET Polaris\\strumenti, o nel kit accanto a Polaris). I comandi dei passi del piano Polaris li copia soltanto: li esegui tu, se e quando vuoi.' },

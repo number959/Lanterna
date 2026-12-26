@@ -12,7 +12,7 @@ export const telefono: Guide[] = [
     level: 'base',
     metrics: ['lan.address@telefono', 'lan.gateway@telefono', 'lan.gwlatency@telefono', 'lan.linkspeed@telefono', 'lan.domain@telefono'],
     actions: ['restart-network', 'check-dhcp', 'portal-login', 'trust-internal-ca'],
-    tags: ['android', 'app', 'apk', 'telefono', 'smartphone', 'mac', 'produttore', 'rumore', 'ripetizioni', 'dati mobili', 'portale', 'hotspot', 'limiti', 'monitor mode', 'samsung'],
+    tags: ['android', 'app', 'apk', 'telefono', 'smartphone', 'mac', 'produttore', 'rumore', 'ripetizioni', 'dati mobili', 'portale', 'hotspot', 'limiti', 'monitor mode', 'samsung', 'cellulare', 'telefonino', 'a che serve l’app', 'perché manca'],
     blocks: [
       { t: 'p', text: 'Sul telefono Polaris è la stessa del PC: stesse pagine, stessi giudizi, stesso piano d\'azione, stessa guida. Cambia chi misura. Dal cliente basta il telefono collegato al suo Wi-Fi per trovare gli indirizzi, vedere il diagramma della rete e misurare il segnale stanza per stanza.' },
       { t: 'h', text: 'Che cosa c\'è' },
@@ -54,7 +54,7 @@ export const telefono: Guide[] = [
     title: 'Installare e aggiornare l\'app Android',
     summary: 'Mettere Polaris sul telefono dal file APK: copiare il file, autorizzare l\'app che lo apre, che cosa dicono Play Protect e il Blocco automatico di Samsung, come si aggiorna e come si toglie.',
     level: 'base',
-    tags: ['android', 'apk', 'installare', 'aggiornare', 'app sconosciute', 'play protect', 'blocco automatico', 'samsung', 'auto blocker', 'debug usb', 'adb', 'opzioni sviluppatore', 'protezione avanzata', 'sviluppatori non verificati', 'firma', 'disinstallare'],
+    tags: ['android', 'apk', 'installare', 'aggiornare', 'app sconosciute', 'play protect', 'blocco automatico', 'samsung', 'auto blocker', 'debug usb', 'adb', 'opzioni sviluppatore', 'protezione avanzata', 'sviluppatori non verificati', 'firma', 'disinstallare', 'cellulare', 'telefonino', 'mettere l’app', 'scaricare l’app', 'non si installa', 'non me la fa installare', 'app bloccata', 'avviso', 'play store'],
     blocks: [
       { t: 'p', text: 'Polaris non sta nel Play Store: si installa dal suo file, che finisce in **.apk**. Serve Android 10 o successivo, su un telefono a 64 bit (arm64): sugli altri l\'installazione non riesce.' },
       { t: 'h', text: 'Installare dal file' },
@@ -94,7 +94,7 @@ export const telefono: Guide[] = [
     summary: 'Perché Android chiede la posizione per leggere il nome del Wi-Fi e le reti vicine, come darla, che cosa si vede lo stesso senza e che cosa Polaris non fa.',
     level: 'base',
     metrics: ['wifi.networks@telefono', 'wifi.aps@telefono', 'wifi.sticky@telefono'],
-    tags: ['android', 'posizione', 'permesso', 'gps', 'geolocalizzazione', 'privacy', 'nome della rete', 'ssid', 'reti vicine', 'access point', 'approssimativa', 'precisa', 'esatta', 'scansione'],
+    tags: ['android', 'posizione', 'permesso', 'gps', 'geolocalizzazione', 'privacy', 'nome della rete', 'ssid', 'reti vicine', 'access point', 'approssimativa', 'precisa', 'esatta', 'scansione', 'sapere dove sono', 'dove mi trovo', 'mi segue', 'mi spia', 'spiare', 'localizzazione', 'consenti', 'permessi'],
     blocks: [
       { t: 'p', text: 'I nomi delle reti Wi-Fi attorno a te bastano per capire dove sei: esistono elenchi pubblici che lo dicono. Per questo Android dà alle app il nome della rete, l\'access point e le reti vicine solo se hanno il **permesso di posizione precisa**, e solo se la **posizione del telefono è accesa**. Servono tutti e due.' },
       { t: 'h', text: 'Come si dà' },
@@ -133,7 +133,7 @@ export const telefono: Guide[] = [
     level: 'base',
     metrics: ['infra.inventory@telefono', 'lan.subnet@telefono', 'lan.vlans@telefono', 'infra.seg@telefono', 'infra.cert@telefono'],
     actions: ['identify-devices', 'separate-iot', 'test-segmentation'],
-    tags: ['android', 'indirizzi ip', 'scansione', 'ip', 'apparecchi', 'dispositivi', 'inventario', 'diagramma', 'mappa', 'stampante', 'telecamera', 'isolamento client', 'rete ospiti', 'mac', 'produttore', 'ping'],
+    tags: ['android', 'indirizzi ip', 'scansione', 'ip', 'apparecchi', 'dispositivi', 'inventario', 'diagramma', 'mappa', 'stampante', 'telecamera', 'isolamento client', 'rete ospiti', 'mac', 'produttore', 'ping', 'chi è collegato', 'chi c’è sul mio wi-fi', 'chi usa il mio wi-fi', 'intruso', 'sconosciuto', 'vicini', 'telefonino', 'quanti apparecchi', 'elenco degli apparecchi'],
     blocks: [
       { t: 'p', text: 'Dal telefono si trova l\'indirizzo di una stampante, di una telecamera o di un registratore senza aprire il pannello del router. La stessa ricerca riempie il diagramma della rete.' },
       { t: 'h', text: 'Passo per passo' },
@@ -177,7 +177,7 @@ export const telefono: Guide[] = [
     level: 'base',
     metrics: ['wifi.rssi@telefono', 'wifi.linkrate@telefono', 'wifi.phy@telefono', 'wifi.roaming@telefono', 'wifi.survey@telefono', 'net.speed@telefono', 'net.bufferbloat@telefono'],
     actions: ['survey-place-ap', 'move-closer', 'use-5ghz', 'fix-roaming', 'band-steering', 'speed-test-cable'],
-    tags: ['android', 'copertura', 'segnale', 'dbm', 'stanze', 'stanza', 'camminare', 'velocità', 'ripetitore', 'access point', 'site survey', 'wi-fi lento', 'zona morta', 'roaming', 'diretta', 'tre secondi', 'android 17'],
+    tags: ['android', 'copertura', 'segnale', 'dbm', 'stanze', 'stanza', 'camminare', 'velocità', 'ripetitore', 'access point', 'site survey', 'wi-fi lento', 'zona morta', 'roaming', 'diretta', 'tre secondi', 'android 17', 'prende male', 'non prende', 'dove prende meglio', 'non arriva', 'campo', 'tacche', 'camera', 'punto morto', 'girare per casa', 'casa', 'telefonino'],
     blocks: [
       { t: 'p', text: 'Il giro si fa in tre tempi: prima si cammina con il **Wi-Fi in diretta** per trovare i punti deboli, poi ci si ferma a misurare le **stanze**, alla fine si prova la **velocità** in due punti. Le stanze misurate restano sul telefono da un avvio all\'altro, una mappa per ogni rete; senza il permesso di posizione la rete non ha un nome, e restano solo nel rapporto. L\'ultima analisi invece si perde chiudendo l\'app: se ti serve, salva il rapporto.' },
       { t: 'h', text: 'Prima di partire' },

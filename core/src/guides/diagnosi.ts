@@ -11,7 +11,7 @@ export const diagnosi: Guide[] = [
     level: 'base',
     metrics: ['lan.gwlatency', 'net.latency', 'dns.time', 'net.http'],
     actions: ['restart-network'],
-    tags: ['diagnosi', 'metodo', 'troubleshooting', 'risoluzione dei problemi', 'dal basso verso l\'alto', 'isolare', 'ipotesi', 'verifica', 'domande', 'confronto'],
+    tags: ['diagnosi', 'metodo', 'troubleshooting', 'risoluzione dei problemi', 'dal basso verso l\'alto', 'isolare', 'ipotesi', 'verifica', 'domande', 'confronto', 'guasto', 'cercare il guasto', 'trovare il guasto', 'capire il problema', 'di chi è la colpa', 'non funziona', 'perché non va'],
     blocks: [
       { t: 'p', text: 'Un problema di rete si risolve più in fretta con un metodo che con l\'intuito. Il metodo è sempre lo stesso, dalla rete di casa a quella di un ospedale.' },
       { t: 'h', text: '1. Definire il problema' },
@@ -51,7 +51,7 @@ export const diagnosi: Guide[] = [
     title: 'Gli strumenti di Windows per la rete',
     summary: 'I comandi essenziali di Prompt dei comandi e PowerShell per vedere indirizzi, provare collegamenti, interrogare i DNS, seguire i percorsi e leggere lo stato del Wi-Fi.',
     level: 'intermedio',
-    tags: ['ipconfig', 'ping', 'tracert', 'pathping', 'nslookup', 'resolve-dnsname', 'test-netconnection', 'netsh', 'wlan', 'wlanreport', 'arp', 'route', 'netstat', 'get-netadapter', 'powershell', 'prompt dei comandi', 'comandi'],
+    tags: ['ipconfig', 'ping', 'tracert', 'pathping', 'nslookup', 'resolve-dnsname', 'test-netconnection', 'netsh', 'wlan', 'wlanreport', 'arp', 'route', 'netstat', 'get-netadapter', 'powershell', 'prompt dei comandi', 'comandi', 'comandi per la rete', 'comando', 'controllare la rete', 'finestra nera', 'scrivere', 'cmd', 'provare la connessione'],
     blocks: [
       { t: 'p', text: 'Windows include strumenti sufficienti per gran parte delle diagnosi. STARNET Polaris ne usa alcuni e altri li sostituisce con misure proprie, ma conoscerli serve a verificare un dato, ad approfondire o a lavorare su un PC dove il programma non c\'è.' },
       { t: 'video', id: 'percorso-internet' },
@@ -99,7 +99,7 @@ export const diagnosi: Guide[] = [
     level: 'base',
     metrics: ['wifi.rssi', 'lan.address', 'lan.gwloss', 'dns.time', 'net.mtu', 'net.loss'],
     actions: ['move-closer', 'check-dhcp', 'change-dns', 'fix-mtu', 'restart-network', 'update-wifi-driver'],
-    tags: ['problemi', 'sintomi', 'disconnessioni', 'lento', 'non si apre', 'nessun accesso a internet', 'connessione limitata', 'conflitto ip', 'videochiamate', 'stampante', 'wifi lento', 'domande frequenti', 'faq'],
+    tags: ['problemi', 'sintomi', 'disconnessioni', 'lento', 'non si apre', 'nessun accesso a internet', 'connessione limitata', 'conflitto ip', 'videochiamate', 'stampante', 'wifi lento', 'domande frequenti', 'faq', 'cade', 'cade il wi-fi', 'cade la linea', 'si scollega', 'si stacca', 'si disconnette', 'va e viene', 'a singhiozzo', 'non va internet', 'internet non funziona', 'non naviga', 'non navigo', 'connesso ma senza internet', 'senza internet', 'non si collega', 'si blocca'],
     blocks: [
       { t: 'table', head: ['Sintomo', 'Cause più probabili', 'Che cosa verificare'], rows: [
         ['Il Wi-Fi si disconnette ogni tanto', 'segnale debole ai margini della cella, risparmio energetico della scheda, roaming verso un AP peggiore, driver', 'segnale e access point visibili nel punto del problema, rapporto Wi-Fi di Windows, driver aggiornato (vedi [[wifi-roaming]])'],
@@ -134,7 +134,7 @@ export const diagnosi: Guide[] = [
     level: 'intermedio',
     metrics: ['net.speed', 'net.bufferbloat', 'net.speed.retrans'],
     actions: ['speed-compare-contract', 'speed-test-cable', 'enable-sqm', 'reduce-load'],
-    tags: ['velocità', 'speed test', 'test di velocità', 'internet lento', 'm-lab', 'measurement lab', 'ndt', 'ndt7', 'goodput', 'download', 'upload', 'bufferbloat', 'latenza sotto carico', 'sqm', 'agcom', 'misurainternet', 'nemesys', 'ne.me.sys.', 'reclamo', 'contratto', 'banda minima', 'privacy', 'indirizzo ip'],
+    tags: ['velocità', 'speed test', 'test di velocità', 'internet lento', 'm-lab', 'measurement lab', 'ndt', 'ndt7', 'goodput', 'download', 'upload', 'bufferbloat', 'latenza sotto carico', 'sqm', 'agcom', 'misurainternet', 'nemesys', 'ne.me.sys.', 'reclamo', 'contratto', 'banda minima', 'privacy', 'indirizzo ip', 'quanto va veloce la mia linea', 'velocità della linea', 'mega', '1000 mega', 'meno mega', 'pago', 'quello che pago', 'ne arrivano', 'fibra lenta', 'misurare la linea', 'operatore', 'scarica piano'],
     blocks: [
       { t: 'p', text: 'Nella sezione Internet, **Velocità di Internet** misura la linea con Measurement Lab (M-Lab), un progetto senza scopo di lucro che gestisce server di misura in tutto il mondo, anche in Italia. Il test dura circa 30 secondi, parte solo quando lo avvii e chiede ogni volta il consenso, perché M-Lab pubblica il risultato insieme all\'indirizzo IP pubblico della connessione.' },
       { t: 'h', text: 'Che cosa misura' },

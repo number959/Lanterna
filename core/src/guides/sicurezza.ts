@@ -11,7 +11,7 @@ export const sicurezza: Guide[] = [
     level: 'base',
     metrics: ['sec.firewall', 'wifi.security'],
     actions: ['enable-firewall', 'update-firmware'],
-    tags: ['sicurezza', 'cia', 'riservatezza', 'integrità', 'disponibilità', 'difesa in profondità', 'privilegio minimo', 'superficie di attacco', 'zero trust', 'fiducia zero', 'rischio', 'cis controls', 'nist csf', 'agid', 'misure minime'],
+    tags: ['sicurezza', 'cia', 'riservatezza', 'integrità', 'disponibilità', 'difesa in profondità', 'privilegio minimo', 'superficie di attacco', 'zero trust', 'fiducia zero', 'rischio', 'cis controls', 'nist csf', 'agid', 'misure minime', 'mettere in sicurezza', 'proteggere la rete', 'difendersi', 'hacker', 'attacco', 'attacchi', 'da dove comincio'],
     blocks: [
       { t: 'p', text: 'La sicurezza di una rete non è un prodotto, ma un insieme di scelte che riducono la probabilità di un incidente e il danno quando accade. Le proprietà da proteggere sono tre: **riservatezza** (solo chi è autorizzato vede i dati), **integrità** (i dati non vengono alterati), **disponibilità** (i sistemi funzionano quando servono). In sanità la disponibilità pesa quanto le altre due: un sistema fermo può ritardare una cura.' },
       { t: 'h', text: 'I principi' },
@@ -47,7 +47,7 @@ export const sicurezza: Guide[] = [
     level: 'avanzato',
     metrics: ['infra.seg', 'lan.subnet'],
     actions: ['plan-segmentation', 'segment-network', 'separate-iot'],
-    tags: ['segmentazione', 'zone', 'vlan', 'rete piatta', 'microsegmentazione', 'matrice dei flussi', 'movimento laterale', 'isolamento', 'iot', 'ospiti', 'dispositivi medicali', 'test di segmentazione', 'dmz', 'rete di gestione'],
+    tags: ['segmentazione', 'zone', 'vlan', 'rete piatta', 'microsegmentazione', 'matrice dei flussi', 'movimento laterale', 'isolamento', 'iot', 'ospiti', 'dispositivi medicali', 'test di segmentazione', 'dmz', 'rete di gestione', 'separare', 'separati', 'tenere separati', 'dividere', 'tenere fuori', 'clienti', 'visitatori', 'isolare', 'telecamere', 'chi vede che cosa', 'reti diverse'],
     blocks: [
       { t: 'p', text: 'In una **rete piatta** ogni dispositivo può parlare con ogni altro: il PC dell\'accettazione con il server dei referti, la telecamera del parcheggio con l\'ecografo, il portatile di un visitatore con la stampante delle ricette. Se uno di loro viene compromesso, l\'attaccante si muove liberamente (**movimento laterale**) e un ransomware cifra tutto ciò che raggiunge.' },
       { t: 'p', text: 'La **segmentazione** divide la rete in zone, ognuna con dispositivi simili per funzione e livello di rischio, e tra le zone lascia passare solo il traffico necessario. È la misura che più di ogni altra limita i danni di un incidente.' },
@@ -104,7 +104,7 @@ export const sicurezza: Guide[] = [
     level: 'intermedio',
     metrics: ['router.web', 'wifi.wps'],
     actions: ['credentials-mfa', 'patch-management', 'update-firmware', 'router-https', 'disable-wps'],
-    tags: ['password', 'passphrase', 'mfa', '2fa', 'autenticazione a più fattori', 'gestore di password', 'fido2', 'passkey', 'account amministratore', 'laps', 'aggiornamenti', 'patch', 'firmware', 'vulnerabilità', 'cve', 'kev', 'fine supporto', 'end of life', 'legacy'],
+    tags: ['password', 'passphrase', 'mfa', '2fa', 'autenticazione a più fattori', 'gestore di password', 'fido2', 'passkey', 'account amministratore', 'laps', 'aggiornamenti', 'patch', 'firmware', 'vulnerabilità', 'cve', 'kev', 'fine supporto', 'end of life', 'legacy', 'parola segreta', 'parola chiave', 'password sicura', 'password dimenticata', 'ricordare le password', 'stessa password', 'cambiare password', 'codice sul telefono', 'codice', 'sms', 'accesso', 'accedere', 'entrare', 'impronta', 'due passaggi'],
     blocks: [
       { t: 'p', text: 'Gran parte delle intrusioni sfrutta una di due debolezze: **credenziali** deboli o rubate, oppure **vulnerabilità** note e non corrette. Entrambe si prevengono più con la disciplina che con prodotti costosi.' },
       { t: 'h', text: 'Password' },
@@ -150,7 +150,7 @@ export const sicurezza: Guide[] = [
     level: 'intermedio',
     metrics: ['infra.cert'],
     actions: ['renew-certificate', 'trust-internal-ca', 'disable-legacy-tls', 'reissue-certificate-san'],
-    tags: ['certificati', 'certificato', 'tls', 'ssl', 'https', 'scadenza', 'rinnovo', 'autofirmato', 'self-signed', 'ca interna', 'autorità di certificazione', 'pki', 'san', 'common name', 'impronta', 'fingerprint', 'sha-256', 'sha-1', 'tls 1.0', 'tls 1.1', 'starttls', 'smtp', 'ldaps', 'dicom', '2762', 'mtls', 'tls reciproco', 'certificato client', 'criteri di gruppo', 'certlm', 'avviso del browser', 'acme', 'certs'],
+    tags: ['certificati', 'certificato', 'tls', 'ssl', 'https', 'scadenza', 'rinnovo', 'autofirmato', 'self-signed', 'ca interna', 'autorità di certificazione', 'pki', 'san', 'common name', 'impronta', 'fingerprint', 'sha-256', 'sha-1', 'tls 1.0', 'tls 1.1', 'starttls', 'smtp', 'ldaps', 'dicom', '2762', 'mtls', 'tls reciproco', 'certificato client', 'criteri di gruppo', 'certlm', 'avviso del browser', 'acme', 'certs', 'sito non sicuro', 'non è sicuro', 'connessione non privata', 'non privata', 'avviso', 'lucchetto', 'certificato scaduto', 'il browser dice'],
     blocks: [
       { t: 'p', text: 'Quando ti colleghi in modo cifrato a un servizio (la pagina https del gestionale, il PACS, il NAS, il pannello del router, la posta), il servizio presenta un **certificato TLS**: un documento firmato che lega una chiave crittografica a uno o più nomi. Serve a due cose: cifrare la connessione e farti sapere che stai parlando con il servizio giusto e non con un impostore. Se il certificato è scaduto, ha un nome diverso da quello che usi o non è riconosciuto, il browser mostra un avviso o il programma rifiuta la connessione.' },
       { t: 'h', text: 'Che cosa controlla Polaris' },
@@ -233,7 +233,7 @@ export const sicurezza: Guide[] = [
     level: 'intermedio',
     metrics: ['wifi.security', 'wifi.mixedsec', 'router.upnp', 'lan.neighbors', 'lan.dupmac'],
     actions: ['upgrade-security', 'check-rogue-ap', 'check-arp', 'disable-upnp'],
-    tags: ['phishing', 'ransomware', 'malware', 'furto di credenziali', 'arp spoofing', 'dhcp abusivo', 'rogue dhcp', 'evil twin', 'access point falso', 'mitm', 'usb', 'botnet', 'iot', 'ingegneria sociale', 'incidente', 'doppia estorsione'],
+    tags: ['phishing', 'ransomware', 'malware', 'furto di credenziali', 'arp spoofing', 'dhcp abusivo', 'rogue dhcp', 'evil twin', 'access point falso', 'mitm', 'usb', 'botnet', 'iot', 'ingegneria sociale', 'incidente', 'doppia estorsione', 'truffa', 'truffe', 'truffatore', 'mail strana', 'mail falsa', 'mail sospetta', 'messaggio strano', 'finta banca', 'link', 'ho cliccato', 'sospetto', 'hacker', 'virus', 'criptato', 'criptati', 'file bloccati', 'riscatto', 'pagare', 'rubato', 'rubata', 'finto tecnico', 'telefonata', 'soldi', 'chiedono soldi', 'allegato', 'al telefono', 'microsoft'],
     blocks: [
       { t: 'p', text: 'Sapere come si muove un attacco aiuta a capire perché le misure servono e a riconoscerne i segnali. Queste sono le minacce che colpiscono più spesso le piccole e medie strutture, sanitarie comprese.' },
       { t: 'h', text: 'Phishing e ingegneria sociale' },
@@ -274,7 +274,7 @@ export const sicurezza: Guide[] = [
     summary: 'Quali log raccogliere, quali eventi osservare, per quanto conservarli e come accorgersi di un attacco prima che diventi un disastro.',
     level: 'avanzato',
     actions: ['incident-response'],
-    tags: ['log', 'siem', 'edr', 'xdr', 'soc', 'mdr', 'monitoraggio', 'conservazione', 'audit', 'eventi windows', '4624', '4625', 'ids', 'anomalie', 'tracciabilità', 'amministratori di sistema'],
+    tags: ['log', 'siem', 'edr', 'xdr', 'soc', 'mdr', 'monitoraggio', 'conservazione', 'audit', 'eventi windows', '4624', '4625', 'ids', 'anomalie', 'tracciabilità', 'amministratori di sistema', 'qualcuno è entrato', 'chi è entrato', 'accorgersi', 'mi accorgo', 'accessi strani', 'controllare gli accessi', 'chi ha fatto che cosa', 'password sbagliata', 'tentativi', 'prova a entrare'],
     blocks: [
       { t: 'p', text: 'Gli attacchi moderni lasciano tracce per giorni o settimane prima del colpo finale: accessi in orari insoliti, account amministrativi usati da postazioni nuove, traffico verso indirizzi sconosciuti, backup cancellati. Il monitoraggio serve ad accorgersene in quella finestra.' },
       { t: 'h', text: 'Quali log raccogliere' },
@@ -316,7 +316,7 @@ export const sicurezza: Guide[] = [
     level: 'intermedio',
     metrics: ['infra.assessment'],
     actions: ['backup-offline', 'continuity-plan'],
-    tags: ['backup', 'ripristino', '3-2-1', 'immutabile', 'offline', 'air gap', 'rpo', 'rto', 'snapshot', 'ransomware', 'nas', 'cloud', 'prova di ripristino', 'disaster recovery'],
+    tags: ['backup', 'ripristino', '3-2-1', 'immutabile', 'offline', 'air gap', 'rpo', 'rto', 'snapshot', 'ransomware', 'nas', 'cloud', 'prova di ripristino', 'disaster recovery', 'copie', 'copia', 'dove tengo le copie', 'copia di scorta', 'copia di sicurezza', 'copiare', 'salvataggio', 'perdere i dati', 'perso tutto', 'si rompe', 'rotto', 'recuperare', 'riavere', 'documenti', 'fatture', 'ogni quanto', 'disco esterno', 'regola 3 2 1'],
     blocks: [
       { t: 'p', text: 'Il backup è l\'ultima difesa: quando tutto il resto ha fallito (guasto, errore umano, ransomware), è ciò che permette di ripartire. Ma solo se i dati sono stati copiati, la copia è sopravvissuta all\'incidente e qualcuno sa ripristinarla in tempi accettabili.' },
       { t: 'h', text: 'La regola 3-2-1-1-0' },

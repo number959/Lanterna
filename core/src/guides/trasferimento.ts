@@ -11,7 +11,7 @@ export const trasferimento: Guide[] = [
     title: 'Copiare i dati dal PC vecchio',
     summary: 'Copiare le cartelle di un PC su una penna USB o un disco esterno: che cosa scegliere, dove va la copia, come si controlla che sia buona e che cosa fare se qualche file non si lascia copiare.',
     level: 'base',
-    tags: ['trasferimento', 'copia', 'backup', 'penna usb', 'chiavetta', 'disco esterno', 'pc vecchio', 'pc nuovo', 'salvadati', 'vega', 'verifica', 'sha-256', 'file in uso', 'accesso negato', 'efs', 'onedrive', 'fat32', 'exfat', 'file oltre 4 gb', 'rimozione sicura', 'altri utenti', 'amministratore'],
+    tags: ['trasferimento', 'copia', 'backup', 'penna usb', 'chiavetta', 'disco esterno', 'pc vecchio', 'pc nuovo', 'salvadati', 'vega', 'verifica', 'sha-256', 'file in uso', 'accesso negato', 'efs', 'onedrive', 'fat32', 'exfat', 'file oltre 4 gb', 'rimozione sicura', 'altri utenti', 'amministratore', 'salvare i documenti', 'salvare le foto', 'portare via le foto', 'foto', 'documenti', 'spostare', 'passare', 'cambiare pc', 'cambio computer', 'vecchio computer', 'formattare', 'prima di formattare', 'copiare tutto'],
     blocks: [
       { t: 'p', text: 'La pagina **Trasferimento dati** copia le cartelle di un PC su una penna USB o un disco esterno, controlla che la copia sia buona e, se qualche file non si lascia copiare, lo segna, va avanti e alla fine spiega cosa fare. Non serve Internet e non serve avviare il PC dalla penna.' },
       { t: 'p', text: 'Il disco del PC viene soltanto letto: Polaris non modifica e non cancella nulla sul computer. Scrive solo sull\'unità che scegli, e solo quando premi **Avvia la copia**.' },
@@ -61,7 +61,7 @@ export const trasferimento: Guide[] = [
     title: 'Rimettere i dati sul PC nuovo',
     summary: 'Riportare una copia sul PC nuovo: con quale utente aprire Polaris, dove va ogni cartella, che cosa succede ai file che ci sono già, OneDrive, le cartelle protette da Windows e che cosa fare di posta, preferiti, firme e note.',
     level: 'base',
-    tags: ['trasferimento', 'ritorno', 'ripristino', 'pc nuovo', 'penna usb', 'salvadati', 'salvadati.iso', 'vega', 'onedrive', 'server', 'dati dal pc vecchio', 'accesso alle cartelle controllato', 'ransomware', 'preferiti', 'segnalibri', 'firefox', 'chrome', 'edge', 'outlook', 'pst', 'firme', 'note adesive', 'thunderbird', 'appdata', 'già presente', 'rovinato'],
+    tags: ['trasferimento', 'ritorno', 'ripristino', 'pc nuovo', 'penna usb', 'salvadati', 'salvadati.iso', 'vega', 'onedrive', 'server', 'dati dal pc vecchio', 'accesso alle cartelle controllato', 'ransomware', 'preferiti', 'segnalibri', 'firefox', 'chrome', 'edge', 'outlook', 'pst', 'firme', 'note adesive', 'thunderbird', 'appdata', 'già presente', 'rovinato', 'computer nuovo', 'nuovo computer', 'cambiare pc', 'cambio computer', 'rimettere le foto', 'foto', 'documenti', 'riportare', 'passare', 'spostare', 'ritrovare i preferiti', 'posta'],
     blocks: [
       { t: 'p', text: 'La scheda **Ritorno sul PC nuovo** della pagina Trasferimento dati rimette i file di una copia nelle cartelle dell\'utente. Legge le copie fatte da Polaris (vedi [[trasferimento-copia]]), dal vecchio STARNET Vega e da SalvaDati.iso. Non serve Internet.' },
       { t: 'p', text: 'Non sostituisce e non cancella mai un file che c\'è già, e non cambia niente nella copia: ci aggiunge solo il suo rapporto.' },
@@ -128,7 +128,7 @@ export const trasferimento: Guide[] = [
     title: 'Mandare una copia su MEGA',
     summary: 'Caricare su un account MEGA una copia già fatta sulla penna: quale account usare, che cosa controlla Polaris prima e dopo, come si riprende un caricamento interrotto, come si riavranno i file e che cosa succede alla password.',
     level: 'base',
-    tags: ['trasferimento', 'mega', 'mega.nz', 'cloud', 'caricamento', 'upload', 'copia', 'backup', 'account', 'password', 'verifica in due passaggi', 'codice a 6 cifre', 'sessione', 'precedente', 'riprendi', 'spazio', 'proxy', 'pac', 'antivirus', 'go-mega', 'rclone', 'vega'],
+    tags: ['trasferimento', 'mega', 'mega.nz', 'cloud', 'caricamento', 'upload', 'copia', 'backup', 'account', 'password', 'verifica in due passaggi', 'codice a 6 cifre', 'sessione', 'precedente', 'riprendi', 'spazio', 'proxy', 'pac', 'antivirus', 'go-mega', 'rclone', 'vega', 'mandare su internet', 'copia su internet', 'mandare i file', 'file grandi', 'spedire', 'online', 'nuvola'],
     blocks: [
       { t: 'p', text: 'La scheda **MEGA** della pagina Trasferimento dati carica su un account MEGA una copia già fatta sulla penna: quella appena finita (vedi [[trasferimento-copia]]), una di giorni prima, o una fatta con SalvaDati.iso avviando il PC dalla penna. Serve Internet.' },
       { t: 'h', text: 'Quale account usare' },

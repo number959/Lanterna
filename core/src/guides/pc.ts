@@ -57,7 +57,7 @@ export const pc: Guide[] = [
     level: 'base',
     metrics: ['pc.gpu'],
     actions: ['update-gpu-driver'],
-    tags: ['computer', 'pc', 'componenti', 'processore', 'cpu', 'ram', 'memoria', 'disco', 'scheda madre', 'uefi', 'bios', 'scheda video', 'gpu', 'driver', 'collo di bottiglia', 'latenza'],
+    tags: ['computer', 'pc', 'componenti', 'processore', 'cpu', 'ram', 'memoria', 'disco', 'scheda madre', 'uefi', 'bios', 'scheda video', 'gpu', 'driver', 'collo di bottiglia', 'latenza', 'dentro il computer', 'pezzi', 'com’è fatto', 'a cosa serve la ram', 'cervello'],
     blocks: [
       { t: 'p', text: 'Un computer è fatto di pochi componenti che lavorano in catena. Quando uno è lento o guasto, rallenta tutti gli altri: capire il ruolo di ciascuno è il primo passo per capire che cosa sta guardando la sezione Computer.' },
       { t: 'table', head: ['Componente', 'Che cosa fa', 'Quando diventa un problema'], rows: [
@@ -100,7 +100,7 @@ export const pc: Guide[] = [
     level: 'base',
     metrics: ['pc.systemdisk', 'pc.space'],
     actions: ['upgrade-ssd', 'free-disk-space'],
-    tags: ['disco', 'hdd', 'ssd', 'nvme', 'sata', 'm.2', 'pcie', 'trim', 'deframmentazione', 'ottimizza unità', 'cache slc', 'tbw', 'smr', 'cmr', 'giri', 'spazio libero', 'archiviazione', 'storage'],
+    tags: ['disco', 'hdd', 'ssd', 'nvme', 'sata', 'm.2', 'pcie', 'trim', 'deframmentazione', 'ottimizza unità', 'cache slc', 'tbw', 'smr', 'cmr', 'giri', 'spazio libero', 'archiviazione', 'storage', 'disco veloce', 'che disco comprare', 'cambiare disco', 'disco nuovo', 'quale disco', 'differenza', 'meglio'],
     blocks: [
       { t: 'p', text: 'Il disco è spesso il componente che più decide se un PC "sembra" veloce. Non per la velocità con cui copia un file grande, ma per quella con cui trova migliaia di piccoli file sparsi: è ciò che Windows fa all\'avvio, durante gli aggiornamenti e a ogni apertura di un programma.' },
       { t: 'h', text: 'Il disco meccanico (HDD)' },
@@ -140,7 +140,7 @@ export const pc: Guide[] = [
     level: 'intermedio',
     metrics: ['pc.disk.health', 'pc.events.disk'],
     actions: ['backup-replace-disk', 'check-disk-errors', 'cool-disk'],
-    tags: ['smart', 'salute', 'guasto', 'predictive failure', 'settori riallocati', 'settori in attesa', 'non correggibili', 'crc', 'usura', 'percentage used', 'temperatura', 'ore di accensione', 'nvme', 'get-storagereliabilitycounter', 'chkdsk', 'backup', '3-2-1', 'crystaldiskinfo', 'smartctl', 'attributi', 'soglia', 'valore grezzo', 'raw', 'riserva disponibile', 'spegnimenti non sicuri', 'vita residua'],
+    tags: ['smart', 'salute', 'guasto', 'predictive failure', 'settori riallocati', 'settori in attesa', 'non correggibili', 'crc', 'usura', 'percentage used', 'temperatura', 'ore di accensione', 'nvme', 'get-storagereliabilitycounter', 'chkdsk', 'backup', '3-2-1', 'crystaldiskinfo', 'smartctl', 'attributi', 'soglia', 'valore grezzo', 'raw', 'riserva disponibile', 'spegnimenti non sicuri', 'vita residua', 'disco rotto', 'si sta rompendo', 'sta per rompersi', 'fa rumore', 'ticchettio', 'clic', 'muore', 'quanto dura', 'vecchio', 'perdere tutto'],
     blocks: [
       { t: 'p', text: 'I dischi si sorvegliano da soli. Ogni disco moderno registra contatori interni (settori difettosi, errori, temperature, ore di lavoro) e li confronta con le soglie del produttore: è la tecnologia **SMART** (Self-Monitoring, Analysis and Reporting Technology). Quando una soglia viene superata il disco dichiara un **guasto previsto**.' },
       { t: 'h', text: 'Lo stato del disco: Buono, Attenzione, Critico' },
@@ -206,7 +206,7 @@ export const pc: Guide[] = [
     level: 'intermedio',
     metrics: ['pc.spacereclaim', 'pc.space'],
     actions: ['space-analysis', 'free-disk-space', 'remove-windows-old', 'review-large-files', 'compact-virtual-disks'],
-    tags: ['spazio', 'cosa occupa spazio', 'disco pieno', 'unità piena', 'spazio libero', 'spazio recuperabile', 'liberare spazio', 'pulizia', 'wiztree', 'windirstat', 'treemap', 'mappa a riquadri', 'cartelle', 'file più grandi', 'tipi di file', 'estensioni', 'spazio allocato', 'dimensioni su disco', 'cluster', 'collegamenti fisici', 'hard link', 'giunzioni', 'collegamenti simbolici', 'windows.old', 'winsxs', 'dism', 'resetbase', 'file temporanei', 'temp', 'softwaredistribution', 'ottimizzazione recapito', 'cestino', 'download', 'onedrive', 'file solo online', 'libera spazio', 'hiberfil', 'ibernazione', 'pagefile', 'file di paging', 'windows installer', 'package cache', 'dischi virtuali', 'vhdx', 'sensore memoria', 'pulizia disco', 'cleanmgr', 'non attribuito', 'non leggibile', 'copie shadow', 'punti di ripristino', 'amministratore', 'gb', 'polaris-cli space'],
+    tags: ['spazio', 'cosa occupa spazio', 'disco pieno', 'unità piena', 'spazio libero', 'spazio recuperabile', 'liberare spazio', 'pulizia', 'wiztree', 'windirstat', 'treemap', 'mappa a riquadri', 'cartelle', 'file più grandi', 'tipi di file', 'estensioni', 'spazio allocato', 'dimensioni su disco', 'cluster', 'collegamenti fisici', 'hard link', 'giunzioni', 'collegamenti simbolici', 'windows.old', 'winsxs', 'dism', 'resetbase', 'file temporanei', 'temp', 'softwaredistribution', 'ottimizzazione recapito', 'cestino', 'download', 'onedrive', 'file solo online', 'libera spazio', 'hiberfil', 'ibernazione', 'pagefile', 'file di paging', 'windows installer', 'package cache', 'dischi virtuali', 'vhdx', 'sensore memoria', 'pulizia disco', 'cleanmgr', 'non attribuito', 'non leggibile', 'copie shadow', 'punti di ripristino', 'amministratore', 'gb', 'polaris-cli space', 'pieno', 'troppo pieno', 'memoria piena', 'che cosa posso cancellare', 'cancellare', 'eliminare', 'fare spazio', 'posto', 'non c’è più posto', 'svuotare', 'file inutili', 'giga liberi', 'pulire', 'pulizie', 'roba vecchia', 'disco c', 'barra rossa', 'rosso'],
     blocks: [
       { t: 'p', text: 'Quando un\'unità si riempie la domanda è sempre la stessa: che cosa occupa tutto quello spazio? Nella sezione Computer la scheda **Cosa occupa spazio** risponde come WizTree: cartelle e file più grandi, tipi di file e cartelle note di Windows, con il modo sicuro di recuperare spazio. Polaris legge e basta: non apre i file, non ne legge il contenuto e non cancella nulla. La salute del disco è un altro argomento (vedi [[salute-dischi-smart]]).' },
       { t: 'h', text: 'Che cosa fa l\'analisi' },
@@ -282,7 +282,7 @@ export const pc: Guide[] = [
     level: 'intermedio',
     metrics: ['pc.cpubench', 'pc.diskbench'],
     actions: ['cool-cpu', 'power-plan'],
-    tags: ['benchmark', 'test di velocità', 'prestazioni', 'throttling', 'limitazione termica', 'turbo', 'limiti di potenza', 'mb/s', 'iops', 'qd1', 'profondità di coda', '4k', 'sequenziale', 'casuale', 'cache slc', 'confronto', 'prima e dopo', 'crystaldiskmark', 'seq1m', 'rnd4k', 'q8t1', 'q32t1', 'q1t1', 'ahci', 'pcie'],
+    tags: ['benchmark', 'test di velocità', 'prestazioni', 'throttling', 'limitazione termica', 'turbo', 'limiti di potenza', 'mb/s', 'iops', 'qd1', 'profondità di coda', '4k', 'sequenziale', 'casuale', 'cache slc', 'confronto', 'prima e dopo', 'crystaldiskmark', 'seq1m', 'rnd4k', 'q8t1', 'q32t1', 'q1t1', 'ahci', 'pcie', 'quanto è veloce il mio pc', 'potente', 'potenza', 'punteggio', 'misurare il pc', 'provare il disco', 'confrontare due pc'],
     blocks: [
       { t: 'p', text: 'I test di velocità rispondono a domande precise: il processore mantiene le prestazioni o rallenta quando scalda? Il disco va come dovrebbe per il suo tipo? Il PC è migliorato dopo un intervento? Partono solo quando li avvii, dalla sezione Computer o dalla riga di comando.' },
       { t: 'h', text: 'Il test del processore' },
@@ -330,7 +330,7 @@ export const pc: Guide[] = [
     level: 'base',
     metrics: ['pc.ram', 'pc.ramuse', 'pc.cpuload'],
     actions: ['add-ram', 'close-heavy-apps'],
-    tags: ['ram', 'memoria', 'gb', 'paginazione', 'file di paging', 'memoria impegnata', 'commit', 'cache', 'processore', 'cpu', 'carico', 'core', 'thread', 'turbo', 'gestione attività', 'monitoraggio risorse', 'processi', 'msmpeng', 'svchost'],
+    tags: ['ram', 'memoria', 'gb', 'paginazione', 'file di paging', 'memoria impegnata', 'commit', 'cache', 'processore', 'cpu', 'carico', 'core', 'thread', 'turbo', 'gestione attività', 'monitoraggio risorse', 'processi', 'msmpeng', 'svchost', 'quanta ram mi serve', 'cpu al 100%', 'processore al massimo', 'troppi programmi aperti', 'troppe schede aperte', 'aggiungere memoria', 'quale programma consuma', 'memoria piena', 'mangia la memoria', 'browser', 'quanti giga di ram', '8 giga', '16 giga', 'bastano'],
     blocks: [
       { t: 'h', text: 'Quanta RAM serve' },
       { t: 'table', head: ['RAM', 'Adatta a', 'Giudizio di Polaris'], rows: [
@@ -376,7 +376,7 @@ export const pc: Guide[] = [
     level: 'intermedio',
     metrics: ['pc.ram.channel', 'pc.ram.speed', 'pc.secureboot', 'pc.tpm', 'pc.win11'],
     actions: ['dual-channel', 'firmware-security', 'upgrade-windows'],
-    tags: ['cpu-z', 'scheda tecnica', 'processore', 'famiglia', 'modello', 'stepping', 'core p', 'core e', 'ibrido', 'cache', 'l1', 'l2', 'l3', 'avx', 'sse4.2', 'popcnt', 'ddr4', 'ddr5', 'lpddr', 'mt/s', 'dual channel', 'canale singolo', 'xmp', 'expo', 'sodimm', 'dimm', 'scheda madre', 'bios', 'uefi', 'legacy', 'secure boot', 'tpm', 'ptt', 'ftpm', 'windows 11', 'requisiti', 'virtualizzazione', 'vram', 'core speed', 'frequenza effettiva', 'turbo', 'turbo boost', 'precision boost', 'bus', 'bclk', 'moltiplicatore', 'tempo reale', 'nome in codice', 'codename', 'chipset', 'pch', 'promontory', 'schermo', 'wddm'],
+    tags: ['cpu-z', 'scheda tecnica', 'processore', 'famiglia', 'modello', 'stepping', 'core p', 'core e', 'ibrido', 'cache', 'l1', 'l2', 'l3', 'avx', 'sse4.2', 'popcnt', 'ddr4', 'ddr5', 'lpddr', 'mt/s', 'dual channel', 'canale singolo', 'xmp', 'expo', 'sodimm', 'dimm', 'scheda madre', 'bios', 'uefi', 'legacy', 'secure boot', 'tpm', 'ptt', 'ftpm', 'windows 11', 'requisiti', 'virtualizzazione', 'vram', 'core speed', 'frequenza effettiva', 'turbo', 'turbo boost', 'precision boost', 'bus', 'bclk', 'moltiplicatore', 'tempo reale', 'nome in codice', 'codename', 'chipset', 'pch', 'promontory', 'schermo', 'wddm', 'che pc ho', 'che processore ho', 'quanta ram ho', 'che scheda video ho', 'modello del pc', 'caratteristiche', 'marca', 'posso aggiungere ram', 'età del pc'],
     blocks: [
       { t: 'p', text: 'Nella sezione Computer, tra le tabelle, la **Scheda tecnica** descrive il PC: gli stessi dati che si leggono con CPU-Z, raccolti da Windows in sola lettura e senza numeri di serie. Qui c\'è come leggerla.' },
       { t: 'h', text: 'Il processore' },
@@ -438,7 +438,7 @@ export const pc: Guide[] = [
     level: 'intermedio',
     metrics: [],
     actions: [],
-    tags: ['hwinfo', 'sensori', 'monitor', 'temperatura', 'temperature', 'surriscaldamento', 'throttling', 'limitazione termica', 'limite di prestazioni', 'consumo', 'potenza', 'watt', 'rapl', 'energy meter', 'zona termica', 'acpi', 'gpu', 'scheda video', 'ventola', 'giri', 'tensione', 'wddm', 'memoria impegnata', 'file di paging', 'attività del disco', 'tempo di risposta', 'latenza del disco', 'rete', 'mbit/s', 'batteria', 'usura', 'csv', 'registro', 'log', 'minimo', 'massimo', 'media', 'stati c', 'c-state', 'dpc', 'interrupt', 'gestione attività'],
+    tags: ['hwinfo', 'sensori', 'monitor', 'temperatura', 'temperature', 'surriscaldamento', 'throttling', 'limitazione termica', 'limite di prestazioni', 'consumo', 'potenza', 'watt', 'rapl', 'energy meter', 'zona termica', 'acpi', 'gpu', 'scheda video', 'ventola', 'giri', 'tensione', 'wddm', 'memoria impegnata', 'file di paging', 'attività del disco', 'tempo di risposta', 'latenza del disco', 'rete', 'mbit/s', 'batteria', 'usura', 'csv', 'registro', 'log', 'minimo', 'massimo', 'media', 'stati c', 'c-state', 'dpc', 'interrupt', 'gestione attività', 'gradi', 'quanti gradi', 'caldo', 'scotta', 'scalda', 'bollente', 'ventola sempre accesa', 'rumore'],
     blocks: [
       { t: 'p', text: 'Nella sezione Computer, dentro la stella Stabilità (e dentro Memoria, sotto al test del processore), la scheda **Sensori** fa ciò che fa la finestra dei sensori di HWiNFO: una lettura al secondo di tutto ciò che il PC espone, con il valore attuale, il minimo, il massimo e la media. Polaris legge solo ciò che Windows mette a disposizione senza driver: i contatori delle prestazioni (gli stessi di Gestione attività), i dati che il driver video fornisce a Windows, lo stato della batteria e, ogni 30 secondi, la temperatura dei dischi (da Windows o dai dati SMART).' },
       { t: 'p', text: 'La lettura procede mentre la scheda è nella pagina e la finestra di Polaris è visibile (non ridotta a icona); se apri un\'altra stella o un\'altra sezione e torni, i valori raccolti restano, e nel grafico il periodo senza letture compare come un\'interruzione. Nella demo i sensori sono simulati e lo dichiarano.' },
@@ -515,7 +515,7 @@ export const pc: Guide[] = [
     level: 'base',
     metrics: ['pc.startup', 'pc.uptime', 'pc.reboot'],
     actions: ['trim-startup', 'restart-pc'],
-    tags: ['avvio', 'esecuzione automatica', 'startup', 'run', 'app di avvio', 'servizi', 'attività pianificate', 'avvio rapido', 'fast startup', 'riavvio', 'uptime', 'riavvio in sospeso', 'arresta il sistema', 'processi', 'autoruns'],
+    tags: ['avvio', 'esecuzione automatica', 'startup', 'run', 'app di avvio', 'servizi', 'attività pianificate', 'avvio rapido', 'fast startup', 'riavvio', 'uptime', 'riavvio in sospeso', 'arresta il sistema', 'processi', 'autoruns', 'quando accendo il pc', 'si aprono programmi', 'si apre da solo', 'togliere dall’avvio', 'impedire', 'devo riavviare', 'acceso da giorni', 'spegnere non basta', 'programmi che partono da soli'],
     blocks: [
       { t: 'h', text: 'Che cosa parte con Windows' },
       { t: 'table', head: ['Meccanismo', 'Dove si vede', 'Letto da Polaris'], rows: [
@@ -552,7 +552,7 @@ export const pc: Guide[] = [
     level: 'base',
     metrics: ['pc.os', 'pc.updates', 'pc.av'],
     actions: ['update-windows', 'upgrade-windows', 'enable-antivirus', 'update-antivirus'],
-    tags: ['windows update', 'aggiornamenti', 'patch tuesday', 'secondo martedì', 'aggiornamento di funzionalità', '24h2', '25h2', '26h1', '26h2', 'ciclo di vita', 'fine supporto', 'windows 10', 'esu', 'ltsc', 'winver', 'antivirus', 'defender', 'centro sicurezza', 'sicurezza di windows'],
+    tags: ['windows update', 'aggiornamenti', 'patch tuesday', 'secondo martedì', 'aggiornamento di funzionalità', '24h2', '25h2', '26h1', '26h2', 'ciclo di vita', 'fine supporto', 'windows 10', 'esu', 'ltsc', 'winver', 'antivirus', 'defender', 'centro sicurezza', 'sicurezza di windows', 'windows 10 finisce', 'windows 10 scade', 'scaduto', 'devo cambiare windows', 'aggiornare windows', 'sempre aggiornamenti', 'rimandare', 'non più supportato'],
     blocks: [
       { t: 'h', text: 'Due tipi di aggiornamenti' },
       { t: 'list', items: [
@@ -583,7 +583,7 @@ export const pc: Guide[] = [
     level: 'base',
     metrics: ['pc.threats', 'pc.defender'],
     actions: ['remove-threats', 'defender-protection', 'enable-antivirus', 'update-antivirus'],
-    tags: ['antivirus', 'defender', 'microsoft defender', 'sicurezza di windows', 'scansione', 'scansione rapida', 'scansione completa', 'analisi offline', 'quarantena', 'minacce', 'malware', 'trojan', 'pua', 'firme', 'definizioni', 'manomissioni', 'tamper protection', 'mpcmdrun', 'malwarebytes', 'eset', 'safety scanner', 'seconda opinione'],
+    tags: ['antivirus', 'defender', 'microsoft defender', 'sicurezza di windows', 'scansione', 'scansione rapida', 'scansione completa', 'analisi offline', 'quarantena', 'minacce', 'malware', 'trojan', 'pua', 'firme', 'definizioni', 'manomissioni', 'tamper protection', 'mpcmdrun', 'malwarebytes', 'eset', 'safety scanner', 'seconda opinione', 'virus', 'ho preso un virus', 'togliere un virus', 'pulire', 'infetto', 'comprare un antivirus', 'controllare se ho virus', 'controllo virus', 'file sospetto', 'minaccia trovata'],
     blocks: [
       { t: 'p', text: 'Windows include un antivirus completo, **Microsoft Defender** (in Windows: Antivirus Microsoft Defender, nella app Sicurezza di Windows). Se non è installato un altro antivirus è lui a proteggere il PC; se ne installi un altro, Defender passa da solo in **modalità passiva** e lascia il controllo in tempo reale al nuovo prodotto.' },
       { t: 'table', head: ['Componente', 'Che cosa fa'], rows: [
@@ -626,7 +626,7 @@ export const pc: Guide[] = [
     level: 'intermedio',
     metrics: ['pc.events.shutdown', 'pc.events.bsod', 'pc.events.whea'],
     actions: ['diagnose-bsod', 'check-power-supply', 'check-hardware'],
-    tags: ['visualizzatore eventi', 'eventvwr', 'registro eventi', 'kernel-power 41', 'eventlog 6008', 'bugcheck', '1001', 'schermata blu', 'bsod', 'codice di arresto', 'whea', 'minidump', 'windbg', 'monitoraggio affidabilità', 'perfmon /rel', 'spegnimento imprevisto'],
+    tags: ['visualizzatore eventi', 'eventvwr', 'registro eventi', 'kernel-power 41', 'eventlog 6008', 'bugcheck', '1001', 'schermata blu', 'bsod', 'codice di arresto', 'whea', 'minidump', 'windbg', 'monitoraggio affidabilità', 'perfmon /rel', 'spegnimento imprevisto', 'si spegne da solo', 'si riavvia da solo', 'si è spento', 'si è riavviato', 'all’improvviso', 'improvviso', 'senza motivo', 'che cosa è successo', 'errori'],
     blocks: [
       { t: 'p', text: 'Windows annota nel registro eventi ciò che accade al sistema. Le voci sono migliaia, quasi tutte innocue; Polaris legge solo gli eventi di livello critico, errore e avviso del registro "Sistema" degli ultimi 30 giorni, e solo quelli che indicano un problema concreto.' },
       { t: 'table', head: ['Origine e codice', 'Significato', 'Giudizio di Polaris'], rows: [
@@ -665,7 +665,7 @@ export const pc: Guide[] = [
     level: 'intermedio',
     metrics: ['pc.crash.driver', 'pc.crash.code', 'pc.crash.settings', 'pc.crash.access'],
     actions: ['update-crash-driver', 'test-memory', 'check-disk-errors', 'check-temperatures', 'enable-minidump', 'read-crash-files', 'diagnose-bsod'],
-    tags: ['minidump', 'dump', 'memory.dmp', 'schermata blu', 'bsod', 'bug check', 'codice di arresto', 'stop code', 'parametri', 'driver', 'driver scaricato', 'stack', 'crashcontrol', 'avvio e ripristino', 'amministratore', 'bluescreenview', 'windbg', 'simboli', 'mdsched', '0xd1', 'irql', 'polaris-cli crashes'],
+    tags: ['minidump', 'dump', 'memory.dmp', 'schermata blu', 'bsod', 'bug check', 'codice di arresto', 'stop code', 'parametri', 'driver', 'driver scaricato', 'stack', 'crashcontrol', 'avvio e ripristino', 'amministratore', 'bluescreenview', 'windbg', 'simboli', 'mdsched', '0xd1', 'irql', 'polaris-cli crashes', 'schermo blu', 'schermo azzurro', 'schermata azzurra', 'si riavvia da solo', 'riavvio improvviso', 'scritta bianca', 'faccina triste'],
     blocks: [
       { t: 'p', text: 'Davanti a un errore che non può gestire Windows si ferma con la schermata blu e, prima di ripartire, salva un file con lo stato del sistema: il **dump della memoria**. Il più piccolo, il **minidump**, contiene il codice di arresto, i quattro parametri, l\'elenco dei driver caricati e di quelli scaricati da poco, e una parte dello stack del thread che si è fermato. Polaris lo legge come BlueScreenView, senza programmi esterni. Il conteggio delle schermate blu degli ultimi 30 giorni viene invece dal registro eventi (vedi [[registro-eventi]]); se i minidump dello stesso periodo sono di più, per esempio perché il registro è stato svuotato, vale il loro numero.' },
       { t: 'h', text: 'Dove li salva Windows' },
@@ -724,7 +724,7 @@ export const pc: Guide[] = [
     level: 'intermedio',
     metrics: ['pc.devices', 'pc.drivers.signing', 'pc.drivers.old', 'pc.usb.ports', 'pc.usb.speed'],
     actions: ['fix-device', 'enable-device', 'disable-test-signing', 'update-drivers', 'update-crash-driver', 'usb-port-error', 'usb-faster-port'],
-    tags: ['gestione dispositivi', 'device manager', 'devmgmt.msc', 'driver', 'codice 10', 'codice 28', 'codice 43', 'codice 52', 'punto esclamativo', 'dispositivo sconosciuto', 'altri dispositivi', 'ven', 'dev', 'vid', 'pid', 'hardware id', 'oem.inf', 'inf', 'firma digitale', 'modalità test', 'testsigning', 'bcdedit', 'integrità della memoria', 'isolamento core', 'hvci', 'pnputil', 'usb', 'usb 3', 'usb-c', 'hub usb', 'porta usb', 'usbtreeview', 'sovraccarico', 'dispositivo usb non riconosciuto', 'velocità usb'],
+    tags: ['gestione dispositivi', 'device manager', 'devmgmt.msc', 'driver', 'codice 10', 'codice 28', 'codice 43', 'codice 52', 'punto esclamativo', 'dispositivo sconosciuto', 'altri dispositivi', 'ven', 'dev', 'vid', 'pid', 'hardware id', 'oem.inf', 'inf', 'firma digitale', 'modalità test', 'testsigning', 'bcdedit', 'integrità della memoria', 'isolamento core', 'hvci', 'pnputil', 'usb', 'usb 3', 'usb-c', 'hub usb', 'porta usb', 'usbtreeview', 'sovraccarico', 'dispositivo usb non riconosciuto', 'velocità usb', 'non vede la chiavetta', 'non riconosce', 'non riconosciuto', 'non legge la chiavetta', 'mouse', 'tastiera', 'webcam', 'microfono', 'audio', 'non si sente', 'triangolo giallo', 'punto esclamativo giallo', 'collegare'],
     blocks: [
       { t: 'p', text: 'Ogni componente del PC, dalla scheda di rete al lettore di impronte, è un **dispositivo** che Windows fa funzionare con un **driver**, un piccolo programma scritto dal produttore o da Microsoft. Gestione dispositivi (`devmgmt.msc`) li elenca per gruppo e mette un triangolo giallo su quelli con un problema; Polaris legge gli stessi dati con le API di Windows, in sola lettura e con gli stessi risultati con o senza amministratore.' },
       { t: 'h', text: 'I codici di problema' },
@@ -790,7 +790,7 @@ export const pc: Guide[] = [
     level: 'intermedio',
     metrics: ['pc.boot', 'pc.boot.slow', 'pc.boot.firmware', 'pc.boot.shutdown', 'pc.apps', 'pc.reliability'],
     actions: ['trim-startup', 'upgrade-ssd', 'check-firmware-boot', 'update-app', 'repair-windows', 'review-reliability'],
-    tags: ['avvio lento', 'boot', 'diagnostics-performance', 'evento 100', 'bootpostboottime', 'impatto di avvio', 'ultimo tempo bios', 'fwposttime', 'avvio rapido', 'spegnimento lento', 'arresto anomalo', 'crash', 'application error', 'evento 1000', 'evento 1002', 'blocco', 'non risponde', 'modulo', 'eccezione', '0xc0000005', 'wer', 'segnalazione errori', 'monitoraggio affidabilità', 'perfmon /rel', 'indice di stabilità', 'sfc', 'dism'],
+    tags: ['avvio lento', 'boot', 'diagnostics-performance', 'evento 100', 'bootpostboottime', 'impatto di avvio', 'ultimo tempo bios', 'fwposttime', 'avvio rapido', 'spegnimento lento', 'arresto anomalo', 'crash', 'application error', 'evento 1000', 'evento 1002', 'blocco', 'non risponde', 'modulo', 'eccezione', '0xc0000005', 'wer', 'segnalazione errori', 'monitoraggio affidabilità', 'perfmon /rel', 'indice di stabilità', 'sfc', 'dism', 'ci mette tanto ad accendersi', 'lento ad accendersi', 'accensione lenta', 'accendo', 'non parte mai', 'si chiude da solo', 'programma che si chiude', 'senza avvisare', 'sparisce', 'gioco che si chiude', 'crasha'],
     blocks: [
       { t: 'p', text: 'Windows misura da solo ogni avvio completo e lo annota nel registro **Microsoft-Windows-Diagnostics-Performance/Operational**: l\'evento 100 riporta la durata totale e le sue parti, gli eventi da 101 a 110 i componenti che hanno rallentato rispetto al solito. Polaris li legge con le API del registro eventi, in sola lettura, senza programmi esterni.' },
       { t: 'h', text: 'Prima e dopo il desktop' },
@@ -827,7 +827,7 @@ export const pc: Guide[] = [
     level: 'intermedio',
     metrics: ['pc.updates.failed', 'pc.updates.service', 'pc.memdiag', 'pc.ramtest', 'pc.fs'],
     actions: ['repair-windows', 'enable-windows-update', 'update-windows', 'test-memory', 'ram-default-settings', 'memtest-usb', 'check-disk-errors'],
-    tags: ['windows update', 'aggiornamento non riuscito', 'errore 0x800f081f', '0x80073712', '0x80070422', '0xc1900101', 'wuauserv', 'servizio disattivato', 'noautoupdate', 'wsus', 'dism', 'sfc', 'archivio dei componenti', 'diagnostica memoria', 'mdsched', 'memorydiagnostics-results', 'chkdsk', 'dirty bit', 'volume da controllare', 'spotfix', 'wininit', 'autochk'],
+    tags: ['windows update', 'aggiornamento non riuscito', 'errore 0x800f081f', '0x80073712', '0x80070422', '0xc1900101', 'wuauserv', 'servizio disattivato', 'noautoupdate', 'wsus', 'dism', 'sfc', 'archivio dei componenti', 'diagnostica memoria', 'mdsched', 'memorydiagnostics-results', 'chkdsk', 'dirty bit', 'volume da controllare', 'spotfix', 'wininit', 'autochk', 'aggiornamento bloccato', 'aggiornamento fermo', 'non si aggiorna', 'resta a metà', 'riparare windows', 'windows rovinato', 'windows rotto', 'ram difettosa', 'provare la ram', 'disco da controllare'],
     blocks: [
       { t: 'h', text: 'Aggiornamenti che non si installano' },
       { t: 'p', text: 'Polaris legge la **cronologia di Windows Update** di questo PC con l\'API di Windows Update Agent, la stessa che usa la pagina della cronologia degli aggiornamenti, senza bisogno di amministratore. Segnala gli aggiornamenti non riusciti negli ultimi 30 giorni e controlla se Windows li ha poi installati al tentativo successivo: in quel caso non serve fare nulla. Le firme di Microsoft Defender, che arrivano più volte al giorno, hanno una voce a parte (vedi [[antivirus-defender]]).' },
@@ -867,7 +867,7 @@ export const pc: Guide[] = [
     level: 'base',
     metrics: ['pc.encryption', 'pc.restore', 'pc.backup', 'pc.accounts', 'pc.autologon', 'pc.rdp', 'pc.uac', 'pc.lock'],
     actions: ['activate-encryption', 'resume-bitlocker', 'save-recovery-key', 'enable-system-protection', 'backup-files', 'secure-local-accounts', 'use-standard-account', 'disable-autologon', 'secure-remote-desktop', 'enable-uac', 'set-screen-lock'],
-    tags: ['bitlocker', 'crittografia del dispositivo', 'cifratura', 'chiave di ripristino', 'aka.ms/myrecoverykey', 'tpm', 'protezione sospesa', 'punto di ripristino', 'protezione del sistema', 'rstrui', 'backup', 'cronologia file', 'onedrive', 'ransomware', 'account', 'administrator', 'guest', 'ospite', 'amministratore', 'accesso automatico', 'autologon', 'netplwiz', 'desktop remoto', 'rdp', 'nla', '3389', 'uac', 'controllo dell\'account utente', 'blocco schermo', 'windows+l'],
+    tags: ['bitlocker', 'crittografia del dispositivo', 'cifratura', 'chiave di ripristino', 'aka.ms/myrecoverykey', 'tpm', 'protezione sospesa', 'punto di ripristino', 'protezione del sistema', 'rstrui', 'backup', 'cronologia file', 'onedrive', 'ransomware', 'account', 'administrator', 'guest', 'ospite', 'amministratore', 'accesso automatico', 'autologon', 'netplwiz', 'desktop remoto', 'rdp', 'nla', '3389', 'uac', 'controllo dell\'account utente', 'blocco schermo', 'windows+l', 'pc rubato', 'portatile rubato', 'se mi rubano il pc', 'ladro', 'perso il portatile', 'chiede la chiave', 'chiave di 48 cifre', 'bloccare lo schermo', 'password del pc', 'chi usa il pc', 'tornare indietro', 'ripristinare', 'proteggere', 'perdo il portatile', 'perdere', 'leggere i miei dati'],
     blocks: [
       { t: 'h', text: 'Cifratura del disco' },
       { t: 'p', text: 'Con **BitLocker** (edizioni Pro, Enterprise, Education) o la **crittografia del dispositivo** (anche Home, sui PC che la supportano) i dati del disco sono illeggibili senza Windows: un portatile perso o rubato non consegna documenti, posta e password salvate a chi lo trova. Il chip **TPM** custodisce la chiave e la libera solo se il PC si avvia come al solito.' },
@@ -906,7 +906,7 @@ export const pc: Guide[] = [
     level: 'base',
     metrics: ['pc.printers'],
     actions: ['restart-spooler', 'clear-print-queue', 'printer-online'],
-    tags: ['stampante', 'non stampa', 'coda di stampa', 'spooler', 'non in linea', 'offline', 'carta esaurita', 'toner', 'wsd', 'tcp/ip', 'usb', 'stampanti e scanner', 'print to pdf'],
+    tags: ['stampante', 'non stampa', 'coda di stampa', 'spooler', 'non in linea', 'offline', 'carta esaurita', 'toner', 'wsd', 'tcp/ip', 'usb', 'stampanti e scanner', 'print to pdf', 'stampa', 'stampare', 'non esce niente', 'non esce il foglio', 'fogli', 'foglio', 'carta', 'inchiostro', 'cartuccia', 'documento in coda', 'resta in coda', 'carta inceppata', 'cancellare la stampa'],
     blocks: [
       { t: 'p', text: 'Ogni stampa passa dal **servizio di stampa** di Windows (spooler), che mette i lavori in coda e li manda alla stampante. Polaris legge l\'elenco delle stampanti installate, il loro stato e le code, senza mai leggere i titoli dei documenti o i nomi di chi stampa. Le stampanti virtuali (Microsoft Print to PDF, XPS, OneNote, fax) e quelle reindirizzate da Desktop remoto, che compaiono con un nome generico perché il loro nome contiene quello del computer remoto, non vengono giudicate.' },
       { t: 'diagram', id: 'printpath', caption: 'Il percorso di una stampa: programma, coda del servizio di stampa, porta e stampante. Se la stampante segnala carta esaurita, il lavoro in testa alla coda si ferma e blocca quelli dietro.' },
@@ -927,7 +927,7 @@ export const pc: Guide[] = [
     level: 'base',
     metrics: ['pc.battery', 'pc.power'],
     actions: ['replace-battery', 'power-plan', 'cool-cpu'],
-    tags: ['batteria', 'ioni di litio', 'cicli', 'capacità', 'powercfg', 'batteryreport', 'limite di carica', 'piano di alimentazione', 'risparmio energia', 'bilanciato', 'prestazioni elevate', 'modalità di alimentazione', 'temperatura', 'raffreddamento', 'ventole', 'polvere', 'pasta termica'],
+    tags: ['batteria', 'ioni di litio', 'cicli', 'capacità', 'powercfg', 'batteryreport', 'limite di carica', 'piano di alimentazione', 'risparmio energia', 'bilanciato', 'prestazioni elevate', 'modalità di alimentazione', 'temperatura', 'raffreddamento', 'ventole', 'polvere', 'pasta termica', 'dura poco', 'durata', 'si scarica', 'si scarica subito', 'scarica', 'non carica', 'caricare', 'caricabatterie', 'staccare la spina', 'spina', 'autonomia', 'senza corrente', 'scotta', 'caldo', 'bollente', 'scalda', 'ventola al massimo', 'ventola rumorosa', 'rumore', 'si spegne da solo', 'portatile'],
     blocks: [
       { t: 'h', text: 'La batteria' },
       { t: 'p', text: 'Le batterie agli ioni di litio perdono capacità con l\'uso: con i cicli di carica (un ciclo è il consumo del 100 % della capacità, anche in più volte), con il calore e restando a lungo a carica piena. Polaris confronta la capacità a piena carica con quella di progetto: dall\'80 % in su la batteria è in buona salute, tra 50 e 80 % è consumata come è normale dopo qualche anno, sotto il 50 % l\'autonomia è molto ridotta e sotto carico il PC può spegnersi all\'improvviso.' },
@@ -957,7 +957,7 @@ export const pc: Guide[] = [
     level: 'intermedio',
     metrics: ['pc.systemdisk', 'pc.ramuse', 'pc.cpuload', 'pc.startup'],
     actions: ['upgrade-ssd', 'add-ram', 'trim-startup', 'free-disk-space', 'close-heavy-apps'],
-    tags: ['pc lento', 'lentezza', 'rallentamenti', 'velocizzare', 'ottimizzare', 'metodo', 'diagnosi', 'sintomi', 'cause', 'pulizia del registro', 'falsi rimedi', 'ssd', 'ram'],
+    tags: ['pc lento', 'lentezza', 'rallentamenti', 'velocizzare', 'ottimizzare', 'metodo', 'diagnosi', 'sintomi', 'cause', 'pulizia del registro', 'falsi rimedi', 'ssd', 'ram', 'ci mette una vita', 'va piano', 'diventato lento', 'tutto lento', 'lentissimo', 'si impalla', 'si blocca sempre', 'bloccato', 'vecchio', 'comprare un pc nuovo', 'cambiare pc', 'aggiustare'],
     blocks: [
       { t: 'p', text: '"Il PC è lento" può voler dire molte cose. Come per la rete (vedi [[metodo-diagnosi]]), si parte definendo il sintomo e si procede in ordine, dalle cause più gravi e più frequenti.' },
       { t: 'h', text: '1. Definire il sintomo' },

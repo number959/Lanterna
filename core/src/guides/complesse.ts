@@ -11,7 +11,7 @@ export const complesse: Guide[] = [
     level: 'intermedio',
     metrics: ['infra.seg', 'lan.subnet', 'lan.domain'],
     actions: ['plan-segmentation', 'segment-network', 'medical-devices'],
-    tags: ['clinica', 'ospedale', 'poliambulatorio', 'casa di cura', 'rete sanitaria', 'his', 'cartella clinica', 'ris', 'pacs', 'lis', 'architettura', 'zone', 'reparto', 'fascicolo sanitario'],
+    tags: ['clinica', 'ospedale', 'poliambulatorio', 'casa di cura', 'rete sanitaria', 'his', 'cartella clinica', 'ris', 'pacs', 'lis', 'architettura', 'zone', 'reparto', 'fascicolo sanitario', 'studio medico', 'ambulatorio', 'medico', 'medici', 'dentista', 'laboratorio', 'studio'],
     blocks: [
       { t: 'p', text: 'Una clinica, anche piccola, fa convivere sulla stessa infrastruttura sistemi molto diversi: cartella clinica e gestionale, diagnostica per immagini, laboratorio, monitor dei pazienti, telefonia e chiamata infermieri, videosorveglianza, Wi-Fi per i pazienti. Ognuno ha esigenze diverse di disponibilità, sicurezza e prestazioni, e spesso un fornitore diverso.' },
       { t: 'video', id: 'segmentazione-sanita' },
@@ -57,7 +57,7 @@ export const complesse: Guide[] = [
     summary: 'Perché i dispositivi medicali sono speciali, chi ne risponde, quali documenti chiedere e come si collegano e si proteggono senza comprometterne il funzionamento.',
     level: 'avanzato',
     actions: ['medical-devices', 'segment-network', 'vendor-access'],
-    tags: ['dispositivi medicali', 'dispositivo medico', 'mdr', '2017/745', 'iec 80001', 'mds2', 'mdcg 2019-16', 'ingegneria clinica', 'pompe infusionali', 'monitor', 'ecografo', 'tac', 'risonanza', 'legacy', 'sbom', 'teleassistenza'],
+    tags: ['dispositivi medicali', 'dispositivo medico', 'mdr', '2017/745', 'iec 80001', 'mds2', 'mdcg 2019-16', 'ingegneria clinica', 'pompe infusionali', 'monitor', 'ecografo', 'tac', 'risonanza', 'legacy', 'sbom', 'teleassistenza', 'macchinario', 'macchinari', 'apparecchi medici', 'elettrocardiografo', 'windows vecchio', 'macchina'],
     blocks: [
       { t: 'p', text: 'Ecografi, TAC, risonanze, analizzatori di laboratorio, monitor multiparametrici, pompe infusionali, ventilatori, sistemi di telemetria: sempre più dispositivi medicali si collegano alla rete per inviare immagini e risultati, ricevere liste di lavoro, essere sorvegliati da una centrale o assistiti dal produttore.' },
       { t: 'h', text: 'Perché sono diversi' },
@@ -103,7 +103,7 @@ export const complesse: Guide[] = [
     title: 'DICOM, HL7, FHIR e PACS: i protocolli della sanità',
     summary: 'Come viaggiano immagini, richieste e risultati tra apparecchiature e sistemi: porte, AE Title, liste di lavoro, banda necessaria e guasti di rete tipici.',
     level: 'avanzato',
-    tags: ['dicom', 'hl7', 'fhir', 'pacs', 'ris', 'modality worklist', 'mwl', 'ae title', 'c-echo', 'c-store', 'c-find', 'c-move', '104', '11112', '2762', '2575', 'mllp', 'dicomweb', 'teleradiologia', 'immagini', 'cda'],
+    tags: ['dicom', 'hl7', 'fhir', 'pacs', 'ris', 'modality worklist', 'mwl', 'ae title', 'c-echo', 'c-store', 'c-find', 'c-move', '104', '11112', '2762', '2575', 'mllp', 'dicomweb', 'teleradiologia', 'immagini', 'cda', 'radiografie', 'radiografia', 'lastre', 'non arrivano le immagini', 'immagini che non arrivano', 'esami', 'referti'],
     blocks: [
       { t: 'p', text: 'Apparecchiature e sistemi sanitari usano protocolli propri, che viaggiano sopra TCP/IP. Conoscerli serve a scrivere regole del firewall corrette e a capire i guasti che si presentano come "le immagini non arrivano".' },
       { t: 'h', text: 'DICOM' },
@@ -155,7 +155,7 @@ export const complesse: Guide[] = [
     level: 'avanzato',
     metrics: ['wifi.rssi', 'wifi.aps', 'wifi.roaming', 'wifi.sticky', 'wifi.owncochannel', 'wifi.cochannel', 'wifi.bssload', 'wifi.security', 'wifi.mixedsec'],
     actions: ['add-mesh', 'plan-ap-channels', 'fix-roaming', 'upgrade-security', 'check-rogue-ap'],
-    tags: ['wifi ospedale', 'wifi clinico', 'carrelli', 'telemetria', 'pompe infusionali', 'cordless', 'roaming', '802.11r', '802.11k', '802.11v', 'site survey', 'rilievo', 'ssid', '802.1x', 'ospiti', 'wips', 'rtls', 'localizzazione', 'owe'],
+    tags: ['wifi ospedale', 'wifi clinico', 'carrelli', 'telemetria', 'pompe infusionali', 'cordless', 'roaming', '802.11r', '802.11k', '802.11v', 'site survey', 'rilievo', 'ssid', '802.1x', 'ospiti', 'wips', 'rtls', 'localizzazione', 'owe', 'ospedale', 'reparto', 'corsia', 'carrello', 'infermieri'],
     blocks: [
       { t: 'p', text: 'In una clinica il Wi-Fi non serve solo a navigare: porta la cartella clinica sui carrelli e sui tablet al letto del paziente, le chiamate dei cordless e gli allarmi, la telemetria, le pompe infusionali, la localizzazione delle apparecchiature. Va progettato per i dispositivi più esigenti, non per il portatile medio.' },
       { t: 'h', text: 'Requisiti tipici' },
@@ -206,7 +206,7 @@ export const complesse: Guide[] = [
     level: 'avanzato',
     metrics: ['infra.assessment'],
     actions: ['incident-response', 'vendor-access'],
-    tags: ['gdpr', 'privacy', 'garante', 'dati sanitari', 'articolo 9', 'articolo 32', 'data breach', 'violazione', 'dpia', 'dpo', 'nis2', 'd.lgs. 138/2024', 'acn', 'csirt', 'iso 27001', 'iso 27799', 'iec 80001', 'amministratori di sistema', 'dossier sanitario', 'responsabile del trattamento'],
+    tags: ['gdpr', 'privacy', 'garante', 'dati sanitari', 'articolo 9', 'articolo 32', 'data breach', 'violazione', 'dpia', 'dpo', 'nis2', 'd.lgs. 138/2024', 'acn', 'csirt', 'iso 27001', 'iso 27799', 'iec 80001', 'amministratori di sistema', 'dossier sanitario', 'responsabile del trattamento', 'legge', 'leggi', 'obblighi', 'multa', 'multe', 'sanzioni', 'dati dei pazienti', 'pazienti', 'segreto', 'che cosa rischio', 'rischio', 'rubano i dati'],
     blocks: [
       { t: 'note', kind: 'warn', title: 'Non è una consulenza legale', text: 'Questa guida riassume i riferimenti principali per orientarsi. Gli obblighi precisi dipendono dal tipo e dalle dimensioni della struttura e dalle norme in vigore al momento: vanno verificati con il responsabile della protezione dei dati, con un consulente legale e sui testi ufficiali aggiornati.' },
       { t: 'h', text: 'GDPR e dati sanitari' },
@@ -258,7 +258,7 @@ export const complesse: Guide[] = [
     level: 'avanzato',
     metrics: ['infra.services'],
     actions: ['check-critical-service', 'continuity-plan'],
-    tags: ['continuità operativa', 'business continuity', 'disaster recovery', 'ridondanza', 'ups', 'gruppo elettrogeno', 'punto di guasto unico', 'single point of failure', 'procedure di emergenza', 'downtime', 'failover', 'vrrp', 'alta affidabilità', 'esercitazione'],
+    tags: ['continuità operativa', 'business continuity', 'disaster recovery', 'ridondanza', 'ups', 'gruppo elettrogeno', 'punto di guasto unico', 'single point of failure', 'procedure di emergenza', 'downtime', 'failover', 'vrrp', 'alta affidabilità', 'esercitazione', 'salta la corrente', 'manca la corrente', 'corrente', 'blackout', 'gruppo di continuità', 'si ferma tutto', 'si rompe il server', 'piano di riserva', 'emergenza', 'luce', 'va via la luce', 'senza luce'],
     blocks: [
       { t: 'p', text: 'Ogni componente prima o poi si guasta: uno switch, una linea, un server, un alimentatore. La continuità operativa non pretende che non succeda: fa in modo che un singolo guasto non fermi un servizio critico e che, quando un sistema è fermo, tutti sappiano come continuare a lavorare.' },
       { t: 'h', text: 'Trovare i punti di guasto unici' },
@@ -311,7 +311,7 @@ export const complesse: Guide[] = [
     level: 'intermedio',
     metrics: ['infra.inventory', 'lan.neighbors', 'lan.dupmac'],
     actions: ['identify-devices', 'dhcp-capacity'],
-    tags: ['inventario', 'censimento', 'asset', 'cmdb', 'documentazione', 'schema di rete', 'ipam', 'piano di indirizzamento', 'arp', 'mac', 'oui', 'produttore', 'netbios', 'registro delle modifiche', 'csv'],
+    tags: ['inventario', 'censimento', 'asset', 'cmdb', 'documentazione', 'schema di rete', 'ipam', 'piano di indirizzamento', 'arp', 'mac', 'oui', 'produttore', 'netbios', 'registro delle modifiche', 'csv', 'elenco dei pc', 'elenco', 'lista', 'quanti pc', 'quanti computer', 'etichette', 'tenere traccia', 'computer dell’ufficio', 'censire'],
     blocks: [
       { t: 'p', text: 'Non si protegge ciò che non si sa di avere. L\'inventario è la base di tutto il resto: segmentazione, aggiornamenti, risposta agli incidenti, continuità e conformità alle norme. Nelle strutture sanitarie è anche il punto d\'incontro tra servizi informatici e ingegneria clinica.' },
       { t: 'h', text: 'Che cosa censire' },
@@ -352,7 +352,7 @@ export const complesse: Guide[] = [
     level: 'avanzato',
     metrics: ['infra.seg', 'lan.vlans', 'lan.switchport', 'lan.dtp', 'lan.vlan1', 'lan.stp', 'lan.snmp'],
     actions: ['plan-segmentation', 'segment-network', 'test-segmentation', 'check-duplex', 'disable-dtp', 'move-off-vlan1', 'stp-root', 'snmp-harden'],
-    tags: ['vlan', 'scoprire', 'scoperta', 'altre reti', 'sottoreti', 'porta access', 'trunk', 'lldp', 'lldp-med', 'cdp', 'dtp', 'vtp', 'spanning tree', 'stp', 'bpdu', 'switch radice', 'root bridge', 'vlan voce', 'vlan nativa', 'vlan hopping', 'switch spoofing', 'double tagging', 'cattura dei pacchetti', 'amministratore', 'tabella di instradamento', 'rotte', 'opzione 121', 'opzione 249', 'relay dhcp', 'active directory', 'siti e servizi', 'snmp', 'snmpv2c', 'snmpv3', 'community', 'sola lettura', 'tabella arp', 'tabella mac', 'vicini lldp', 'segmentazione', 'inventario', '10.0.0.0/8'],
+    tags: ['vlan', 'scoprire', 'scoperta', 'altre reti', 'sottoreti', 'porta access', 'trunk', 'lldp', 'lldp-med', 'cdp', 'dtp', 'vtp', 'spanning tree', 'stp', 'bpdu', 'switch radice', 'root bridge', 'vlan voce', 'vlan nativa', 'vlan hopping', 'switch spoofing', 'double tagging', 'cattura dei pacchetti', 'amministratore', 'tabella di instradamento', 'rotte', 'opzione 121', 'opzione 249', 'relay dhcp', 'active directory', 'siti e servizi', 'snmp', 'snmpv2c', 'snmpv3', 'community', 'sola lettura', 'tabella arp', 'tabella mac', 'vicini lldp', 'segmentazione', 'inventario', '10.0.0.0/8', 'reti nascoste', 'trovare le altre reti'],
     blocks: [
       { t: 'p', text: 'Un PC collegato a una porta **access** dello switch vede solo la propria VLAN: le trame delle altre VLAN non arrivano alla sua scheda, ed è proprio lo scopo delle VLAN (vedi [[switch-vlan]]). Il PC però può sapere che le altre reti **esistono**, quali sono e da dove passano, senza entrarci. Le strade sono quattro, dalla più discreta alla più completa; Polaris le percorre solo su richiesta, nella sezione Infrastruttura, in **Reti e VLAN**.' },
       { t: 'video', id: 'scoprire-vlan' },
@@ -442,7 +442,7 @@ export const complesse: Guide[] = [
     level: 'avanzato',
     metrics: ['infra.inventory', 'infra.seg', 'infra.services', 'infra.assessment'],
     actions: ['segment-network', 'check-critical-service', 'identify-devices'],
-    tags: ['analisi', 'audit', 'assessment', 'valutazione', 'rete grande', 'più sedi', 'campagna di misure', 'confronto', 'rapporti', 'priorità', 'servizi critici', 'monitor', 'autovalutazione'],
+    tags: ['analisi', 'audit', 'assessment', 'valutazione', 'rete grande', 'più sedi', 'campagna di misure', 'confronto', 'rapporti', 'priorità', 'servizi critici', 'monitor', 'autovalutazione', 'controllare un’azienda', 'tante sedi', 'sopralluogo', 'azienda'],
     blocks: [
       { t: 'p', text: 'In una casa una misura basta. In una clinica con più piani, decine di access point, zone separate e centinaia di dispositivi, una singola misura dice poco: serve una **campagna** di misure organizzata, ripetibile e confrontabile.' },
       { t: 'h', text: '1. Raccogliere il contesto' },

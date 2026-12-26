@@ -13,8 +13,11 @@ import { uso } from './uso';
 import { telefono } from './telefono';
 import { basi } from './basi';
 import { misuraBase } from '../engine/kb/telefono';
+import { cerca } from './cerca';
+import type { Voce } from './cerca';
 
 export type * from './types';
+export { fold } from './cerca';
 export { PERCORSI } from './percorsi';
 export type { Percorso } from './percorsi';
 
@@ -151,119 +154,25 @@ export function readingMinutes(g: Guide): number {
 
 // ------------------------------------------------------------------- ricerca
 
-/** Minuscolo e senza accenti: "Qualità" e "qualita" coincidono. */
-export function fold(s: string): string {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-}
-
-interface Indexed {
-  guide: Guide;
-  title: string;
-  tags: string;
-  summary: string;
-  headings: string;
-  body: string;
-  /** Testo originale dei blocchi, per l'estratto. */
-  raw: string[];
-}
-
-let index: Indexed[] | null = null;
-
-function buildIndex(): Indexed[] {
-  return GUIDES.map((g) => {
-    const raw = g.blocks.flatMap(blockTexts).map(plainText);
-    return {
-      guide: g,
-      title: fold(g.title),
-      tags: fold((g.tags ?? []).join(' | ')),
-      summary: fold(g.summary),
-      headings: fold(headingsOf(g).join(' | ')),
-      body: fold(raw.join(' \n ')),
-      raw,
-    };
-  });
-}
-
 export type SearchHit =
   | { kind: 'guide'; guide: Guide; score: number; snippet?: string }
   | { kind: 'term'; term: GlossaryTerm; score: number };
 
-function tokens(q: string): string[] {
-  return fold(q)
-    .split(/[\s,;:!?()"']+/)
-    .map((t) => t.replace(/^[.]+|[.]+$/g, ''))
-    .filter((t) => t.length >= 2 || /\d/.test(t));
+export type Cosa = { kind: 'guide'; guide: Guide } | { kind: 'term'; term: GlossaryTerm };
+
+let voci: Voce<Cosa>[] | undefined;
+
+/** Articoli e glossario come li legge la ricerca. Si preparano alla prima domanda, non all'apertura. */
+export function vociGuida(): Voce<Cosa>[] {
+  return (voci ??= [
+    ...GUIDES.map((g): Voce<Cosa> => ({ cosa: { kind: 'guide', guide: g }, titolo: g.title, parole: g.tags?.join(', '), riassunto: [g.summary, ...headingsOf(g)].join(' · '), testo: g.blocks.flatMap(blockTexts).map(plainText) })),
+    ...GLOSSARY.map((t): Voce<Cosa> => ({ cosa: { kind: 'term', term: t }, titolo: t.full ? `${t.term}, ${t.full}` : t.term, testo: [t.def] })),
+  ]);
 }
 
-function wordStart(hay: string, tok: string): boolean {
-  let i = hay.indexOf(tok);
-  while (i >= 0) {
-    if (i === 0 || !/[a-z0-9]/.test(hay[i - 1])) return true;
-    i = hay.indexOf(tok, i + 1);
-  }
-  return false;
-}
-
-function snippetFor(raw: string[], tok: string): string | undefined {
-  for (const r of raw) {
-    const f = fold(r);
-    const i = f.indexOf(tok);
-    if (i < 0) continue;
-    // Sul testo italiano fold() conserva la lunghezza (le lettere accentate
-    // perdono solo il segno): la posizione trovata vale anche sull'originale.
-    const start = Math.max(0, i - 60);
-    const end = Math.min(r.length, i + tok.length + 90);
-    return (start > 0 ? '…' : '') + r.slice(start, end).trim() + (end < r.length ? '…' : '');
-  }
-  return undefined;
-}
-
-/**
- * Ricerca nel testo completo di guide e glossario. Tutte le parole cercate
- * devono comparire (in titolo, parole chiave, riassunto, sezioni o testo);
- * il punteggio premia i campi più importanti e gli inizi di parola.
- */
+/** Cerca una domanda, scritta anche con parole tue, in articoli e glossario: il primo è il più vicino (vedi cerca.ts). */
 export function search(query: string, limit = 30): SearchHit[] {
-  const toks = tokens(query);
-  if (!toks.length) return [];
-  index ??= buildIndex();
-  const hits: SearchHit[] = [];
-  for (const x of index) {
-    let score = 0;
-    let all = true;
-    for (const t of toks) {
-      let s = 0;
-      if (x.title.includes(t)) s += wordStart(x.title, t) ? 12 : 6;
-      if (x.tags.includes(t)) s += wordStart(x.tags, t) ? 8 : 4;
-      if (x.summary.includes(t)) s += 4;
-      if (x.headings.includes(t)) s += 3;
-      if (x.body.includes(t)) s += 1 + Math.min(4, x.body.split(t).length - 2) * 0.5;
-      if (s === 0) {
-        all = false;
-        break;
-      }
-      score += s;
-    }
-    if (all) hits.push({ kind: 'guide', guide: x.guide, score, snippet: snippetFor(x.raw, toks[0]) });
-  }
-  for (const term of GLOSSARY) {
-    const name = fold(term.term + ' ' + (term.full ?? ''));
-    const def = fold(term.def);
-    let score = 0;
-    let all = true;
-    for (const t of toks) {
-      let s = 0;
-      if (name.includes(t)) s += wordStart(name, t) ? 14 : 7;
-      if (def.includes(t)) s += 1.5;
-      if (s === 0) {
-        all = false;
-        break;
-      }
-      score += s;
-    }
-    if (all) hits.push({ kind: 'term', term, score });
-  }
-  return hits.sort((a, b) => b.score - a.score).slice(0, limit);
+  return cerca(query, vociGuida(), limit).map(({ cosa, punti, estratto }) => (cosa.kind === 'guide' ? { ...cosa, score: punti, snippet: estratto } : { ...cosa, score: punti }));
 }
 export { VIDEOS, videoById } from './video';
 import { videoById } from './video';

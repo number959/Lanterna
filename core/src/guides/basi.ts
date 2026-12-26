@@ -13,7 +13,7 @@ export const basi: Guide[] = [
     title: 'Che cos\'è un computer',
     summary: 'I quattro passi che fa ogni computer, la differenza tra hardware e programmi, che cosa cambia tra PC, telefono, server e oggetti connessi, e come capire in quale punto sta il guasto.',
     level: 'base',
-    tags: ['computer', 'pc', 'da zero', 'principiante', 'principianti', 'hardware', 'software', 'firmware', 'programma', 'programmi', 'app', 'applicazione', 'sistema operativo', 'ingresso', 'uscita', 'input', 'output', 'periferica', 'periferiche', 'server', 'telefono', 'smartphone', 'tablet', 'oggetti connessi', 'iot', 'smart tv', 'telecamera', 'termostato', 'non funziona', 'non risponde', 'informazioni su'],
+    tags: ['computer', 'pc', 'da zero', 'principiante', 'principianti', 'hardware', 'software', 'firmware', 'programma', 'programmi', 'app', 'applicazione', 'sistema operativo', 'ingresso', 'uscita', 'input', 'output', 'periferica', 'periferiche', 'server', 'telefono', 'smartphone', 'tablet', 'oggetti connessi', 'iot', 'smart tv', 'telecamera', 'termostato', 'non funziona', 'non risponde', 'informazioni su', 'pezzi', 'a cosa serve un computer', 'macchina', 'non si accende', 'aiuto'],
     blocks: [
       { t: 'p', text: 'Sapere come lavora un computer ti aiuta a trovare un guasto senza andare a tentoni. Un esempio: premi un tasto e la lettera non compare. La colpa può essere della tastiera, del programma o dello schermo. Qui trovi l\'ordine in cui guardare.' },
       { t: 'h', text: 'Quattro passi, sempre gli stessi' },
@@ -60,7 +60,7 @@ export const basi: Guide[] = [
     title: 'Bit, byte, giga e mega',
     summary: 'Quanto pesa un file, quanto corre la linea e quanto tiene un disco: le unità spiegate con esempi, perché con 100 mega si scarica a 12 e perché un disco da 1 TB mostra 931 GB.',
     level: 'base',
-    tags: ['bit', 'byte', 'giga', 'mega', 'tera', 'kb', 'mb', 'gb', 'tb', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte', 'megabit', 'gigabit', 'mbps', 'mbit/s', 'gib', 'mib', 'gibibyte', '931', '1 tb', 'unità di misura', 'quanto pesa', 'quanto ci mette a scaricare', 'tempo di scaricamento', 'disco più piccolo', 'manca spazio', 'chiavetta', 'fat32', 'exfat', 'gigahertz', 'ghz', 'hertz', '5g'],
+    tags: ['bit', 'byte', 'giga', 'mega', 'tera', 'kb', 'mb', 'gb', 'tb', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte', 'megabit', 'gigabit', 'mbps', 'mbit/s', 'gib', 'mib', 'gibibyte', '931', '1 tb', 'unità di misura', 'quanto pesa', 'quanto ci mette a scaricare', 'tempo di scaricamento', 'disco più piccolo', 'manca spazio', 'chiavetta', 'fat32', 'exfat', 'gigahertz', 'ghz', 'hertz', '5g', 'quanti giga', 'quanto è grande', 'grandezza', 'peso', 'pesante', 'spazio', 'differenza tra mega e giga'],
     blocks: [
       { t: 'p', text: 'Queste parole dicono quanto pesa un file, quanto corre la linea e quanto tiene un disco. Un esempio di casa: quanto ci mette un film da 5 GB a scaricarsi, e quanti ne stanno su un disco? Con due regole lo calcoli da solo.' },
       { t: 'h', text: 'Il bit e il byte' },
@@ -112,7 +112,7 @@ export const basi: Guide[] = [
     title: 'Binario, esadecimale e caratteri',
     summary: 'Come si conta con due cifre e con sedici, due conversioni a mano passo per passo, dove incontri questi numeri (maschere, indirizzi, codici di errore) e come un computer scrive le lettere.',
     level: 'intermedio',
-    tags: ['binario', 'esadecimale', 'hex', 'base 2', 'base 16', 'zeri e uno', '0x', 'codice di errore', 'codici di errore', '0x80070070', '0x80070005', 'net helpmsg', 'convertire', 'conversione', 'conversioni', 'calcolatrice', 'programmatore', 'subnet mask', 'unicode', 'utf-8', 'ascii', 'codifica', 'accenti', 'lettere accentate', 'lettere strane', 'caratteri strani', 'Ã©', 'csv', 'excel', 'emoji', 'faccina', 'faccine'],
+    tags: ['binario', 'esadecimale', 'hex', 'base 2', 'base 16', 'zeri e uno', '0x', 'codice di errore', 'codici di errore', '0x80070070', '0x80070005', 'net helpmsg', 'convertire', 'conversione', 'conversioni', 'calcolatrice', 'programmatore', 'subnet mask', 'unicode', 'utf-8', 'ascii', 'codifica', 'accenti', 'lettere accentate', 'lettere strane', 'caratteri strani', 'Ã©', 'csv', 'excel', 'emoji', 'faccina', 'faccine', 'simboli strani', 'scritte strane', 'si legge male', 'geroglifici', 'punti interrogativi', 'codice strano', 'segni strani', 'segni al posto degli accenti', 'testo'],
     blocks: [
       { t: 'p', text: 'Il binario e l\'esadecimale servono a leggere quello che il computer scrive a modo suo: una maschera di rete, l\'indirizzo di una scheda, un codice di errore. Un esempio: un aggiornamento si ferma con l\'errore `0x80070070`. Alla fine di questa guida lo sai tradurre a mano.' },
       { t: 'h', text: 'Contare con due cifre e con sedici' },
@@ -175,7 +175,7 @@ export const basi: Guide[] = [
     title: 'Muoversi in Windows: desktop, finestre e scorciatoie',
     summary: 'Come si chiama quello che vedi sullo schermo, come affiancare due finestre, fotografare lo schermo e chiudere un programma bloccato. E i tasti che fanno risparmiare tempo.',
     level: 'base',
-    tags: ['windows', 'desktop', 'scrivania', 'barra delle applicazioni', 'barra in basso', 'start', 'finestra', 'finestre', 'due finestre insieme', 'scorciatoia', 'scorciatoie', 'tasti rapidi', 'copia e incolla', 'copiare', 'incollare', 'annullare', 'screenshot', 'foto dello schermo', 'schermata', 'stamp', 'appunti', 'bloccato', 'si è bloccato', 'non risponde', 'gestione attività', 'task manager', 'schermo nero', 'spegnere'],
+    tags: ['windows', 'desktop', 'scrivania', 'barra delle applicazioni', 'barra in basso', 'start', 'finestra', 'finestre', 'due finestre insieme', 'scorciatoia', 'scorciatoie', 'tasti rapidi', 'copia e incolla', 'copiare', 'incollare', 'annullare', 'screenshot', 'foto dello schermo', 'schermata', 'stamp', 'appunti', 'bloccato', 'si è bloccato', 'non risponde', 'gestione attività', 'task manager', 'schermo nero', 'spegnere', 'ingrandire la finestra', 'finestra sparita', 'è sparita la barra', 'icone', 'mouse', 'freccia', 'fare una foto allo schermo', 'impallato', 'piantato', 'fermo', 'non si chiude', 'chiudere', 'spostare'],
     blocks: [
       { t: 'p', text: 'Muoversi bene in Windows serve a fare prima le cose di ogni giorno: per esempio, tenere vicine la fattura e la posta e copiare un numero. Qui trovi i nomi di quello che vedi e i tasti più utili. Valgono per Windows 11; dove Windows 10 è diverso, c\'è scritto.' },
       { t: 'h', text: 'Le parti dello schermo' },
@@ -242,7 +242,7 @@ export const basi: Guide[] = [
     title: 'File, cartelle ed estensioni',
     summary: 'Che cos\'è un percorso, quali nomi sono validi, che cosa dice l\'estensione e perché conviene vederla sempre. Poi file nascosti, collegamenti e Cestino.',
     level: 'base',
-    tags: ['file', 'cartella', 'cartelle', 'directory', 'percorso', 'dove si trova', 'estensione', 'estensioni', 'pdf', 'docx', 'exe', 'jpg', 'nome del file', 'caratteri vietati', 'finto pdf', 'fattura falsa', 'allegato', 'allegati', 'icona', 'icone', 'apri con', 'non si apre', 'file nascosti', 'collegamento', 'collegamenti', 'cestino', 'cancellato', 'ho cancellato un file', 'recuperare un file'],
+    tags: ['file', 'cartella', 'cartelle', 'directory', 'percorso', 'dove si trova', 'estensione', 'estensioni', 'pdf', 'docx', 'exe', 'jpg', 'nome del file', 'caratteri vietati', 'finto pdf', 'fattura falsa', 'allegato', 'allegati', 'icona', 'icone', 'apri con', 'non si apre', 'file nascosti', 'collegamento', 'collegamenti', 'cestino', 'cancellato', 'ho cancellato un file', 'recuperare un file', 'non riesco ad aprire', 'aprire un documento', 'doppio clic', 'cancellato per sbaglio', 'eliminato', 'buttato', 'ripescare', 'recuperare', 'documento', 'documenti', 'fattura'],
     blocks: [
       { t: 'p', text: 'Capire file, cartelle ed estensioni serve a due cose pratiche: ritrovare la bolletta che hai scaricato e non aprire per sbaglio un programma travestito da fattura.' },
       { t: 'p', text: 'Un **file** è una cosa sola con un nome: una foto, un contratto, una canzone. Anche i programmi sono fatti di file. Una **cartella** raccoglie file e altre cartelle, come un faldone.' },
@@ -315,7 +315,7 @@ export const basi: Guide[] = [
     title: 'Salvare, ritrovare e tenere in ordine',
     summary: 'Dove salvare, come chiamare i file perché si mettano in ordine da soli, come ritrovarli per nome, contenuto o data. E come comprimere ed evitare i doppioni.',
     level: 'base',
-    tags: ['salvare', 'salva con nome', 'dove ho salvato', 'non trovo il file', 'file sparito', 'cercare', 'ricerca', 'trovare', 'ordine', 'ordinare', 'archivio', 'rinominare', 'nome', 'nomi dei file', 'data', 'documenti', 'download', 'scaricati', 'zip', 'comprimere', 'estrarre', 'scompattare', 'doppione', 'doppioni', 'copia', 'copie', 'versioni precedenti'],
+    tags: ['salvare', 'salva con nome', 'dove ho salvato', 'non trovo il file', 'file sparito', 'cercare', 'ricerca', 'trovare', 'ordine', 'ordinare', 'archivio', 'rinominare', 'nome', 'nomi dei file', 'data', 'documenti', 'download', 'scaricati', 'zip', 'comprimere', 'estrarre', 'scompattare', 'doppione', 'doppioni', 'copia', 'copie', 'versioni precedenti', 'è sparito', 'dove è finito', 'perso un documento', 'ho perso un file', 'non lo trovo più', 'mettere in ordine', 'disordine', 'foglio', 'lettera', 'documento', 'scritto', 'scaricato', 'salvato', 'sottocartelle', 'mandare tanti file insieme', 'rimpicciolire', 'tante foto', 'foto in disordine', 'sparsi'],
     blocks: [
       { t: 'p', text: 'Un po\' di ordine serve a ritrovare subito la garanzia della lavatrice o il preventivo dell\'anno scorso, senza aprire dieci cartelle.' },
       { t: 'h', text: 'Dove salvare' },
@@ -377,7 +377,7 @@ export const basi: Guide[] = [
     title: 'Programmi, app e licenze',
     summary: 'Che differenza c\'è tra programma, app e sito, dove scaricarli, come installarli, aggiornarli e toglierli. Che cosa vuol dire gratuito, in abbonamento o a codice aperto.',
     level: 'base',
-    tags: ['programma', 'programmi', 'app', 'applicazione', 'applicazioni', 'software', 'installare', 'installazione', 'scaricare un programma', 'disinstallare', 'togliere un programma', 'rimuovere', 'aggiornare', 'store', 'smartscreen', 'amministratore', 'portatile', 'portable', 'licenza', 'licenze', 'gratis', 'gratuito', 'freeware', 'prova', 'a pagamento', 'abbonamento', 'abbonamenti', 'open source', 'codice aperto', 'crack', 'modalità s'],
+    tags: ['programma', 'programmi', 'app', 'applicazione', 'applicazioni', 'software', 'installare', 'installazione', 'scaricare un programma', 'disinstallare', 'togliere un programma', 'rimuovere', 'aggiornare', 'store', 'smartscreen', 'amministratore', 'portatile', 'portable', 'licenza', 'licenze', 'gratis', 'gratuito', 'freeware', 'prova', 'a pagamento', 'abbonamento', 'abbonamenti', 'open source', 'codice aperto', 'crack', 'modalità s', 'non me lo fa installare', 'pagare', 'quanto costa', 'scaduta', 'attivare', 'codice', 'da dove scaricare', 'togliere', 'cancellare un programma', 'word', 'office', 'craccato', 'pirata', 'piratato'],
     blocks: [
       { t: 'p', text: 'Installare bene un programma serve, per esempio, a far funzionare la stampante nuova senza portarti in casa pubblicità o virus.' },
       { t: 'h', text: 'Programma, app, sito: che differenza c\'è' },
@@ -438,7 +438,7 @@ export const basi: Guide[] = [
     title: 'Immagini, audio e video digitali',
     summary: 'Che cosa sono pixel, risoluzione e campioni, che cosa si perde quando si comprime, quale formato scegliere, perché un video pesa tanto e che cosa fare quando un file non si apre.',
     level: 'base',
-    tags: ['immagine', 'immagini', 'foto', 'fotografia', 'fotografie', 'pixel', 'megapixel', 'risoluzione', 'full hd', '4k', 'jpeg', 'jpg', 'png', 'heic', 'heif', 'audio', 'suono', 'musica', 'registrazione', 'mp3', 'wav', 'flac', 'campione', 'campioni', 'video', 'filmato', 'filmati', 'mp4', 'codec', 'h.264', 'h.265', 'hevc', 'formato', 'formati', 'compressione', 'comprimere', 'allegato troppo grande', 'pesa troppo', 'foto sgranata', 'il video non si apre', 'non si apre'],
+    tags: ['immagine', 'immagini', 'foto', 'fotografia', 'fotografie', 'pixel', 'megapixel', 'risoluzione', 'full hd', '4k', 'jpeg', 'jpg', 'png', 'heic', 'heif', 'audio', 'suono', 'musica', 'registrazione', 'mp3', 'wav', 'flac', 'campione', 'campioni', 'video', 'filmato', 'filmati', 'mp4', 'codec', 'h.264', 'h.265', 'hevc', 'formato', 'formati', 'compressione', 'comprimere', 'allegato troppo grande', 'pesa troppo', 'foto sgranata', 'il video non si apre', 'non si apre', 'foto sfocata', 'foto brutta', 'foto del telefono', 'video pesante', 'mandare un video', 'non parte il video', 'rimpicciolire una foto', 'troppo pesante', 'sentire', 'voce'],
     blocks: [
       { t: 'p', text: 'Sapere come sono fatti foto, musica e video serve a due cose: spedirli senza bloccare la posta e riuscire ad aprirli. Un esempio: la foto delle vacanze parte per e-mail, il video no. Il motivo è nei numeri qui sotto.' },
       { t: 'h', text: 'Una foto è una griglia di quadretti' },
@@ -485,7 +485,7 @@ export const basi: Guide[] = [
     title: 'Parole che si confondono',
     summary: 'Internet e Wi-Fi, memoria e spazio, scaricare e caricare, sospendere e riavviare, nuvola e copia di sicurezza: una coppia per volta, con la frase giusta da dire al tecnico.',
     level: 'base',
-    tags: ['parole', 'significato', 'differenza', 'che vuol dire', 'internet', 'wi-fi', 'wifi', 'non va internet', 'memoria', 'spazio', 'memoria piena', 'scaricare', 'caricare', 'download', 'upload', 'installare', 'sospendere', 'sospensione', 'spegnere', 'riavviare', 'riavvio', 'arrestare', 'nuvola', 'cloud', 'backup', 'copia di sicurezza', 'copie', 'onedrive', 'sincronizzare', 'sincronizzazione', 'assistenza', 'chiamare il tecnico', 'che cosa dire'],
+    tags: ['parole', 'significato', 'differenza', 'che vuol dire', 'internet', 'wi-fi', 'wifi', 'non va internet', 'memoria', 'spazio', 'memoria piena', 'scaricare', 'caricare', 'download', 'upload', 'installare', 'sospendere', 'sospensione', 'spegnere', 'riavviare', 'riavvio', 'arrestare', 'nuvola', 'cloud', 'backup', 'copia di sicurezza', 'copie', 'onedrive', 'sincronizzare', 'sincronizzazione', 'assistenza', 'chiamare il tecnico', 'che cosa dire', 'non capisco', 'che differenza c’è', 'confondere', 'spiegare', 'al telefono con il tecnico', 'parole difficili', 'termini'],
     blocks: [
       { t: 'p', text: 'Al telefono con il tecnico la parola giusta fa risparmiare tempo a tutti e due. Un esempio: «non va Internet» e «non va il Wi-Fi» sono due guasti diversi, con due rimedi diversi. Qui trovi le coppie che si scambiano di più, una per volta, e che cosa dire.' },
       { t: 'h', text: 'Internet e Wi-Fi' },
@@ -517,7 +517,7 @@ export const basi: Guide[] = [
     title: 'Vista, postura e accessibilità',
     summary: 'Come mettere schermo e sedia, quando fare una pausa e gli aiuti già pronti sul PC e sul telefono: testo grande, lente, contrasto, lettore dello schermo, dettatura e tastiera su schermo.',
     level: 'base',
-    tags: ['vista', 'occhi', 'occhi stanchi', 'postura', 'schiena', 'mal di schiena', 'collo', 'sedia', 'schermo', 'monitor', 'distanza', 'pausa', 'pause', 'luminosità', 'luce notturna', 'scritte piccole', 'testo grande', 'ingrandire', 'lente', 'zoom', 'contrasto', 'accessibilità', 'ipovedente', 'disabilità', 'anziani', 'lettore dello schermo', 'assistente vocale', 'talkback', 'voiceover', 'il telefono parla', 'dettare', 'dettatura', 'tastiera su schermo', 'sottotitoli'],
+    tags: ['vista', 'occhi', 'occhi stanchi', 'postura', 'schiena', 'mal di schiena', 'collo', 'sedia', 'schermo', 'monitor', 'distanza', 'pausa', 'pause', 'luminosità', 'luce notturna', 'scritte piccole', 'testo grande', 'ingrandire', 'ingrandimento', 'zoom', 'contrasto', 'accessibilità', 'ipovedente', 'disabilità', 'anziani', 'lettore dello schermo', 'assistente vocale', 'talkback', 'voiceover', 'il telefono parla', 'dettare', 'dettatura', 'tastiera su schermo', 'sottotitoli', 'non leggo bene', 'non ci vedo', 'scritte più grandi', 'lettere piccole', 'caratteri più grandi', 'ingrandire le scritte', 'male agli occhi', 'bruciano gli occhi', 'mal di testa', 'occhiali', 'abbaglia', 'troppo luminoso', 'leggere ad alta voce', 'sordo', 'cieco', 'anziano', 'nonno', 'nonna', 'male alla schiena', 'seduto', 'ore davanti allo schermo'],
     blocks: [
       { t: 'p', text: 'Uno schermo messo bene e scritte abbastanza grandi servono a stancarsi di meno: in ufficio, al tavolo di cucina con il portatile, sul divano con il telefono.' },
       { t: 'h', text: 'Schermo, sedia e luce' },
@@ -580,7 +580,7 @@ export const basi: Guide[] = [
     title: 'Consumi, durata e smaltimento',
     summary: 'Quanto consuma un PC, quando sospenderlo e quando spegnerlo, come farlo durare, che cosa fare con una batteria gonfia, che cosa cancellare prima di darlo via e dove portare apparecchi, pile e toner.',
     level: 'base',
-    tags: ['energia', 'consumo', 'consumi', 'quanto consuma', 'corrente', 'bolletta', 'kwh', 'kilowattora', 'sospendi', 'sospensione', 'standby', 'iberna', 'ibernazione', 'spegnere', 'spegnimento', 'durata', 'far durare', 'batteria gonfia', 'batteria', 'batterie', 'pila', 'pile', 'smaltire', 'smaltimento', 'buttare', 'rifiuti', 'raee', 'riciclo', 'riciclare', 'isola ecologica', 'centro di raccolta', 'toner', 'cartuccia', 'cartucce', 'vecchio pc', 'vendere il pc', 'regalare il pc', 'cancellare tutto', 'reimposta', 'ripristina il pc'],
+    tags: ['energia', 'consumo', 'consumi', 'quanto consuma', 'corrente', 'bolletta', 'kwh', 'kilowattora', 'sospendi', 'sospensione', 'standby', 'iberna', 'ibernazione', 'spegnere', 'spegnimento', 'durata', 'far durare', 'batteria gonfia', 'batteria', 'batterie', 'pila', 'pile', 'smaltire', 'smaltimento', 'buttare', 'rifiuti', 'raee', 'riciclo', 'riciclare', 'isola ecologica', 'centro di raccolta', 'toner', 'cartuccia', 'cartucce', 'vecchio pc', 'vendere il pc', 'regalare il pc', 'cancellare tutto', 'reimposta', 'ripristina il pc', 'lasciare acceso', 'sempre acceso', 'acceso la notte', 'spegnere la notte', 'buttare via', 'dove lo butto', 'gonfia', 'rottamare', 'vecchio computer', 'spreco', 'quanto costa', 'presa'],
     blocks: [
       { t: 'p', text: 'Un PC tenuto bene consuma meno, dura di più e non lascia in giro i tuoi dati. Un esempio: il portatile vecchio nel cassetto ha ancora dentro foto e password. Prima di darlo via c\'è qualche passo da fare.' },
       { t: 'h', text: 'Quanto consuma' },

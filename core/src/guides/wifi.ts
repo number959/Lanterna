@@ -10,7 +10,7 @@ export const wifi: Guide[] = [
     summary: 'Un mezzo condiviso, a turni, in cui parla uno alla volta: perché il dispositivo più lento rallenta tutti e che cosa significa "tempo d\'aria".',
     level: 'base',
     metrics: ['wifi.linkrate', 'wifi.bssload'],
-    tags: ['wi-fi', 'csma/ca', 'airtime', 'tempo d\'aria', 'half duplex', 'beacon', 'associazione', 'access point'],
+    tags: ['wi-fi', 'csma/ca', 'airtime', 'tempo d\'aria', 'half duplex', 'beacon', 'associazione', 'access point', 'senza fili', 'onde', 'radio', 'troppi dispositivi', 'tante persone insieme', 'si divide', 'che cos’è il wi-fi'],
     blocks: [
       { t: 'p', text: 'Il Wi-Fi trasporta i frame Ethernet su onde radio. L\'**access point** (AP) è il punto a cui i dispositivi si associano; il router, se è un apparecchio separato, sta dietro. Tutti i dispositivi collegati allo stesso AP, e tutti quelli delle reti vicine sullo stesso canale, condividono lo stesso mezzo: **l\'aria**.' },
       { t: 'h', text: 'Parla uno alla volta' },
@@ -36,7 +36,7 @@ export const wifi: Guide[] = [
     level: 'base',
     metrics: ['wifi.rssi', 'wifi.quality'],
     actions: ['move-closer', 'add-mesh'],
-    tags: ['dbm', 'rssi', 'snr', 'rumore', 'noise floor', 'attenuazione', 'muri', 'segnale', 'copertura'],
+    tags: ['dbm', 'rssi', 'snr', 'rumore', 'noise floor', 'attenuazione', 'muri', 'segnale', 'copertura', 'prende poco', 'prende male', 'tacche', 'poche tacche', 'campo', 'muro', 'pareti', 'segnale debole', 'segnale basso', 'quanto deve essere il segnale', 'lontano dal router', 'potenza'],
     blocks: [
       { t: 'p', text: 'La potenza del segnale si misura in **dBm**: decibel riferiti a 1 milliwatt. 0 dBm = 1 mW; i segnali Wi-Fi ricevuti sono molto più deboli, quindi negativi: -50 dBm è un segnale forte, -80 dBm è debole. La scala è logaritmica: **3 dB in meno = metà della potenza**, 10 dB in meno = un decimo, 20 dB in meno = un centesimo.' },
       { t: 'video', id: 'wifi-segnale-canali' },
@@ -82,7 +82,7 @@ export const wifi: Guide[] = [
     level: 'intermedio',
     metrics: ['wifi.band', 'wifi.width', 'wifi.cochannel', 'wifi.overlap24'],
     actions: ['change-channel-24', 'change-channel-5', 'width-24-20', 'use-5ghz'],
-    tags: ['canali', 'canale', 'banda', '2,4 ghz', '5 ghz', '6 ghz', 'dfs', 'larghezza', '20 mhz', '40 mhz', '80 mhz', '160 mhz', 'sovrapposizione'],
+    tags: ['canali', 'canale', 'banda', '2,4 ghz', '5 ghz', '6 ghz', 'dfs', 'larghezza', '20 mhz', '40 mhz', '80 mhz', '160 mhz', 'sovrapposizione', 'che canale mettere', 'quale canale', 'cambiare canale', 'canale migliore', '2.4 o 5', 'due reti', 'quale rete scegliere', 'affollato'],
     blocks: [
       { t: 'table', caption: 'Le tre bande', head: ['', '2,4 GHz', '5 GHz', '6 GHz'], rows: [
         ['Canali da 20 MHz (Europa)', '13, di cui 3 non sovrapposti', '19 (con DFS)', '24 (5945-6425 MHz)'],
@@ -117,7 +117,7 @@ export const wifi: Guide[] = [
     level: 'intermedio',
     metrics: ['wifi.phy'],
     actions: ['upgrade-router', 'update-wifi-driver'],
-    tags: ['802.11n', '802.11ac', '802.11ax', '802.11be', 'wi-fi 6', 'wi-fi 7', 'ofdma', 'mu-mimo', 'mlo', 'twt', 'bss coloring'],
+    tags: ['802.11n', '802.11ac', '802.11ax', '802.11be', 'wi-fi 6', 'wi-fi 7', 'ofdma', 'mu-mimo', 'mlo', 'twt', 'bss coloring', 'wi-fi 4', 'wi-fi 5', 'quale router comprare', 'router nuovo', 'router vecchio', 'wi-fi più nuovo', 'più veloce', 'differenza'],
     blocks: [
       { t: 'table', caption: 'Le generazioni Wi-Fi', head: ['Nome', 'Standard', 'Anno', 'Bande', 'Velocità teorica massima', 'Novità principali'], rows: [
         ['Wi-Fi 4', '802.11n', '2009', '2,4 e 5 GHz', '600 Mbit/s', 'MIMO, 40 MHz'],
@@ -148,7 +148,7 @@ export const wifi: Guide[] = [
     level: 'intermedio',
     metrics: ['wifi.security', 'wifi.pmf', 'wifi.wps', 'wifi.mixedsec'],
     actions: ['upgrade-security', 'enable-pmf', 'disable-wps', 'check-rogue-ap'],
-    tags: ['wpa2', 'wpa3', 'wep', 'tkip', 'ccmp', 'sae', 'pmf', 'wps', '802.1x', 'radius', 'eap', 'eap-tls', 'peap', 'certificati', 'ospiti', 'owe'],
+    tags: ['wpa2', 'wpa3', 'wep', 'tkip', 'ccmp', 'sae', 'pmf', 'wps', '802.1x', 'radius', 'eap', 'eap-tls', 'peap', 'certificati', 'ospiti', 'owe', 'password del wi-fi', 'cambiare la password', 'chiave', 'mi rubano il wi-fi', 'rubare', 'rubano', 'vicini', 'scroccare', 'usano il mio wi-fi', 'rete aperta', 'wi-fi pubblico', 'bar', 'dare il wi-fi agli ospiti', 'clienti', 'proteggere il wi-fi'],
     blocks: [
       { t: 'table', caption: 'I protocolli', head: ['Protocollo', 'Stato', 'Note'], rows: [
         ['Aperta', 'nessuna protezione', 'chiunque legge il traffico non cifrato'],
@@ -189,7 +189,7 @@ export const wifi: Guide[] = [
     level: 'avanzato',
     metrics: ['wifi.rssi', 'wifi.bssload', 'wifi.cochannel'],
     actions: ['add-mesh', 'reduce-load'],
-    tags: ['progettazione', 'site survey', 'sopralluogo', 'copertura', 'capacità', 'access point', 'potenza', 'velocità minime', 'densità'],
+    tags: ['progettazione', 'site survey', 'sopralluogo', 'copertura', 'capacità', 'access point', 'potenza', 'velocità minime', 'densità', 'quante antenne', 'dove metto il router', 'dove mettere', 'posizione del router', 'coprire', 'tutta la casa', 'tutto l’ufficio', 'capannone', 'piani', 'installare'],
     blocks: [
       { t: 'p', text: 'Una rete Wi-Fi professionale si progetta per **copertura** (il segnale arriva ovunque serve) e per **capacità** (il segnale basta per tutti i dispositivi che lo useranno contemporaneamente). Le reti progettate solo per copertura, con pochi AP potenti, funzionano a ufficio vuoto e crollano quando è pieno.' },
       { t: 'h', text: 'Requisiti tipici' },
@@ -226,7 +226,7 @@ export const wifi: Guide[] = [
     level: 'avanzato',
     metrics: ['wifi.rssi', 'wifi.roaming', 'wifi.sticky'],
     actions: ['fix-roaming'],
-    tags: ['roaming', '802.11k', '802.11v', '802.11r', 'fast transition', 'ft', 'sticky client', 'okc', 'pmk caching', 'neighbor report', 'bss transition'],
+    tags: ['roaming', '802.11k', '802.11v', '802.11r', 'fast transition', 'ft', 'sticky client', 'okc', 'pmk caching', 'neighbor report', 'bss transition', 'non cambia antenna', 'resta collegato', 'antenna lontana', 'lontano', 'mi sposto', 'mi muovo', 'cammino', 'passo da una stanza all’altra', 'cade quando mi muovo', 'si stacca', 'cambiare antenna'],
     blocks: [
       { t: 'p', text: 'Con più AP che trasmettono la stessa rete, è il **dispositivo** a decidere quando passare da uno all\'altro, non l\'AP. Ogni produttore usa i suoi criteri: di solito il passaggio si valuta quando il segnale scende sotto una soglia (spesso tra -70 e -75 dBm) e solo se c\'è un AP sensibilmente migliore.' },
       { t: 'diagram', id: 'roaming', caption: 'Un dispositivo che si sposta tra due AP: il segnale del primo cala, quello del secondo cresce. Il roaming avviene oltre la soglia; nella zona di sovrapposizione il passaggio è fluido.' },
@@ -258,7 +258,7 @@ export const wifi: Guide[] = [
     level: 'avanzato',
     metrics: ['wifi.aps', 'wifi.owncochannel', 'wifi.networks', 'wifi.cochannel'],
     actions: ['add-mesh', 'plan-ap-channels'],
-    tags: ['mesh', 'controller', 'rrm', 'band steering', 'airtime fairness', 'ssid', 'backhaul', 'cloud'],
+    tags: ['mesh', 'controller', 'rrm', 'band steering', 'airtime fairness', 'ssid', 'backhaul', 'cloud', 'ripetitore', 'amplificare', 'estendere', 'allungare il wi-fi', 'casa grande', 'più antenne', 'due piani', 'stesso nome', 'quante reti wi-fi', 'nomi di rete'],
     blocks: [
       { t: 'h', text: 'Mesh o cavo?' },
       { t: 'p', text: 'In una rete **mesh** gli AP si collegano tra loro via radio. È comodo dove non si possono stendere cavi, ma ogni salto radio consuma tempo d\'aria: con un solo collegamento radio condiviso, ogni salto può dimezzare la velocità disponibile. Gli AP collegati con il **cavo** Ethernet (spesso alimentati con PoE, vedi [[poe]]) restano la scelta per reti professionali; la mesh è un ripiego o una soluzione temporanea.' },
@@ -284,7 +284,7 @@ export const wifi: Guide[] = [
     level: 'intermedio',
     metrics: ['wifi.cochannel', 'wifi.overlap24', 'wifi.networks'],
     actions: ['change-channel-24', 'change-channel-5'],
-    tags: ['interferenze', 'microonde', 'bluetooth', 'dect', 'rumore', 'radar', 'coesistenza', 'spettro'],
+    tags: ['interferenze', 'microonde', 'bluetooth', 'dect', 'rumore', 'radar', 'coesistenza', 'spettro', 'forno', 'disturbi', 'disturbato', 'disturba', 'vicini', 'baby monitor', 'a certe ore', 'cade', 'apparecchi che disturbano'],
     blocks: [
       { t: 'h', text: 'Interferenze Wi-Fi' },
       { t: 'list', items: [
@@ -313,7 +313,7 @@ export const wifi: Guide[] = [
     level: 'base',
     metrics: ['wifi.retry', 'wifi.rssi', 'wifi.linkrate', 'wifi.bssload', 'wifi.cochannel', 'lan.gwlatency', 'lan.gwloss', 'net.jitter'],
     actions: ['move-closer', 'use-5ghz', 'fix-roaming'],
-    tags: ['diretta', 'in diretta', 'tempo reale', 'monitor wi-fi', 'dbm', 'segnale', 'canale occupato', 'invii ripetuti', 'retry', 'jitter', 'perle', 'bande', 'scia', 'sensore', 'rumore', 'deauth', 'beacon', 'icona della posizione'],
+    tags: ['diretta', 'in diretta', 'tempo reale', 'monitor wi-fi', 'dbm', 'segnale', 'canale occupato', 'invii ripetuti', 'retry', 'jitter', 'perle', 'bande', 'scia', 'sensore', 'rumore', 'deauth', 'beacon', 'icona della posizione', 'dal vivo', 'in questo momento', 'guardare il segnale', 'va e viene', 'si muove'],
     blocks: [
       { t: 'p', text: 'Con la pagina **Wi-Fi** aperta Polaris legge la scheda del PC una volta al secondo e manda cinque prove al secondo al router. Le quattro stelle, la frase in alto e i valori seguono quello che succede adesso, non l\'ultima analisi. La lettura parte da sola quando apri la pagina e si ferma quando la lasci; si spegne e si riaccende con **In diretta**. Dopo un\'ora si spegne da sola.' },
       { t: 'note', kind: 'tip', title: 'Dal telefono', text: 'Android rilegge il segnale circa ogni 3 secondi, solo a schermo acceso: la linea va a gradini. Gli invii ripetuti non ci sono, perché Android non li dà alle app. Come misurare camminando: [[telefono-wifi]].' },
@@ -371,7 +371,7 @@ export const wifi: Guide[] = [
     level: 'base',
     metrics: ['wifi.survey'],
     actions: ['survey-place-ap', 'band-steering', 'avoid-24-interference', 'wired-backhaul', 'fix-roaming', 'use-5ghz'],
-    tags: ['mappa', 'stanza', 'stanze', 'copertura', 'misura', 'dbm', 'percentile', 'cali', 'roaming', 'jitter', 'perdite', 'muri', 'solai', 'attenuazione', 'itu-r p.1238', 'band steering', 'bss load', 'site survey', 'posizione'],
+    tags: ['mappa', 'stanza', 'stanze', 'copertura', 'misura', 'dbm', 'percentile', 'cali', 'roaming', 'jitter', 'perdite', 'muri', 'solai', 'attenuazione', 'itu-r p.1238', 'band steering', 'bss load', 'site survey', 'posizione', 'prende male', 'non prende', 'dove prende meglio', 'non arriva', 'camera', 'bagno', 'piano di sopra', 'muri spessi', 'casa', 'provare in ogni stanza', 'punto morto'],
     blocks: [
       { t: 'p', text: 'La **mappa del Wi-Fi per stanza** (sezione Wi-Fi) mostra come arriva il Wi-Fi nei punti in cui si lavora. In ogni stanza dai un nome al punto e premi **Misura qui**: per circa 15 secondi Polaris legge una volta al secondo il segnale che il PC riceve e l\'access point a cui è collegato, e intanto manda un ping al router ogni 200 ms. Alla fine, se lo lasci attivo, fa una sola scansione delle reti. Le stanze vengono ordinate dalla più debole alla più forte.' },
       { t: 'note', kind: 'tip', title: 'Dal telefono', text: 'La misura dura 30 secondi, il telefono va tenuto sempre allo stesso modo e si confrontano solo misure dello stesso telefono. I passi sono in [[telefono-wifi]].' },

@@ -11,7 +11,7 @@ export const cablata: Guide[] = [
     level: 'base',
     metrics: ['lan.linkspeed'],
     actions: ['check-cable', 'use-ethernet'],
-    tags: ['ethernet', 'cavo', 'cat5e', 'cat6', 'cat6a', 'fibra', 'rj45', 'autonegoziazione', 'duplex', '100 mbit', 'gigabit', 'patch'],
+    tags: ['ethernet', 'cavo', 'cat5e', 'cat6', 'cat6a', 'fibra', 'rj45', 'autonegoziazione', 'duplex', '100 mbit', 'gigabit', 'patch', 'cavo di rete', 'cavo di internet', 'filo', 'presa', 'presa a muro', 'quale cavo comprare', 'cavo rotto', 'meglio cavo o wi-fi', 'lunghezza', 'lungo', 'crimpare', 'spinotto', 'va a 100 invece di 1000'],
     blocks: [
       { t: 'p', text: 'Il cavo resta il collegamento più veloce, stabile e sicuro: niente interferenze, niente tempo d\'aria condiviso, latenza sotto il millisecondo. La maggior parte dei problemi cablati è fisica: connettori, prese, patch cord schiacciati o di categoria inadeguata.' },
       { t: 'table', caption: 'Categorie dei cavi in rame', head: ['Categoria', 'Velocità', 'Distanza massima', 'Note'], rows: [
@@ -50,7 +50,7 @@ export const cablata: Guide[] = [
     level: 'intermedio',
     metrics: ['lan.vlan1', 'lan.dtp'],
     actions: ['separate-iot'],
-    tags: ['vlan', '802.1q', 'trunk', 'access', 'tag', 'native vlan', 'switch gestito', 'livello 3', 'inter-vlan', 'voice vlan'],
+    tags: ['vlan', '802.1q', 'trunk', 'access', 'tag', 'native vlan', 'switch gestito', 'livello 3', 'inter-vlan', 'voice vlan', 'separare le reti', 'dividere la rete', 'reti separate', 'rete virtuale', 'ciabatta di rete'],
     blocks: [
       { t: 'p', text: 'Una **VLAN** divide uno switch fisico in più switch logici: le porte della VLAN 30 parlano solo tra loro, come se fossero su un apparecchio separato. È lo strumento di base per separare personale, dispositivi medicali, ospiti, telefonia e videosorveglianza senza moltiplicare i cavi.' },
       { t: 'diagram', id: 'vlan', caption: 'Uno switch con porte in VLAN diverse e un collegamento trunk che porta tutte le VLAN al firewall, dove il traffico tra zone viene filtrato.' },
@@ -81,7 +81,7 @@ export const cablata: Guide[] = [
     summary: 'Perché un cavo collegato al posto sbagliato può bloccare un edificio, come lo previene lo Spanning Tree e come si ottiene ridondanza.',
     level: 'avanzato',
     metrics: ['lan.stp'],
-    tags: ['loop', 'stp', 'rstp', 'mstp', 'spanning tree', 'broadcast storm', 'bpdu guard', 'lacp', 'link aggregation', 'ridondanza'],
+    tags: ['loop', 'stp', 'rstp', 'mstp', 'spanning tree', 'broadcast storm', 'bpdu guard', 'lacp', 'link aggregation', 'ridondanza', 'luci che lampeggiano', 'lampeggiano tutte', 'lampeggiano', 'spie', 'rete bloccata', 'tutta la rete bloccata', 'cavo collegato due volte', 'due cavi', 'anello', 'nessuno naviga'],
     blocks: [
       { t: 'p', text: 'Se due switch sono collegati con due cavi, o se qualcuno collega tra loro due prese a muro, si crea un **anello**. Ethernet non ha un tempo di vita dei frame: un broadcast entra nell\'anello e gira all\'infinito, moltiplicandosi a ogni passaggio. In pochi secondi la rete satura (**broadcast storm**): tutte le spie lampeggiano, nulla funziona, a volte si bloccano anche gli switch.' },
       { t: 'h', text: 'Spanning Tree' },
@@ -105,7 +105,7 @@ export const cablata: Guide[] = [
     title: 'Power over Ethernet',
     summary: 'Alimentare access point, telefoni e telecamere dal cavo di rete: standard, potenze, budget dello switch e problemi tipici.',
     level: 'intermedio',
-    tags: ['poe', 'poe+', 'poe++', '802.3af', '802.3at', '802.3bt', 'alimentazione', 'budget', 'access point', 'telecamere'],
+    tags: ['poe', 'poe+', 'poe++', '802.3af', '802.3at', '802.3bt', 'alimentazione', 'budget', 'access point', 'telecamere', 'alimentare', 'alimentare con il cavo', 'corrente dal cavo', 'cavo di rete', 'senza presa', 'senza alimentatore', 'telecamera', 'una presa sola'],
     blocks: [
       { t: 'p', text: 'Con il **PoE** lo switch alimenta il dispositivo attraverso lo stesso cavo di rete: niente prese elettriche vicino agli AP a soffitto, alle telecamere, ai telefoni. E se lo switch è sotto UPS, tutti questi dispositivi restano accesi durante un blackout.' },
       { t: 'table', caption: 'Standard PoE', head: ['Standard', 'Nome comune', 'Potenza dallo switch', 'Potenza al dispositivo', 'Esempi'], rows: [
@@ -131,7 +131,7 @@ export const cablata: Guide[] = [
     title: 'Architettura di una rete aziendale',
     summary: 'Centro stella, distribuzione e accesso; armadi, dorsali, sovraccarico degli uplink e come si documenta una rete che cresce.',
     level: 'avanzato',
-    tags: ['architettura', 'core', 'distribuzione', 'accesso', 'collapsed core', 'stack', 'uplink', 'armadio', 'rack', 'dorsale', 'topologia'],
+    tags: ['architettura', 'core', 'distribuzione', 'accesso', 'collapsed core', 'stack', 'uplink', 'armadio', 'rack', 'dorsale', 'topologia', 'rete di un’azienda', 'rete dell’ufficio', 'progettare la rete', 'ufficio grande', 'collegare gli switch'],
     blocks: [
       { t: 'p', text: 'Le reti di dimensione media e grande si organizzano su livelli, ciascuno con un compito preciso. Una rete cresciuta "a grappolo", aggiungendo switch dove servivano prese, è fragile: nessuno sa più da dove passa il traffico.' },
       { t: 'table', head: ['Livello', 'Compito', 'Apparati'], rows: [

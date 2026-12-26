@@ -139,8 +139,9 @@ describe('ricerca', () => {
     expect(port.some((h) => h.kind === 'guide' && h.guide.id === 'dicom-hl7-pacs')).toBe(true);
   });
 
-  it('richiede che tutte le parole compaiano', () => {
-    expect(search('ransomware zzzzzz')).toEqual([]);
+  it('ignora le parole che non esistono, se le altre trovano qualcosa', () => {
+    expect(search('ransomware zzzzzz')[0]).toMatchObject({ kind: 'guide', guide: { id: 'minacce-comuni' } });
+    expect(search('zzzzzz')).toEqual([]);
   });
 
   it('include il glossario', () => {

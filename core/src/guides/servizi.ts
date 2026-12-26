@@ -12,7 +12,7 @@ export const servizi: Guide[] = [
     level: 'intermedio',
     metrics: ['sec.firewall', 'router.port', 'router.upnp'],
     actions: ['enable-firewall', 'close-router-port', 'disable-upnp'],
-    tags: ['firewall', 'stateful', 'regole', 'nat', 'zone', 'dmz', 'ngfw', 'ips', 'filtro in uscita', 'windows defender firewall', 'profilo di rete', 'dominio', 'pubblico', 'privato'],
+    tags: ['firewall', 'stateful', 'regole', 'nat', 'zone', 'dmz', 'ngfw', 'ips', 'filtro in uscita', 'windows defender firewall', 'profilo di rete', 'dominio', 'pubblico', 'privato', 'bloccare', 'blocca un programma', 'windows blocca', 'consenti accesso', 'protezione', 'difendere', 'spegnere il firewall', 'far passare'],
     blocks: [
       { t: 'p', text: 'Un **firewall** decide quali comunicazioni sono permesse tra due zone: Internet e la rete interna, la rete del personale e quella dei dispositivi medicali, un singolo PC e il resto del mondo. Ogni pacchetto viene confrontato con un elenco di regole; ciò che non è esplicitamente permesso viene scartato.' },
       { t: 'h', text: 'Firewall con stato' },
@@ -51,7 +51,7 @@ export const servizi: Guide[] = [
     level: 'intermedio',
     metrics: ['router.port', 'net.mtu'],
     actions: ['vendor-access', 'close-router-port', 'fix-mtu'],
-    tags: ['vpn', 'ipsec', 'ikev2', 'wireguard', 'openvpn', 'ssl vpn', 'mfa', 'autenticazione a più fattori', 'rdp', 'desktop remoto', 'teleassistenza', 'fornitori', 'ztna', 'split tunnel', 'smart working', 'sede remota'],
+    tags: ['vpn', 'ipsec', 'ikev2', 'wireguard', 'openvpn', 'ssl vpn', 'mfa', 'autenticazione a più fattori', 'rdp', 'desktop remoto', 'teleassistenza', 'fornitori', 'ztna', 'split tunnel', 'smart working', 'sede remota', 'da casa', 'lavorare da casa', 'ufficio', 'computer dell’ufficio', 'file dell’ufficio', 'da fuori', 'a distanza', 'lontano', 'telelavoro', 'collegarsi', 'entrare', 'controllare il pc a distanza', 'assistenza a distanza'],
     blocks: [
       { t: 'p', text: 'Una **VPN** crea un tunnel cifrato attraverso Internet: i pacchetti viaggiano dentro altri pacchetti, protetti da cifratura e autenticazione. Chi si trova dall\'altra parte del tunnel lavora come se fosse collegato alla rete interna, nei limiti delle regole del firewall.' },
       { t: 'table', head: ['Tipo', 'Uso', 'Note'], rows: [
@@ -97,7 +97,7 @@ export const servizi: Guide[] = [
     level: 'avanzato',
     metrics: ['net.jitter', 'net.latency', 'net.loss', 'wifi.bssload'],
     actions: ['reduce-load'],
-    tags: ['qos', 'dscp', 'cos', '802.1p', 'wmm', 'priorità', 'code', 'shaping', 'bufferbloat', 'sqm', 'cake', 'fq_codel', 'voce', 'videochiamate', 'latenza sotto carico'],
+    tags: ['qos', 'dscp', 'cos', '802.1p', 'wmm', 'priorità', 'code', 'shaping', 'bufferbloat', 'sqm', 'cake', 'fq_codel', 'voce', 'videochiamate', 'latenza sotto carico', 'precedenza', 'dare la precedenza', 'chi scarica rallenta tutti', 'quando qualcuno scarica', 'chiamate', 'figli', 'gioca', 'giocano', 'streaming', 'film', 'tutti insieme'],
     blocks: [
       { t: 'p', text: 'La QoS non crea banda: decide **chi passa per primo** quando la banda non basta. Se un collegamento non è mai saturo la QoS non cambia nulla; se lo è, stabilisce che la telefonata e la televisita passino prima del backup e dell\'aggiornamento di Windows.' },
       { t: 'h', text: 'Dove nasce la congestione' },
@@ -137,7 +137,7 @@ export const servizi: Guide[] = [
     summary: 'NTP, Syslog, SNMP, flussi di traffico e salvataggio delle configurazioni: i servizi che permettono di capire che cosa è successo e di accorgersi in tempo dei guasti.',
     level: 'avanzato',
     metrics: ['lan.snmp'],
-    tags: ['ntp', 'ora', 'orologio', 'syslog', 'log', 'snmp', 'snmpv3', 'community', 'monitoraggio', 'netflow', 'ipfix', 'sflow', 'backup configurazioni', 'zabbix', 'librenms', 'w32tm', 'inrim', 'kerberos'],
+    tags: ['ntp', 'ora', 'orologio', 'syslog', 'log', 'snmp', 'snmpv3', 'community', 'monitoraggio', 'netflow', 'ipfix', 'sflow', 'backup configurazioni', 'zabbix', 'librenms', 'w32tm', 'inrim', 'kerberos', 'ora sbagliata', 'orario', 'orologio sbagliato', 'tenere d’occhio', 'avvisi', 'controllare gli apparati'],
     blocks: [
       { t: 'p', text: 'Una rete che funziona ma che nessuno osserva è una rete in cui i guasti si scoprono dalle telefonate degli utenti. I servizi di gestione rispondono a tre domande: **che ore sono** (per mettere in ordine gli eventi), **che cosa è successo** (i log) e **come sta adesso** (il monitoraggio).' },
       { t: 'h', text: 'NTP: tutti alla stessa ora' },
@@ -174,7 +174,7 @@ export const servizi: Guide[] = [
     level: 'intermedio',
     metrics: ['net.latency', 'net.loss', 'net.trace', 'net.mtu', 'net.http', 'dns.time'],
     actions: ['contact-isp', 'fix-mtu', 'restart-network'],
-    tags: ['internet', 'ftth', 'fttc', 'vdsl', 'fwa', '5g', '4g', 'satellite', 'sla', 'banda minima garantita', 'ip statico', 'ip pubblico', 'cgnat', 'doppia linea', 'failover', 'pppoe', 'mtu', 'agcom', 'misura internet', 'nemesys', 'speed test'],
+    tags: ['internet', 'ftth', 'fttc', 'vdsl', 'fwa', '5g', '4g', 'satellite', 'sla', 'banda minima garantita', 'ip statico', 'ip pubblico', 'cgnat', 'doppia linea', 'failover', 'pppoe', 'mtu', 'agcom', 'misura internet', 'nemesys', 'speed test', 'che linea scegliere', 'quale linea', 'tipo di linea', 'quale abbonamento', 'mi conviene', 'fibra', 'adsl', 'contratto', 'operatore', 'provider', 'gestore', 'linea di riserva', 'parabola'],
     blocks: [
       { t: 'p', text: 'La linea Internet è spesso il componente più lento e meno controllabile della rete. Conoscerne le caratteristiche permette di distinguere un problema interno da uno dell\'operatore e di scegliere la linea adatta ai servizi che deve sostenere.' },
       { t: 'table', caption: 'Tecnologie di accesso (valori indicativi)', head: ['Tecnologia', 'Velocità', 'Latenza', 'Note'], rows: [
@@ -217,7 +217,7 @@ export const servizi: Guide[] = [
     level: 'intermedio',
     metrics: ['net.jitter', 'net.latency', 'net.loss', 'lan.gwlatency'],
     actions: ['reduce-load', 'use-ethernet'],
-    tags: ['voip', 'sip', 'rtp', 'centralino', 'pbx', 'codec', 'g.711', 'g.729', 'g.722', 'opus', 'mos', 'sip alg', 'audio a una via', 'cordless wifi', 'dect', 'telefono ip', 'chiamate che cadono'],
+    tags: ['voip', 'sip', 'rtp', 'centralino', 'pbx', 'codec', 'g.711', 'g.729', 'g.722', 'opus', 'mos', 'sip alg', 'audio a una via', 'cordless wifi', 'dect', 'telefono ip', 'chiamate che cadono', 'telefonate', 'telefonata', 'chiamata', 'chiamate', 'non si sente', 'mi sentono', 'io non sento', 'voce metallica', 'eco', 'cade la chiamata', 'telefono fisso', 'cornetta', 'si sente male'],
     blocks: [
       { t: 'p', text: 'Una telefonata VoIP è fatta di due flussi distinti: la **segnalazione** (SIP, su UDP o TCP 5060 oppure TLS 5061) che stabilisce, fa squillare e chiude la chiamata, e l\'**audio** (RTP, su porte UDP scelte al momento) che porta la voce in pacchetti piccoli, tipicamente 50 al secondo per ciascuna direzione.' },
       { t: 'table', caption: 'Banda per chiamata e per direzione (pacchetti da 20 ms, su Ethernet)', head: ['Codec', 'Voce', 'Banda reale', 'Qualità'], rows: [
@@ -257,7 +257,7 @@ export const servizi: Guide[] = [
     level: 'base',
     metrics: ['lan.neighbors'],
     actions: ['check-dhcp'],
-    tags: ['stampante', 'stampa', 'multifunzione', 'offline', '9100', 'ipp', 'lpr', 'wsd', 'bonjour', 'mdns', 'spooler', 'printnightmare', 'braccialetti', 'etichette', 'stampa sicura', 'prenotazione dhcp'],
+    tags: ['stampante', 'stampa', 'multifunzione', 'offline', '9100', 'ipp', 'lpr', 'wsd', 'bonjour', 'mdns', 'spooler', 'printnightmare', 'braccialetti', 'etichette', 'stampa sicura', 'prenotazione dhcp', 'stampante in rete', 'stampante wi-fi', 'stampante dell’ufficio', 'stampare dal telefono', 'non la trova', 'non esce niente', 'foglio', 'stampante condivisa'],
     blocks: [
       { t: 'p', text: 'Le stampanti sono una delle prime cause di chiamate all\'assistenza in uffici e reparti. Quasi sempre il problema non è la stampante, ma il modo in cui il PC la trova.' },
       { t: 'table', caption: 'Protocolli di stampa', head: ['Protocollo', 'Porta', 'Note'], rows: [
@@ -294,7 +294,7 @@ export const servizi: Guide[] = [
     level: 'avanzato',
     metrics: ['lan.domain', 'dns.time', 'lan.address'],
     actions: ['internal-dns', 'check-dhcp'],
-    tags: ['active directory', 'dominio', 'controller di dominio', 'dc', 'kerberos', 'ldap', 'gpo', 'criteri di gruppo', 'dns interno', 'split dns', 'dhcp relay', 'dhcp failover', 'entra id', 'nltest', 'gpresult', 'logonserver'],
+    tags: ['active directory', 'dominio', 'controller di dominio', 'dc', 'kerberos', 'ldap', 'gpo', 'criteri di gruppo', 'dns interno', 'split dns', 'dhcp relay', 'dhcp failover', 'entra id', 'nltest', 'gpresult', 'logonserver', 'non riesco ad accedere', 'accesso al dominio', 'utenti dell’azienda', 'server dell’azienda', 'accesso al pc dell’ufficio'],
     blocks: [
       { t: 'p', text: 'Nelle reti aziendali e sanitarie i PC fanno parte di un **dominio**, quasi sempre Active Directory: un elenco centrale di utenti, computer e permessi gestito da server chiamati **controller di dominio**. Accesso ai PC, cartelle condivise, stampanti, applicazioni cliniche e criteri di sicurezza dipendono da loro.' },
       { t: 'h', text: 'Il DNS è il sistema nervoso del dominio' },
