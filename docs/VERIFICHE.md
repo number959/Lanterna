@@ -2507,7 +2507,7 @@ Con la ricerca di prima erano 10 e 11. Tiene conto dei finali delle parole, degl
 resta nella pagina: non si salva e non esce.
 
 **Provato.**
-- Prove automatiche: 75 file e 1586 prove dell'interfaccia e del motore.
+- Prove automatiche: 75 file e 1587 prove dell'interfaccia e del motore.
 - La pagina vera in Chromium (`core/prove/cielo.cjs`), con il dito e con la tastiera: 104 controlli sulla Guida, a schermo di PC e di telefono; 350 misure di testi e stelle a dieci
   grandezze di finestra; 264 gesti, 156 fogli, 116 casi strani e il giro del telefono a 360 e 390 punti (119 l'uno).
 - La finestra vera di Polaris sul PC di Giovanni (WebView2): pagina e quattro strade a 60 immagini al secondo, nessun guaio.

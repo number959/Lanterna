@@ -86,6 +86,7 @@ export function radici(testo: string): string[] {
  * Le parole unite da «|» dicono la stessa cosa e contano come una; la prima vale un po' di più. `$&` è quella scritta.
  */
 const MODI: [RegExp, string][] = [
+  [/\bcad(e|ono|eva|evano|uta|ere)\b|\bsi (stacca|scollega|interrompe)\b/g, '$&|disconnette|disconnessioni'],
   [/\b(computer|pc|portatile|notebook|laptop)\b/g, '$&|pc|computer'],
   [/\b(cellular\w*|telefonin\w*|smartphone)\b/g, 'telefono|smartphone|cellulare'],
   [/\b(scatol\w*|aggeggio|apparecchio|coso) (di|del|dell|per) (internet|wifi)\b/g, 'router|modem'],
@@ -240,11 +241,12 @@ export function cerca<T>(domanda: string, voci: readonly Voce<T>[], quanti = 40)
   });
   const tutto = rarita.reduce((a, b) => a + b, 0), trovate = new Set(gruppi.flat());
 
-  /** Il pezzo di testo con più parole della domanda. Un titoletto o la casella di una tabella dicono poco: contano la metà di una frase. */
+  /** Il pezzo di testo con più parole della domanda. Un titoletto o la casella di una tabella dicono poco: contano la metà di una frase, se non hanno tutte le parole della domanda. */
   const estratto = (i: number) => {
     const { testo } = voci[i], valore = new Map<number, number>();
-    gruppi.forEach((g, k) => g.forEach((r) => dove.get(r)!.get(i)?.pezzi.forEach((j) => valore.set(j, (valore.get(j) ?? 0) + rarita[k] / (testo[j].length < 40 ? 2 : 1)))));
-    const meglio = [...valore].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+    gruppi.forEach((g, k) => new Set(g.flatMap((r) => dove.get(r)!.get(i)?.pezzi ?? [])).forEach((j) => valore.set(j, (valore.get(j) ?? 0) + rarita[k])));
+    const conta = ([j, v]: [number, number]) => ((v < tutto || gruppi.length < 2) && testo[j].length < 40 ? v / 2 : v);
+    const meglio = [...valore].sort((a, b) => conta(b) - conta(a) || a[0] - b[0])[0];
     return meglio && ritaglia(testo[meglio[0]], trovate);
   };
 

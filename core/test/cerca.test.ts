@@ -235,6 +235,11 @@ describe('estratto e parole da evidenziare', () => {
     for (const x of ['AD', 'dominio AD', 'active directory']) expect(articoli(x, 2), x).toContain('servizi-directory');
   });
 
+  it('«cade» vuol dire «si disconnette»: la prima risposta parla di Wi-Fi, non di telefonate', () => {
+    const [h] = search('Perché cade il Wi-Fi?');
+    expect(h).toMatchObject({ kind: 'guide', guide: { id: 'problemi-tipici' }, snippet: expect.stringMatching(/Wi-Fi si disconnette/) });
+  });
+
   it('chi chiede solo che cos’è trova l’articolo che lo spiega', () => {
     expect(articoli('cos’è il wifi')[0]).toBe('wifi-come-funziona');
     expect(articoli('Come si collega il computer a internet?')).toContain('connettivita-internet');
