@@ -105,10 +105,17 @@ int main(void) {
   UGUALE(stella_dice(&q, STELLA_DISTURBI, &f), TONO_NIENTE); SCRITTO(f.s, "in ascolto");
   q.persi = 40;
   UGUALE(stella_dice(&q, STELLA_DISTURBI, &f), TONO_ATTENZIONE); SCRITTO(f.s, "annunci persi");
+  q.rumore = FIS(-78); // il titolo dice «C'è un disturbo»: la stella Disturbi non può dire «nessuno»
+  UGUALE(stella_dice(&q, STELLA_DISTURBI, &f), TONO_PROBLEMA); SCRITTO(f.s, "ce n’è uno");
+  q.persi = 0;
+  UGUALE(stella_dice(&q, STELLA_DISTURBI, &f), TONO_PROBLEMA); SCRITTO(f.s, "ce n’è uno");
   q.ordini = 60;
   UGUALE(stella_dice(&q, STELLA_DISTURBI, &f), TONO_PROBLEMA); SCRITTO(f.s, "ordini a raffica");
   q.sentita = false;
   UGUALE(stella_dice(&q, STELLA_SEGNALE, &f), TONO_PROBLEMA); SCRITTO(f.s, "non arriva");
   UGUALE(stella_dice(&q, STELLA_RUMORE, &f), TONO_NIENTE); SCRITTO(f.s, "in attesa");
+  UGUALE(stella_dice(&q, STELLA_DISTURBI, &f), TONO_PROBLEMA); SCRITTO(f.s, "ordini a raffica"); // gli ordini si contano lo stesso
+  q.ordini = 0; q.rumore = NIENTE; q.persi = 100; // l'access point è spento: gli annunci non arrivano, ma non per un disturbo
+  UGUALE(stella_dice(&q, STELLA_DISTURBI, &f), TONO_NIENTE); SCRITTO(f.s, "in ascolto");
   FINE("giudizi");
 }

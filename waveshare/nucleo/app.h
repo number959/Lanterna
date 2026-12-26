@@ -29,7 +29,7 @@ typedef struct {
   // scelta della rete
   ReteVista elenco[ELENCO_MAX];
   uint8_t n_elenco;
-  bool elenco_fermo;                // chi sceglie ha già toccato: le righe non si spostano più sotto il dito
+  bool elenco_fermo;                // chi sceglie ha toccato da poco: le righe non si spostano sotto il dito
   uint32_t elenco_da;
   int elenco_y;
   // stanze e segni
@@ -39,6 +39,7 @@ typedef struct {
   uint32_t togli_da;                // «Togli» toccato una volta: chiede ancora per qualche secondo; 0 = no
   int16_t ora;                      // quella che si sta regolando
   uint32_t misura_da, misura_passo; // quando è cominciata la misura e il primo passo che conta; 0 = non si misura
+  uint32_t vuota_da;                // una misura finita senza abbastanza segnale: lo si dice per qualche secondo; 0 = no
   // orbita
   int indietro;                     // passi indietro, -1 = adesso
   uint32_t indietro_fine;

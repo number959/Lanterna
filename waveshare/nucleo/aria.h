@@ -7,9 +7,10 @@
 // Niente si salva: allo spegnimento sparisce tutto.
 
 enum {
-  ARIA_RETI = 96,     // access point tenuti a mente; quando sono troppi si lascia il più vecchio
+  ARIA_RETI = 96,     // access point tenuti a mente; quando sono troppi si lascia il più debole
   ARIA_PASSI = 256,   // passi da un quinto di secondo: 51 secondi
   PASSO_MS = 200,
+  PERSO_MS = 3000,    // ascolto senza un annuncio: da qui in poi la rete non si sente più
   ARIA_CANALI = 39,   // 13 a 2,4 GHz e 26 a 5 GHz, quelli ammessi in Italia
   CANALI_24 = 13,
   NIENTE = -32768,    // un valore che non si è potuto misurare
@@ -59,6 +60,7 @@ typedef struct {
 typedef struct {
   uint8_t reti;         // access point con il canale principale qui, sentiti nell'ultimo minuto e mezzo
   int16_t occupato;     // 0..100 dichiarato da uno di loro, NIENTE se nessuno lo dice
+  bool coperto;         // una rete larga, o una sul canale accanto, ci passa sopra
   uint32_t ascoltato;   // quando lo si è ascoltato l'ultima volta, in millisecondi; 0 = mai
 } CanaleVisto;
 

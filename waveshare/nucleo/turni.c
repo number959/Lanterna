@@ -32,7 +32,7 @@ Turno turni_prossimo(Turni *t, ModoAscolto modo, const Aria *a) {
   if (casa >= 0 && t->muto[casa]) casa = -1;
   if (casa >= 0 && t->fuori && (modo == ASCOLTO_SEGUE || t->conta % USCITE_GIRA == 0)) {
     t->fuori = false;
-    return (Turno){ (uint8_t)casa, modo == ASCOLTO_SEGUE ? SEGUE_MS : GIRA_MS };
+    return (Turno){ (uint8_t)casa, modo == ASCOLTO_GIRA ? GIRA_MS : a->muto_ms < PERSO_MS ? SEGUE_MS : FUORI_MS }; // se tace può aver cambiato canale: la si cerca più in fretta
   }
   t->fuori = true;
   t->conta++;

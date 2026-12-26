@@ -109,9 +109,10 @@ static void p_permesso(App *a, Tela *t, const Scheda *s, int f) {
 }
 
 static void p_scelta(App *a, Aria *aria, Tela *t, int f) {
-  // Le righe si riordinano ogni due secondi, finché il dito non tocca: dopo restano ferme e le reti nuove si aggiungono in fondo.
+  // Le righe si riordinano ogni due secondi. Quando il dito tocca restano ferme per dieci, e intanto le reti nuove si aggiungono in fondo.
   static ReteVista nuove[ELENCO_MAX];
   int n = aria_reti(aria, nuove, ELENCO_MAX);
+  if (!a->dito.giu && a->adesso - a->dito.quando > 10000) a->elenco_fermo = false;
   if (!a->elenco_fermo && (!a->n_elenco || a->adesso - a->elenco_da > 2000)) {
     memcpy(a->elenco, nuove, sizeof nuove[0] * (size_t)n);
     a->n_elenco = (uint8_t)n;
@@ -147,7 +148,7 @@ static void p_scelta(App *a, Aria *aria, Tela *t, int f) {
     componi(&s, a->n_stanze == 1 ? "Un’altra rete cancella la stanza." : "Un’altra rete cancella le %d stanze.", a->n_stanze);
     scrivi(t, PICCOLO, s.s, 160, 120, INK_ATTENZIONE, CENTRO, f);
   }
-  if (!a->n_elenco) scrivi_righe(t, CORPO, "Ascolto un canale per volta: le prime reti arrivano tra pochi secondi.", 160, 220, 260, 23, INK_PIANO, CENTRO, f);
+  if (!a->n_elenco) scrivi_righe(t, CORPO, a->adesso - a->da < 15000 ? "Ascolto un canale per volta: le prime reti arrivano tra pochi secondi." : "Qui non sento reti con un nome. Una rete nascosta non si può seguire.", 160, 220, 260, 23, INK_PIANO, CENTRO, f);
   componi(&s, "ascolto il canale %d", CANALI[a->q.in_ascolto]);
   scrivi(t, PICCOLO, s.s, 304, 470, INK_PIANO, DESTRA, f);
   if (a->q.seguo) tasto(a, t, "Torna", 16, 468, SINISTRA, f, FAI_PAGINA, PAGINA_STELLA);
@@ -163,7 +164,7 @@ static void p_stella(App *a, Tela *t, const Scheda *s, int f) {
   for (int i = 0; i < 4; i++) {
     Frase v, n;
     Tono k = stella_dice(q, i, &v);
-    componi(&n, i == STELLA_SEGNALE ? "Segnale" : i == STELLA_CANALE ? "Canale %d" : i == STELLA_RUMORE ? "Rumore" : "Disturbi", q->canale);
+    componi(&n, i == STELLA_SEGNALE ? "Segnale" : i == STELLA_CANALE ? q->canale ? "Canale %d" : "Canale" : i == STELLA_RUMORE ? "Rumore" : "Disturbi", q->canale);
     fis x = a->stella[0] + a->stella[2] * DOVE[i][0], y = a->stella[1] + a->stella[2] * DOVE[i][1];
     astro(t, x, y, FIS(6.5), k, a->adesso, f);
     etichetta(t, n.s, v.s, INTERO(x) + TESTI[i][0], INTERO(y) + TESTI[i][1], k, (Lato)TESTI[i][2], f);
@@ -287,11 +288,11 @@ static void p_arco(App *a, Tela *t, const Scheda *s, int f) {
   Frase r;
   componi(&r, c->reti == 1 ? "una rete" : "%d reti", c->reti);
   if (!c->ascoltato) componi(&w, "Non l’ho ancora ascoltato");
-  else if (!c->reti) componi(&w, "Nessuna rete: è libero");
+  else if (!c->reti) componi(&w, c->coperto ? "Lo copre una rete accanto" : "Nessuna rete: è libero");
   else if (c->occupato != NIENTE) componi(&w, "%s: %s qui sopra", g.parola, r.s);
   else componi(&w, "%s, occupazione non detta", r.s);
   scrivi(t, TESTO, w.s, 16, 127, INK_PIANO, SINISTRA, f);
-  if (q->sentita && a->arco_banda == (q->banda == 5)) {
+  if (q->sentita && a->arco_banda == (q->banda == 5) && q->canali[canale_indice(q->consiglio)].ascoltato) { // mai un consiglio su un canale mai ascoltato
     if (q->consiglio == q->canale) { if (CANALI[i] == q->canale) scrivi(t, TESTO, "È già il più libero", 150, 468, INK_OK, CENTRO, f); }
     else if (CANALI[i] != q->consiglio) { componi(&w, "Più libero: %d", q->consiglio); libero = w; }
     else scrivi(t, TESTO, "È il più libero", 150, 468, INK_OK, CENTRO, f);
@@ -338,20 +339,18 @@ static void p_rumore(App *a, const Aria *aria, Tela *t, const Scheda *s, int f) 
   fondo_pagina(a, t, f);
 }
 
-/** Ordini di disconnessione nei due secondi che finiscono `i` passi fa: da cinque in su è una raffica. */
-static int ordini_qui(const Aria *aria, int i) {
+enum { DIECI = 10000 / PASSO_MS };
+/** Gli ordini di disconnessione dei dieci secondi che finiscono `i` passi fa: quelli che in quel momento contava la stella Disturbi. */
+static int ordini_a(const Aria *aria, int i) {
   int n = 0;
-  for (int j = 0; j < 10; j++) {
-    const Passo *p = aria_passo(aria, i + j);
-    n += p ? p->ordini : 0;
-  }
+  for (int j = 0; j < DIECI; j++) { const Passo *p = aria_passo(aria, i + j); n += p ? p->ordini : 0; }
   return n;
 }
 static void p_scia(App *a, const Aria *aria, Tela *t, int f) {
   const Quadro *q = &a->q;
   enum { Y0 = 118 };
   Giudizio g = giudizio_segnale(q->sentita ? q->segnale : NIENTE), m = giudizio_margine(q->sentita ? q->margine : NIENTE);
-  int frazione = (int)tra((int32_t)(a->adesso - aria->passo_da), 0, PASSO_MS), densi = 11 * a->densita / 255, della_raffica = -10;
+  int frazione = (int)tra((int32_t)(a->adesso - aria->passo_da), 0, PASSO_MS), densi = 11 * a->densita / 255, raffica_da = -DIECI;
   for (int i = 0; i < 210; i++) {
     const Passo *p = aria_passo(aria, i);
     if (!p) break;
@@ -376,16 +375,17 @@ static void p_scia(App *a, const Aria *aria, Tela *t, int f) {
         luce(t, LILLA, (fis)((int64_t)riva * radice(caso(z) << 16) >> 16), y, 205 + (fis)(caso(z + 1) * 230 >> 16), (14 + (int)(caso(z + 2) >> 9)) * k >> 8);
       }
     if (p->ordini) {
-      bool raffica = ordini_qui(aria, i) >= 5;
-      if (raffica && ordini_qui(aria, i + 1) < 5) { // una riga sola, dove comincia
+      if (ordini_a(aria, i) > ORDINI_RAFFICA) raffica_da = i;
+      bool raffica = i - raffica_da < DIECI, prima = raffica; // prima: in quei dieci secondi non ce n'è uno più vecchio
+      for (int j = i + 1; prima && j < raffica_da + DIECI; j++) { const Passo *v = aria_passo(aria, j); prima = !v || !v->ordini; }
+      if (prima) { // una riga sola, dove comincia
         for (fis x = riva; x < FIS(312); x += FIS(5)) luce(t, CORALLO, x, y + (3 * seno((ang)(x * 41)) >> 7), FIS(1.5), k);
         astro(t, FIS(290), y, FIS(4.5), TONO_PROBLEMA, a->adesso, k);
         bool segnata = false; // con una stanza segnata proprio lì resta scritto il suo nome
         for (int j = 0; j < a->n_segni; j++) { int d = (int)(aria->n - 1 - a->segni[j].passo) - i; segnata |= d > -12 && d < 12; }
-        if (y > FIS(Y0 + 14) && !segnata) scrivi(t, FORTE, "disconnessione sospetta", INTERO(riva) + 8, INTERO(y) - 8, INK_PROBLEMA, SINISTRA, k);
+        if (y > FIS(Y0 + 14) && !segnata) scrivi(t, FORTE, "disconnessione sospetta", minimo(INTERO(riva) + 8, 312 - larga(FORTE, "disconnessione sospetta")), INTERO(y) - 8, INK_PROBLEMA, SINISTRA, k);
       }
-      if (raffica) della_raffica = i; // i suoi primi ordini, pochi passi prima della riga, non sono ordini singoli
-      else if (i - della_raffica >= 10) luce(t, CORALLO, FIS(306), y, FIS(1.7), k);
+      if (!raffica || c % 3 == 0) luce(t, CORALLO, FIS(313), y, FIS(1.7), k); // se dura, una riga di puntini lungo il bordo
     }
   }
   if (q->sentita) astro(t, mappa(q->segnale, FIS(-100), FIS(-40), FIS(8), FIS(300)), FIS(Y0), FIS(5.5), g.tono, a->adesso, f);
@@ -473,6 +473,7 @@ static void p_stanze(App *a, Tela *t, const Scheda *s, int f) {
     }
   }
   if (a->misura_da) {
+    a->n_zone = 0; // finché si misura non si tocca niente
     uint32_t ms = a->adesso - a->misura_da;
     int k = (int)minimo((int32_t)ms, MISURA_MS) * 256 / MISURA_MS;
     for (uint32_t j = 0; j < 90; j++) {
@@ -487,9 +488,10 @@ static void p_stanze(App *a, Tela *t, const Scheda *s, int f) {
     return;
   }
   fondo_pagina(a, t, f);
+  bool vuota = a->vuota_da && a->adesso - a->vuota_da < 6000;
   if (!a->n_stanze) {
     scrivi(t, TITOLO, "Nessuna stanza.", 16, 388, INK_TESTO, SINISTRA, f);
-    scrivi_righe(t, TESTO, a->q.sentita ? "Tieni premuto il cielo e resta fermo otto secondi: nasce una stella." : "Qui la rete non si sente: spostati dove arriva.", 16, 412, 290, 20, INK_PIANO, SINISTRA, f);
+    scrivi_righe(t, TESTO, vuota ? "La rete si è sentita troppo poco: non basta per misurare questa stanza." : a->q.sentita ? "Tieni premuto il cielo e resta fermo otto secondi: nasce una stella." : "Qui la rete non si sente: spostati dove arriva.", 16, 412, 290, 20, INK_PIANO, SINISTRA, f);
     return;
   }
   char nome[24];
@@ -504,7 +506,7 @@ static void p_stanze(App *a, Tela *t, const Scheda *s, int f) {
   scrivi(t, FORTE_18, n.s, 16, 415, COLORE[g.tono], SINISTRA, f);
   scrivi(t, TESTO, che_si_fa(v), 16, 438, INK_TESTO, SINISTRA, f);
   if (a->n_stanze == STANZE_MAX) scrivi(t, PICCOLO, "Dodici stanze: è il massimo", 160, 50, INK_PIANO, CENTRO, f);
-  else scrivi(t, PICCOLO, "Tieni premuto: misuro qui", 160, 50, INK_PIANO, CENTRO, f);
+  else scrivi(t, PICCOLO, vuota ? "La rete si è sentita troppo poco" : a->q.sentita ? "Tieni premuto: misuro qui" : "Qui la rete non si sente", 160, 50, vuota ? INK_ATTENZIONE : INK_PIANO, CENTRO, f);
   tasto(a, t, chiede_togli(a) ? "Togli davvero" : "Togli", 304, 468, DESTRA, f, FAI_TOGLI, 0);
 }
 
@@ -573,7 +575,7 @@ static void misura_fatta(App *a, const Aria *aria) {
     if (p->segnale != NIENTE) { somma += p->segnale; n++; }
   }
   a->misura_da = 0;
-  if (n < 5) return; // non si è sentito quasi niente: nessuna stella è meglio di una stella inventata
+  if (n < MISURA_MS / PASSO_MS / 2) { a->vuota_da = a->adesso ? a->adesso : 1; return; } // sentita per meno di metà del tempo: nessuna stella è meglio di una inventata
   ang an = posto_libero(a);
   int i = a->n_stanze++;
   a->stanze[i].segnale = (int16_t)(somma / n);
@@ -598,8 +600,10 @@ static void tocca(App *a, Aria *aria, int x, int y) {
       case FAI_PERMESSO: vai(a, PAGINA_SCELTA); break;
       case FAI_RETE:
         if (d < a->n_elenco) {
-          if (strcmp(aria->ssid, a->elenco[d].ssid) || aria->banda != a->elenco[d].banda) a->n_stanze = a->n_segni = a->scelta = 0; // un'altra rete: stanze e segni erano dell'altra
-          aria_segui(aria, a->elenco[d].ssid, a->elenco[d].banda, a->adesso);
+          if (strcmp(aria->ssid, a->elenco[d].ssid) || aria->banda != a->elenco[d].banda) { // un'altra rete: stanze, segni e scia erano dell'altra
+            a->n_stanze = a->n_segni = a->scelta = 0;
+            aria_segui(aria, a->elenco[d].ssid, a->elenco[d].banda, a->adesso);
+          }
           vai(a, PAGINA_STELLA);
         }
         break;
@@ -667,13 +671,13 @@ void app_dito(App *a, Aria *aria, bool giu, int x, int y, uint32_t adesso) {
     a->dito.x = a->dito.da_x = x;
     a->dito.y = a->dito.da_y = y;
     a->dito.quando = adesso;
-    if (a->pagina == PAGINA_SCELTA && y > 100) a->elenco_fermo = true;
+    if (a->pagina == PAGINA_SCELTA && y > 100 && !a->dito.ignora) a->elenco_fermo = true;
   } else if (giu && !a->dito.ignora) {
     if (!a->dito.mosso && !a->dito.tenuto && (x - a->dito.da_x > MOSSO || a->dito.da_x - x > MOSSO || y - a->dito.da_y > MOSSO || a->dito.da_y - y > MOSSO)) a->dito.mosso = true;
     if (a->dito.mosso) trascina(a, x - a->dito.x, y - a->dito.y, x, y);
-    else if (!a->dito.tenuto && adesso - a->dito.quando > TIENI_MS) {
+    else if (!a->dito.tenuto && adesso - a->dito.quando > TIENI_MS && (a->pagina == PAGINA_ORA || (a->pagina == PAGINA_STANZE && y < 370))) { // altrove un tocco lungo è un tocco
       a->dito.tenuto = true;
-      if (a->pagina == PAGINA_STANZE && !a->misura_da && a->n_stanze < STANZE_MAX && a->q.sentita && y < 370) { a->misura_da = adesso ? adesso : 1; a->misura_passo = aria->n; }
+      if (a->pagina == PAGINA_STANZE && !a->misura_da && a->n_stanze < STANZE_MAX && a->q.sentita) { a->misura_da = adesso ? adesso : 1; a->misura_passo = aria->n; a->vuota_da = 0; }
     }
     if (a->dito.tenuto && a->pagina == PAGINA_ORA && adesso - a->dito.quando > 110) { a->dito.quando = adesso; tocca(a, aria, x, y); } // tenendo premuto l'ora corre
     a->dito.x = x;

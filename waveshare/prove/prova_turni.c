@@ -42,6 +42,11 @@ int main(void) {
   VICINO(volte[c44], 38 + 2, 1); VICINO(volte[c100], 38 + 2, 1); UGUALE(volte[canale_indice(6)], 2);
   conta(&t, ASCOLTO_GIRA, 5 * 38); VERO(tutti(4, c36)); // girando si passa da tutti allo stesso modo
 
+  // la rete non si sente più: può aver cambiato canale, e si passa più tempo a cercarla che ad aspettarla. Un giro di tutti i canali in dieci secondi
+  aria_avvia(&a, 1000); turni_avvia(&t); senti(1, "Casa", 36, -50); aria_segui(&a, "Casa", 5, 1000); aria_tempo(&a, 3900); UGUALE(conta(&t, ASCOLTO_SEGUE, 76), 38000);
+  aria_tempo(&a, 4100); int giro = conta(&t, ASCOLTO_SEGUE, 76); VERO(tutti(1, c36)); VERO(giro <= 10000);
+  aria_avvia(&a, 1000); turni_avvia(&t); senti(1, "Casa", 36, -50); senti(3, "Casa", 44, -70); senti(4, "Casa", 100, -80); aria_segui(&a, "Casa", 5, 1000);
+
   // i canali muti si saltano, anche se è quello di casa o di un altro access point
   turni_muto(&t, 0); turni_muto(&t, 38); turni_muto(&t, c44); turni_muto(&t, -1); turni_muto(&t, ARIA_CANALI);
   conta(&t, ASCOLTO_CERCA, 72); VERO(volte[0] == 0 && volte[38] == 0 && volte[c44] == 0 && volte[1] == 2 && volte[c36] == 2);

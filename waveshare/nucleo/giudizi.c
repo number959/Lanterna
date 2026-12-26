@@ -73,7 +73,8 @@ Tono stella_dice(const Quadro *q, int quale, Frase *f) {
     case STELLA_RUMORE: g = giudizio_rumore(q->rumore); break;
     default:
       g = q->ordini > ORDINI_RAFFICA ? (Giudizio){"ordini a raffica", TONO_PROBLEMA}
-        : q->persi == NIENTE ? (Giudizio){"in ascolto", TONO_NIENTE}
+        : giudizio_rumore(q->rumore).tono == TONO_PROBLEMA ? (Giudizio){"ce n’è uno", TONO_PROBLEMA} // quello che non sembra Wi-Fi
+        : q->persi == NIENTE || !q->sentita ? (Giudizio){"in ascolto", TONO_NIENTE}
         : q->persi > PERSI_TROPPI ? (Giudizio){"annunci persi", TONO_ATTENZIONE} : (Giudizio){"nessuno", TONO_OK};
   }
   componi(f, "%s", g.parola);

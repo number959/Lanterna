@@ -88,7 +88,7 @@ bool trama_leggi(const uint8_t *d, int lungo, int canale, int rssi, int rumore, 
 // ---- L'aria
 
 typedef struct AccessPoint Ap;
-enum { DIMENTICA_MS = 90000, FRESCO_MS = 45000, PERSO_MS = 3000, ZITTO_MS = 1000, DIECI_SECONDI = 10000 / PASSO_MS };
+enum { DIMENTICA_MS = 90000, FRESCO_MS = 45000, ZITTO_MS = 1000, DIECI_SECONDI = 10000 / PASSO_MS };
 
 /** L'ora da ricordare. Zero vuol dire «mai», e allora si segna un millisecondo prima: mai nel futuro. */
 static uint32_t segno(uint32_t ms) { return ms ? ms : UINT32_MAX; }
@@ -138,7 +138,14 @@ static void chiudi_passo(Aria *a) {
     scegli(a);
   }
   a->ascolto_ms = a->arrivati = a->ordini = 0;
-  for (int i = 0; i < ARIA_RETI; i++) if (i != a->seguo && !vivo(a, &a->ap[i])) a->ap[i].visto = 0;
+  for (int i = 0; i < ARIA_RETI; i++) {
+    Ap *x = &a->ap[i];
+    if (i == a->seguo || vivo(a, x)) continue;
+    // Sparito. Se è della rete che si segue si tiene il suo posto, così la sua lettera non passa a un altro; ma se i posti mancano è il primo che esce.
+    bool nostro = a->ssid[0] && stessa_rete(x, a->ssid, a->banda);
+    x->visto = nostro ? segno(a->adesso - DIMENTICA_MS - 1) : 0;
+    if (nostro) x->rssi = -128 * 16;
+  }
 }
 static bool a_casa(const Aria *a) { return a->seguo >= 0 && a->ap[a->seguo].canale == CANALI[a->in_ascolto]; }
 static void ascolta(Aria *a, uint32_t fino) {
@@ -164,18 +171,18 @@ void aria_canale(Aria *a, int indice, uint32_t adesso) {
   a->ascoltato[indice] = segno(a->adesso);
 }
 
-/** Il posto di un access point: il suo, o uno libero, o quello del più vecchio. */
+/** Il posto di un access point: il suo, o uno libero, o quello del più debole. */
 static Ap *posto(Aria *a, const Trama *t) {
-  Ap *vecchio = 0;
+  Ap *esce = 0;
   for (int i = 0; i < ARIA_RETI; i++) {
     Ap *x = &a->ap[i];
     if (x->visto && !memcmp(x->bssid, t->bssid, 6) && canale_banda(x->canale) == canale_banda(t->canale)) return x;
-    if (i != a->seguo && (!vecchio || eta(a, x) > eta(a, vecchio))) vecchio = x;
+    if (i != a->seguo && (!esce || (esce->visto && (!x->visto || x->rssi < esce->rssi)))) esce = x;
   }
-  memset(vecchio, 0, sizeof *vecchio);
-  memcpy(vecchio->bssid, t->bssid, 6);
-  vecchio->occupato = vecchio->dispositivi = -1;
-  return vecchio;
+  memset(esce, 0, sizeof *esce);
+  memcpy(esce->bssid, t->bssid, 6);
+  esce->occupato = esce->dispositivi = -1;
+  return esce;
 }
 /** La prima lettera libera tra gli access point della stessa rete. */
 static uint8_t lettera(const Aria *a, const Ap *x) {
@@ -200,8 +207,11 @@ void aria_trama(Aria *a, const Trama *t, uint32_t adesso) {
   // A 2,4 GHz si sentono anche i canali accanto, 15-20 dB più piano: quella misura vale solo finché non ce n'è una vera.
   bool di_lato = t->canale != CANALI[a->in_ascolto];
   // Chi cammina, dopo quasi un secondo è in un altro posto: una misura vecchia non fa media con quella nuova.
-  if (!x->visto || (!di_lato && (x->incerto || eta(a, x) > 800))) {
-    x->rssi = (int16_t)(t->rssi * 16);
+  // Agli access point della rete che si segue ne resta un terzo, per dieci secondi: senza, chi sta fermo tra due uguali rimbalza.
+  int32_t fa = eta(a, x);
+  if (fa > DIMENTICA_MS || (!di_lato && (x->incerto || fa > 800))) {
+    bool resta = fa <= 10000 && !x->incerto && a->ssid[0] && stessa_rete(x, a->ssid, a->banda);
+    x->rssi = (int16_t)(resta ? (x->rssi + 2 * 16 * t->rssi) / 3 : t->rssi * 16);
     x->rumore = t->rumore ? (int16_t)(t->rumore * 16) : NIENTE;
     x->incerto = di_lato;
   } else if (t->beacon && x->incerto == di_lato) {
@@ -343,6 +353,7 @@ void aria_quadro(const Aria *a, Quadro *q) {
     int c = vivo(a, x) ? canale_indice(x->canale) : -1;
     if (c < 0) continue;
     q->canali[c].reti++;
+    for (int k = 0; k < ARIA_CANALI; k++) q->canali[k].coperto |= k != c && canale_banda(CANALI[k]) == canale_banda(x->canale) && in_comune(CANALI[k], 20, x->centro, x->largo) > 0;
     if (x->occupato >= 0 && x->rssi > forte[c]) { forte[c] = x->rssi; q->canali[c].occupato = x->occupato; }
   }
   if (!a->ssid[0]) return;
@@ -360,13 +371,15 @@ void aria_quadro(const Aria *a, Quadro *q) {
   q->largo = mio->largo;
   q->ap = (char)('A' + mio->nome);
   q->sentita = a->muto_ms < PERSO_MS && vivo(a, mio);
-  if (q->sentita && a->muto_ms <= ZITTO_MS) {
+  if (q->sentita) {
     q->segnale = mio->rssi * 16;
     if (mio->rumore != NIENTE) { q->rumore = mio->rumore * 16; q->margine = q->segnale - q->rumore; }
     for (int i = 3000 / PASSO_MS; i < 4000 / PASSO_MS && (p = aria_passo(a, i)); i++) if (p->segnale != NIENTE) { q->verso = q->segnale - p->segnale * 16; break; }
   }
   if (mio->dispositivi >= 0) q->dispositivi = mio->dispositivi;
-  q->occupato = mio->occupato >= 0 ? mio->occupato : q->canali[canale_indice(mio->canale)].occupato;
+  int16_t *detto = &q->canali[canale_indice(mio->canale)].occupato;
+  if (mio->occupato >= 0) *detto = mio->occupato; // lo stesso numero in tutte le pagine
+  q->occupato = *detto;
   bool altri[ARIA_RETI];
   for (int i = 0; i < ARIA_RETI; i++) {
     const Ap *x = &a->ap[i];

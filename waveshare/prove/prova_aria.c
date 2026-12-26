@@ -188,10 +188,10 @@ static void prova_passi(void) {
   // un quinto intero in ascolto e niente arriva: è un buco
   vai(f, 1, 200); UGUALE(aria_passo(&s.a, 0)->segnale, NIENTE); UGUALE(aria_passo(&s.a, 0)->rumore, NIENTE); VERO(aria_passo(&s.a, 0)->attesi >= 19);
   VERO(q.segnale != NIENTE && q.sentita);
-  vai(f, 1, 1000); UGUALE(q.segnale, NIENTE); UGUALE(q.margine, NIENTE); VERO(q.sentita);
+  vai(f, 1, 1000); UGUALE(q.segnale, FIS(-60)); UGUALE(q.margine, FIS(35)); VERO(q.sentita); // finché si dice che si sente, si dice anche quanto
   // un pezzetto di ascolto dopo un secondo di silenzio non fa tornare il valore vecchio
   canale(1); vai(f, 1, 160); canale(36); vai(f, 1, 40); UGUALE(aria_passo(&s.a, 0)->segnale, NIENTE);
-  vai(f, 1, 2000); VERO(!q.sentita); VERO(q.seguo); UGUALE(q.canale, 36);
+  vai(f, 1, 2000); VERO(!q.sentita); VERO(q.seguo); UGUALE(q.canale, 36); UGUALE(q.segnale, NIENTE); UGUALE(q.margine, NIENTE);
   f[0].zitto = false; vai(f, 1, 300); VERO(q.sentita); UGUALE(q.segnale, FIS(-60));
   // media mobile: un quarto alla volta il segnale, un sedicesimo il rumore
   Trama t = annuncio(f); t.rssi = -40; t.rumore = -79; aria_trama(&s.a, &t, s.ora); aria_quadro(&s.a, &q);
@@ -260,6 +260,12 @@ static void prova_passaggio(void) {
     if (!i) { canale(44); vai(g, 2, 200); canale(36); } g[1].zitto = true;
     vai(g, 2, 2700); UGUALE(q.canale, 36); VERO(q.sentita); vai(g, 2, 700); UGUALE(q.canale, i ? 36 : 44);
   }
+  // fermi a metà strada tra due access point uguali, con il segnale che balla di 4 dB: non si rimbalza da uno all'altro
+  { Finto g[] = { { 1, "Casa", 36, 0, 0, false, 0 }, { 2, "Casa", 44, 0, 0, false, 40000 } }; int cambi = 0;
+    #define BALLA(ms) do { for (int i = 0; i < 2; i++) { int d = 0; for (int k = 0; k < 12; k++) d += rand() % 1000; g[i].rssi = -60 + (d - 5994) * 4 / 1000; } vai(g, 2, ms); } while (0)
+    avvia(0); canale(36); BALLA(200); canale(44); BALLA(200); aria_segui(&s.a, "Casa", 5, s.ora); BALLA(200);
+    for (int i = 0; i < 600; i++) { int casa = q.canale; canale(casa); for (int k = 0; k < 8; k++) BALLA(110); canale(casa == 36 ? 44 : 36); BALLA(120); cambi += q.canale != casa; }
+    VERO(cambi <= 10); if (cambi > 10) printf("   in dieci minuti %d cambi\n", cambi); }
   // quello che si segue cambia nome: non è più la nostra rete
   { Finto g = { 1, "Casa", 36, -60, 0, false, 0 }; avvia(0); canale(36); vai(&g, 1, 200); aria_segui(&s.a, "Casa", 5, s.ora); g.ssid = "Nuova"; vai(&g, 1, 500); VERO(q.seguo && !q.sentita); UGUALE(q.canale, 0); }
   // più forte, ma sentito l'ultima volta 50 secondi fa: è la memoria di un altro posto
@@ -267,15 +273,21 @@ static void prova_passaggio(void) {
   avvia(0); canale(44); vai(f, 2, 300); s.a.ap[0].rssi = -40 * 16; canale(36); vai(f, 2, 50000); aria_segui(&s.a, "Casa", 5, s.ora); vai(f, 2, 500); UGUALE(q.canale, 36);
   // chi torna riprende la sua lettera
   vai(f, 2, 45000); UGUALE(q.quanti_ap, 1); UGUALE(q.ap, 'B'); canale(44); vai(f, 2, 200); UGUALE(q.quanti_ap, 2); UGUALE(s.a.ap[0].nome, 0);
+  // ...e intanto nessuno gliela prende: chi arriva quando la A non si sente più è un altro, e si chiama C. Nemmeno dopo un mese
+  { Finto g[] = { { 1, "Casa", 36, -60, 0, false, 0 }, { 2, "Casa", 36, -75, 0, false, 0 }, { 3, "Casa", 36, -50, 0, true, 0 } };
+    avvia(0); canale(36); vai(g, 1, 120); vai(g, 2, 200); aria_segui(&s.a, "Casa", 5, s.ora); vai(g, 2, 500); UGUALE(q.ap, 'A');
+    g[0].zitto = true; vai(g, 3, 95000); UGUALE(q.ap, 'B'); UGUALE(q.quanti_ap, 1); g[2].zitto = false; vai(g, 3, 1000); UGUALE(q.ap, 'C'); UGUALE(q.quanti_ap, 2);
+    for (int i = 0; i < 700; i++) { s.us += 3600000000u; s.ora += 3600000u; s.da = s.ora - (uint32_t)(s.us / 1000); for (int k = 0; k < 3; k++) g[k].prossimo = s.us; Trama t = annuncio(&g[1]); aria_trama(&s.a, &t, s.ora); t = annuncio(&g[2]); aria_trama(&s.a, &t, s.ora); }
+    vai(g, 3, 300); UGUALE(q.quanti_ap, 2); g[0].zitto = false; vai(g, 3, 300); UGUALE(q.quanti_ap, 3); for (int i = 0; i < ARIA_RETI; i++) if (s.a.ap[i].visto && s.a.ap[i].bssid[1] == 1) UGUALE(s.a.ap[i].nome, 0); }
   // chi cammina: l'altro access point, visitato di rado, adesso arriva forte. La misura di prima era di un altro posto, e non tira giù quella nuova
   f[0] = (Finto){ 1, "Casa", 36, -50, 0, false, 0 }; f[1] = (Finto){ 2, "Casa", 44, -86, 0, false, 0 };
   avvia(0); canale(44); vai(f, 2, 300); canale(36); vai(f, 2, 300); aria_segui(&s.a, "Casa", 5, s.ora); vai(f, 2, 6000); UGUALE(q.canale, 36);
-  f[0].rssi = -73; f[1].rssi = -55; vai(f, 2, 3000); UGUALE(q.canale, 36); canale(44); vai(f, 2, 320); UGUALE(q.canale, 44); VICINO(q.segnale, FIS(-55), FIS(1));
+  f[0].rssi = -73; f[1].rssi = -55; vai(f, 2, 3000); UGUALE(q.canale, 36); canale(44); vai(f, 2, 320); UGUALE(q.canale, 44); vai(f, 2, 1000); VICINO(q.segnale, FIS(-55), FIS(1));
   // lo stesso a 2,4 GHz, passando prima dal canale accanto: sentirlo da lì non rende nuova la misura vecchia
   f[0] = (Finto){ 1, "Casa", 1, -50, 0, false, 0 }; f[1] = (Finto){ 2, "Casa", 6, -86, 0, false, 0 };
   avvia(0); canale(6); vai(f, 2, 300); canale(1); vai(f, 2, 300); aria_segui(&s.a, "Casa", 2, s.ora); vai(f, 2, 6000); UGUALE(q.canale, 1);
   f[0].rssi = -73; f[1].rssi = -55; vai(f, 2, 3000); canale(5); { Trama t = annuncio(&f[1]); t.rssi = -72; aria_trama(&s.a, &t, s.ora); } vai(f, 2, 120);
-  canale(6); vai(f, 2, 320); UGUALE(q.canale, 6); VICINO(q.segnale, FIS(-55), FIS(1));
+  canale(6); vai(f, 2, 320); UGUALE(q.canale, 6); vai(f, 2, 1000); VICINO(q.segnale, FIS(-55), FIS(1));
   // l'access point cambia canale: la casa si sposta con lui
   avvia(0); f[0] = (Finto){ 1, "Casa", 36, -70, 0, false, 0 }; f[1].zitto = true; canale(36); vai(f, 2, 300); aria_segui(&s.a, "Casa", 5, s.ora); vai(f, 2, 300); UGUALE(q.canale, 36);
   f[0].canale = 48; canale(48); vai(f, 2, 300); UGUALE(q.canale, 48);
@@ -307,6 +319,15 @@ static void prova_reti(void) {
   for (int i = 0; i < 3; i++) { Finto g = { (uint8_t)(10 + i), i == 1 ? "Casa" : "Faro", 36, -60 - i, 0, false, 0 }; t = annuncio(&g); t.occupato = (int16_t)(i ? 40 + i : -1); t.dispositivi = 7; aria_trama(&s.a, &t, 5); }
   aria_quadro(&s.a, &q); UGUALE(q.canali[canale_indice(36)].occupato, 41); UGUALE(q.canali[canale_indice(40)].occupato, NIENTE); UGUALE(q.canali[canale_indice(40)].ascoltato, 0); VERO(q.canali[canale_indice(36)].ascoltato > 0); UGUALE(q.canali[0].ascoltato, 0);
   aria_segui(&s.a, "Casa", 5, 5); aria_quadro(&s.a, &q); UGUALE(q.occupato, 41); UGUALE(q.dispositivi, 7); aria_segui(&s.a, "Faro", 5, 5); aria_quadro(&s.a, &q); UGUALE(q.occupato, 41);
+  // la rete dice 20, una più forte sullo stesso canale dice 78: in tutte le pagine vale quello che dice la rete che si segue
+  aria_avvia(&s.a, 0); canale(36);
+  for (int i = 0; i < 2; i++) { Finto g = { (uint8_t)(1 + i), i ? "Faro" : "Casa", 36, -60 + i * 10, 0, false, 0 }; t = annuncio(&g); t.occupato = (int16_t)(i ? 78 : 20); aria_trama(&s.a, &t, 5); }
+  aria_segui(&s.a, "Casa", 5, 5); aria_quadro(&s.a, &q); UGUALE(q.occupato, 20); UGUALE(q.canali[canale_indice(36)].occupato, 20);
+  // un canale senza reti non è libero, se una rete larga o una accanto ci passa sopra
+  aria_avvia(&s.a, 0); canale(36); { Finto g = { 1, "Larga", 36, -60, 0, false, 0 }; t = annuncio(&g); t.largo = 80; t.centro = 42; aria_trama(&s.a, &t, 5); g = (Finto){ 2, "Casa", 6, -60, 0, false, 0 }; canale(6); t = annuncio(&g); aria_trama(&s.a, &t, 5); }
+  aria_quadro(&s.a, &q);
+  static const struct { uint8_t c; bool coperto; } SOPRA[] = { { 36, false }, { 40, true }, { 44, true }, { 48, true }, { 52, false }, { 149, false }, { 6, false }, { 2, false }, { 3, true }, { 5, true }, { 9, true }, { 10, false } };
+  for (unsigned i = 0; i < sizeof SOPRA / sizeof SOPRA[0]; i++) UGUALE(q.canali[canale_indice(SOPRA[i].c)].coperto, SOPRA[i].coperto);
 }
 
 /** Le pagine fanno adesso - ascoltato senza segno: un millisecondo nel futuro sembrerebbe 49 giorni fa. */
@@ -325,9 +346,9 @@ static void prova_ascoltato(void) {
 
 static void prova_tanti(void) {
   avvia(0); canale(36); Finto mia = { 200, "Casa", 36, -60, 0, false, 0 }; Trama t = annuncio(&mia); aria_trama(&s.a, &t, 1); aria_segui(&s.a, "Casa", 5, 1);
-  for (int i = 0; i < 100; i++) { Finto f = { (uint8_t)i, "Vicina", 36, -70, 0, false, 0 }; t = annuncio(&f); aria_trama(&s.a, &t, (uint32_t)(100 + i * 10)); }
+  for (int i = 0; i < 100; i++) { Finto f = { (uint8_t)i, "Vicina", 36, -40 - i % 50, 0, false, 0 }; t = annuncio(&f); aria_trama(&s.a, &t, (uint32_t)(100 + i * 10)); }
   aria_quadro(&s.a, &q); UGUALE(q.canali[canale_indice(36)].reti, ARIA_RETI); SCRITTO(s.a.ap[s.a.seguo].ssid, "Casa"); UGUALE(q.canale, 36); // la più vecchia, ma è quella che si segue
-  int prime = 0; for (int i = 0; i < ARIA_RETI; i++) prime += s.a.ap[i].bssid[1] < 5; UGUALE(prime, 0); // sono uscite le cinque più vecchie
+  int forti = 0; for (int i = 0; i < ARIA_RETI; i++) forti += &s.a.ap[i] != &s.a.ap[s.a.seguo] && s.a.ap[i].rssi >= -86 * 16; UGUALE(forti, 94); // sono uscite le più deboli: se no un canale con un access point forte sembrerebbe libero
   aria_tempo(&s.a, 80000); aria_quadro(&s.a, &q); UGUALE(q.canali[canale_indice(36)].reti, ARIA_RETI);
   aria_tempo(&s.a, 91500); aria_quadro(&s.a, &q); UGUALE(q.canali[canale_indice(36)].reti, 0); ReteVista v[4]; UGUALE(aria_reti(&s.a, v, 4), 0);
   VERO(q.seguo && !q.sentita); UGUALE(q.canale, 36); // quella che si segue non si dimentica: potrebbe tornare

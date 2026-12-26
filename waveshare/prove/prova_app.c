@@ -114,10 +114,16 @@ int main(void) {
   for (int i = 0; i < 3; i++) SCRITTO(c.app.elenco[i].ssid, ferme[i]);
   VERO(c.app.elenco_y <= 0);
   guarda("trascinata");
+  // ...ma non per sempre: dieci secondi dopo l'ultimo tocco si rimettono in ordine, e chi se n'è andato esce dall'elenco.
+  c.finta.stanza = 0; // vicino al router di casa
+  aspetta(7000);
+  VERO(c.app.adesso - c.app.elenco_da <= 2100);
+  for (int i = 1; i < c.app.n_elenco; i++) VERO(c.app.elenco[i - 1].segnale >= c.app.elenco[i].segnale - 12);
   trascina(160, 200, 160, 470);
   molla();
   UGUALE(c.app.elenco_y, 0);
   tocca_scritta("Casa 5G");
+  c.finta.stanza = -1;
   UGUALE(c.app.pagina, PAGINA_STELLA);
   UGUALE(c.app.modo, ASCOLTO_SEGUE);
   SCRITTO(c.aria.ssid, "Casa 5G");
@@ -127,6 +133,14 @@ int main(void) {
   VERO(c.app.q.sentita);
   guarda("seguita");
   VERO(c_e("Segnale") && c_e("Rumore") && c_e("Disturbi") && c_e("Canale"));
+
+  // Una rete che non si è mai sentita non ha un canale: non si scrive «Canale 0».
+  aria_segui(&c.aria, "Mai sentita", 5, c.adesso);
+  aspetta(300);
+  VERO(c_e("Canale") && !c_e("Canale 0"));
+  guarda("mai sentita");
+  aria_segui(&c.aria, "Casa 5G", 5, c.adesso);
+  aspetta(12000);
 
   // Ogni stella porta alla sua pagina, «Torna» e la stella STARNET riportano a casa.
   static const struct { int x, y; Pagina p; } STELLE[] = {{160, 78, PAGINA_ORBITA}, {258, 176, PAGINA_ARCO}, {160, 274, PAGINA_RUMORE}, {62, 176, PAGINA_SCIA}};
@@ -179,6 +193,8 @@ int main(void) {
   aspetta(12000);
   guarda("dopo il giro dell'ascolto");
   VERO(c_e("libero:"));
+  { uint32_t *mai = &c.aria.ascoltato[canale_indice(c.app.q.consiglio)], prima = *mai; // un canale mai ascoltato non si consiglia
+    *mai = 0; app_disegna(&c.app, &c.aria, &c.scheda, &c.tela, c.adesso); VERO(!c_e("libero:")); *mai = prima; app_disegna(&c.app, &c.aria, &c.scheda, &c.tela, c.adesso); VERO(c_e("libero:")); }
   tocca_scritta("libero:");
   UGUALE(CANALI[(c.app.arco_banda ? CANALI_24 : 0) + c.app.arco_i[c.app.arco_banda]], c.app.q.consiglio);
   aspetta(1500);
@@ -206,18 +222,44 @@ int main(void) {
   VERO(c_e("Stanza 1"));
   for (int i = 0; i < 9; i++) { tocca(160, 250); aspetta(400); tocca_scritta("Bagno"); aspetta(1200); }
   UGUALE(c.app.n_segni, SEGNI_MAX);
+  aspetta(2000);
   c.finta.raffica = true;
   aspetta(9000);
   guarda("raffica");
   VERO(c_e("disconnessione sospetta"));
-  // dentro una raffica non restano puntini di ordini singoli: vanno a finire uno sull'altro
-  for (int i = 0; i < c.tela.n_luci; i++) VERO(!(c.tela.luci[i].x == 306 * 16 && c.tela.luci[i].c == CORALLO));
+  // Una raffica che dura è una riga di puntini lungo il bordo, uno ogni cinque punti: si vede anche quando il suo inizio è uscito dallo schermo.
+  aspetta(36000);
+  VERO(!c_e("disconnessione sospetta"));
+  int puntini = 0;
+  for (int i = 0; i < c.tela.n_luci; i++) {
+    if (c.tela.luci[i].x != 313 * 16 || c.tela.luci[i].c != CORALLO) continue;
+    puntini++;
+    for (int j = 0; j < i; j++) if (c.tela.luci[j].x == 313 * 16 && c.tela.luci[j].c == CORALLO) { int d = c.tela.luci[i].y - c.tela.luci[j].y; VERO(d >= 5 * 16 || d <= -5 * 16); }
+  }
+  VERO(puntini >= 30);
+  guarda("raffica che dura");
   tocca_scritta("Torna");
   aspetta(600);
   VERO(c.app.q.ordini > ORDINI_RAFFICA);
   VERO(c_e("Qualcuno butta fuori"));
   guarda("raffica");
   c.finta.raffica = false;
+  // La scia e la stella chiamano «sospette» le stesse cose: più di venti ordini in dieci secondi, comunque siano sparsi.
+  aspetta(52000);
+  tocca(62, 176);
+  aspetta(900);
+  static const struct { int ogni, quanti; bool sospetta; } SPARSI[] = {{1, 10, false}, {1, 20, false}, {1, 21, true}, {2, 21, true}, {2, 30, true}, {4, 12, false}, {5, 40, false}};
+  for (int k = 0; k < 7; k++) {
+    for (int i = 0; i < ARIA_PASSI; i++) c.aria.passi[i].ordini = 0;
+    for (int i = 0; i < SPARSI[k].quanti; i++) c.aria.passi[(c.aria.n - 4 - (uint32_t)(i * SPARSI[k].ogni)) % ARIA_PASSI].ordini++;
+    for (int i = 0; i < ARIA_PASSI; i++) if (k == 4) c.aria.passi[i].rumore = -68 * 16; // e con il rumore più alto la scritta ci sta ancora
+    aspetta(200);
+    UGUALE(c.app.q.ordini > ORDINI_RAFFICA, SPARSI[k].sospetta);
+    UGUALE(c_e("disconnessione sospetta"), SPARSI[k].sospetta);
+    guarda("ordini sparsi");
+  }
+  aspetta(900);
+  tocca_scritta("Torna");
 
   // Stanze: si tiene premuto, si misura otto secondi, nasce la stella con il segnale di lì.
   aspetta(12000);
@@ -229,7 +271,10 @@ int main(void) {
     aspetta(4000);
     tieni(160, 300, 700);
     VERO(c.app.misura_da);
-    aspetta(4000);
+    aspetta(3800);
+    tocca(30, 16); // durante la misura l'ora non si tocca
+    UGUALE(c.app.pagina, PAGINA_STANZE);
+    aspetta(80);
     guarda("misura");
     aspetta(4200);
     UGUALE(c.app.pagina, PAGINA_NOME);
@@ -272,10 +317,37 @@ int main(void) {
   tocca_scritta("Torna"); aspetta(500); tocca_scritta("Casa 5G"); aspetta(3000);
   VERO(c_e("cancella le 12 stanze"));
   guarda("con le stanze misurate");
+  uint32_t passi = c.aria.n;
   tocca_scritta("Casa 5G"); aspetta(900);
   UGUALE(c.app.n_stanze, STANZE_MAX);
+  VERO(c.aria.n > passi && passi > 100); // la stessa rete: anche la scia resta, se no i segni ricompaiono nel posto sbagliato
   tocca_scritta("Le stanze"); aspetta(500);
   for (int i = STANZE_MAX; i > 0; i--) { tocca_scritta("Togli"); aspetta(400); UGUALE(c.app.n_stanze, i); tocca_scritta("Togli davvero"); UGUALE(c.app.n_stanze, i - 1); aspetta(400); guarda("tolta"); }
+  // La rete si sente solo nei primi due secondi della misura: non basta per dire com'è quella stanza.
+  tieni(160, 300, 700);
+  aspetta(1500);
+  c.finta.sparita = true;
+  aspetta(9000);
+  UGUALE(c.app.misura_da, 0);
+  UGUALE(c.app.n_stanze, 0);
+  UGUALE(c.app.pagina, PAGINA_STANZE);
+  VERO(c_e("troppo poco")); // e lo dice
+  guarda("misura non riuscita");
+  c.finta.sparita = false;
+  aspetta(15000);
+  VERO(c.app.q.sentita);
+  tieni(160, 300, 700); aspetta(8500); aspetta(400); tocca_scritta("Studio"); aspetta(600);
+  UGUALE(c.app.n_stanze, 1);
+  VERO(c_e("Tieni premuto"));
+  tieni(160, 300, 700); aspetta(800); c.finta.sparita = true; aspetta(7000); // e con una stanza già misurata
+  UGUALE(c.app.n_stanze, 1); VERO(c_e("troppo poco"));
+  guarda("con una stanza, misura non riuscita");
+  aspetta(6000);
+  VERO(!c_e("Tieni premuto") && c_e("non si sente")); // dove la rete non arriva non si può misurare: non lo si promette
+  guarda("con una stanza, rete sparita");
+  tocca_scritta("Togli"); aspetta(400); tocca_scritta("Togli davvero"); aspetta(400);
+  c.finta.sparita = false;
+  aspetta(15000);
   // La rete sparisce durante la misura: nessuna stella inventata.
   c.finta.sparita = true;
   tieni(160, 300, 700);
@@ -294,6 +366,9 @@ int main(void) {
   guarda("disturbo");
   VERO(c_e("C~") || c_e("rumore"));
   tocca(160, 274); aspetta(3000); guarda("disturbo"); tocca_scritta("Torna");
+  // Un tocco lungo è un tocco, dove tenere premuto non vuol dire altro.
+  aspetta(900); tieni(160, 78, 1200); UGUALE(c.app.pagina, PAGINA_ORBITA); aspetta(900); tieni(40, 463, 1200); UGUALE(c.app.pagina, PAGINA_STELLA);
+  aspetta(900); tieni(270, 463, 700); UGUALE(c.app.pagina, PAGINA_STANZE); aspetta(900); tieni(40, 463, 700); UGUALE(c.app.pagina, PAGINA_STELLA);
   c.finta.disturbo = false;
 
   // L'ora: si regola a tocchi, tenendo premuto corre, e la scheda riceve i minuti.
@@ -360,6 +435,18 @@ int main(void) {
     VERO(c.app.pagina < PAGINE && c.app.n_stanze <= STANZE_MAX && c.app.n_segni <= SEGNI_MAX);
     if (c.app.adesso - c.app.da > 900) guarda("dito a caso");
   }
+  // Dove non c'è niente da scegliere non si promettono reti «tra pochi secondi» per sempre. Un doppio tocco sul permesso non ferma l'elenco.
+  catena_avvia(&c, 7);
+  for (int i = 0; i < 32; i++) c.finta.prossimo[i] += 2000000000u;
+  aspetta(3600);
+  tocca(160, 440); tocca(160, 300);
+  UGUALE(c.app.pagina, PAGINA_SCELTA);
+  VERO(!c.app.elenco_fermo);
+  aspetta(2000);
+  VERO(c_e("Ascolto un canale per volta"));
+  aspetta(15000);
+  VERO(!c_e("Ascolto un canale") && c_e("Qui non sento"));
+  guarda("nessuna rete");
   // I millisecondi ricominciano da capo dopo 49 giorni: la pagina non se ne accorge.
   printf("app: al massimo %d luci in un'immagine\n", peggio);
   VERO(peggio < LUCI_MAX * 9 / 10);
