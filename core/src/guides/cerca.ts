@@ -151,26 +151,35 @@ function forza({ peso, pezzi: { length: n } }: Posto): number {
   return p / (p + 6);
 }
 
-const indici = new WeakMap<readonly Voce<unknown>[], Indice>();
+const indici = new WeakMap<readonly Voce<unknown>[], { dove: Indice; fatte: number }>();
 
-function indicizza(voci: readonly Voce<unknown>[]): Indice {
-  const dove: Indice = new Map();
-  const posto = (r: string, i: number) => {
+const indice = (voci: readonly Voce<unknown>[]) => {
+  let x = indici.get(voci);
+  if (!x) indici.set(voci, (x = { dove: new Map(), fatte: 0 }));
+  return x;
+};
+
+/** Prepara l'indice un po' alla volta, per non fermare la pagina: lavora al massimo `entro` millesimi di secondo e dice se ha finito. */
+export function prepara(voci: readonly Voce<unknown>[], entro = Infinity): boolean {
+  const x = indice(voci);
+  for (const fine = performance.now() + entro; x.fatte < voci.length && performance.now() < fine; x.fatte++) indicizza(voci[x.fatte], x.fatte, x.dove);
+  return x.fatte === voci.length;
+}
+
+function indicizza(v: Voce<unknown>, i: number, dove: Indice) {
+  const posto = (r: string) => {
     let qui = dove.get(r);
     if (!qui) dove.set(r, (qui = new Map()));
     let p = qui.get(i);
     if (!p) qui.set(i, (p = { peso: 0, pezzi: [] }));
     return p;
   };
-  voci.forEach((v, i) => {
-    for (const [campo, peso] of [[v.titolo, TITOLO], [v.parole, PAROLE], [v.riassunto, RIASSUNTO]] as const) {
-      for (const r of new Set(radici(campo ?? ''))) posto(r, i).peso += peso;
-    }
-    v.testo.forEach((t, j) => {
-      for (const r of new Set(radici(t))) posto(r, i).pezzi.push(j);
-    });
+  for (const [campo, peso] of [[v.titolo, TITOLO], [v.parole, PAROLE], [v.riassunto, RIASSUNTO]] as const) {
+    for (const r of new Set(radici(campo ?? ''))) posto(r).peso += peso;
+  }
+  v.testo.forEach((t, j) => {
+    for (const r of new Set(radici(t))) posto(r).pezzi.push(j);
   });
-  return dove;
 }
 
 /** Il testo com'è scritto, diviso in pezzi: quelli di posto dispari sono parole. Serve a ritrovarci le radici cercate. */
@@ -190,8 +199,8 @@ function ritaglia(testo: string, trovate: Set<string>): string {
  * si ignorano, le altre contano secondo quanto sono rare e dove stanno.
  */
 export function cerca<T>(domanda: string, voci: readonly Voce<T>[], quanti = 40): Trovato<T>[] {
-  const dove = indici.get(voci) ?? indicizza(voci);
-  indici.set(voci, dove);
+  prepara(voci);
+  const { dove } = indice(voci);
 
   // Le radici che la guida conosce: una sola per parola, o le due o tre che dicono la stessa cosa.
   const gruppi = concetti(domanda).flatMap(({ parola, radici: tutte }) => {

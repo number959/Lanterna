@@ -6,7 +6,7 @@ import type { Action, Analysis, Category, Finding } from '../engine';
 import { azioneTelefono, misuraBase, soloPC, SUL_TELEFONO } from '../engine/kb/telefono';
 import { CHAPTERS, GLOSSARY, GUIDES, PERCORSI, VIDEOS, chapterOf, fold, guideById, guidesForAction, guidesForMetric, guidesOf, headingsOf, neighbours, parlaDelPC, parseInline, readingMinutes, vociGuida } from '../guides';
 import type { Block, Cosa, Guide, GlossaryTerm, Level, NoteKind, Percorso, SearchHit } from '../guides';
-import { cerca, inParole, paroleDi, radici } from '../guides/cerca';
+import { cerca, inParole, paroleDi, prepara, radici } from '../guides/cerca';
 import type { Voce } from '../guides/cerca';
 import { Segmented, SevIcon, TableWrap, useToast } from './components';
 import { copia } from './api';
@@ -691,13 +691,15 @@ type Hit = SearchHit | { kind: 'metric'; id: string; label: string; text: string
 let elenco: Voce<Cosa | { kind: 'metric' | 'action'; id: string; label: string; text: string }>[] | undefined;
 
 /** Articoli, glossario, misure e azioni si cercano in un elenco solo: così i punti si possono confrontare. */
-function searchAll(q: string): Hit[] {
-  elenco ??= [
+const tutte = () =>
+  (elenco ??= [
     ...vociGuida(),
     ...METRIC_LIST.map((mm) => ({ cosa: { kind: 'metric' as const, id: mm.id, label: mm.label, text: mm.what }, titolo: mm.label, testo: [mm.what, mm.why, mm.limits ?? '', ...(mm.scale ?? []).map((x) => `${x.range} ${x.meaning}`)] })),
     ...Object.values(ACTIONS).map((x) => ({ cosa: { kind: 'action' as const, id: x.id, label: x.title, text: x.why }, titolo: x.title, testo: [x.why, stepsText(x)] })),
-  ];
-  return cerca(q, elenco).map(({ cosa, punti, estratto }) => ({ ...cosa, score: punti, snippet: estratto }));
+  ]);
+
+function searchAll(q: string): Hit[] {
+  return cerca(q, tutte()).map(({ cosa, punti, estratto }) => ({ ...cosa, score: punti, snippet: estratto }));
 }
 
 const ESEMPI = ['Perché cade il Wi-Fi?', 'Il PC è lento', 'Mi hanno truffato?', 'Come salvo le foto?'];
@@ -706,6 +708,11 @@ const doveVa = (h: Hit) => (h.kind === 'guide' ? `g:${h.guide.id}` : h.kind === 
 /** La ricerca con parole tue. Finché c'è scritto qualcosa, i risultati stanno al posto delle quattro strade: il primo è il più vicino. */
 export function Domande({ go }: Pick<ViewProps, 'go'>) {
   const [q, setQ] = useState(''), hits = useMemo(() => (q.trim() ? searchAll(q) : null), [q]), toks = paroleDi(q), casa = useRef<HTMLDivElement>(null), campo = useRef<HTMLInputElement>(null), era = useRef(false), cercando = !!hits;
+  // L'indice si prepara mentre guardi la pagina: fatto tutto alla prima lettera, fermerebbe per un secondo un telefono lento.
+  useEffect(() => {
+    const t = setInterval(() => prepara(tutte(), 6) && clearInterval(t), 40);
+    return () => clearInterval(t);
+  }, []);
   // Il tasto indietro del telefono: dall'articolo ai risultati, dai risultati alle strade.
   useIndietro(() => setQ(''), TELEFONO && !!q);
   // Nella finestra stretta il cielo copre mezza pagina: con i risultati scorre via, e svuotando il campo torna.

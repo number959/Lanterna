@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { cerca, paroleDi } from '../src/guides/cerca';
+import { cerca, paroleDi, prepara } from '../src/guides/cerca';
 import type { Voce } from '../src/guides/cerca';
-import { fold, search } from '../src/guides';
+import { fold, search, vociGuida } from '../src/guides';
 
 // La ricerca della Guida con parole tue: chi cerca non conosce i termini della guida, sbaglia tasti e scrive frasi intere.
 
@@ -221,6 +221,25 @@ describe('robustezza e tempo', () => {
     for (let i = 0; i < 5; i++) expect(cerca('router', voci)).toHaveLength(1);
     // L'estratto rilegge il testo, l'indice no: una lettura per ricerca al massimo.
     expect(letture - prima).toBeLessThanOrEqual(5);
+  });
+
+  it('l’indice si prepara a pezzetti senza fermare la pagina, e una ricerca a metà lo finisce', () => {
+    const intero = [...vociGuida()], pezzi = [...vociGuida()], meta = [...vociGuida()], frasi = ['perché cade il wifi', 'il pc è lento', 'dhcp', '802.1x'];
+    let volte = 1, lungo = 0;
+    for (let fine = false; !fine; volte++) {
+      const t = performance.now();
+      fine = prepara(pezzi, 2);
+      lungo = Math.max(lungo, performance.now() - t);
+    }
+    expect(volte).toBeGreaterThan(5);
+    expect(lungo).toBeLessThan(40);
+    expect(prepara(pezzi, 0)).toBe(true);
+    expect(prepara(meta, 2)).toBe(false);
+    for (const x of frasi) {
+      const giusto = JSON.stringify(cerca(x, intero));
+      expect(JSON.stringify(cerca(x, pezzi))).toBe(giusto);
+      expect(JSON.stringify(cerca(x, meta))).toBe(giusto);
+    }
   });
 
   it('una ricerca dura meno di 15 millesimi di secondo', () => {
