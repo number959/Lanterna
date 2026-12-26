@@ -196,7 +196,8 @@ void aria_trama(Aria *a, const Trama *t, uint32_t adesso) {
   Ap *x = posto(a, t);
   // A 2,4 GHz si sentono anche i canali accanto, 15-20 dB più piano: quella misura vale solo finché non ce n'è una vera.
   bool di_lato = t->canale != CANALI[a->in_ascolto];
-  if (!x->visto || (x->incerto && !di_lato)) {
+  // Chi cammina, dopo quasi un secondo è in un altro posto: una misura vecchia non fa media con quella nuova.
+  if (!x->visto || (!di_lato && (x->incerto || eta(a, x) > 800))) {
     x->rssi = (int16_t)(t->rssi * 16);
     x->rumore = t->rumore ? (int16_t)(t->rumore * 16) : NIENTE;
     x->incerto = di_lato;

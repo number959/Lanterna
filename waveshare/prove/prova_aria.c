@@ -219,8 +219,8 @@ static void prova_passaggio(void) {
   Finto f[] = { { 1, "Casa", 36, -60, 0, false, 0 }, { 2, "Casa", 44, -54, 0, false, 30000 }, { 3, "Casa", 6, -30, 0, false, 9000 }, { 4, "Altra", 44, -30, 0, false, 9000 } };
   avvia(0); canale(36); vai(f, 4, 150); aria_segui(&s.a, "Casa", 5, s.ora); segui(f, 4, 6, 36, 44);
   UGUALE(q.canale, 36); UGUALE(q.ap, 'A'); UGUALE(q.quanti_ap, 2); // più forte, ma solo di 6 dB
-  uint32_t passi = s.a.n; f[1].rssi = -44; segui(f, 4, 20, 36, 44); // la media sale piano: gli altri canali si visitano di rado
-  UGUALE(q.canale, 44); UGUALE(q.ap, 'B'); UGUALE(s.a.n, passi + 100); VERO(aria_passo(&s.a, 110) != NULL); // la storia resta
+  uint32_t passi = s.a.n; f[1].rssi = -44; segui(f, 4, 3, 36, 44);
+  UGUALE(q.canale, 44); UGUALE(q.ap, 'B'); UGUALE(s.a.n, passi + 15); VERO(aria_passo(&s.a, 25) != NULL); // la storia resta
   // quello che si segue tace: si torna al primo, anche se è più debole
   segui(f, 4, 4, 44, 36); f[1].zitto = true; segui(f, 4, 2, 44, 36); UGUALE(q.canale, 44); segui(f, 4, 3, 44, 36); UGUALE(q.canale, 36); UGUALE(q.ap, 'A'); VERO(q.sentita);
   // tacciono tutti: si resta lì, senza rimbalzare da uno all'altro
@@ -230,7 +230,12 @@ static void prova_passaggio(void) {
   avvia(0); canale(44); vai(f, 2, 300); s.a.ap[0].rssi = -40 * 16; canale(36); vai(f, 2, 50000); aria_segui(&s.a, "Casa", 5, s.ora); vai(f, 2, 500); UGUALE(q.canale, 36);
   // chi torna riprende la sua lettera
   vai(f, 2, 45000); UGUALE(q.quanti_ap, 1); UGUALE(q.ap, 'B'); canale(44); vai(f, 2, 200); UGUALE(q.quanti_ap, 2); UGUALE(s.a.ap[0].nome, 0);
+  // chi cammina: l'altro access point, visitato di rado, adesso arriva forte. La misura di prima era di un altro posto, e non tira giù quella nuova
+  f[0] = (Finto){ 1, "Casa", 36, -50, 0, false, 0 }; f[1] = (Finto){ 2, "Casa", 44, -86, 0, false, 0 };
+  avvia(0); canale(44); vai(f, 2, 300); canale(36); vai(f, 2, 300); aria_segui(&s.a, "Casa", 5, s.ora); vai(f, 2, 6000); UGUALE(q.canale, 36);
+  f[0].rssi = -73; f[1].rssi = -55; vai(f, 2, 3000); UGUALE(q.canale, 36); canale(44); vai(f, 2, 320); UGUALE(q.canale, 44); VICINO(q.segnale, FIS(-55), FIS(1));
   // l'access point cambia canale: la casa si sposta con lui
+  avvia(0); f[0] = (Finto){ 1, "Casa", 36, -70, 0, false, 0 }; f[1].zitto = true; canale(36); vai(f, 2, 300); aria_segui(&s.a, "Casa", 5, s.ora); vai(f, 2, 300); UGUALE(q.canale, 36);
   f[0].canale = 48; canale(48); vai(f, 2, 300); UGUALE(q.canale, 48);
 }
 
