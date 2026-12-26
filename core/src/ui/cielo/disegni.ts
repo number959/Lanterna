@@ -50,7 +50,8 @@ export type Disegno = { chi?: 'PC' | 'telefono' } & (
   | { tipo: 'catena'; seguito: string[] }
   /** scorre: quanta strada ha già fatto la linea verso il prossimo valore, da 0 a 1. */
   | { tipo: 'andamento'; valori: (number | null)[]; base?: number; vario?: number; scorre?: number }
-  | { tipo: 'righe'; livello: 0 | 1 | 2 | 3 }
+  | { tipo: 'strada'; /** Un articolo per volta: vero se è già letto. */ passi: boolean[]; /** Il titolo del prossimo. */ prossimo?: string }
+  | { tipo: 'righe' }
   | { tipo: 'piano'; stanze: { nome: string; pc: number }[]; qui?: number }
   | { tipo: 'convoglio'; fase: 0 | 1 | 2 | 3; parte: number; corre: boolean; male?: number }
 );
@@ -178,6 +179,12 @@ const CUPOLA = Array.from({ length: 1700 }, (_, i): [number, number, number, num
   const r = 0.93 * Math.sqrt(caso(i)), g = TAU * caso(i + 3000), x = r * Math.cos(g), z = r * Math.sin(g), lontano = NODI.map((n) => Math.hypot(n[0] - x, n[2] - z));
   return [x, alto(x, z), z, lontano.indexOf(Math.min(...lontano))];
 });
+
+/** Un titolo lungo va a capo, in n righe lunghe più o meno uguali. */
+const aCapo = (t: string, n: number): string[] => {
+  const a = n > 1 ? t.indexOf(' ', t.length / n - 4) : -1;
+  return a < 0 ? [t] : [t.slice(0, a), ...aCapo(t.slice(a + 1), n - 1)];
+};
 
 type Fa<K extends Disegno['tipo']> = (q: Nuvola, S: Stato, d: Extract<Disegno, { tipo: K }>) => void;
 const FA: { [K in Disegno['tipo']]: Fa<K> } = {
@@ -650,20 +657,52 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
   },
 
   // ---- Guida ----
-  /** La stessa cosa detta in righe di stelle sempre più grandi e più poche. */
-  righe(q, S, { livello }) {
-    const d = dadi(livello + 3), righe = [7, 5, 4, 2][livello], alto = [0.05, 0.07, 0.09, 0.14][livello], fitto = [34, 44, 52, 84][livello];
-    for (let r = 0; r < righe; r++) {
-      const z = lungo(r, righe, 0.72), adesso = Math.floor(S.t * 1.1 + livello) % righe === r;
+  /** Una strada che sale serpeggiando: una stella per articolo, e la polvere che va piano verso la prossima da leggere. */
+  strada(q, S, { passi, prossimo }) {
+    const n = passi.length, ora = passi.indexOf(false), qui = ora < 0 ? 1 : (ora + 0.5) / n;
+    const via = (u: number): P3 => {
+      const g = 7 * u + 0.9;
+      return [mix(0.8, 0.5, u) * Math.sin(g), 0.02 + 0.32 * u, mix(0.96, -0.86, u) + 0.07 * Math.sin(2 * g)];
+    };
+    // Mentre la stella si apre la strada si disegna, da davanti fino in fondo: con la radice non corre tutta all’inizio.
+    const nata = (u: number) => cl(9 * (1.12 - 1.5 * Math.sqrt(1 - S.k) - u));
+    for (let i = 0; i < 2100; i++) {
+      const u = giro(caso(i) + S.t * (0.01 + 0.012 * caso(i + 3000))), fatta = u < qui, l = nata(u) * Math.min(1, 14 * u, 25 - 25 * u);
+      if (!l || (!fatta && caso(i + 5000) > 0.45)) continue;
+      // Fitta in mezzo e sempre più rada ai lati: una strada senza bordi.
+      const [x, y, z] = via(u), k = caso(i + 1000) ** 2.4, r = mix(0.24, 0.1, u) * k, g = TAU * caso(i + 2000);
+      grano(q, x + r * Math.cos(g), y + 0.05 * k * caso(i + 2500), z + r * Math.sin(g), (fatta ? 1.25 : 0.42) * l * (1.2 - k), fatta ? -0.45 : 0.15, caso(i + 4000));
+    }
+    passi.forEach((letto, i) => {
+      const u = (i + 0.5) / n, c = via(u), l = nata(u) * (1 + 0.15 * Math.sin(S.t * (1 + caso(i)) + 9 * caso(i + 40)));
+      if (letto) {
+        corona(q, c, Math.min(0.13, 2 / n), Math.min(50, 600 / n), l, -0.45, i + 1, 1);
+        lume(q, c, 1.3 * l, -0.45, Math.min(0.15, 2 / n));
+      } else if (i !== ora) q.p(...c, 0.95 * l, 0.2, 2.5 + 0.7 * caso(i + 80));
+      else {
+        corona(q, c, 0.26 + 0.04 * Math.sin(S.t * 1.6), 260, (1.2 + 0.4 * Math.sin(S.t * 1.6)) * nata(u), -0.3, 5, 0.8);
+        q.astro(...c, 1.4 * l, 0.3, 0.2);
+        if (!prossimo) return;
+        // Il titolo sta dentro la curva più vicina (sono a 0,1, 0,55 e 1 della strada), lontano dalle stelle; solo con il cielo basso (telefono girato) tre righe coprono un pezzetto di strada.
+        const v = c[0] > 0 ? -1 : 1, [, y, z] = via(u < 0.32 ? 0.1 : u < 0.77 ? 0.55 : 1);
+        S.scrivi([c[0] + 0.35 * v, y - 0.3, z], aCapo(prossimo, prossimo.length > 57 ? 3 : prossimo.length > 24 ? 2 : 1), 0.3, nata(u), v > 0 ? 'left' : 'right');
+      }
+    });
+  },
+
+  // ---- Inventario ----
+  /** Il foglio Excel, riga per riga. */
+  righe(q, S) {
+    const d = dadi(3);
+    for (let r = 0; r < 7; r++) {
+      const z = lungo(r, 7, 0.72), adesso = Math.floor(S.t * 1.1) % 7 === r;
       for (let x = -0.86; x < 0.7; ) {
-        const l = Math.min(0.86 - x, 0.09 + d() * [0.16, 0.22, 0.28, 0.42][livello]), n = Math.round(fitto * (0.3 + 4 * l));
-        for (let i = 0; i < n; i++) grano(q, x + l * d(), 0.02 + alto * d(), z + 0.05 * (d() - 0.5), adesso ? 2.4 : 0.95, livello < 2 ? -0.4 : 0.3, d());
+        const l = Math.min(0.86 - x, 0.09 + d() * 0.16), n = Math.round(34 * (0.3 + 4 * l));
+        for (let i = 0; i < n; i++) grano(q, x + l * d(), 0.02 + 0.05 * d(), z + 0.05 * (d() - 0.5), adesso ? 2.4 : 0.95, -0.4, d());
         x += l + 0.06;
       }
     }
   },
-
-  // ---- Inventario ----
   /** Le stanze del foglio di notte: accese quelle con dei PC, e ogni PC è una stella. */
   piano(q, S, { stanze, qui }) {
     const v = stanze.slice(0, 16), perLato = Math.max(1, Math.ceil(v.length / 2)), a = 1.86 / perLato, fitto = Math.min(1, 8 / v.length);

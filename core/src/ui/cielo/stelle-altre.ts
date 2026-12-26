@@ -248,7 +248,7 @@ export function quadroInventario({ agente, stato, errore, rete, cambiate, scansi
     stella(0, { disegno: palazzo && (qui < 0 ? palazzo : { ...palazzo, qui }), che: qui < 0 ? 'Il palazzo della struttura con i PC già salvati: questo non c’è ancora.' : 'Il palazzo della struttura: la stanza accesa è quella di questo PC.', misura: c.nonLetti.length ? `Non letti: ${c.nonLetti.join(', ')}.` : '', ...questo }),
     stella(1, { ...(pc.length ? { breve: `${pc.length} PC`, disegno: palazzo, che: 'Ogni stella è un PC salvato, nella sua stanza.', perche: comeSi } : {}), ...salvati }),
     stella(2, { disegno: visti, che: visti ? 'Attorno al router girano i PC salvati. L’orbita a tratti è di chi, nelle scansioni, non si è visto.' : '', perche: 'La rete si cerca solo quando lo chiedi tu, e solo dove sei autorizzato.', ...inRete }),
-    stella(3, { perche: 'Polaris lo riscrive a ogni OK. Se l’hai cambiato a mano, prima ne tiene una copia.', misura: e.file ? `${e.file}.` : '', ...FOGLIO[e.stato], ...(e.stato === 'nessuno' ? {} : { disegno: { tipo: 'righe', livello: 0 }, che: 'Il foglio, riga per riga.' }) }),
+    stella(3, { perche: 'Polaris lo riscrive a ogni OK. Se l’hai cambiato a mano, prima ne tiene una copia.', misura: e.file ? `${e.file}.` : '', ...FOGLIO[e.stato], ...(e.stato === 'nessuno' ? {} : { disegno: { tipo: 'righe' }, che: 'Il foglio, riga per riga.' }) }),
   ];
 
   const di = (frase: string, perche: string): Quadro => ({ stelle, frase, perche, misura: `«${stato.scelta!.nome}», ${stato.scelta!.cartella}.`, fare: '' });

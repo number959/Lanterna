@@ -289,7 +289,7 @@ describe('Inventario tecnico', () => {
     expect(q.stelle[1]).toMatchObject({ titolo: 'Ce ne sono 4', sotto: 'in 2 stanze', breve: '4 PC' });
     expect((q.stelle[1].disegno as { qui?: number }).qui).toBeUndefined();
     expect(q.stelle[2]).toMatchObject({ titolo: 'Trovati 41 dispositivi', sotto: '2 scansioni, l’ultima il 20/12 alle 10:15', disegno: { tipo: 'orbite', centro: 'router', altri: [{ nome: 'Reception', spento: false }, { nome: 'Cassa', spento: false }, { nome: 'Medico', spento: true }, { nome: 'Medico 2', spento: true }] } });
-    expect(q.stelle[3]).toMatchObject({ titolo: 'È aggiornato', sotto: 'alle 09:12', disegno: { tipo: 'righe', livello: 0 } });
+    expect(q.stelle[3]).toMatchObject({ titolo: 'È aggiornato', sotto: 'alle 09:12', disegno: { tipo: 'righe' } });
     expect(q.frase).toBe('L’inventario è in ordine.');
     expect(q.perche).toBe('4 PC salvati in 2 stanze, e il foglio Excel è aggiornato.');
     expect(q.misura).toContain('Clinica Rossi');

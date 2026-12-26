@@ -107,7 +107,9 @@ const DISEGNI: Disegno[] = [
   { tipo: 'gradini', aree: [{ nome: 'Copie', parte: 0.4 }, { nome: 'Accessi', parte: null }] }, { tipo: 'gradini', aree: [] },
   { tipo: 'catena', seguito: ['chiamate a scatti', 'pagine lente'] }, { tipo: 'catena', seguito: [] }, { tipo: 'catena', seguito: Array.from({ length: 30 }, () => 'x') },
   { tipo: 'andamento', valori: [44, 45, null, 90], base: 44, vario: 2 }, { tipo: 'andamento', valori: [] }, { tipo: 'andamento', valori: Array.from({ length: 3600 }, () => null) },
-  { tipo: 'righe', livello: 0 }, { tipo: 'righe', livello: 3 },
+  { tipo: 'strada', passi: [true, true, true, false, false, false, false, false], prossimo: 'Salvare, ritrovare e tenere in ordine' }, { tipo: 'strada', passi: [] }, { tipo: 'strada', passi: [false], prossimo: 'x' }, { tipo: 'strada', passi: [true] },
+  { tipo: 'strada', passi: Array(10).fill(false) }, { tipo: 'strada', passi: Array(30).fill(true) }, { tipo: 'strada', passi: Array.from({ length: 30 }, (_, i) => i % 3 === 0), prossimo: 'x'.repeat(200) },
+  { tipo: 'righe' },
   { tipo: 'piano', stanze: [{ nome: 'Segreteria', pc: 3 }, { nome: '', pc: 0 }], qui: 0 }, { tipo: 'piano', stanze: [] }, { tipo: 'piano', stanze: Array.from({ length: 90 }, () => ({ nome: 'x', pc: 40 })) },
   { tipo: 'convoglio', fase: 0, parte: 0.3, corre: true }, { tipo: 'convoglio', fase: 1, parte: 0, corre: false }, { tipo: 'convoglio', fase: 2, parte: 1, corre: false, male: 3 }, { tipo: 'convoglio', fase: 3, parte: 0.5, corre: true },
 ];
@@ -138,7 +140,7 @@ describe('disegni', () => {
       { tipo: 'corde', corde: [{ nome: 'router', ms: 3 }, { nome: 'NAS', ms: 18 }, { nome: 'telecamera', ms: null }] }, { tipo: 'coppie', piene: 4 }, { tipo: 'interruttore', nome: 'SW-PIANO1', porta: 'Gi1/0/12', vlan: 30 },
       { tipo: 'orbite', centro: 'router', altri: [{ nome: 'NAS', spento: false }, { nome: 'TV', spento: false }, { spento: true }] }, { tipo: 'salti', ms: [3, 11, null, 17, 24] }, { tipo: 'catena', seguito: ['chiamate a scatti', 'pagine lente'] },
       { tipo: 'muro', barriere: [{ nome: 'Firewall', su: true }, { nome: 'Antivirus', su: true }] }, { tipo: 'combinazione', anelli: [{ nome: 'BitLocker', ok: true }, { nome: 'TPM', ok: true }, { nome: 'Blocco', ok: null }] },
-      { tipo: 'unita', apparati: [{ nome: 'SW-CORE', porte: 28, vlan: 11 }] }, { tipo: 'righe', livello: 1 }, { tipo: 'andamento', valori: Array.from({ length: 90 }, (_, i) => 44 + (i % 5)), base: 44, vario: 2 },
+      { tipo: 'unita', apparati: [{ nome: 'SW-CORE', porte: 28, vlan: 11 }] }, { tipo: 'andamento', valori: Array.from({ length: 90 }, (_, i) => 44 + (i % 5)), base: 44, vario: 2 },
     ];
     for (const d of [...normali, ...DISEGNI.filter((x, i) => DISEGNI.findIndex((y) => y.tipo === x.tipo) === i && !normali.some((y) => y.tipo === x.tipo))]) {
       const n = new Nuvola(true), S = stato(0, []);
@@ -210,8 +212,80 @@ describe('disegni', () => {
     expect(lontane(50)).toBeLessThan(0.75 * lontane(0));
   });
 
+  describe('la strada della Guida', () => {
+    const TITOLO = 'Muoversi in Windows: desktop, finestre e scorciatoie', passi = (letti: number, n = 8) => Array.from({ length: n }, (_, i) => i < letti);
+    /** Le stelle si riconoscono dal cuore: 3,4 le lette, 5 la prossima; di mezzo i granelli da leggere. La polvere è più piccola. In fondo alla strada z è più bassa. */
+    const strada = (letti: boolean[], S: Partial<Stato> = {}, prossimo: string | undefined = TITOLO) => {
+      const n = new Nuvola(true), scritte: { p: P3; righe: string[] }[] = [];
+      disegna(n, { ...stato(0, []), ...S, scrivi: (p, testo) => void scritte.push({ p, righe: [testo].flat() }) }, { tipo: 'strada', passi: letti, prossimo });
+      const v = Array.from({ length: n.n }, (_, i) => { const [x, y, z, s, l, t] = n.a.subarray(i * 6, i * 6 + 6); return { x, y, z, s, l, t }; });
+      return { v, scritte, lette: v.filter((q) => q.s === Math.fround(3.4)), prossima: v.filter((q) => q.s === 5), altre: v.filter((q) => q.s > 2 && q.s < 3.3), polvere: v.filter((q) => q.s < 1.75) };
+    };
+
+    it('una stella per articolo: accese le lette, la prossima è una sola e la più grande, le altre fioche ma visibili', () => {
+      const { lette, prossima, altre } = strada(passi(3));
+      expect([lette.length, prossima.length, altre.length]).toEqual([3, 1, 4]);
+      for (const q of lette) expect(q.t === Math.fround(-0.45) && q.l > 1.5 && q.z > prossima[0].z, JSON.stringify(q)).toBe(true);
+      for (const q of altre) expect(q.l > 0.4 && q.l < 1.2 && q.z < prossima[0].z, JSON.stringify(q)).toBe(true);
+      const quanta = (q: { l: number; s: number }) => q.l * q.s * q.s;
+      expect(quanta(prossima[0])).toBeGreaterThan(1.3 * Math.max(...lette.map(quanta)));
+    });
+
+    it('la prossima è il primo articolo non letto, anche se più avanti ne hai già letto uno', () => {
+      const { lette, prossima, altre } = strada([true, false, true, false, false]);
+      expect([lette.length, prossima.length, altre.length]).toEqual([2, 1, 2]);
+      expect([lette[0].z > prossima[0].z, lette[1].z < prossima[0].z]).toEqual([true, true]);
+    });
+
+    it('a strada finita sono tutte accese: nessuna prossima e nessun titolo; vuota non inventa tappe', () => {
+      for (const n of [0, 1, 8, 10, 30]) {
+        const { lette, prossima, altre, scritte } = strada(passi(n, n));
+        expect([lette.length, prossima.length, altre.length, scritte.length], `${n}`).toEqual([n, 0, 0, 0]);
+      }
+    });
+
+    it('la polvere è più fitta e più accesa dove sei già passato', () => {
+      const { polvere, prossima: [{ z }] } = strada(passi(4)), prima = polvere.filter((q) => q.z > z + 0.3), dopo = polvere.filter((q) => q.z < z - 0.3);
+      const lungo = (v: typeof prima) => Math.max(...v.map((q) => q.z)) - Math.min(...v.map((q) => q.z)), luce = (v: typeof prima) => v.reduce((s, q) => s + q.l, 0) / lungo(v);
+      expect(dopo.length).toBeGreaterThan(100);
+      expect(prima.length / lungo(prima)).toBeGreaterThan((1.5 * dopo.length) / lungo(dopo));
+      expect(luce(prima)).toBeGreaterThan(3 * luce(dopo));
+    });
+
+    it('la polvere scorre verso la prossima tappa, piano', () => {
+      const a = strada(passi(8), { t: 10 }).v, b = strada(passi(8), { t: 10.2 }).v, passo = a.map((q, i) => b[i].z - q.z).filter(Boolean);
+      expect(passo.length).toBeGreaterThan(700);
+      expect(passo.filter((d) => d < 0 && d > -0.08).length / passo.length).toBeGreaterThan(0.95);
+    });
+
+    it('nasce da davanti e si allunga mentre la stella si apre', () => {
+      const fin = [0.2, 0.7, 0.85, 0.95, 1].map((k) => { const z = strada(passi(3), { k }).v.filter((q) => q.l > 0.02).map((q) => q.z); return z.length ? Math.min(...z) : 9; });
+      expect(fin[0]).toBe(9);
+      for (let i = 1; i < fin.length; i++) expect(fin[i], fin.join()).toBeLessThan(fin[i - 1]);
+    });
+
+    it('il titolo della prossima sta accanto alla sua stella, dentro la curva, lontano da tutte le altre', () => {
+      for (const n of [8, 9, 10]) for (let letti = 0; letti < n; letti++) {
+        const { scritte, lette, prossima: [q], altre } = strada(passi(letti, n)), [{ p }] = scritte;
+        expect(scritte, `${letti} di ${n}`).toHaveLength(1);
+        expect((p[0] - q.x) * q.x, `${letti} di ${n}`).toBeLessThan(0);
+        const lontano = (s: { x: number; z: number }) => Math.hypot(p[0] - s.x, p[2] - s.z);
+        expect(lontano(q), `${letti} di ${n}`).toBeLessThan(0.6);
+        expect(Math.min(...[...lette, q, ...altre].map(lontano)), `${letti} di ${n}`).toBeGreaterThan(0.25);
+      }
+    });
+
+    it('il titolo va a capo se è lungo, in righe più o meno uguali', () => {
+      const righe = (t: string) => strada(passi(3), {}, t).scritte[0]?.righe;
+      expect(righe('PC lento: il metodo')).toEqual(['PC lento: il metodo']);
+      expect(righe(TITOLO)).toEqual(['Muoversi in Windows: desktop,', 'finestre e scorciatoie']);
+      expect(righe('Il registro eventi: spegnimenti, schermate blu ed errori hardware')).toEqual(['Il registro eventi:', 'spegnimenti, schermate', 'blu ed errori hardware']);
+      expect(righe('')).toBeUndefined();
+    });
+  });
+
   it('ogni tipo di disegno è provato', () => {
-    expect(new Set(DISEGNI.map((d) => d.tipo)).size).toBe(27);
+    expect(new Set(DISEGNI.map((d) => d.tipo)).size).toBe(28);
   });
 
   it('il disco lascia al buio la parte libera e il cristallo accende la parte occupata', () => {
