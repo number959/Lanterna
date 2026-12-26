@@ -38,14 +38,14 @@ tocca 270 460
 stanza 0
 t 3000
 tieni 160 300 700
-t 8000
+t 8500
 tocca 50 166           # Salotto
 stanza 1
 t 3000
 tieni 160 300 700
-t 8000
+t 8500
 tocca 200 166          # Cucina
-t 300
+t 500
 tocca 40 460
 stanza 3
 t 6000
