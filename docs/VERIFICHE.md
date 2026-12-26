@@ -2593,23 +2593,25 @@ i 2,4 GHz, i puntini corallo contano anche gli ordini delle reti vicine. Nel pro
 un errore, con il motivo. E la guida diceva che con un altro antivirus Defender passa in modalità passiva: su un PC che non è di un'azienda di solito si spegne.
 
 **Provato.**
-- Defender vero su GitHub (Windows Server 2025), tre volte: il file di prova EICAR, innocuo, si trova sia da solo, con un nome pieno di caratteri speciali, sia dentro uno zip; i nomi sono quelli giusti e i file
+- Defender vero su GitHub (Windows Server 2025), a ogni invio: il file di prova EICAR, innocuo, si trova sia da solo, con un nome pieno di caratteri speciali, sia dentro uno zip; i nomi sono quelli giusti e i file
   restano dov'erano. Interrotto dopo sei secondi il controllo della cartella di Windows, Defender smette subito: 2 secondi di lavoro durante, 0 nei cinque secondi dopo. Una cartella che non c'è e una di rete si
   rifiutano, con il motivo.
 - Defender vero sul PC di Giovanni (Windows 11, senza essere amministratore), nella finestra vera di Polaris: la cartella scelta con la finestra di Windows, pulita; il controllo di `C:\Windows`, che continua
-  mentre si guarda un'altra pagina e si interrompe in 72 millesimi di secondo; una copia di prova controllata prima del ritorno. Nessun ritorno è partito, e nessun percorso è finito nel browser o nel rapporto.
+  mentre si guarda un'altra pagina e si interrompe in poco più di un decimo di secondo; una copia di prova controllata prima del ritorno. Nessun ritorno è partito, e nessun percorso è finito nel browser o nel rapporto.
 - La finestra di Windows per scegliere (`TestScegliCartellaWindows`): si annulla, si scrive una cartella con caratteri speciali e si preme «Controlla».
 - La pagina in Chromium con un agente finto (`core/prove/cielo.cjs virus`): 34 controlli a 1280×800 e 390×844. Quattordici prove automatiche della scheda, e quelle del server e del piano del ritorno.
 
-**Un difetto trovato provando sul PC.** La scelta della cartella fermava la finestra che aveva davanti, anche di un altro programma: succede quando la pagina è nel browser. Se Polaris si chiudeva a scelta aperta,
+**Due difetti trovati provando sul PC.** La scelta della cartella fermava la finestra che aveva davanti, anche di un altro programma: succede quando la pagina è nel browser. Se Polaris si chiudeva a scelta aperta,
 quella finestra restava bloccata. È successo durante una prova alla finestra di ChatGPT, che è stata sbloccata. Adesso la scelta ferma solo Polaris; con un altro programma davanti sta sopra a tutto senza bloccarlo.
+Il secondo: cambiando pagina durante un controllo e tornando indietro, i pulsanti dei dischi non c'erano più, finché il controllo non finiva.
 
 **Squadra di IA.** ChatGPT ha letto il codice inviato: cinque osservazioni, tutte fondate.
 - Corrette: da un'altra finestra il ritorno poteva partire a controllo in corso (ora l'agente lo rifiuta); con due finestre l'esito di un controllo poteva comparire sotto il percorso di un altro; «Interrompi» non
   valeva mentre si ritrovano i nomi con caratteri speciali; la pagina prometteva di guardare dentro tutti gli archivi, e quelli con una password non si possono aprire.
 - Non corretta: chiusa e riaperta Polaris, i file trovati prima si dimenticano. Adesso la pagina dice di ripetere il controllo.
 
-Gemma ha letto le frasi: tre osservazioni, due accolte. Gemini, qwen e il modello libero non sono stati sentiti.
+Gemma ha letto le frasi della pagina: tre osservazioni, due accolte. Qwen la guida: un consiglio, scartato, perché la guida propone già di far pulire a Defender. Gemini e il modello libero non
+sono stati sentiti.
 
 **Non provato.**
 - Una minaccia sul PC di Giovanni: anche il file di prova farebbe scattare il suo Defender, e serve il suo sì.

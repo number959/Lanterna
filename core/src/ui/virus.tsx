@@ -41,11 +41,11 @@ function useAvvia(live: boolean) {
 function useUnita(live: boolean) {
   const [letto, setLetto] = useState<{ unita: Unita[]; errore: string }>({ unita: [], errore: '' });
   useEffect(() => {
-    let vivo = true;
+    let vivo = true, lette = false;
     const leggi = () => {
-      if (document.hidden || defender().run) return;
+      if (document.hidden || (lette && defender().run)) return;
       (live ? trasferimentoUnita() : agenteDemo.unita()).then(
-        (r) => vivo && setLetto({ unita: controllabili(r.unita), errore: '' }),
+        (r) => vivo && ((lette = true), setLetto({ unita: controllabili(r.unita), errore: '' })),
         (e) => vivo && setLetto({ unita: [], errore: readError(e) }),
       );
     };

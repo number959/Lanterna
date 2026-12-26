@@ -1043,7 +1043,7 @@ function agente(stato) {
       await vai(p, 'wifi');
       await vai(p, 'router');
       await p.evaluate(() => document.querySelectorAll('.capo')[2].click());
-      await quando(p, `${w} cambiata pagina, continua`, (q) => /Controllo C:\\Users/.test(document.querySelector(q)?.innerText), scheda);
+      await quando(p, `${w} cambiata pagina, continua, e i pulsanti ci sono ancora`, (q) => /Controllo C:\\Users/.test(document.querySelector(q)?.innerText) && document.querySelectorAll(`${q} .chip-actions button`).length === 4, scheda);
       await premi(p, 'Interrompi', scheda);
       await quando(p, `${w} si interrompe`, (q) => /Controllo di C:\\Users\\mario\\Downloads interrotto/.test(document.querySelector(q).innerText) && !document.querySelector(`${q} .chip-actions button`).disabled, scheda);
       // La copia, prima del ritorno.
