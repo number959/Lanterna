@@ -47,17 +47,17 @@ t 8500
 tocca 200 166          # Cucina
 t 500
 tocca 40 460
-stanza 3
+stanza 0               # si riprende con il segnale forte che c'era: l'attacco non si vede
 t 6000
 riprendi passeggiata
 t 300
 tocca 270 460          # le stanze: due ci sono, la terza nasce adesso
+stanza 3
 t 1500
 tieni 160 300 700
 t 8500
 tocca 200 208          # Camera
 t 2600
-tocca 40 460
-stanza -1
+tocca 40 460           # si finisce fermi in camera: la stella dice la stessa cosa, e che cosa fare
 t 3000
 fine
