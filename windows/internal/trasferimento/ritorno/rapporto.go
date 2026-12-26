@@ -317,6 +317,9 @@ func (r *rapporto) capitoli(csv string) []capitolo {
 		titolo, testo string
 		quali         func(*Fatto) bool
 	}{
+		{"Minacce trovate da Microsoft Defender", "Il controllo virus ha trovato una minaccia in questi file: sono rimasti " +
+			"nella copia e sul PC nuovo non ci sono.",
+			func(f *Fatto) bool { return f.Azione == "escluso" && f.Nota == regolaVirus }},
 		{"Arrivati accanto a un file diverso", "Sul PC nuovo c'era già un file con lo stesso nome ma con dimensione o data " +
 			"diverse: è rimasto com'era, e quello della copia ha preso un altro nome.",
 			func(f *Fatto) bool { return f.Azione == "rinominato" }},

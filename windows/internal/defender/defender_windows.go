@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"time"
 
+	"golang.org/x/sys/windows"
+
 	"lanterna/internal/pcinfo"
 )
 
@@ -41,25 +43,51 @@ func command(ctx context.Context, path string, args ...string) *exec.Cmd {
 	return cmd
 }
 
+// controllabile dice perché un percorso non si può controllare. Le cartelle di rete restano fuori: lì Defender lavora con
+// l'account del PC, che di solito non ha il permesso di leggerle (documentazione Microsoft).
+func controllabile(path string) error {
+	v := filepath.VolumeName(path)
+	if len(v) != 2 || !filepath.IsAbs(path) {
+		return errors.New("serve una cartella o un'unità di questo PC, con la sua lettera: le cartelle di rete si controllano dal PC che le contiene")
+	}
+	radice, err := windows.UTF16PtrFromString(v + `\`)
+	if err != nil {
+		return err
+	}
+	if windows.GetDriveType(radice) == windows.DRIVE_REMOTE {
+		return errors.New(v + " è una cartella di rete: si controlla dal PC che la contiene")
+	}
+	if _, err := os.Stat(path); err != nil {
+		return errors.New("il percorso non c'è più, o Windows non lo lascia leggere")
+	}
+	return nil
+}
+
 // Run esegue l'azione e attende la fine. Se ctx viene annullato durante una
 // scansione, la scansione viene fermata con l'apposito comando di Defender
 // (terminare il programma non basterebbe: la scansione la esegue il servizio).
-func Run(ctx context.Context, action string) (*Result, error) {
-	args, err := Args(action)
+// path serve solo a Custom, che finisce quando finisce il programma.
+func Run(ctx context.Context, action, path string) (*Result, error) {
+	args, err := Args(action, path)
 	if err != nil {
 		return nil, err
 	}
-	path, err := tool()
+	exe, err := tool()
 	if err != nil {
 		return nil, err
+	}
+	if action == Custom {
+		if err := controllabile(path); err != nil {
+			return nil, err
+		}
 	}
 	start := time.Now()
-	cmd := command(ctx, path, args...)
+	cmd := command(ctx, exe, args...)
 	cmd.Cancel = func() error {
-		if action != Update {
+		if action == Quick || action == Full {
 			stop, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
-			_ = command(stop, path, CancelArgs...).Run()
+			_ = command(stop, exe, CancelArgs...).Run()
 		}
 		return cmd.Process.Kill()
 	}
@@ -79,6 +107,21 @@ func Run(ctx context.Context, action string) (*Result, error) {
 		return nil, err
 	}
 	res := &Result{Action: action, StartedAt: start.UTC().Format(time.RFC3339), DurationMs: time.Since(start).Milliseconds()}
+	if action == Custom {
+		if res.Path, res.Found = path, ParseFound(out); code != 0 && len(res.Found) == 0 {
+			return nil, errors.New("Microsoft Defender non è riuscito a controllare tutto")
+		}
+		for i := range res.Found {
+			var files []string
+			for _, f := range res.Found[i].Files {
+				files = append(files, veri(f)...)
+			}
+			res.Found[i].Files = files
+		}
+		res.NewThreats = len(res.Found)
+		res.Message = Message(action, res.NewThreats, nil)
+		return res, nil
+	}
 	sctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
 	if d, threats, err := pcinfo.DefenderStatus(sctx); err == nil {

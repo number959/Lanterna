@@ -1,19 +1,26 @@
 // Package defender avvia, solo su richiesta esplicita, le operazioni di
 // Microsoft Defender, l'antivirus integrato in Windows, con il suo strumento
-// a riga di comando (MpCmdRun.exe): scansione rapida, scansione completa e
-// aggiornamento delle firme. Lo stato e le minacce si rileggono alla fine,
-// così l'interfaccia mostra subito l'esito senza una nuova analisi.
+// a riga di comando (MpCmdRun.exe): scansione rapida, scansione completa,
+// aggiornamento delle firme e controllo di una cartella, un disco o una penna.
+// Lo stato e le minacce si rileggono alla fine, così l'interfaccia mostra
+// subito l'esito senza una nuova analisi.
 //
 // Le scansioni non cancellano nulla da sole: eventuali minacce le gestisce
 // Defender secondo le sue impostazioni (di norma la quarantena), come quando
-// la scansione parte da Sicurezza di Windows.
+// la scansione parte da Sicurezza di Windows. Il controllo non fa nemmeno
+// quello: dice che cosa ha trovato e lascia i file come sono.
 package defender
 
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	"lanterna/internal/scan"
 )
@@ -23,10 +30,11 @@ const (
 	Quick  = "quick"
 	Full   = "full"
 	Update = "update"
+	Custom = "custom" // il controllo di un percorso
 )
 
 // Timeout massimi: una scansione completa di un disco grande può durare ore.
-var Timeouts = map[string]time.Duration{Quick: 45 * time.Minute, Full: 8 * time.Hour, Update: 10 * time.Minute}
+var Timeouts = map[string]time.Duration{Quick: 45 * time.Minute, Full: 8 * time.Hour, Update: 10 * time.Minute, Custom: 8 * time.Hour}
 
 // ErrUnavailable segnala che Defender non è installato o non risponde.
 var ErrUnavailable = errors.New("Microsoft Defender non è disponibile su questo PC")
@@ -40,10 +48,19 @@ type Result struct {
 	NewThreats int                `json:"newThreats"`
 	Defender   *scan.DefenderInfo `json:"defender,omitempty"`
 	Threats    []scan.Threat      `json:"threats"`
+	// Solo per Custom. Sono percorsi: li vede solo la pagina con la chiave, mai i rapporti.
+	Path  string  `json:"path,omitempty"`
+	Found []Found `json:"found,omitempty"`
 }
 
-// Args restituisce gli argomenti di MpCmdRun per un'azione.
-func Args(action string) ([]string, error) {
+// Found è una minaccia trovata da un controllo, con i file che la contengono.
+type Found struct {
+	Name  string   `json:"name"`
+	Files []string `json:"files"`
+}
+
+// Args restituisce gli argomenti di MpCmdRun per un'azione; path serve solo a Custom.
+func Args(action, path string) ([]string, error) {
 	switch action {
 	case Quick:
 		return []string{"-Scan", "-ScanType", "1"}, nil
@@ -51,6 +68,10 @@ func Args(action string) ([]string, error) {
 		return []string{"-Scan", "-ScanType", "2"}, nil
 	case Update:
 		return []string{"-SignatureUpdate"}, nil
+	case Custom:
+		if path != "" {
+			return []string{"-Scan", "-ScanType", "3", "-File", path, "-DisableRemediation"}, nil
+		}
 	}
 	return nil, fmt.Errorf("azione non valida: %q (quick, full o update)", action)
 }
@@ -58,12 +79,28 @@ func Args(action string) ([]string, error) {
 // CancelArgs interrompe la scansione in corso.
 var CancelArgs = []string{"-Scan", "-Cancel"}
 
+// errore è come MpCmdRun dice che un'operazione non è partita o si è fermata.
+var errore = regexp.MustCompile(`hr = (0x[0-9A-Fa-f]{8})`)
+
+// cause sono gli errori che si spiegano da soli.
+var cause = map[string]string{
+	"0x800106BA": "Microsoft Defender è spento, di solito perché c'è un altro antivirus (0x800106BA)",
+	"0x80070002": "il percorso non c'è più (0x80070002)",
+	"0x80070003": "il percorso non c'è più (0x80070003)",
+	"0x80070015": "l'unità non è pronta (0x80070015)",
+}
+
 // CheckExit interpreta il codice di uscita di MpCmdRun: 0 è riuscito; per le
 // scansioni anche 2, con cui lo strumento segnala di aver trovato minacce
-// (l'elenco si rilegge comunque dallo stato di Defender).
+// (l'elenco si rilegge comunque dallo stato di Defender), ma non se scrive un
+// errore: allora il 2 vuol dire che la scansione non c'è stata.
 func CheckExit(action string, code int, output string) error {
-	if code == 0 || (code == 2 && action != Update) {
+	hr := errore.FindStringSubmatch(output)
+	if code == 0 || (code == 2 && action != Update && hr == nil) {
 		return nil
+	}
+	if hr != nil && cause[hr[1]] != "" {
+		return errors.New(cause[hr[1]])
 	}
 	last := ""
 	for _, l := range strings.Split(strings.ReplaceAll(output, "\r", ""), "\n") {
@@ -71,6 +108,7 @@ func CheckExit(action string, code int, output string) error {
 			last = l
 		}
 	}
+	last, _, _ = strings.Cut(last, ". Check ") // segue il percorso del registro, nel profilo dell'utente
 	if r := []rune(last); len(r) > 160 {
 		last = string(r[:160])
 	}
@@ -79,6 +117,70 @@ func CheckExit(action string, code int, output string) error {
 		msg += ": " + last
 	}
 	return errors.New(msg)
+}
+
+// ParseFound legge le minacce che MpCmdRun elenca con -DisableRemediation, anche dentro gli archivi: di quelli conta il
+// file che sta sul disco. La sua uscita è in Latin-1 e i caratteri che non ci stanno diventano «?» (veri).
+func ParseFound(output []byte) []Found {
+	testo := make([]rune, len(output))
+	for i, b := range output {
+		testo[i] = rune(b)
+	}
+	found := []Found{}
+	for _, l := range strings.Split(strings.ReplaceAll(string(testo), "\r", ""), "\n") {
+		nome, valore, ok := strings.Cut(l, " : ")
+		switch {
+		case !ok:
+		case strings.TrimSpace(nome) == "Threat":
+			found = append(found, Found{Name: valore, Files: []string{}})
+		case len(found) > 0 && strings.HasPrefix(nome, " "):
+			f := &found[len(found)-1]
+			if file, _, _ := strings.Cut(valore, "->"); !slices.Contains(f.Files, file) {
+				f.Files = append(f.Files, file)
+			}
+		}
+	}
+	return found
+}
+
+// scrive è come MpCmdRun scrive un nome.
+func scrive(nome string) string {
+	uu := utf16.Encode([]rune(nome))
+	r := make([]rune, len(uu))
+	for i, u := range uu {
+		if r[i] = rune(u); u > 0xFF {
+			r[i] = '?'
+		}
+	}
+	return string(r)
+}
+
+// veri dà i file che MpCmdRun ha scritto così, di solito uno. Nei nomi di Windows «?» non può esserci: sta sempre al posto
+// di un altro carattere. Se non si ritrovano resta il percorso com'è scritto.
+func veri(scritto string) []string {
+	const sep = string(filepath.Separator)
+	parti := strings.Split(scritto, sep)
+	trovati := []string{parti[0]}
+	for _, p := range parti[1:] {
+		var dopo []string
+		for _, dir := range trovati {
+			if !strings.Contains(p, "?") {
+				dopo = append(dopo, dir+sep+p)
+				continue
+			}
+			voci, _ := os.ReadDir(dir + sep)
+			for _, v := range voci {
+				if scrive(v.Name()) == p {
+					dopo = append(dopo, dir+sep+v.Name())
+				}
+			}
+		}
+		trovati = dopo
+	}
+	if len(trovati) == 0 {
+		return []string{scritto}
+	}
+	return trovati
 }
 
 // NewSince conta le minacce rilevate dopo l'istante indicato.
@@ -100,6 +202,14 @@ func Message(action string, newThreats int, d *scan.DefenderInfo) string {
 			return "Firme aggiornate: versione " + d.SignatureVersion + "."
 		}
 		return "Aggiornamento delle firme completato."
+	case Custom:
+		switch newThreats {
+		case 0:
+			return "Nessuna minaccia trovata."
+		case 1:
+			return "Trovata 1 minaccia."
+		}
+		return fmt.Sprintf("Trovate %d minacce.", newThreats)
 	default:
 		kind := "rapida"
 		if action == Full {

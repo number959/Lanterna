@@ -26,6 +26,7 @@ type Scelte struct {
 	Rileggi         bool              `json:"rileggi"`         // rileggi i file scritti
 	Zona            bool              `json:"zona"`            // rimetti il contrassegno di Internet; all'inizio sì
 	Parallelo       int               `json:"parallelo"`
+	Infetti         []string          `json:"-"` // file della copia con una minaccia, dal controllo virus: li mette il server
 }
 
 // nomeDati è la cartella nel profilo dove si mette da parte quello che non ha un posto sul PC nuovo.
@@ -42,6 +43,7 @@ const (
 	regolaNascosti     = "nascosto e di sistema"
 	regolaCollegamento = "collegamento, che il ritorno non segue"
 	regolaParziale     = "file rimasto a metà"
+	regolaVirus        = "minaccia trovata da Microsoft Defender"
 	mancaOneDrive      = "manca una scelta: OneDrive"
 	mancaServer        = "manca una scelta: server"
 )
@@ -158,11 +160,17 @@ type abbinatore struct {
 	note      map[string]posto
 	originali map[string]bool   // radici che possono tornare al loro posto, fra quelle chieste
 	cartelle  map[string]string // cartella prevista → quella vera (cartella)
+	infetti   map[string]bool   // Rel, in minuscolo
 }
 
 func nuovoAbbinatore(c *Contenuto, s Scelte, d Destinazioni, amb AmbienteR) *abbinatore {
 	a := &abbinatore{s: s, d: d, amb: amb, dati: nelPC(d.Profilo, nomeDati), note: map[string]posto{},
-		originali: map[string]bool{}, cartelle: map[string]string{}}
+		originali: map[string]bool{}, cartelle: map[string]string{}, infetti: map[string]bool{}}
+	for _, f := range s.Infetti {
+		if rel, ok := sotto(c.Copia.Percorso, f); ok {
+			a.infetti[strings.ToLower(rel)] = true
+		}
+	}
 	risposte := map[string]bool{} // disco o condivisione → risponde
 	for _, n := range note {
 		a.note[n] = a.cartellaNota(n, risposte)
@@ -268,6 +276,8 @@ func (a *abbinatore) destino(e Elemento) (dir, resto, regola string) {
 	nota := a.notaDi(e)
 	inNota := nota != "" && dir == a.d.Note[nota] && !strings.Contains(resto, "/")
 	switch fissa := EsclusoDalRitorno(e.Rel, e.Byte, inNota); {
+	case a.infetti[strings.ToLower(e.Rel)]:
+		regola = regolaVirus
 	case e.Escluso != "":
 		regola = e.Escluso
 	case fissa != "":

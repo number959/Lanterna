@@ -17,6 +17,7 @@
 //	GET  /api/bench     avanzamento e ultimi risultati dei test di velocità
 //	DELETE /api/bench   interrompe il test in corso
 //	POST /api/defender  avvia un'operazione di Microsoft Defender
+//	POST /api/defender/cartella  fa scegliere che cosa controllare
 //	                    ({"action": "quick" | "full" | "update"})
 //	GET  /api/defender  stato ed esito dell'ultima operazione
 //	DELETE /api/defender interrompe la scansione in corso
@@ -256,9 +257,12 @@ type Server struct {
 
 	// Microsoft Defender (nil = non disponibile): scansioni e aggiornamento
 	// delle firme su richiesta. Non si sovrappongono ai test di velocità.
-	DefenderRun func(ctx context.Context, action string) (*defender.Result, error)
+	DefenderRun func(ctx context.Context, action, path string) (*defender.Result, error)
 	// DefenderReady verifica subito che Defender sia presente (nil = nessun controllo).
 	DefenderReady func() error
+	// ScegliCartella apre la finestra di Windows per scegliere una cartella o
+	// un'unità ("" se si annulla; nil = non disponibile).
+	ScegliCartella func() (string, error)
 
 	// Cassetta degli attrezzi (nil = non disponibile): programmi installati,
 	// programmi inclusi nel pacchetto e apertura per identificativo, solo dalla
@@ -300,6 +304,7 @@ type Server struct {
 	defResult  *defender.Result
 	defCancel  context.CancelFunc
 	defFinish  chan struct{}
+	defInfetti map[string]bool // file con una minaccia per l'ultimo controllo virus che li ha guardati
 
 	mu      sync.Mutex
 	last    []byte
@@ -756,7 +761,7 @@ type defenderState struct {
 
 // startDefender avvia un'operazione di Defender in background. Ordine dei
 // lock: benchMu prima di defMu, come in startBench.
-func (s *Server) startDefender(action string) error {
+func (s *Server) startDefender(action, path string) error {
 	s.benchMu.Lock()
 	defer s.benchMu.Unlock()
 	if s.benchRunning {
@@ -782,7 +787,7 @@ func (s *Server) startDefender(action string) error {
 					err = errors.New("errore interno durante l'operazione")
 				}
 			}()
-			res, err = s.DefenderRun(ctx, action)
+			res, err = s.DefenderRun(ctx, action, path)
 		}()
 		s.defMu.Lock()
 		defer s.defMu.Unlock()
@@ -796,9 +801,68 @@ func (s *Server) startDefender(action string) error {
 			s.defErr = err.Error()
 		default:
 			s.defResult = res
+			if action == defender.Custom {
+				s.ricordaInfetti(res)
+			}
 		}
 	}()
 	return nil
+}
+
+// ricordaInfetti tiene i file trovati da un controllo virus finito: per quello che ha guardato vale lui, non i controlli
+// di prima. Si chiama con defMu preso.
+func (s *Server) ricordaInfetti(r *defender.Result) {
+	if s.defInfetti == nil {
+		s.defInfetti = map[string]bool{}
+	}
+	for f := range s.defInfetti {
+		if staIn(r.Path, f) {
+			delete(s.defInfetti, f)
+		}
+	}
+	for _, x := range r.Found {
+		for _, f := range x.Files {
+			s.defInfetti[f] = true
+		}
+	}
+}
+
+// infetti sono i file di dir in cui un controllo virus ha trovato una minaccia da quando Polaris è aperto.
+func (s *Server) infetti(dir string) []string {
+	s.defMu.Lock()
+	defer s.defMu.Unlock()
+	var ff []string
+	for f := range s.defInfetti {
+		if staIn(dir, f) {
+			ff = append(ff, f)
+		}
+	}
+	return ff
+}
+
+// staIn dice se file sta nella cartella dir, senza badare alle maiuscole, come Windows.
+func staIn(dir, file string) bool {
+	dir = strings.TrimRight(dir, `\`) + `\`
+	return len(file) > len(dir) && strings.EqualFold(file[:len(dir)], dir)
+}
+
+// fermaControllo interrompe il controllo virus in corso, se c'è, e ne aspetta la fine al massimo attesa: senza, Defender
+// terrebbe occupata la penna anche dopo la chiusura di Polaris.
+func (s *Server) fermaControllo(attesa time.Duration) {
+	s.defMu.Lock()
+	cancel, finish := s.defCancel, s.defFinish
+	if s.defAction != defender.Custom {
+		cancel = nil
+	}
+	s.defMu.Unlock()
+	if cancel == nil {
+		return
+	}
+	cancel()
+	select {
+	case <-finish:
+	case <-time.After(attesa):
+	}
 }
 
 // WaitDefender attende la fine dell'operazione in corso (usato dai test).
@@ -1247,13 +1311,17 @@ func (s *Server) comuni(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/defender", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Action string `json:"action"`
+			Path   string `json:"path"` // solo per "custom", il controllo virus
 		}
 		if code, err := readJSON(w, r, &body); err != nil {
 			writeJSON(w, code, map[string]string{"error": err.Error()})
 			return
 		}
-		if _, err := defender.Args(body.Action); err != nil {
+		if _, err := defender.Args(body.Action, body.Path); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		if body.Action == defender.Custom && !s.conChiave(w, r) {
 			return
 		}
 		if s.DefenderRun == nil {
@@ -1266,7 +1334,7 @@ func (s *Server) comuni(mux *http.ServeMux) {
 				return
 			}
 		}
-		if err := s.startDefender(body.Action); err != nil {
+		if err := s.startDefender(body.Action, body.Path); err != nil {
 			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 			return
 		}
@@ -1276,7 +1344,31 @@ func (s *Server) comuni(mux *http.ServeMux) {
 		s.defMu.Lock()
 		st := defenderState{Running: s.defRunning, Action: s.defAction, StartedAt: s.defStarted, Error: s.defErr, Result: s.defResult}
 		s.defMu.Unlock()
+		// I percorsi del controllo virus li vede solo la pagina con la chiave, come quelli del trasferimento.
+		if !s.trasf.dentro(r) {
+			if st.Action == defender.Custom {
+				st.Error = ""
+			}
+			if st.Result != nil && st.Result.Action == defender.Custom {
+				st.Result = nil
+			}
+		}
 		writeJSON(w, 200, st)
+	})
+	mux.HandleFunc("POST /api/defender/cartella", func(w http.ResponseWriter, r *http.Request) {
+		if s.ScegliCartella == nil {
+			writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "scelta della cartella non disponibile"})
+			return
+		}
+		if !s.conChiave(w, r) {
+			return
+		}
+		path, err := s.ScegliCartella()
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "la finestra di Windows non si è aperta: " + err.Error()})
+			return
+		}
+		writeJSON(w, 200, map[string]string{"path": path})
 	})
 	mux.HandleFunc("DELETE /api/defender", func(w http.ResponseWriter, r *http.Request) {
 		s.defMu.Lock()

@@ -407,18 +407,19 @@ func startServer(port int, finestra bool) (*server.Server, string, error) {
 			_, err := bench.DirFor(drive)
 			return err
 		},
-		DefenderRun:   defender.Run,
-		DefenderReady: defender.Available,
-		Tools:         tools.InstalledPrograms,
-		Bundled:       tools.BundledPrograms,
-		Portable:      fetcher.Find,
-		FetchTool:     fetcher.Fetch,
-		RemoveTool:    fetcher.Remove,
-		FetchKit:      fetcher.FetchKit,
-		KitCheck:      fetcher.KitCheck,
-		CPUClock:      clock.Read,
-		Sensors:       mon.Read,
-		SpaceScan:     space.Scan,
+		DefenderRun:    defender.Run,
+		DefenderReady:  defender.Available,
+		ScegliCartella: gui.ScegliCartella,
+		Tools:          tools.InstalledPrograms,
+		Bundled:        tools.BundledPrograms,
+		Portable:       fetcher.Find,
+		FetchTool:      fetcher.Fetch,
+		RemoveTool:     fetcher.Remove,
+		FetchKit:       fetcher.FetchKit,
+		KitCheck:       fetcher.KitCheck,
+		CPUClock:       clock.Read,
+		Sensors:        mon.Read,
+		SpaceScan:      space.Scan,
 		Certs: func(ctx context.Context, t []scan.CertTarget) (*scan.CertData, error) {
 			return certs.Check(ctx, t, certs.Options{})
 		},
@@ -641,14 +642,14 @@ func runDefender(args []string) error {
 		printThreats(threats)
 		return nil
 	}
-	if _, err := defender.Args(action); err != nil {
+	if _, err := defender.Args(action, ""); err != nil {
 		return err
 	}
 	label := map[string]string{defender.Quick: "Scansione rapida", defender.Full: "Scansione completa", defender.Update: "Aggiornamento delle firme"}[action]
 	fmt.Fprintf(os.Stderr, "%s con Microsoft Defender in corso (Ctrl+C per interrompere)...\n", label)
 	ctx, stop := context.WithTimeout(ctx, defender.Timeouts[action])
 	defer stop()
-	res, err := defender.Run(ctx, action)
+	res, err := defender.Run(ctx, action, "")
 	if err != nil {
 		return err
 	}

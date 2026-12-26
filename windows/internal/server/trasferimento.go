@@ -159,8 +159,10 @@ func (s *Server) LavoroInCorso() string {
 	return j.inCorso()
 }
 
-// ChiudiTrasferimento interrompe il lavoro in corso e aspetta che finisca, al massimo attesa. Poi esce da MEGA.
+// ChiudiTrasferimento interrompe il lavoro in corso, o il controllo virus, e aspetta che finisca, al massimo attesa. Poi
+// esce da MEGA.
 func (s *Server) ChiudiTrasferimento(attesa time.Duration) {
+	s.fermaControllo(attesa)
 	j := &s.trasf
 	if l := j.corrente(); l != nil {
 		l.Ferma()
@@ -232,6 +234,20 @@ func (j *trasfJob) dentro(r *http.Request) bool {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	return uguali(c.Value, j.cookie)
+}
+
+// conChiave dice se la richiesta ha il cookie della pagina; se non l'ha, risponde perché non va avanti.
+func (s *Server) conChiave(w http.ResponseWriter, r *http.Request) bool {
+	if s.trasf.dentro(r) {
+		return true
+	}
+	testo := "La pagina non ha la chiave di Polaris: chiudi Polaris e riaprilo."
+	if d := s.Trasferimento; d != nil && d.Riavvia == nil { // «serve»
+		testo = "La pagina non ha la chiave di Polaris. Apri l'indirizzo completo scritto da «polaris-cli serve»: " +
+			"vale una volta sola, poi va riavviato."
+	}
+	writeJSON(w, http.StatusForbidden, map[string]string{"error": testo})
+	return false
 }
 
 // scambiaChiave toglie la chiave dall'indirizzo della pagina e, se è giusta, dà il cookie.
@@ -307,16 +323,9 @@ func (s *Server) trasferimentoRoutes(mux *http.ServeMux) {
 				errore(w, http.StatusNotImplemented, "trasferimento dati non disponibile")
 				return
 			}
-			if !j.dentro(r) {
-				testo := "La pagina non ha la chiave di Polaris: chiudi Polaris e riaprilo."
-				if d.Riavvia == nil { // «serve»
-					testo = "La pagina non ha la chiave di Polaris. Apri l'indirizzo completo scritto da «polaris-cli serve»: " +
-						"vale una volta sola, poi va riavviato."
-				}
-				errore(w, http.StatusForbidden, testo)
-				return
+			if s.conChiave(w, r) {
+				h(w, r, d)
 			}
-			h(w, r, d)
 		})
 	}
 	leggi := func(w http.ResponseWriter, r *http.Request, v any) bool {
@@ -474,6 +483,7 @@ func (s *Server) trasferimentoRoutes(mux *http.ServeMux) {
 		if !leggi(w, r, &body) {
 			return
 		}
+		body.Scelte.Infetti = s.infetti(body.Copia)
 		p, err := ritorno.Anteprima(r.Context(), body, d.Ritorno())
 		if err != nil {
 			errore(w, http.StatusUnprocessableEntity, err.Error())
@@ -486,6 +496,7 @@ func (s *Server) trasferimentoRoutes(mux *http.ServeMux) {
 		if !leggi(w, r, &body) {
 			return
 		}
+		body.Scelte.Infetti = s.infetti(body.Copia)
 		avvia(w, func(lavoroTrasf) (lavoroTrasf, error) { return ritorno.AvviaRitorno(body, d.Ritorno()), nil })
 	})
 

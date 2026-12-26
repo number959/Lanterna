@@ -646,6 +646,26 @@ func TestPianificaNascosti(t *testing.T) {
 	controllaDest(t, pianifica(t, c, Scelte{Profilo: "mario", NascostiSistema: true}, d, amb), d.Profilo, voluti)
 }
 
+// Un file con una minaccia resta nella copia, qualunque altra scelta si faccia; gli altri tornano.
+func TestPianificaInfetti(t *testing.T) {
+	amb, d := pcFinto(t)
+	nascosto := deiMieiDocumenti("nascosto.exe")
+	nascosto.Attributi = nascostoSistema
+	c := contenutoFinto(deiMieiDocumenti("gioco.exe"), deiMieiDocumenti("sotto/gioco.exe"), deiMieiDocumenti("gioco.exe.txt"), nascosto)
+	s := Scelte{Profilo: "mario", Infetti: []string{`e:\salvadati_pc\C\Users\MARIO\Documents\Gioco.exe`,
+		`E:\SalvaDati_PC\C\Users\mario\Documents\nascosto.exe`, `E:\altro\C\Users\mario\Documents\gioco.exe.txt`}}
+	p := pianifica(t, c, s, d, amb)
+	controllaDest(t, p, d.Profilo, map[string]string{
+		"C/Users/mario/Documents/gioco.exe":       "- " + regolaVirus,
+		"C/Users/mario/Documents/sotto/gioco.exe": "Documents/sotto/gioco.exe",
+		"C/Users/mario/Documents/gioco.exe.txt":   "Documents/gioco.exe.txt",
+		"C/Users/mario/Documents/nascosto.exe":    "- " + regolaVirus,
+	})
+	if !slices.Equal(p.Esclusi, []Esclusi{{regolaVirus, Quanti{2, 6}}}) {
+		t.Errorf("esclusi: %+v", p.Esclusi)
+	}
+}
+
 func TestPianificaSpazio(t *testing.T) {
 	amb, d := pcFinto(t)
 	d.Note["Documents"] = `D:\Documenti`
