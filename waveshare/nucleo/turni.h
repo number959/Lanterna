@@ -17,7 +17,7 @@ typedef struct {
   uint16_t ms;
 } Turno;
 void turni_avvia(Turni *t);
-/** Il prossimo turno. `casa` è l'indice del canale della rete seguita, -1 se non si segue niente. */
-Turno turni_prossimo(Turni *t, ModoAscolto modo, int casa);
+/** Il prossimo turno. Dall'aria prende il canale della rete che si segue e quelli dei suoi altri access point, che si visitano più spesso. */
+Turno turni_prossimo(Turni *t, ModoAscolto modo, const Aria *a);
 /** La radio ha rifiutato il canale: si salta da qui in avanti. */
 void turni_muto(Turni *t, int indice);
