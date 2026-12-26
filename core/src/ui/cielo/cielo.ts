@@ -561,6 +561,11 @@ export class Cielo {
   private nomina(info: readonly StellaScena[], vivo: Vivo, e: number, K: number) {
     const { F, mondi, punti } = this, da = F.lato ? this.testo + 22 : 12, M = nomi(F, da), f = this.figura, pronti = cl((e - 0.75) * 4), grande = F.lato || F.w > 640;
     this.nomiQui.length = this.detti.length = 0;
+    // In fila un nome lungo scende di una riga: se salisse coprirebbe la sua stella.
+    if (punti) mondi.forEach((q, i) => {
+      const p = q.fila > 0.5 && F.dove(...punti[i]);
+      if (p) M.occupa(p[0] - 10, p[0] + 10, p[1] - 10, p[1] + 10);
+    });
     // Prima le stelle, che si toccano; poi le scritte dentro la stella aperta, da quella che sta peggio.
     if (punti && f) mondi.forEach((q, i) => {
       const p = F.dove(...punti[i]), { nome, breve } = info[i];

@@ -369,6 +369,29 @@ describe('cielo', () => {
     }
   });
 
+  it('in fila un nome lungo scende di una riga: mai sopra la sua stella', () => {
+    const strade = ['Parto da zero', 'La mia rete di casa', 'Tecnico alle prime armi', 'Studio o clinica'].map((n) => stella(n));
+    for (const [w, h, testo] of [[1000, 640, 560], [1188, 593, 560], [1284, 690, 601], [390, 455, 0], [360, 330, 0]]) {
+      const { F, c } = nuovo();
+      F.lato = testo > 0;
+      Object.assign(F.cv, { getBoundingClientRect: () => ({ width: w, height: h }) });
+      F.misura();
+      c.testo = testo;
+      c.vai('guide');
+      for (let aperta = 0; aperta < 4; aperta++) {
+        c.aperta = aperta;
+        c.assesta(() => strade);
+        c.passo(0, () => strade, VIVO);
+        const fila = [0, 1, 2, 3].filter((i) => i !== aperta), nomi = fila.map((i) => c.nomiQui[i]!);
+        expect(nomi.every(Boolean), `${w}x${h}, aperta ${aperta}`).toBe(true);
+        for (const i of fila) for (const [k, n] of nomi.entries()) {
+          const [x, y] = F.dove(...c.punti![i])!;
+          expect(x > n.x + 1 && x < n.x1 - 7 && y > n.y - 13 && y < n.y + n.alto - 16, `${w}x${h}, aperta ${aperta}: nome ${fila[k] + 1} sulla stella ${i + 1}`).toBe(false);
+        }
+      }
+    }
+  });
+
   it('si tocca una stella o il suo nome; la stella polare riporta a casa; fuori non c’è niente', () => {
     const { F, c } = nuovo();
     c.vai('pc');
