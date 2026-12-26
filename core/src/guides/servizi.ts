@@ -97,7 +97,7 @@ export const servizi: Guide[] = [
     level: 'avanzato',
     metrics: ['net.jitter', 'net.latency', 'net.loss', 'wifi.bssload'],
     actions: ['reduce-load'],
-    tags: ['qos', 'dscp', 'cos', '802.1p', 'wmm', 'priorità', 'code', 'shaping', 'bufferbloat', 'sqm', 'cake', 'fq_codel', 'voce', 'videochiamate', 'latenza sotto carico', 'precedenza', 'dare la precedenza', 'chi scarica rallenta tutti', 'quando qualcuno scarica', 'chiamate', 'figli', 'gioca', 'giocano', 'streaming', 'film', 'tutti insieme'],
+    tags: ['qos', 'dscp', 'cos', '802.1p', 'wmm', 'priorità', 'code', 'shaping', 'bufferbloat', 'sqm', 'cake', 'fq_codel', 'voce', 'videochiamate', 'latenza sotto carico', 'precedenza', 'dare la precedenza', 'chi scarica rallenta tutti', 'quando qualcuno scarica', 'chiamate', 'gioca', 'giocano', 'streaming', 'film', 'tutti insieme'],
     blocks: [
       { t: 'p', text: 'La QoS non crea banda: decide **chi passa per primo** quando la banda non basta. Se un collegamento non è mai saturo la QoS non cambia nulla; se lo è, stabilisce che la telefonata e la televisita passino prima del backup e dell\'aggiornamento di Windows.' },
       { t: 'h', text: 'Dove nasce la congestione' },

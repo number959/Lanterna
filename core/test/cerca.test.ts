@@ -158,6 +158,16 @@ describe('come si ordinano i risultati', () => {
     expect(titoli('strmpamte', [voce('Stampante')])).toEqual([]);
   });
 
+  it('mentre si scrive basta l’inizio di una parola', () => {
+    for (const q of ['rout', 'firew', 'ethern', 'segmentaz', 'aggiornam', 'il wifi cad']) expect(search(q).length, q).toBeGreaterThan(0);
+    expect(articoli('segmentaz')).toContain('segmentazione');
+    expect(articoli('ethern', 1)).toEqual(['ethernet-cavi']);
+    // «firew» è l'inizio di firewall, non firmware scritto male.
+    expect(articoli('firew', 1)).toEqual(['firewall']);
+    // Se la parola c'è vale lei, non quelle che cominciano così.
+    expect(titoli('ram', [voce('RAM'), voce('Ramificazioni')])).toEqual(['RAM']);
+  });
+
   it('maiuscole e accenti non contano', () => {
     expect(articoli('QUALITÀ DEL SERVIZIO', 5)).toEqual(articoli('qualita del servizio', 5));
     expect(articoli('PERCHÉ È LENTO?', 5)).toEqual(articoli('perche e lento', 5));

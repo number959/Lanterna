@@ -198,10 +198,16 @@ export function cerca<T>(domanda: string, voci: readonly Voce<T>[], quanti = 40)
     const note = tutte.filter((r) => dove.has(r));
     if (note.length) return [note];
     if (COMPOSTA.test(parola)) return pezzi(parola).filter((r) => dove.has(r)).map((r) => [r]);
+    if (!/^[a-z]{3,}$/.test(parola)) return [];
+    // Una parola a metà, mentre si scrive: valgono quelle che cominciano così.
+    const inizi = [...dove.keys()].filter((r) => r.startsWith(parola));
+    if (inizi.length) return [inizi];
     // Un errore di battitura: tra le parole che ci somigliano vince la più usata. Nelle corte la prima lettera è giusta, se no «gatto» diventa «fatto».
-    if (!/^[a-z]{5,}$/.test(parola)) return [];
-    const simili = [...dove].filter(([r]) => r.length > (r[0] === parola[0] ? 4 : 6) && Math.abs(r.length - tutte[0].length) < 2 && quasiUguali(r, tutte[0]));
-    return simili.length ? [[simili.reduce((a, b) => (b[1].size > a[1].size ? b : a))[0]]] : [];
+    const simili = parola.length < 5 ? [] : [...dove].filter(([r]) => r.length > (r[0] === parola[0] ? 4 : 6) && Math.abs(r.length - tutte[0].length) < 2 && quasiUguali(r, tutte[0]));
+    if (simili.length) return [[simili.reduce((a, b) => (b[1].size > a[1].size ? b : a))[0]]];
+    // Un finale che non si conosce: vale la radice con cui la parola comincia (segmentaz, stampantina).
+    const radicate = [...dove.keys()].filter((r) => r.length > 4 && parola.startsWith(r));
+    return radicate.length ? [radicate] : [];
   });
 
   const punti = new Map<number, number>(), coperto = new Map<number, number>();
