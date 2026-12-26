@@ -1,0 +1,104 @@
+# Il giro di tutte le pagine. Uso: waveshare/prove/foto.sh waveshare/prove/giro.txt <cartella nuova>
+ora 10:24
+batteria 82
+t 1200
+foto 01-avvio
+t 3000
+foto 02-permesso
+tocca 160 440
+t 1500
+foto 03-scelta-comincia
+t 8000
+foto 04-scelta
+tocca 160 140          # la prima rete
+t 25000
+foto 05-stella
+tocca 160 78           # Segnale
+t 20000
+foto 06-orbita
+trascina 250 188 160 280 600
+t 300
+foto 07-orbita-indietro
+tocca 40 460           # Torna
+t 500
+tocca 258 176          # Canale
+t 15000
+foto 08-canali
+trascina 160 200 60 220 500
+t 1500
+foto 09-canali-girati
+tocca 160 300          # l'altra banda
+t 1500
+foto 10-canali-banda
+tocca 40 460
+t 500
+tocca 160 274          # Rumore
+t 3000
+foto 11-rumore
+disturbo 1
+t 8000
+foto 12-rumore-disturbo
+tocca 40 460
+t 1500
+foto 13-stella-disturbo
+disturbo 0
+tocca 62 176           # Disturbi
+raffica 1
+t 5000
+raffica 0
+t 5000
+foto 14-scia-raffica
+tocca 160 300          # segna la stanza
+t 500
+foto 15-nomi
+tocca 50 166           # Salotto
+t 2000
+foto 16-scia-segnata
+tocca 40 460
+t 500
+tocca 270 460          # Le stanze
+t 500
+foto 17-stanze-vuote
+stanza 0
+t 2000
+tieni 160 300 700
+t 3000
+foto 18-stanze-misura
+t 5500
+tocca 50 124           # Ingresso
+stanza 1
+t 4000
+tieni 160 300 700
+t 8500
+tocca 50 166           # Salotto
+stanza 2
+t 4000
+tieni 160 300 700
+t 8500
+tocca 200 166          # Cucina
+stanza 3
+t 4000
+tieni 160 300 700
+t 8500
+tocca 200 208          # Camera
+t 800
+foto 19-stanze
+tocca 40 460
+stanza -1
+t 500
+tocca 30 18            # l'ora
+t 500
+foto 20-ora
+tocca 92 200           # un'ora avanti
+tocca 270 460          # Va bene
+t 500
+batteria 9
+sparita 1
+t 6000
+foto 21-rete-sparita   # e l'ora regolata, e la batteria quasi scarica
+sparita 0
+ora -1
+batteria -1
+raffica 1
+t 8000
+foto 22-raffica-senza-ora

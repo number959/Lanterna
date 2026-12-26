@@ -35,7 +35,7 @@ uint32_t radice(uint32_t v) {
 
 fis mappa(fis v, fis a, fis b, fis c, fis d) {
   if (a == b) return c;
-  int64_t k = ((int64_t)(v - a) << 16) / (b - a);
+  int64_t k = (int64_t)(v - a) * 65536 / (b - a);
   k = k < 0 ? 0 : k > 65536 ? 65536 : k;
   return c + (fis)(((int64_t)(d - c) * k) >> 16);
 }

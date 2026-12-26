@@ -31,6 +31,7 @@ typedef struct {
   char ssid[33];        // UTF-8, chiuso da zero; vuoto se la rete è nascosta
   uint8_t canale;       // quello scritto nell'annuncio, altrimenti quello su cui si ascoltava
   uint8_t largo;        // 20, 40, 80 o 160 MHz
+  uint8_t centro;       // canale al centro del pezzo largo, 0 a 20 MHz: a 2,4 GHz i 40 MHz possono stare sopra o sotto
   int8_t rssi, rumore;  // dBm; rumore 0 = la radio non lo dice
   uint16_t intervallo;  // tra due annunci, in unità da 1024 microsecondi
   int16_t occupato;     // 0..100, -1 se l'access point non lo dichiara (BSS Load)
@@ -89,30 +90,28 @@ struct Aria {
   struct AccessPoint {
     uint8_t bssid[6];
     char ssid[33];
-    uint8_t canale, largo, nome;
-    int16_t rssi, rumore;      // sedicesimi di dBm, ammorbiditi
+    uint8_t canale, largo, centro, nome;
+    bool incerto;              // rssi non vale: sentito solo dal canale accanto, o lasciato perché taceva. La prossima misura vera lo sostituisce
+    int16_t rssi, rumore;      // sedicesimi di dBm, ammorbiditi; rumore NIENTE se la radio non lo dice
     int16_t occupato, dispositivi;
     uint16_t intervallo;
     uint32_t visto;            // millisecondi; 0 = posto libero
   } ap[ARIA_RETI];
-  char ssid[33];
+  char ssid[33];               // la rete che si segue; vuoto = nessuna
   uint8_t banda;
   int seguo;                   // indice in ap, -1 se nessuno
   uint32_t da;
   Passo passi[ARIA_PASSI];     // in tondo
   uint32_t n;                  // passi chiusi da quando si segue la rete
   uint32_t passo_da;           // inizio del passo aperto
-  uint32_t adesso;
-  uint32_t ascolto_da;         // da quando la radio sta su questo canale
+  uint32_t adesso;             // fin qui l'ascolto è già contato
   uint8_t in_ascolto;          // indice in CANALI
   uint32_t ascoltato[ARIA_CANALI];
+  uint32_t muto_ms;            // ascolto del canale della rete da quando il suo access point tace
   // il passo aperto
-  uint32_t ascolto_ms;         // quanto si è ascoltato il canale della rete in questo passo
-  int32_t somma_rssi, somma_rumore;
-  uint16_t arrivati, con_rumore, ordini;
-  int16_t segnale, rumore;     // ammorbiditi, sedicesimi di dBm
-  uint32_t ultimo;             // ultimo annuncio della rete seguita
-  uint32_t ascolto_muto;       // millisecondi di ascolto senza un annuncio
+  uint32_t ascolto_ms;         // quanto si è ascoltato il canale della rete
+  uint32_t resto;              // la parte di annuncio atteso avanzata dal passo prima, in decimi di microsecondo
+  uint16_t arrivati, ordini;
 };
 void aria_avvia(Aria *a, uint32_t adesso);
 /** La radio è passata su un altro canale (indice in CANALI). */
