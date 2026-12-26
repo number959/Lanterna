@@ -173,7 +173,12 @@ int main(void) {
   UGUALE(c.app.arco_i[1], dopo);
   aspetta(12000);
   guarda("dopo il giro dell'ascolto");
-  if (c_e("libero:")) { tocca_scritta("libero:"); UGUALE(CANALI[(c.app.arco_banda ? CANALI_24 : 0) + c.app.arco_i[c.app.arco_banda]], c.app.q.consiglio); }
+  VERO(c_e("libero:"));
+  tocca_scritta("libero:");
+  UGUALE(CANALI[(c.app.arco_banda ? CANALI_24 : 0) + c.app.arco_i[c.app.arco_banda]], c.app.q.consiglio);
+  aspetta(1500);
+  guarda("sul più libero");
+  VERO(c_e("il pi~ libero") || c_e("libero"));
   tocca_scritta("Torna");
 
   // Scia: un tocco segna, il nome si sceglie; se non si sceglie, si chiama Stanza e la pagina torna da sola.
@@ -200,6 +205,8 @@ int main(void) {
   aspetta(9000);
   guarda("raffica");
   VERO(c_e("disconnessione sospetta"));
+  // dentro una raffica non restano puntini di ordini singoli: vanno a finire uno sull'altro
+  for (int i = 0; i < c.tela.n_luci; i++) VERO(!(c.tela.luci[i].x == 306 * 16 && c.tela.luci[i].c == CORALLO));
   tocca_scritta("Torna");
   aspetta(600);
   VERO(c.app.q.ordini > ORDINI_RAFFICA);
@@ -304,6 +311,7 @@ int main(void) {
     if (k > 60000) { c.finta.stanza = (int)(k % 6) - 1; c.finta.sparita = k % 7 == 0; c.finta.raffica = k % 5 == 0; }
     UGUALE(c.tela.perse, 0);
     VERO(c.app.pagina < PAGINE && c.app.n_stanze <= STANZE_MAX && c.app.n_segni <= SEGNI_MAX);
+    if (c.app.adesso - c.app.da > 900) guarda("dito a caso");
   }
   // I millisecondi ricominciano da capo dopo 49 giorni: la pagina non se ne accorge.
   printf("app: al massimo %d luci in un'immagine\n", peggio);
