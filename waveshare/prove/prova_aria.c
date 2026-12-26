@@ -205,7 +205,9 @@ static void prova_passi(void) {
   s.ora = 20; canale(6); t.rssi = -58; aria_trama(&s.a, &t, 30); aria_quadro(&s.a, &q); UGUALE(q.segnale, FIS(-58));
   s.ora = 40; canale(7); t.rssi = -75; aria_trama(&s.a, &t, 50); aria_quadro(&s.a, &q); UGUALE(q.segnale, FIS(-58));
   // chi si sente solo dal canale accanto resta in elenco finché si sente
-  { static Aria b; aria_avvia(&b, 0); aria_canale(&b, canale_indice(5), 0); for (uint32_t ms = 0; ms <= 200000; ms += 20000) aria_trama(&b, &t, ms); aria_quadro(&b, &q); UGUALE(q.canali[canale_indice(6)].reti, 1); aria_tempo(&b, 291000); aria_quadro(&b, &q); UGUALE(q.canali[canale_indice(6)].reti, 0); }
+  { static Aria b; aria_avvia(&b, 0); aria_canale(&b, canale_indice(5), 0);
+    for (uint32_t ms = 0; ms <= 200000; ms += 20000) { aria_trama(&b, &t, ms); aria_tempo(&b, ms + 19000); aria_quadro(&b, &q); UGUALE(q.canali[canale_indice(6)].reti, 1); }
+    aria_tempo(&b, 291000); aria_quadro(&b, &q); UGUALE(q.canali[canale_indice(6)].reti, 0); }
   // ...e non conta tra gli annunci arrivati
   aria_tempo(&s.a, 1000); s.ora = 1000; canale(6); aria_tempo(&s.a, 1100); aria_canale(&s.a, canale_indice(7), 1100); aria_trama(&s.a, &t, 1150); aria_tempo(&s.a, 1210); UGUALE(aria_passo(&s.a, 0)->arrivati, 0); VERO(aria_passo(&s.a, 0)->attesi >= 9);
   // le risposte alle ricerche non sono annunci: né misura né conti. Se ne arrivano più del previsto, i persi restano zero
