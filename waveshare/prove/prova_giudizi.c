@@ -55,6 +55,9 @@ int main(void) {
   UGUALE(dico(q, "Qui arriva bene.", "Il canale però è trafficato: altre due reti vicine usano il 36."), TONO_ATTENZIONE);
   q.vicini = 1;
   dico(q, "Qui arriva bene.", "Il canale però è trafficato: un’altra rete vicina usa il 36.");
+  q.canale = 11;
+  dico(q, "Qui arriva bene.", "Il canale però è trafficato: un’altra rete vicina usa l’11.");
+  q.canale = 36;
   q.vicini = 0; q.occupato = 90;
   UGUALE(dico(q, "Qui arriva bene.", "Il canale però è intasato. Nel conto c’è anche il traffico di questa rete."), TONO_PROBLEMA);
   q.occupato = NIENTE;
