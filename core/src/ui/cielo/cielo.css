@@ -204,7 +204,7 @@ button.barra { position: fixed; z-index: 31; left: 0; right: 0; bottom: 0; displ
 
 /* ---- Senza WebGL restano parole e righe ---- */
 .buio .palco { display: none; }
-.prima.buio .indietro { display: none; }
+:is(.prima.buio, .prima:has(.trovati)) .indietro { display: none; }
 .buio .riga { scroll-margin-top: 20px; }
 .buio .parole, .buio .parole :is(button, summary) { scroll-margin-top: 0; }
 

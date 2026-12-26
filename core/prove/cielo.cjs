@@ -321,6 +321,16 @@ function agente(stato) {
     await p.waitForSelector('.prima .capo');
     await menu('guide');
     await p.click(`${riga}1) .capo`);
+    if (await p.isVisible('[data-search]')) {
+      // Sul telefono si cerca anche con una strada aperta: niente sta sopra la domanda.
+      await p.fill('[data-search]', 'come salvo le foto');
+      await quando(p, `${w} cercando da una strada aperta niente copre la domanda`, () => { const r = document.querySelector('[data-search]').getBoundingClientRect(); return document.querySelector('#guide-results') && [8, 40, 90].every((x) => document.elementFromPoint(r.left + x, r.top + r.height / 2)?.matches('[data-search]')); });
+      await p.locator('#guide-results .result').first().click();
+      await quando(p, `${w} «Copia» non sta sopra le parole`, () => { const b = [...document.querySelectorAll('.code-block')]; return b.length && b.every((x) => { const c = x.querySelector('.copy').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(x); return [...x.querySelectorAll('figcaption, code')].every((t) => (r.selectNodeContents(t), [...r.getClientRects()].every((q) => q.right <= c.left || q.bottom <= c.top || q.top >= c.bottom))); }); });
+      await p.locator('.crumbs button').first().click();
+      await p.fill('[data-search]', '');
+      await p.waitForSelector('.riga.su');
+    }
     await quando(p, `${w} la strada finita lo dice, e non promette una prossima stella`, () => { const t = document.querySelector('.riga.su')?.innerText ?? ''; return /Strada finita/.test(t) && !/prossim/i.test(t); });
     await p.locator('.riga.su .tappe button').last().click();
     await p.locator('.an-btn.next', { hasText: 'Strada finita' }).click();

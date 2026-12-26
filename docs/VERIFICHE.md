@@ -2508,8 +2508,9 @@ resta nella pagina: non si salva e non esce.
 
 **Provato.**
 - Prove automatiche: 75 file e 1586 prove dell'interfaccia e del motore.
-- La pagina vera in Chromium (`core/prove/cielo.cjs`), con il dito e con la tastiera: 102 controlli sulla Guida, a schermo di PC e di telefono; 350 misure di testi e stelle a dieci
-  grandezze di finestra; 264 gesti; i fogli, i casi strani e il giro del telefono a 360 e 390 punti.
+- La pagina vera in Chromium (`core/prove/cielo.cjs`), con il dito e con la tastiera: 104 controlli sulla Guida, a schermo di PC e di telefono; 350 misure di testi e stelle a dieci
+  grandezze di finestra; 264 gesti, 156 fogli, 116 casi strani e il giro del telefono a 360 e 390 punti (119 l'uno).
+- La finestra vera di Polaris sul PC di Giovanni (WebView2): pagina e quattro strade a 60 immagini al secondo, nessun guaio.
 - Il tempo della prima lettera scritta: da 197 a 5 millesimi di secondo, e da 1.077 a 39 con un processore sei volte più lento. Le parole da cercare si preparano un po' alla volta.
 
 **Revisione indipendente**: tre revisori che non avevano scritto la pagina, più ChatGPT sul codice. ChatGPT ha trovato 8 difetti, i revisori altri 26; tutti riprodotti, tutti corretti.
@@ -2519,7 +2520,7 @@ Altri due hanno provato a rompere solo la ricerca e solo il disegno della strada
 - un valore rovinato nella memoria del browser lasciava l'app vuota a ogni avvio, e non solo nella Guida;
 - con le frecce, sulle schede Guide, Glossario e Misure si cambiava una volta sola;
 - cambiando domanda l'elenco delle risposte restava a metà, e Esc su una risposta usciva dalla Guida;
-- il pulsante «Copia» dei comandi non si vedeva più da quando c'è il disegno nuovo, in 20 articoli;
+- il pulsante «Copia» dei comandi non si vedeva più da quando c'è il disegno nuovo, in 20 articoli; rimesso, copriva la fine della didascalia: visto nel video, corretto;
 - con i colori ad alto contrasto di Windows le parole trovate sparivano.
 
 **Non provato**: la pagina su un telefono vero, con un lettore di schermo vero e con i temi a contrasto elevato di un Windows vero. I nomi dei menu nel capitolo nuovo vengono dalla

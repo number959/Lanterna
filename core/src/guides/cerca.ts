@@ -255,7 +255,7 @@ export function cerca<T>(domanda: string, voci: readonly Voce<T>[], quanti = 40)
     const r = radici(t);
     return r.length === gruppi.length && r.every((x) => trovate.has(x));
   };
-  for (const x of ordine) if (voci[x.i].titolo.split(', ').some(nome)) x.punti = ordine[0].punti;
+  for (const x of ordine) if (coperto.get(x.i) === tutto && voci[x.i].titolo.split(', ').some(nome)) x.punti = ordine[0].punti;
   ordine.sort((a, b) => b.punti - a.punti);
   return ordine
     .filter((x) => x.punti >= ordine[0].punti / 5)

@@ -88,10 +88,11 @@ describe('sigle, numeri e parole tecniche', () => {
     expect(articoli('2.4 ghz')).toEqual(articoli('2,4 GHz'));
   });
 
-  it('«wi-fi», «wifi» e «wi fi» sono la stessa parola', () => {
+  it('«wi-fi», «wifi» e «wi fi» sono la stessa parola, e così «email» e «mail»', () => {
     const uno = articoli('wifi lento', 10);
     expect(uno.length).toBeGreaterThan(3);
     for (const q of ['wi-fi lento', 'wi fi lento', 'Wi‑Fi lento', 'WIFI LENTO']) expect(articoli(q, 10), q).toEqual(uno);
+    for (const q of ['email', 'e-mail', 'E‑mail']) expect(paroleDi(q), q).toEqual(paroleDi('mail'));
   });
 
   it('il numero attaccato all’unità di misura o al nome vale come staccato', () => {

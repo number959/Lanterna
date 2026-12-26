@@ -391,7 +391,6 @@ describe('cielo', () => {
   });
 
   it('strada della Guida: il titolo sta accanto alla sua stella e non ne copre nessuna, nemmeno nel cielo basso del telefono girato', () => {
-    const prossimo = 'Test di velocità di Internet: che cosa misura e che cosa no';
     for (const [w, h, testo] of [[360, 372, 0], [390, 456, 0], [740, 280, 0], [1000, 640, 560], [1284, 690, 601]]) {
       const { F, c } = nuovo();
       F.lato = testo > 0;
@@ -400,17 +399,19 @@ describe('cielo', () => {
       c.testo = testo;
       c.vai('guide');
       c.aperta = 0;
-      for (const n of [8, 9, 10]) for (let ora = 0; ora < n; ora++) {
-        const disegno: Disegno = { tipo: 'strada', passi: Array.from({ length: n }, (_, i) => i < ora), prossimo }, strade = [{ ...stella('Zero'), disegno }, stella('Casa'), stella('Tecnico'), stella('Clinica')], q = new Nuvola(true);
+      for (const n of [8, 9, 10]) for (let ora = 0; ora < n; ora++) for (const prossimo of ['PC lento: il metodo', 'Test di velocità di Internet: che cosa misura e che cosa no']) {
+        const disegno: Disegno = { tipo: 'strada', passi: Array.from({ length: n }, (_, i) => i < ora), prossimo }, strade = [{ ...stella('Zero'), disegno }, stella('Casa'), stella('Tecnico'), stella('Clinica')];
+        const q = new Nuvola(true), dove = `${w}x${h}, ${ora} di ${n}, ${prossimo}`;
         c.assesta(() => strade);
         c.passo(0, () => strade, VIVO);
         disegna(q, stato(0, []), disegno);
+        // Dal rettangolo delle parole al centro di ogni stella della strada, in pixel. Le stelle sono i punti più grossi di 2.
         const [{ x, x1, y, alto }] = c.detti, stelle = Array.from({ length: q.n }, (_, i) => q.a.subarray(i * 6, i * 6 + 6)).filter((s) => s[3] > 2);
         const lontano = stelle.map((s) => { const [sx, sy] = F.dove(...c.mondi[0].mondo(s[0], s[1], s[2]))!; return Math.hypot(Math.max(0, x - sx, sx - x1 + 6), Math.max(0, y - 13 - sy, sy - y - alto + 16)); });
-        expect(lontano, `${w}x${h}, ${ora} di ${n}`).toHaveLength(n);
-        expect(Math.min(...lontano), `${w}x${h}, ${ora} di ${n}: ${lontano.map(Math.round)}`).toBeGreaterThan(3);
-        expect(lontano[ora], `${w}x${h}, ${ora} di ${n}`).toBeGreaterThan(9);
-        expect(lontano[ora], `${w}x${h}, ${ora} di ${n}`).toBeLessThan(0.2 * Math.min(w - testo, h));
+        expect(lontano, dove).toHaveLength(n);
+        expect(Math.min(...lontano), dove).toBeGreaterThan(3);
+        expect(lontano[ora], dove).toBeGreaterThan(9);
+        expect(lontano[ora], dove).toBeLessThan(0.2 * Math.min(w - testo, h));
       }
     }
   });
