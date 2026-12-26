@@ -94,7 +94,7 @@ p { margin: 0; max-width: 90ch; padding: 0 10px; text-align: center; text-wrap: 
       nodo.connect(audio.destination);
     };
     const ascolta = () => { // le ultime note finiscono, poi l'altoparlante si spegne
-      if (!audio) return;
+      if (!audio || document.hidden) return; // un'immagine già in coda non deve riaccenderlo
       if (c.suona()) { tace = prima + 2000; if (audio.state !== 'running') audio.resume().catch(() => {}); }
       else if (prima > tace && audio.state === 'running') audio.suspend();
     };
