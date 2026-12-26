@@ -12,4 +12,5 @@ for f in "$2"/*.rgb; do
   ffmpeg -v error -y -f rawvideo -pixel_format rgb24 -video_size 320x480 -framerate 20 -i "$f" -f s16le -ar 16000 -ac 1 -i "$n.pcm" \
     -c:a aac -b:a 96k -vf scale=iw*2:-1:flags=neighbor -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart "$n.mp4"
   echo "$n.mp4"
+  echo "$(basename "$f"): $(($(stat -c %s "$f") / 460800)) immagini da 320x480, 3 byte per punto (rosso, verde, blu), 20 al secondo. $(basename "$n.pcm"): un canale, 16000 campioni al secondo da 16 bit con segno, il byte basso prima." | tee "$n.txt"
 done
