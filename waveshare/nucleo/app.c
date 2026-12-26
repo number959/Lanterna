@@ -306,7 +306,7 @@ static void p_rumore(App *a, const Aria *aria, Tela *t, const Scheda *s, int f) 
   const fis A = FIS(384), B = FIS(268);
   Giudizio g = giudizio_margine(q->sentita ? q->margine : NIENTE), r = giudizio_rumore(q->rumore);
   barra(a, t, s, q->ssid);
-  scrivi(t, FORTE_18, "Quanto esce dal rumore", 160, 118, COLORE[g.tono], CENTRO, f);
+  scrivi(t, FORTE_18, "Quanto supera il rumore", 160, 118, COLORE[g.tono], CENTRO, f);
   Frase n;
   if (g.tono == TONO_NIENTE) componi(&n, "−"); else componi(&n, "%d", INTERO(q->margine));
   scrivi(t, NUMERO, n.s, 160, 204, INK_TESTO, CENTRO, f);
