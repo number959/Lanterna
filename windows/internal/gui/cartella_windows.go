@@ -44,8 +44,22 @@ func (o *oggetto) chiama(metodo int, argomenti ...uintptr) error {
 	return esito(r)
 }
 
-// ScegliCartella apre la finestra di Windows per scegliere una cartella o un'unità, davanti a quella in cui si è fatto clic.
-// Dà "" se si annulla.
+// davanti dà la finestra sopra cui aprire la scelta: quella di Polaris o, con la pagina nel browser, una nostra, invisibile e in
+// primo piano. Mai quella di un altro programma: se Polaris si chiudesse a scelta aperta, resterebbe bloccata.
+func davanti() (h uintptr, chiudi func()) {
+	const wsPopup, wsExTopmost, wsExToolWindow = 0x80000000, 0x8, 0x80
+	w := windows.GetForegroundWindow()
+	var pid uint32
+	if _, err := windows.GetWindowThreadProcessId(w, &pid); err == nil && pid == windows.GetCurrentProcessId() {
+		return uintptr(w), func() {}
+	}
+	user32 := windows.NewLazySystemDLL("user32.dll")
+	classe, _ := windows.UTF16PtrFromString("Static")
+	h, _, _ = user32.NewProc("CreateWindowExW").Call(wsExTopmost|wsExToolWindow, uintptr(unsafe.Pointer(classe)), 0, wsPopup, 0, 0, 0, 0, 0, 0, 0, 0)
+	return h, func() { user32.NewProc("DestroyWindow").Call(h) }
+}
+
+// ScegliCartella apre la finestra di Windows per scegliere una cartella o un'unità. Dà "" se si annulla.
 func ScegliCartella() (string, error) {
 	const (
 		annullata = syscall.Errno(0x800704C7) // ERROR_CANCELLED
@@ -72,7 +86,9 @@ func ScegliCartella() (string, error) {
 	}
 	_ = d.chiama(setTitle, uintptr(unsafe.Pointer(titolo)))
 	_ = d.chiama(setOkLabel, uintptr(unsafe.Pointer(ok)))
-	switch err := d.chiama(show, uintptr(windows.GetForegroundWindow())); err {
+	padrona, chiudi := davanti()
+	defer chiudi()
+	switch err := d.chiama(show, padrona); err {
 	case nil:
 	case annullata:
 		return "", nil
