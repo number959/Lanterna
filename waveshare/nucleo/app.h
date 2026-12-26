@@ -20,7 +20,8 @@ typedef struct {
   Pagina pagina, torna;             // torna: dove si va quando si chiude l'elenco dei nomi
   uint32_t adesso, da, ultimo;      // adesso, da quando si è su questa pagina, l'immagine prima
   int32_t dt;
-  struct { bool giu, mosso, tenuto; int x, y, da_x, da_y; uint32_t quando; } dito;
+  struct { bool giu, mosso, tenuto, ignora; int x, y, da_x, da_y; uint32_t quando; } dito;
+  uint32_t sordo;                   // un dito posato prima di questo momento non preme niente: la pagina è cambiata un attimo fa
   struct { int16_t x, y, w, h; uint8_t fai, dato; } zone[ZONE_MAX]; // dove si tocca, com'era nell'ultima immagine
   uint8_t n_zone;
   fis stella[3];                    // dove sta la stella STARNET adesso: x, y, raggio
@@ -35,6 +36,7 @@ typedef struct {
   struct { int8_t nome; uint8_t numero; int16_t segnale; ang dove; } stanze[STANZE_MAX];
   struct { uint32_t passo; int8_t nome; uint8_t numero; } segni[SEGNI_MAX];
   uint8_t n_stanze, n_segni, scelta;
+  uint32_t togli_da;                // «Togli» toccato una volta: chiede ancora per qualche secondo; 0 = no
   int16_t ora;                      // quella che si sta regolando
   uint32_t misura_da, misura_passo; // quando è cominciata la misura e il primo passo che conta; 0 = non si misura
   // orbita
