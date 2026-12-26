@@ -36,13 +36,13 @@ bool altoparlante_avvia(void) {
   i2s_chan_handle_t uscita;
   i2s_chan_config_t canale = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
   canale.auto_clear = true;
-  const i2s_std_config_t onda = {
+  const i2s_std_config_t fili = {
     .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(SUONO_HZ),
     .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO),
     .gpio_cfg = {.mclk = I2S_GPIO_UNUSED, .bclk = PIN_I2S_BCLK, .ws = PIN_I2S_WS, .dout = PIN_I2S_DATI, .din = I2S_GPIO_UNUSED},
   };
   if (!bus_filo() || i2c_master_probe(bus_filo(), CHIP_AUDIO, 50) != ESP_OK) return false;
-  if (i2s_new_channel(&canale, &uscita, NULL) != ESP_OK || i2s_channel_init_std_mode(uscita, &onda) != ESP_OK || i2s_channel_enable(uscita) != ESP_OK) return false;
+  if (i2s_new_channel(&canale, &uscita, NULL) != ESP_OK || i2s_channel_init_std_mode(uscita, &fili) != ESP_OK || i2s_channel_enable(uscita) != ESP_OK) return false;
 
   audio_codec_i2s_cfg_t dati = {.port = I2S_NUM_0, .tx_handle = uscita};
   audio_codec_i2c_cfg_t comandi = {.port = I2C_NUM_0, .addr = CHIP_AUDIO << 1, .bus_handle = bus_filo()}; // qui l'indirizzo è a 8 bit
