@@ -2507,13 +2507,13 @@ Con la ricerca di prima erano 10 e 11. Tiene conto dei finali delle parole, degl
 resta nella pagina: non si salva e non esce.
 
 **Provato.**
-- Prove automatiche: @@FILE@@ file e @@PROVE@@ prove dell'interfaccia e del motore.
-- La pagina vera in Chromium (`core/prove/cielo.cjs`), con il dito e con la tastiera: @@GUIDA@@ controlli sulla Guida, a schermo di PC e di telefono; 350 misure di testi e stelle a dieci
-  grandezze di finestra; i gesti, i fogli, i casi strani e il giro del telefono a 360 e 390 punti.
+- Prove automatiche: 75 file e 1586 prove dell'interfaccia e del motore.
+- La pagina vera in Chromium (`core/prove/cielo.cjs`), con il dito e con la tastiera: 102 controlli sulla Guida, a schermo di PC e di telefono; 350 misure di testi e stelle a dieci
+  grandezze di finestra; 264 gesti; i fogli, i casi strani e il giro del telefono a 360 e 390 punti.
 - Il tempo della prima lettera scritta: da 197 a 5 millesimi di secondo, e da 1.077 a 39 con un processore sei volte più lento. Le parole da cercare si preparano un po' alla volta.
 
-**Revisione indipendente**: tre revisori che non avevano scritto la pagina, più ChatGPT sul codice. ChatGPT ha trovato 8 difetti, i revisori altri 26; tutti riprodotti, tutti corretti. I
-più importanti:
+**Revisione indipendente**: tre revisori che non avevano scritto la pagina, più ChatGPT sul codice. ChatGPT ha trovato 8 difetti, i revisori altri 26; tutti riprodotti, tutti corretti.
+Altri due hanno provato a rompere solo la ricerca e solo il disegno della strada: ne sono usciti ritocchi e prove nuove. I difetti più importanti:
 - tornando indietro da un articolo la strada si chiudeva e il punto della pagina si perdeva;
 - diceva «Strada finita» arrivando all'ultimo articolo anche con altri ancora da leggere;
 - un valore rovinato nella memoria del browser lasciava l'app vuota a ogni avvio, e non solo nella Guida;
