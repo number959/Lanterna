@@ -68,7 +68,7 @@ int main(void) {
   q = bene(); q.rumore = FIS(-88); q.margine = FIS(33);
   UGUALE(dico(q, "Qui arriva forte.", "Il rumore però è un po’ alto: −88 dBm."), TONO_ATTENZIONE);
   q = bene(); q.segnale = FIS(-66); q.rumore = FIS(-85); q.margine = FIS(19);
-  UGUALE(dico(q, "Arriva, ma c’è rumore.", "Il segnale esce dal rumore solo di 19 dB."), TONO_ATTENZIONE);
+  UGUALE(dico(q, "Arriva, ma c’è rumore.", "Il segnale supera il rumore solo di 19 dB."), TONO_ATTENZIONE);
   q = bene(); q.segnale = FIS(-70);
   UGUALE(dico(q, "Qui arriva appena.", "Per lavorare basta, per i video è al limite."), TONO_INFO);
   q.segnale = FIS(-76);
@@ -86,7 +86,7 @@ int main(void) {
   q.da = 1000; q.adesso = 6500;
   UGUALE(dico(q, "Sto ascoltando.", NULL), TONO_NIENTE);
   q.ordini = 21;
-  UGUALE(dico(q, "Qualcuno butta fuori i dispositivi.", "21 ordini in 10 secondi: un attacco, o un guasto. Attiva la PMF o WPA3."), TONO_PROBLEMA);
+  UGUALE(dico(q, "Qualcuno butta fuori i dispositivi.", "21 ordini di uscire in 10 secondi. Attacco o guasto: attiva la PMF."), TONO_PROBLEMA);
   q = bene(); q.ordini = 20;
   dico(q, "Qui arriva forte.", NULL);
 

@@ -85,7 +85,7 @@ void racconta(const Quadro *q, Racconto *r) {
   if (q->ordini > ORDINI_RAFFICA) {
     r->tono = TONO_PROBLEMA;
     componi(&r->titolo, "Qualcuno butta fuori i dispositivi.");
-    componi(&r->sotto, "%d ordini in 10 secondi: un attacco, o un guasto. Attiva la PMF o WPA3.", q->ordini);
+    componi(&r->sotto, "%d ordini di uscire in 10 secondi. Attacco o guasto: attiva la PMF.", q->ordini);
   } else if (!q->sentita) {
     bool mai = q->adesso - q->da < 6000; // appena scelta: può mancare solo il primo annuncio
     r->tono = mai ? TONO_NIENTE : TONO_PROBLEMA;
@@ -101,7 +101,7 @@ void racconta(const Quadro *q, Racconto *r) {
     componi(&r->sotto, s.tono == TONO_INFO ? "Per lavorare basta, per i video è al limite." : s.tono == TONO_ATTENZIONE ? "Una videochiamata può saltare. Avvicina l’access point, o aggiungine uno." : "Il collegamento può cadere. Qui serve un access point più vicino.");
   } else {
     componi(&r->titolo, m.tono >= TONO_ATTENZIONE ? "Arriva, ma c’è rumore." : INTERO(q->segnale) >= -60 ? "Qui arriva forte." : "Qui arriva bene.");
-    if (m.tono >= TONO_ATTENZIONE) { r->tono = m.tono; componi(&r->sotto, "Il segnale esce dal rumore solo di %d dB.", INTERO(q->margine)); }
+    if (m.tono >= TONO_ATTENZIONE) { r->tono = m.tono; componi(&r->sotto, "Il segnale supera il rumore solo di %d dB.", INTERO(q->margine)); }
     else if (o.tono >= TONO_ATTENZIONE) {
       r->tono = o.tono;
       if (q->vicini) componi(&r->sotto, "Il canale però è %s: %s %s il %d.", o.parola, reti.s, q->vicini == 1 ? "usa" : "usano", q->canale);
