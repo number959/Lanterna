@@ -203,6 +203,11 @@ describe('estratto e parole da evidenziare', () => {
     for (const x of ['AD', 'dominio AD', 'active directory']) expect(articoli(x, 2), x).toContain('servizi-directory');
   });
 
+  it('chi chiede solo che cos’è trova l’articolo che lo spiega', () => {
+    expect(articoli('cos’è il wifi')[0]).toBe('wifi-come-funziona');
+    expect(articoli('Come si collega il computer a internet?')).toContain('connettivita-internet');
+  });
+
   it('«non mi va» è un guasto come «non va»', () => {
     expect(articoli('Perché non mi va internet sul computer?')).toContain('problemi-tipici');
   });

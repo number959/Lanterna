@@ -7,7 +7,7 @@ export const wifi: Guide[] = [
     id: 'wifi-come-funziona',
     chapter: 'wifi',
     title: 'Come funziona il Wi-Fi',
-    summary: 'Un mezzo condiviso, a turni, in cui parla uno alla volta: perché il dispositivo più lento rallenta tutti e che cosa significa "tempo d\'aria".',
+    summary: 'Il Wi-Fi è un mezzo condiviso, a turni, in cui parla uno alla volta: perché il dispositivo più lento rallenta tutti e che cosa significa "tempo d\'aria".',
     level: 'base',
     metrics: ['wifi.linkrate', 'wifi.bssload'],
     tags: ['wi-fi', 'csma/ca', 'airtime', 'tempo d\'aria', 'half duplex', 'beacon', 'associazione', 'access point', 'senza fili', 'onde', 'radio', 'troppi dispositivi', 'tante persone insieme', 'si divide', 'che cos’è il wi-fi'],

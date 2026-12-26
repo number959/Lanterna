@@ -174,7 +174,7 @@ export const servizi: Guide[] = [
     level: 'intermedio',
     metrics: ['net.latency', 'net.loss', 'net.trace', 'net.mtu', 'net.http', 'dns.time'],
     actions: ['contact-isp', 'fix-mtu', 'restart-network'],
-    tags: ['internet', 'ftth', 'fttc', 'vdsl', 'fwa', '5g', '4g', 'satellite', 'sla', 'banda minima garantita', 'ip statico', 'ip pubblico', 'cgnat', 'doppia linea', 'failover', 'pppoe', 'mtu', 'agcom', 'misura internet', 'nemesys', 'speed test', 'che linea scegliere', 'quale linea', 'tipo di linea', 'quale abbonamento', 'mi conviene', 'fibra', 'adsl', 'contratto', 'operatore', 'provider', 'gestore', 'linea di riserva', 'parabola'],
+    tags: ['internet', 'collegare il computer a internet', 'mi collego', 'ftth', 'fttc', 'vdsl', 'fwa', '5g', '4g', 'satellite', 'sla', 'banda minima garantita', 'ip statico', 'ip pubblico', 'cgnat', 'doppia linea', 'failover', 'pppoe', 'mtu', 'agcom', 'misura internet', 'nemesys', 'speed test', 'che linea scegliere', 'quale linea', 'tipo di linea', 'quale abbonamento', 'mi conviene', 'fibra', 'adsl', 'contratto', 'operatore', 'provider', 'gestore', 'linea di riserva', 'parabola'],
     blocks: [
       { t: 'p', text: 'La linea Internet è spesso il componente più lento e meno controllabile della rete. Conoscerne le caratteristiche permette di distinguere un problema interno da uno dell\'operatore e di scegliere la linea adatta ai servizi che deve sostenere.' },
       { t: 'table', caption: 'Tecnologie di accesso (valori indicativi)', head: ['Tecnologia', 'Velocità', 'Latenza', 'Note'], rows: [
