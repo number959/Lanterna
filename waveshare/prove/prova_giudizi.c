@@ -64,7 +64,7 @@ int main(void) {
   q.vicini = 9;
   UGUALE(dico(q, "Qui arriva bene.", "Il canale però è affollato: altre 9 reti usano il 36."), TONO_ATTENZIONE);
   q = bene(); q.persi = 31;
-  UGUALE(dico(q, "Qui arriva forte.", "Però si perdono annunci, 31 su 100: qualcosa li copre."), TONO_ATTENZIONE);
+  UGUALE(dico(q, "Qui arriva forte.", "Però 31 annunci su 100 non arrivano: di solito è interferenza."), TONO_ATTENZIONE);
   q = bene(); q.rumore = FIS(-88); q.margine = FIS(33);
   UGUALE(dico(q, "Qui arriva forte.", "Il rumore però è un po’ alto: −88 dBm."), TONO_ATTENZIONE);
   q = bene(); q.segnale = FIS(-66); q.rumore = FIS(-85); q.margine = FIS(19);
@@ -86,7 +86,7 @@ int main(void) {
   q.da = 1000; q.adesso = 6500;
   UGUALE(dico(q, "Sto ascoltando.", NULL), TONO_NIENTE);
   q.ordini = 21;
-  UGUALE(dico(q, "Qualcuno butta fuori i dispositivi.", "21 ordini in 10 secondi. Attiva la PMF, o passa a WPA3."), TONO_PROBLEMA);
+  UGUALE(dico(q, "Qualcuno butta fuori i dispositivi.", "21 ordini in 10 secondi: un attacco, o un guasto. Attiva la PMF o WPA3."), TONO_PROBLEMA);
   q = bene(); q.ordini = 20;
   dico(q, "Qui arriva forte.", NULL);
 

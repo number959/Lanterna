@@ -133,8 +133,9 @@ void finta_passa(Finta *f, uint32_t a_ms, int canale, FintaRiceve riceve, void *
     f->adesso = a_ms - (fine - f->prossimo[i]) / 1000;
     f->prossimo[i] += i == ORDINI ? (uint32_t)scelto(f, 126000, 166000) : OGNI_US;
 
-    int suo = i == ORDINI ? 36 : RADIO[i].canale, lontano = canale - suo;
-    if (i == ORDINI ? !f->raffica : i == 0 && f->sparita) continue;
+    // Ordini e spegnimento valgono per tutto il router di casa, a 2,4 e a 5 GHz: funzionano qualunque rete si segua.
+    int suo = i == ORDINI ? RADIO[canale_banda(canale) == 2].canale : RADIO[i].canale, lontano = canale - suo;
+    if (i == ORDINI ? !f->raffica : !RADIO[i].apparecchio && f->sparita) continue;
     if (lontano && (canale > CANALI_24 || suo > CANALI_24 || lontano < -1 || lontano > 1)) continue;
     fis s = i == ORDINI ? FIS(-58) : segnale(f, i, f->adesso), r = rumore(f, f->adesso);
     if (lontano) s -= scelto(f, FIS(15), FIS(20));
