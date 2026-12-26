@@ -197,6 +197,12 @@ describe('estratto e parole da evidenziare', () => {
     expect(paroleDi('chiavetta')).toEqual(expect.arrayContaining(['usb']));
   });
 
+  it('«ad» davanti a una vocale non è Active Directory, «AD» sì', () => {
+    expect(paroleDi('ci mette una vita ad accendersi')).not.toContain('ad');
+    expect(paroleDi('NON RIESCO AD ACCENDERLO')).toEqual(paroleDi('non riesco ad accenderlo'));
+    for (const x of ['AD', 'dominio AD', 'active directory']) expect(articoli(x, 2), x).toContain('servizi-directory');
+  });
+
   it('e non rubano le domande che parlano d’altro', () => {
     expect(articoli('il pc non prende l’indirizzo ip', 1)).toEqual(['dhcp']);
     expect(articoli('che vuol dire la stella azzurra', 1)).toEqual(['primi-passi']);

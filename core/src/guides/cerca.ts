@@ -27,7 +27,7 @@ export function fold(s: string): string {
 
 /** Parole che non dicono che cosa si cerca: articoli, preposizioni, pronomi, verbi per tutto, saluti, abbreviazioni da messaggio (già senza accenti). */
 const VUOTE = new Set(
-  `il lo la gli le un uno una di da in con su per tra fra del dello della dei degli delle dell al allo alla ai agli alle all dal dallo dalla dai dagli dalle dall
+  `il lo la gli le un uno una di da ad in con su per tra fra del dello della dei degli delle dell al allo alla ai agli alle all dal dallo dalla dai dagli dalle dall
   nel nello nella nei negli nelle nell sul sullo sulla sui sugli sulle sull col ed od ma se che chi cui ne oppure pero perche quindi anche allora mentre
   io tu lui lei noi voi loro mi ti ci vi si me te mio mia miei mie tuo tua tuoi tue suo sua suoi sue nostro nostra nostri nostre
   questo questa questi queste quest quello quella quelli quelle quel quei quell cosa cose cos qualcosa qualcuno come com quando dove dov quanto quanta quanti quante quale quali qual
@@ -113,7 +113,9 @@ const MODI: [RegExp, string][] = [
 /** I concetti della domanda: per ognuno la parola scritta e le radici che lo dicono. */
 function concetti(domanda: string): { parola: string; radici: string[] }[] {
   // shortcut: contano i primi 400 caratteri, una sessantina di parole; basta finché si cerca con una frase.
-  let d = parole(domanda.slice(0, 400)).join(' ');
+  // «ad accendersi» non è Active Directory, «dominio AD» sì: conta la maiuscola, se la frase non è tutta maiuscola.
+  const q = domanda.slice(0, 400), sigle = /[a-z]/.test(q) || q.trim() === 'AD' ? q.replace(/\bAD\b/g, 'active directory') : q;
+  let d = parole(sigle).join(' ');
   for (const [da, a] of MODI) d = d.replace(da, a);
   return d.split(' ').flatMap((g) => {
     const r = COMPOSTA.test(g) ? [g] : g.split('|').flatMap(pezzi);
