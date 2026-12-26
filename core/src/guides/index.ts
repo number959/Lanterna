@@ -63,7 +63,7 @@ export function guidesForMetric(metric: string): Guide[] {
 
 /** Guide che spiegano Polaris sul PC: sul telefono va detto in cima, perché pagine e comandi sono altri. */
 export function parlaDelPC(g: Guide): boolean {
-  return g.chapter === 'trasferimento' || (g.chapter === 'uso' && !telefono.includes(g) && g.id !== 'percorsi-di-lettura');
+  return g.chapter === 'trasferimento' || g.id === 'wifi-stanza-per-stanza' || (g.chapter === 'uso' && !telefono.includes(g) && g.id !== 'percorsi-di-lettura');
 }
 
 /** Guide collegate a un'azione del catalogo: quelle dell'app per Android prima sul telefono, in fondo sul PC. */

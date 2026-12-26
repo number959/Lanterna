@@ -87,7 +87,8 @@ export function Palco({ vista, parole, cielo, onRiscritta, onTocca, onBuio }: { 
       visto = es[es.length - 1].isIntersecting;
       prima = 0;
       if (visto) sveglia.current();
-    });
+      // Un pixel di margine: con la pagina ferma subito sotto il cielo, il bordo che la tocca non vuol dire che si vede.
+    }, { rootMargin: '-1px' });
     occhio.observe(cv);
     // In pixel veri: avvisa anche quando la finestra passa a uno schermo più fitto.
     const misura = new ResizeObserver(() => sveglia.current());

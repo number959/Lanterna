@@ -260,7 +260,9 @@ describe('Guida', () => {
 
   it('una strada finita lo dice, e le altre restano da fare', () => {
     const [s, casa] = quadroGuida(zero.guide).stelle;
-    expect(s).toMatchObject({ titolo: 'Strada finita', sotto: '8 articoli letti', breve: '8 di 8' });
+    expect(s).toMatchObject({ titolo: 'Strada finita', sotto: '8 articoli letti', breve: '8 di 8', che: 'Ogni stella è un articolo: le hai lette tutte.' });
+    // Il colore della stella non è un giudizio: a voce non si dice «bene».
+    expect(quadroGuida([]).stelle.every((x) => x.muta)).toBe(true);
     expect((s.disegno as { prossimo?: string }).prossimo).toBeUndefined();
     expect(casa.breve).toBe('0 di 9');
   });

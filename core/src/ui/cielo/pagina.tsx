@@ -172,7 +172,7 @@ export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati,
         <div className="comandi">
           {comandi.filter((c) => !c.subito).map((c) => (c.scelte ? <Tendina key={c.id} nome={c.nome}>{c.scelte.map(bottone)}</Tendina> : bottone(c)))}
           {stelle[aperta]?.titolo !== SOLO_PC && (
-            <button type="button" className="tasto giu" onClick={allaFine}>
+            <button type="button" className="tasto giu" onClick={pagina === 'guide' ? () => (play('tap'), vai('guide', 'tab:guide')) : allaFine}>
               {pagina === 'guide' ? 'Tutte le guide' : 'Tabelle'}
             </button>
           )}
@@ -188,7 +188,7 @@ function Riga({ s, su, gia, colpo, casa, tecnico, apri, sopra, vai, apriGiudizio
   return (
     <section className={`riga${su ? ' su' : ''}${s.vuota ? ' vuota' : ''}`} data-tono={s.tono} onPointerEnter={() => sopra(true)} onPointerLeave={() => sopra(false)}>
       <button type="button" className="capo" aria-expanded={casa || s.vuota ? undefined : su} disabled={s.vuota} onClick={apri}>
-        <Segno tono={s.tono} />
+        <Segno tono={s.tono} muto={s.muta} />
         <span className="nome">{s.nome}</span>
         <span className="detto" key={colpo}>
           <b>{s.titolo}</b>

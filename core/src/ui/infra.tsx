@@ -927,7 +927,7 @@ export function AssessmentCard({ assessment, go }: ViewProps) {
         })}
       </m.div>
       <p className="faint" style={{ fontSize: 14, marginBottom: 0 }}>
-        Aree e domande riprendono le guide della biblioteca; i riferimenti normativi citati vanno verificati sui testi ufficiali.
+        Aree e domande riprendono gli articoli della Guida; i riferimenti normativi citati vanno verificati sui testi ufficiali.
       </p>
     </m.section>
   );

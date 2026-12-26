@@ -167,10 +167,11 @@ export function chiudiSopra(): boolean {
   strati[strati.length - 1]?.();
   return strati.length > 0;
 }
-export function useIndietro(chiudi: () => void, su = true) {
+/** `quando`: se cambia, questo torna a essere l'ultimo aperto. */
+export function useIndietro(chiudi: () => void, su = true, quando?: unknown) {
   const f = useRef(chiudi);
   f.current = chiudi;
-  useEffect(() => (su ? sopra(() => f.current()) : undefined), [su]);
+  useEffect(() => (su ? sopra(() => f.current()) : undefined), [su, quando]);
 }
 
 // ---- I file: la finestra «Salva in…» è di Android

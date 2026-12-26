@@ -175,12 +175,12 @@ export function quadroGuida(letti: string[]): Quadro {
   const stelle = PERCORSI.map((p): Stella => {
     const passi = p.guide.map((id) => letti.indexOf(id) >= 0), n = passi.filter(Boolean).length, tutti = passi.length, poi = guideById(p.guide[passi.indexOf(false)]), prossimo = poi && bello(poi.title);
     return {
-      ...SPENTA, id: p.id, nome: p.nome, tono: 'ok', breve: `${n} di ${tutti}`, perche: bello(p.perChi), disegno: { tipo: 'strada', passi, prossimo },
+      ...SPENTA, id: p.id, nome: p.nome, tono: 'ok', muta: true, breve: `${n} di ${tutti}`, perche: bello(p.perChi), disegno: { tipo: 'strada', passi, prossimo },
       titolo: prossimo ?? 'Strada finita', sotto: !poi ? `${tutti} articoli letti` : n ? `${conta(n, 'letto', 'letti')} su ${tutti}` : `${tutti} articoli, si comincia da qui`,
-      che: 'Ogni stella è un articolo: quelle accese li hai letti, la più grande è il prossimo.',
+      che: poi ? 'Ogni stella è un articolo: quelle accese le hai già lette, la più grande ti aspetta.' : 'Ogni stella è un articolo: le hai lette tutte.',
     };
   });
-  return { stelle, frase: 'Da dove parti?', perche: 'Quattro strade già in ordine. Ti fermi quando vuoi: la prossima stella resta accesa.', misura: '', fare: '' };
+  return { stelle, frase: 'Da dove parti?', perche: 'Quattro strade già in ordine. Ti fermi quando vuoi: la prossima stella ti aspetta.', misura: '', fare: '' };
 }
 
 // ---- Inventario tecnico ------------------------------------------------------------------------------------------------------------

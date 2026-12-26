@@ -21,7 +21,7 @@ export const uso: Guide[] = [
         'Un articolo conta come letto quando arrivi in fondo. La stella della strada ti dice qual è il prossimo. Resta tutto sull\'apparecchio che stai usando.',
         'Ogni articolo dice il suo livello: base, intermedio o avanzato. Se uno è troppo difficile, passa oltre e torna dopo.',
       ] },
-      { t: 'note', kind: 'tip', title: 'Hai un problema adesso?', text: 'Non partire da una strada. Scrivi che cosa succede nella ricerca, in cima alla Guida, oppure apri [[problemi-tipici]].' },
+      { t: 'note', kind: 'tip', title: 'Hai un problema adesso?', text: 'Non partire da una strada. Scrivi nella ricerca, in cima alla Guida, che cosa succede, oppure apri [[problemi-tipici]].' },
       ...PERCORSI.flatMap((p): Block[] => [
         { t: 'h', text: p.nome },
         { t: 'p', text: p.perChi },

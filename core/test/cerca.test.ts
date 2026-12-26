@@ -203,6 +203,10 @@ describe('estratto e parole da evidenziare', () => {
     for (const x of ['AD', 'dominio AD', 'active directory']) expect(articoli(x, 2), x).toContain('servizi-directory');
   });
 
+  it('«non mi va» è un guasto come «non va»', () => {
+    expect(articoli('Perché non mi va internet sul computer?')).toContain('problemi-tipici');
+  });
+
   it('e non rubano le domande che parlano d’altro', () => {
     expect(articoli('il pc non prende l’indirizzo ip', 1)).toEqual(['dhcp']);
     expect(articoli('che vuol dire la stella azzurra', 1)).toEqual(['primi-passi']);

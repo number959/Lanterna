@@ -361,7 +361,7 @@ input:is([type='checkbox'], [type='radio']):disabled { opacity: 0.55; cursor: no
 .search::placeholder { color: var(--text-2); opacity: 1; }
 .parole:has(.trovati) > :is(.adesso, .righe, .dati) { display: none; }
 mark { background: none; color: inherit; font-weight: 700; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
-.trovati .results-count { margin: 12px 0 4px; font-size: 14px; color: var(--text-2); }
+.trovati .results-count { margin: 12px 0 4px; font-size: 14px; color: var(--text-2); overflow-wrap: anywhere; }
 .results { list-style: none; margin: 0; padding: 0; }
 .results .result { width: 100%; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 1px 14px; text-align: left; padding: 9px 0; cursor: pointer; border: 0; background: none; }
 .result > svg { grid-row: 1; place-self: center; height: auto; color: var(--accent); }
@@ -392,7 +392,7 @@ li:first-child > .result .r-title { font-size: 25px; font-weight: 300; }
 .capitolo { padding-left: calc(var(--via) + 12px); }
 .capitolo > summary { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr) auto; gap: 0 24px; width: auto; padding: 9px 0; scroll-margin: 12px 0; }
 /* Senza `transition` anche col movimento ridotto, che mette 0,01 ms a tutto: il titolo cambierebbe altezza dopo che la pagina si è già spostata. */
-.capitolo h3 { margin: 0; font: 400 20px/26px var(--display); transition: none; }
+.capitolo h3 { margin: 0; font: 400 20px/26px var(--display); overflow-wrap: anywhere; transition: none; }
 .capitolo[open] h3 { font-size: 27px; font-weight: 300; line-height: 32px; }
 .capitolo summary small { grid-row: 2; font-size: 14px; font-weight: 400; color: var(--text-2); }
 .capitolo summary:hover h3 { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 6px; }

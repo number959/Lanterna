@@ -305,7 +305,7 @@ describe('la guida del telefono', () => {
   });
 
   it('sul telefono avvisa in cima alle guide che spiegano Polaris sul PC, e solo a quelle', () => {
-    expect(GUIDES.filter(parlaDelPC).map((g) => g.id)).toEqual(['primi-passi', 'sezioni-del-programma', 'mappa-della-rete', 'piano-esportazioni', 'strumenti-avanzati', 'riga-di-comando', 'domande-frequenti', 'trasferimento-copia', 'trasferimento-ritorno', 'trasferimento-mega']);
+    expect(GUIDES.filter(parlaDelPC).map((g) => g.id)).toEqual(['primi-passi', 'sezioni-del-programma', 'mappa-della-rete', 'piano-esportazioni', 'strumenti-avanzati', 'riga-di-comando', 'domande-frequenti', 'trasferimento-copia', 'trasferimento-ritorno', 'trasferimento-mega', 'wifi-stanza-per-stanza']);
   });
 
   const text = (id: string) => guideById(id)!.blocks.flatMap(blockTexts).join('\n');

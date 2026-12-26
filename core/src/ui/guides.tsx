@@ -6,7 +6,7 @@ import type { Action, Analysis, Category, Finding } from '../engine';
 import { azioneTelefono, misuraBase, soloPC, SUL_TELEFONO } from '../engine/kb/telefono';
 import { CHAPTERS, GLOSSARY, GUIDES, PERCORSI, VIDEOS, chapterOf, fold, guideById, guidesForAction, guidesForMetric, guidesOf, headingsOf, neighbours, parlaDelPC, parseInline, readingMinutes, vociGuida } from '../guides';
 import type { Block, Cosa, Guide, GlossaryTerm, Level, NoteKind, Percorso, SearchHit } from '../guides';
-import { cerca, inParole, paroleDi, prepara, radici } from '../guides/cerca';
+import { cerca, inParole, prepara, radici } from '../guides/cerca';
 import type { Voce } from '../guides/cerca';
 import { Segmented, SevIcon, TableWrap, useToast } from './components';
 import { copia } from './api';
@@ -99,8 +99,8 @@ export function Rich({ text, onOpen }: { text: string; onOpen: (id: string) => v
 }
 
 /** Evidenzia nel testo le parole cercate, anche con un altro finale o con il nome che usa la guida. */
-function Hl({ text, toks }: { text: string; toks: string[] }) {
-  return <>{inParole(text).map((x, i) => (i % 2 && radici(x).some((r) => toks.includes(r)) ? <mark key={i}>{x}</mark> : x))}</>;
+function Hl({ text, toks }: { text: string; toks: Set<string> }) {
+  return <>{inParole(text).map((x, i) => (i % 2 && radici(x).some((r) => toks.has(r)) ? <mark key={i}>{x}</mark> : x))}</>;
 }
 
 function CodeBlock({ text, caption }: { text: string; caption?: string }) {
@@ -119,7 +119,8 @@ function CodeBlock({ text, caption }: { text: string; caption?: string }) {
       <pre tabIndex={0} aria-label={caption ?? 'Comandi'}>
         <code>{text}</code>
       </pre>
-      <button className="btn small copy" onClick={copy} aria-label={`Copia: ${caption ?? 'comandi'}`} title="Copia">
+      <button className="btn small copy" onClick={copy} aria-label={`Copia: ${caption ?? 'comandi'}`}>
+        Copia
       </button>
     </figure>
   );
@@ -309,7 +310,7 @@ function Capitoli({ letti, tecnico, onTecnico, aperto, onAperto, onOpen }: { let
             <ul>
               {guide.map((g) => (
                 <li key={g.id}>
-                  <button type="button" onClick={() => onOpen(g.id)}>
+                  <button type="button" data-guida={g.id} onClick={() => onOpen(g.id)}>
                     <Forma tono={letti.includes(g.id) ? 'ok' : 'niente'} />
                     <span>{bello(g.title)}</span>
                     <small><LevelTag level={g.level} /> {readingMinutes(g)} min{letti.includes(g.id) && ', letto'}</small>
@@ -317,7 +318,7 @@ function Capitoli({ letti, tecnico, onTecnico, aperto, onAperto, onOpen }: { let
                 </li>
               ))}
             </ul>
-            {altre > 0 && <button type="button" className="btn" onClick={onTecnico}>Mostra anche {conta(altre, 'articolo', 'articoli')} da tecnico</button>}
+            {altre > 0 && <button type="button" className="btn" onClick={(e) => (e.currentTarget.closest('details')!.querySelector('summary')!.focus(), onTecnico())}>Passa a Tecnico: {conta(altre, 'altro articolo', 'altri articoli')}</button>}
           </>
         ));
       })}
@@ -332,10 +333,10 @@ function Capitoli({ letti, tecnico, onTecnico, aperto, onAperto, onOpen }: { let
 
 // ------------------------------------------------------------------ lettore
 
-function Reader({ g, strada, letta, onLetta, analysis, onOpen, onBack, backLabel, onMetric, onAction }: {
+function Reader({ g, strada, letti, onLetta, analysis, onOpen, onBack, backLabel, onMetric, onAction }: {
   g: Guide;
   strada?: Percorso;
-  letta: boolean;
+  letti: string[];
   onLetta: () => void;
   analysis: Analysis;
   /** Con `lungo` si resta sulla strada. */
@@ -348,8 +349,10 @@ function Reader({ g, strada, letta, onLetta, analysis, onOpen, onBack, backLabel
   const reduce = useReducedMotion();
   const ch = chapterOf(g.chapter);
   const heads = headingsOf(g);
-  const tappa = strada ? strada.guide.indexOf(g.id) : -1;
-  const { prev, next } = strada ? { prev: guideById(strada.guide[tappa - 1]), next: guideById(strada.guide[tappa + 1]) } : neighbours(g.id);
+  const tappa = strada ? strada.guide.indexOf(g.id) : -1, letta = letti.includes(g.id);
+  // Lungo la strada la prossima è la prima che manca, da qui in avanti e poi da capo; se sono lette tutte, quella dopo.
+  const mancano = strada ? strada.guide.filter((id) => id !== g.id && !letti.includes(id)) : [];
+  const { prev, next } = strada ? { prev: guideById(strada.guide[tappa - 1]), next: guideById(mancano.find((id) => strada.guide.indexOf(id) > tappa) ?? mancano[0] ?? strada.guide[tappa + 1]) } : neighbours(g.id);
   const [active, setActive] = useState(-1);
   const secOf = useMemo(() => {
     let n = -1;
@@ -383,7 +386,9 @@ function Reader({ g, strada, letta, onLetta, analysis, onOpen, onBack, backLabel
   segna.current = onLetta;
   useEffect(() => {
     if (letta) return;
-    const io = new IntersectionObserver(([e]) => e.isIntersecting && segna.current()), t = setTimeout(() => io.observe(fine.current!), 1200);
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && segna.current());
+    // In una finestra alta un articolo corto è già tutto in vista: lì contano venti secondi.
+    let t = setTimeout(() => (t = setTimeout(() => io.observe(fine.current!), fine.current!.getBoundingClientRect().top < innerHeight ? 20_000 : 0)), 1200);
     return () => (clearTimeout(t), io.disconnect());
   }, [g.id, letta]);
 
@@ -499,7 +504,7 @@ function Reader({ g, strada, letta, onLetta, analysis, onOpen, onBack, backLabel
         </nav>
       </article>
 
-      <aside className="article-aside" aria-label="Indice e guide del capitolo">
+      <aside className="article-aside" aria-label="Indice e altre guide">
         {heads.length > 0 && (
           <div className="toc">
             <h3>In questa guida</h3>
@@ -686,7 +691,7 @@ function Reference({ analysis: a, metric, action, onOpen }: { analysis: Analysis
 
 // ------------------------------------------------------------------ ricerca
 
-type Hit = SearchHit | { kind: 'metric'; id: string; label: string; text: string; score: number } | { kind: 'action'; id: string; label: string; text: string; score: number };
+type Hit = (SearchHit | { kind: 'metric'; id: string; label: string; text: string; score: number } | { kind: 'action'; id: string; label: string; text: string; score: number }) & { trovate: Set<string> };
 
 let elenco: Voce<Cosa | { kind: 'metric' | 'action'; id: string; label: string; text: string }>[] | undefined;
 
@@ -699,15 +704,15 @@ const tutte = () =>
   ]);
 
 function searchAll(q: string): Hit[] {
-  return cerca(q, tutte()).map(({ cosa, punti, estratto }) => ({ ...cosa, score: punti, snippet: estratto }));
+  return cerca(q, tutte(), QUANTE).map(({ cosa, punti, trovate, estratto }) => ({ ...cosa, score: punti, trovate, snippet: estratto }));
 }
 
-const ESEMPI = ['Perché cade il Wi-Fi?', 'Il PC è lento', 'Mi hanno truffato?', 'Come salvo le foto?'];
+const QUANTE = 40, ESEMPI = ['Perché cade il Wi-Fi?', 'Il PC è lento', 'Mi hanno truffato?', 'Come salvo le foto?'];
 const doveVa = (h: Hit) => (h.kind === 'guide' ? `g:${h.guide.id}` : h.kind === 'term' ? `t:${h.term.term}` : h.kind === 'metric' ? `m:${h.id}` : `a:${h.id}`);
 
 /** La ricerca con parole tue. Finché c'è scritto qualcosa, i risultati stanno al posto delle quattro strade: il primo è il più vicino. */
 export function Domande({ go }: Pick<ViewProps, 'go'>) {
-  const [q, setQ] = useState(''), hits = useMemo(() => (q.trim() ? searchAll(q) : null), [q]), toks = paroleDi(q), casa = useRef<HTMLDivElement>(null), campo = useRef<HTMLInputElement>(null), era = useRef(false), cercando = !!hits;
+  const [q, setQ] = useState(''), hits = useMemo(() => (q.trim() ? searchAll(q) : null), [q]), casa = useRef<HTMLDivElement>(null), campo = useRef<HTMLInputElement>(null), era = useRef(false), cercando = !!hits;
   // L'indice si prepara mentre guardi la pagina: fatto tutto alla prima lettera, fermerebbe per un secondo un telefono lento.
   useEffect(() => {
     const t = setInterval(() => prepara(tutte(), 6) && clearInterval(t), 40);
@@ -726,8 +731,20 @@ export function Domande({ go }: Pick<ViewProps, 'go'>) {
     if (cercando !== era.current && !matchMedia('(min-width: 1000px)').matches) (cercando ? casa.current! : casa.current!.closest('.parole')!).scrollIntoView({ block: 'start' });
     era.current = cercando;
   }, [cercando]);
+  // Un'altra domanda riparte dalla prima risposta.
+  useEffect(() => void casa.current!.querySelector('.trovati')?.scrollTo(0, 0), [q]);
   return (
-    <div className="domande" role="search" ref={casa}>
+    <div
+      className="domande"
+      role="search"
+      ref={casa}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !q) return;
+        e.preventDefault();
+        setQ('');
+        campo.current!.focus();
+      }}
+    >
       <input
         ref={campo}
         className="search"
@@ -739,7 +756,6 @@ export function Domande({ go }: Pick<ViewProps, 'go'>) {
         onKeyDown={(e) => {
           // Sul telefono Invio chiude la tastiera, che copre le risposte.
           if (e.key === 'Enter' && hits?.length) TELEFONO ? e.currentTarget.blur() : go('guide', doveVa(hits[0]));
-          else if (e.key === 'Escape') setQ('');
         }}
         aria-label="Cerca nella Guida con parole tue"
         aria-controls={hits ? 'guide-results' : undefined}
@@ -753,16 +769,16 @@ export function Domande({ go }: Pick<ViewProps, 'go'>) {
       {hits && (
         <div className="trovati">
           <p className="results-count" role="status">
-            {hits.length ? `${conta(hits.length, 'risposta', 'risposte')}, la prima è la più vicina.` : fermo === q ? `Non trovo niente per «${q.trim()}». Prova con un’altra parola, per esempio «Wi-Fi» o «password».` : ' '}
+            {hits.length === 1 ? '1 risposta.' : hits.length >= QUANTE ? `Le ${QUANTE} risposte più vicine.` : hits.length ? `${hits.length} risposte, la prima è la più vicina.` : fermo === q ? `Non trovo niente per «${q.trim().slice(0, 60)}». Prova con un’altra parola, per esempio «Wi-Fi» o «password».` : ' '}
           </p>
           <ul className="results" id="guide-results">
             {hits.map((h) => (
               <li key={doveVa(h)}>
                 <button type="button" className="result" onClick={() => go('guide', doveVa(h))}>
                   <Forma tono="ok" style={{ width: Math.round(9 + (17 * h.score) / hits[0].score) }} />
-                  <span className="r-title"><Hl text={h.kind === 'guide' ? h.guide.title : h.kind === 'term' ? h.term.term + (h.term.full ? `, ${h.term.full}` : '') : h.label} toks={toks} /></span>
+                  <span className="r-title"><Hl text={h.kind === 'guide' ? h.guide.title : h.kind === 'term' ? h.term.term + (h.term.full ? `, ${h.term.full}` : '') : h.label} toks={h.trovate} /></span>
                   <span className="r-kind">{h.kind === 'guide' ? `${chapterOf(h.guide.chapter).title}, ${readingMinutes(h.guide)} min` : { term: 'Glossario', metric: 'Misura', action: 'Azione' }[h.kind]}</span>
-                  <span className="r-text"><Hl text={h.kind === 'guide' ? h.snippet ?? h.guide.summary : h.kind === 'term' ? h.term.def : h.text} toks={toks} /></span>
+                  <span className="r-text"><Hl text={h.kind === 'guide' ? h.snippet ?? h.guide.summary : h.kind === 'term' ? h.term.def : h.text} toks={h.trovate} /></span>
                 </button>
               </li>
             ))}
@@ -779,19 +795,23 @@ export function GuideView({ analysis, focus, go }: ViewProps) {
   const route = useMemo(() => parseFocus(focus), [focus]), { article } = route;
   const [letti, setLetti] = useLocalState<string[]>('polaris.guide.read', []), [ultima, setUltima] = useLocalState<string | undefined>('polaris.guide.last', undefined);
   const [tecnico, setTecnico] = useLocalState('polaris.tecnico', true), [aperto, setAperto] = useState('');
-  // Da dove si arriva, con il punto della pagina: «indietro» riporta proprio lì.
-  const [qui, setQui] = useState<{ focus?: string; da: { focus?: string; y: number }[] }>({ focus, da: [] }), prima = qui.da[qui.da.length - 1];
-  if (qui.focus !== focus) setQui({ focus, da: prima && prima.focus === focus ? qui.da.slice(0, -1) : [...qui.da, { focus: qui.focus, y: window.scrollY }] });
+  // Da dove si arriva, con il punto della pagina e il comando premuto: «indietro» riporta proprio lì.
+  const [qui, setQui] = useState<{ focus?: string; da: { focus?: string; y: number; el: Element | null }[] }>({ focus, da: [] }), prima = qui.da[qui.da.length - 1], giro = useRef(0);
+  if (qui.focus !== focus) setQui({ focus, da: prima && prima.focus === focus ? qui.da.slice(0, -1) : [...qui.da, { focus: qui.focus, y: window.scrollY, el: document.activeElement }] });
   const indietro = () => {
-    go('guide', prima?.focus);
-    // Dopo che App ha portato la pagina in cima.
-    if (prima) requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, prima.y)));
+    go('guide', prima?.focus ?? '');
+    // Dopo che App ha portato la pagina in cima. I capitoli intanto si sono ridisegnati: lì il comando si ritrova dal nome dell'articolo.
+    if (prima) giro.current = requestAnimationFrame(() => (giro.current = requestAnimationFrame(() => {
+      window.scrollTo(0, prima.y);
+      (prima.el?.isConnected ? (prima.el as HTMLElement) : document.querySelector<HTMLElement>(`#fogli [data-guida="${article?.id}"]`))?.focus({ preventScroll: true });
+    })));
   };
-  useIndietro(indietro, TELEFONO && !!prima);
+  useEffect(() => () => cancelAnimationFrame(giro.current), []);
+  useIndietro(indietro, TELEFONO && !!prima, focus);
   useEffect(() => {
     if (article && ultima !== focus!.slice(2)) setUltima(focus!.slice(2));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [article]);
+  }, [focus]);
 
   const openGuide = (id: string, strada?: Percorso) => go('guide', id ? `g:${id}${strada ? `@${strada.id}` : ''}` : undefined);
   const planIds = new Set(analysis.plan.map((p) => p.action.id));
@@ -812,7 +832,7 @@ export function GuideView({ analysis, focus, go }: ViewProps) {
           key={focus}
           g={article}
           strada={route.strada}
-          letta={letti.includes(article.id)}
+          letti={letti}
           onLetta={() => !letti.includes(article.id) && setLetti([...letti, article.id])}
           analysis={analysis}
           onOpen={openGuide}

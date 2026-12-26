@@ -2495,3 +2495,32 @@ nomi di apparecchi fatti per rompere la pagina. Quello che è stato accolto è s
 **Da provare su un telefono vero.** Prima di tutto se si apre; poi analisi e ricerca degli apparecchi, le stesse con il Wi-Fi senza Internet e i dati mobili accesi, il Wi-Fi in diretta
 camminando, l'installazione su un Samsung con il «Blocco automatico». Non provati in nessun modo: la WebView vera, il tasto e il gesto indietro di Android, la tastiera, la batteria, le
 regole SELinux dei produttori, M-Lab dall'app, una VPN vera, una rete con solo IPv6.
+
+## 29. La Guida nuova (26/12/2026)
+
+**Che cosa c'è.** La pagina che Giovanni ha scelto fra le proposte del 25/12: le quattro stelle sono quattro strade già in ordine, con dentro gli articoli, quelli letti e il prossimo;
+sotto, tutti i capitoli lungo la Via Lattea, un puntino per articolo; in cima, una ricerca che capisce le domande scritte con parole proprie. La stessa pagina è sul PC e sul telefono.
+Con la pagina è arrivato il capitolo «Le basi dell'informatica» (undici articoli; da dove viene ogni frase: `guida-fonti/basi.md`).
+
+**La ricerca**, provata con cinquanta domande scritte da chi non la conosceva e mai usate per costruirla: l'articolo giusto è il primo 40 volte su 50 ed è fra i primi tre 48 volte.
+Con la ricerca di prima erano 10 e 11. Tiene conto dei finali delle parole, degli errori di battitura e dei modi di dire («il PC è lento», «lo schermo è blu»). Quello che si scrive
+resta nella pagina: non si salva e non esce.
+
+**Provato.**
+- Prove automatiche: @@FILE@@ file e @@PROVE@@ prove dell'interfaccia e del motore.
+- La pagina vera in Chromium (`core/prove/cielo.cjs`), con il dito e con la tastiera: @@GUIDA@@ controlli sulla Guida, a schermo di PC e di telefono; 350 misure di testi e stelle a dieci
+  grandezze di finestra; i gesti, i fogli, i casi strani e il giro del telefono a 360 e 390 punti.
+- Il tempo della prima lettera scritta: da 197 a 5 millesimi di secondo, e da 1.077 a 39 con un processore sei volte più lento. Le parole da cercare si preparano un po' alla volta.
+
+**Revisione indipendente**: tre revisori che non avevano scritto la pagina, più ChatGPT sul codice. ChatGPT ha trovato 8 difetti, i revisori altri 26; tutti riprodotti, tutti corretti. I
+più importanti:
+- tornando indietro da un articolo la strada si chiudeva e il punto della pagina si perdeva;
+- diceva «Strada finita» arrivando all'ultimo articolo anche con altri ancora da leggere;
+- un valore rovinato nella memoria del browser lasciava l'app vuota a ogni avvio, e non solo nella Guida;
+- con le frecce, sulle schede Guide, Glossario e Misure si cambiava una volta sola;
+- cambiando domanda l'elenco delle risposte restava a metà, e Esc su una risposta usciva dalla Guida;
+- il pulsante «Copia» dei comandi non si vedeva più da quando c'è il disegno nuovo, in 20 articoli;
+- con i colori ad alto contrasto di Windows le parole trovate sparivano.
+
+**Non provato**: la pagina su un telefono vero, con un lettore di schermo vero e con i temi a contrasto elevato di un Windows vero. I nomi dei menu nel capitolo nuovo vengono dalla
+documentazione di Microsoft: vanno riletti su un Windows in italiano.

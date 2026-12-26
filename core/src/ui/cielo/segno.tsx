@@ -25,9 +25,9 @@ export const Forma = ({ tono, info, ...p }: { tono: Tono; info?: boolean } & SVG
   </svg>
 );
 
-export const Segno = ({ tono, info }: { tono: Tono; info?: boolean }) => (
+export const Segno = ({ tono, info, muto }: { tono: Tono; info?: boolean; muto?: boolean }) => (
   <span className="segno" data-tono={tono}>
     <Forma tono={tono} info={info} />
-    <span className="sr-only">{PAROLA[tono]}</span>
+    {!muto && <span className="sr-only">{PAROLA[tono]}</span>}
   </span>
 );

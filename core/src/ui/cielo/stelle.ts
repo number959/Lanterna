@@ -26,6 +26,8 @@ export interface Stella {
   id: string;
   nome: string;
   tono: Tono;
+  /** Il tono qui è solo un colore, non un giudizio: a voce non si dice «bene». */
+  muta?: boolean;
   /** La risposta in poche parole, e sotto il valore da cui viene. */
   titolo: string;
   sotto: string;
@@ -402,7 +404,7 @@ export const passo = (f: Finding, a: Analysis) => a.plan.find((p) => f.actions.i
 const TUTTE = Object.entries(STELLE).flatMap(([p, v]) => v.map((x) => [p as PaginaAnalisi, x.id, x.nome] as const));
 /** La stella a cui appartiene un giudizio: la pagina, qual è e come si chiama. */
 export const stellaDi = (f: Finding) => TUTTE.find(([, id]) => id === frase(f.id)?.[0]) ?? TUTTE[0];
-export const paginaDi = (f: Finding): PaginaAnalisi => stellaDi(f)[0];
+const paginaDi = (f: Finding): PaginaAnalisi => stellaDi(f)[0];
 
 function stella(id: StellaId, nome: string, s: Scan, a: Analysis): Stella {
   const suoi = a.findings.filter((f) => frase(f.id)?.[0] === id), grave = primo(suoi), telefono = daTelefono(s);

@@ -26,12 +26,12 @@ export const PERCORSI: Percorso[] = [
     id: 'tecnico',
     nome: 'Tecnico alle prime armi',
     perChi: 'Per chi comincia a riparare PC e reti. Alla fine hai un metodo: prima si misura, poi si tocca, e una cosa alla volta.',
-    guide: ['metodo-diagnosi', 'pc-come-funziona', 'dischi-hdd-ssd', 'salute-dischi-smart', 'dispositivi-driver', 'registro-eventi', 'strumenti-windows', 'pc-lento-metodo'],
+    guide: ['metodo-diagnosi', 'pc-come-funziona', 'dischi-hdd-ssd', 'salute-dischi-smart', 'dispositivi-driver', 'registro-eventi', 'pc-lento-metodo', 'come-funziona-una-rete', 'strumenti-windows'],
   },
   {
     id: 'struttura',
     nome: 'Studio o clinica',
     perChi: 'Per chi segue la rete di uno studio, di un ufficio o di una clinica. Alla fine sai leggere lo schema della rete e spiegare perché è divisa in zone.',
-    guide: ['come-funziona-una-rete', 'indirizzi-ip-subnet', 'architettura-lan', 'switch-vlan', 'segmentazione', 'firewall', 'servizi-directory', 'rete-clinica-architettura', 'dispositivi-medicali-in-rete', 'scoprire-vlan'],
+    guide: ['come-funziona-una-rete', 'indirizzi-ip-subnet', 'switch-vlan', 'architettura-lan', 'segmentazione', 'firewall', 'servizi-directory', 'rete-clinica-architettura', 'dispositivi-medicali-in-rete', 'scoprire-vlan'],
   },
 ];

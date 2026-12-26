@@ -77,7 +77,7 @@ goja lo stesso `engine.js`, quindi il rapporto da riga di comando è uguale a qu
 | `core/src/ui/` | interfaccia React |
 | `core/src/ui/cielo/` | la prima schermata di ogni pagina: costellazioni, stelle, disegni dentro le stelle, parole semplici, quali schede stanno in quale stella |
 | `core/prove/cielo.cjs` | prove e foto della pagina vera in Chromium, con un agente finto (servono `npm run build` e Playwright) |
-| `core/src/guides/` | guide; `narrazione/` ha i 147 `.ogg` delle videoguide |
+| `core/src/guides/` | guide; `percorsi.ts` le quattro strade di lettura, `cerca.ts` la ricerca con parole proprie; `narrazione/` ha i 147 `.ogg` delle videoguide |
 | `core/src/ui/audio/` | musica dell'apertura e suoni: quattro `.ogg` e `indice.ts`, scritti da `scripts/musica/genera.py` |
 | `core/src/demo/` | scansioni dimostrative (Casa, Clinica) |
 | `scripts/` | `build-windows.sh`, `build-android.sh` e `android/` (APK senza l'SDK di Google, prove del guscio), `strumenti.sh` (programmi inclusi), `notices.sh` (licenze), `brand.mjs`, `narrazione/`, `musica/` (ricava musica e suoni da «Artemis») |
@@ -266,7 +266,8 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   versioni di sviluppo; una versione corretta da pubblicare la decide Giovanni.
 - **Chiesti da Giovanni il 25/12/2026, in quest'ordine:** inventario più comodo (PC salvati oggi, postazioni con lo stesso nome, avviso prima di chiudere con nomi non salvati), fatto il 25/12
   (`docs/VERIFICHE.md` §27); app Android con scansione degli IP, diagramma di rete, guida, segnale, copertura e velocità del Wi-Fi, consegnata il
-  25/12 come versione di prova e mai provata su un telefono (`docs/ANDROID.md`, `docs/VERIFICHE.md` §28; contratti in `docs/superpowers/specs/2026-12-25-app-android-design.md`); guida completa su reti, PC e informatica, sul PC e sul telefono; programma per la scheda Waveshare ESP32-C5-Touch-LCD-3.5, che ha ordinato; tester dei cavi, comprato o costruito da noi; prova vera del trasferimento con una penna.
+  25/12 come versione di prova e mai provata su un telefono (`docs/ANDROID.md`, `docs/VERIFICHE.md` §28; contratti in `docs/superpowers/specs/2026-12-25-app-android-design.md`); guida completa su reti, PC e informatica, sul PC e sul telefono: pagina nuova e capitolo sulle basi fatti il 26/12
+  (`docs/VERIFICHE.md` §29), gli altri capitoli del piano si propongono uno alla volta; programma per la scheda Waveshare ESP32-C5-Touch-LCD-3.5, che ha ordinato; tester dei cavi, comprato o costruito da noi; prova vera del trasferimento con una penna.
   Le ricerche di fattibilità sono in `docs/superpowers/specs/2026-12-25-ricerche/`: si parte da lì.
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la
   funzione non c'è. In che versione: da decidere con lui (`docs/PIANO.md:18` dà alla 0.14.0 altro).

@@ -546,7 +546,7 @@ function Shell() {
       i = quadriRef.current.plan.stelle.findIndex((x) => x.id === f);
       if (i >= 0) f = undefined;
     }
-    const prima = viewRef.current;
+    const prima = viewRef.current, sotto = v === 'guide' && prima === v && f !== undefined;
     if (v !== prima) {
       const p = da ?? (v === 'overview' ? puntaDi(prima, scanRef.current) : -1);
       if (da !== undefined) play('stella', { i: da, male: stonata(quadriRef.current.overview.stelle[da]?.tono) });
@@ -559,18 +559,23 @@ function Shell() {
     viewRef.current = v;
     setConMenu(false);
     setView(v);
-    setFocus(f);
-    setAperta(i);
+    setFocus(f || undefined);
+    // Nella Guida gli articoli si aprono sotto il cielo: la strada aperta resta aperta, e tornando indietro la ritrovi.
+    setAperta((a) => (sotto ? a : i));
     setSalto((s) => ({ foglio, n: s.n + 1 }));
   }, [toast]);
   // Dopo il cambio: alla scheda chiesta, al punto della guida, o in cima. Alle azioni ci porta il piano.
   useEffect(() => {
     if (!salto.n) return;
-    const behavior = reduce ? 'auto' : 'smooth', el = document.getElementById(salto.foglio ? `foglio-${salto.foglio}` : view !== 'guide' || !focus ? '' : document.getElementById('articolo') ? 'articolo' : 'fogli');
+    const behavior = reduce ? 'auto' : 'smooth', scelto = view === 'guide' && focus ? document.querySelector('#articolo, #fogli .focused') ?? document.getElementById('fogli') : null, el = salto.foglio ? document.getElementById(`foglio-${salto.foglio}`) : (scelto as HTMLElement | null);
     if (el) {
       el.scrollIntoView({ behavior, block: 'start' });
-      el.focus({ preventScroll: true });
-    } else if (!focus) window.scrollTo({ top: 0, behavior });
+      // Con le frecce sulle schede il fuoco resta sulla scheda.
+      if (!el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    } else if (!focus) {
+      window.scrollTo({ top: 0, behavior });
+      if (document.activeElement === document.body) allaPagina();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [salto]);
 

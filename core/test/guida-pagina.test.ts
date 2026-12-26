@@ -62,7 +62,7 @@ describe('i capitoli', () => {
     for (const c of CHAPTERS) {
       const tutte = guidesOf(c.id), base = tutte.filter((g) => g.level === 'base').length;
       expect(h).toContain(`${bello(c.title)} ${base === 1 ? '1 articolo' : base ? `${base} articoli` : 'solo articoli da tecnico'}`);
-      if (tutte.length > base) expect(h).toMatch(new RegExp(`Mostra anche ${tutte.length - base} articol[io] da tecnico`));
+      if (tutte.length > base) expect(h).toMatch(new RegExp(`Passa a Tecnico: ${tutte.length - base} altr[io] articol[io]`));
     }
   });
 });
@@ -77,8 +77,26 @@ describe('il lettore', () => {
     expect(strada).toContain(`La prossima stella ${titolo(dopo)}`);
   });
   it('in fondo alla strada lo dice, e in cima non c’è una tappa prima', () => {
+    // All'ultima tappa: se ne mancano altre si va alla prima che manca, e finita lo è solo quando sono lette tutte.
+    expect(testo(pagina(`g:${zero.guide[7]}@zero`))).toContain("La prossima stella Che cos'è un computer");
+    salvato({ 'polaris.guide.read': zero.guide.slice(0, 7) });
     expect(testo(pagina(`g:${zero.guide[7]}@zero`))).toContain('Strada finita Scegli un’altra strada');
+    salvato({ 'polaris.guide.read': zero.guide });
+    expect(testo(pagina(`g:${zero.guide[2]}@zero`))).toContain('La prossima stella Salvare, ritrovare');
+    salvato();
     expect(testo(pagina(`g:${zero.guide[0]}@zero`))).not.toContain('Precedente');
+  });
+});
+
+describe('quello che non deve rompersi', () => {
+  it('un valore rovinato nel browser non lascia la pagina vuota', () => {
+    for (const v of [null, {}, 5, 'dns']) {
+      salvato({ 'polaris.guide.read': v, 'polaris.guide.last': v });
+      expect(testo(pagina()), JSON.stringify(v)).toContain('Le basi dell’informatica');
+    }
+  });
+  it('i comandi da copiare hanno il loro pulsante, con la parola scritta', () => {
+    expect(testo(pagina('g:binario-esadecimale'))).toMatch(/ Copia /);
   });
 });
 

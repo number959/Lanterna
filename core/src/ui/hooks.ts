@@ -58,8 +58,9 @@ export const reteDi = (s: Scan) => s.gateway?.mac || `${s.gateway?.ip || 'senza-
 export function useLocalState<T>(key: string, initial: T): [T, (v: T) => void] {
   const read = (k: string): T => {
     try {
-      const raw = localStorage.getItem(k);
-      return raw ? (JSON.parse(raw) as T) : initial;
+      const raw = localStorage.getItem(k), v = raw ? (JSON.parse(raw) as T | null) : null;
+      // Un valore rovinato non deve fermare l'app a ogni avvio: vale quello di partenza.
+      return v === null || Array.isArray(v) !== Array.isArray(initial) ? initial : v;
     } catch {
       return initial;
     }

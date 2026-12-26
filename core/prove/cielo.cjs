@@ -251,9 +251,9 @@ function agente(stato) {
     await quando(p, `${w} si apre un capitolo alla volta, e resta in vista`, () => { const e = document.querySelectorAll('.capitolo[open]'), y = e[0]?.querySelector('summary').getBoundingClientRect(); return e.length === 1 && e[0].querySelector('h3').textContent === 'Il computer' && y.top >= 0 && y.bottom <= innerHeight; });
     const tutti = await capitoli();
     await p.evaluate(() => [...document.querySelectorAll('.chi button')].find((b) => b.textContent === 'Cliente').click());
-    await quando(p, `${w} per il cliente gli articoli sono di meno`, (n) => document.querySelectorAll('.puntini i').length < n / 1.5 && /da tecnico/.test(document.querySelector('.capitolo[open] > .btn')?.textContent), tutti.puntini);
+    await quando(p, `${w} per il cliente gli articoli sono di meno`, (n) => document.querySelectorAll('.puntini i').length < n / 1.5 && /^Passa a Tecnico: \d+ altri articoli$/.test(document.querySelector('.capitolo[open] > .btn')?.textContent), tutti.puntini);
     await p.click('.capitolo[open] > .btn');
-    await quando(p, `${w} e il tasto li fa tornare tutti`, (n) => document.querySelectorAll('.puntini i').length === n && !document.querySelector('.capitolo > .btn'), tutti.puntini);
+    await quando(p, `${w} e il tasto li fa tornare tutti, con il fuoco sul capitolo`, (n) => document.querySelectorAll('.puntini i').length === n && !document.querySelector('.capitolo > .btn') && document.activeElement?.matches('.capitolo[open] > summary'), tutti.puntini);
     await p.keyboard.press('/');
     await quando(p, `${w} «/» porta alla ricerca`, () => document.activeElement?.matches('[data-search]'));
     // Alla prima lettera non c'è ancora niente da trovare: lo dice solo a chi si ferma.
@@ -271,8 +271,60 @@ function agente(stato) {
     await p.keyboard.press('/');
     await quando(p, `${w} e «/» torna alla ricerca, com'era`, () => document.activeElement?.matches('[data-search]') && document.activeElement.value === 'canale' && scrollY < 5);
     await p.keyboard.press('Escape');
+    // Un'altra domanda riparte dalla prima risposta; Esc chiude la ricerca anche da una risposta.
+    await p.fill('[data-search]', 'wifi');
+    await p.evaluate(() => { const e = document.querySelector('.trovati'); e.scrollTo(0, 900); });
+    await p.fill('[data-search]', 'stampante');
+    await quando(p, `${w} un'altra domanda riparte dalla prima risposta`, () => document.querySelector('.trovati').scrollTop === 0 && /stampant/i.test(document.querySelector('.r-title').textContent));
+    await p.locator('#guide-results .result').first().focus();
+    await p.keyboard.press('Escape');
+    await quando(p, `${w} Esc da una risposta chiude la ricerca e resta nella Guida`, () => document.querySelector('.prima').dataset.pag === 'guide' && !document.querySelector('#guide-results') && document.activeElement?.matches('[data-search]') && !document.activeElement.value);
+    await p.fill('[data-search]', 'BGP');
+    await quando(p, `${w} una risposta sola si conta al singolare`, () => document.querySelector('.results-count')?.textContent === '1 risposta.');
+    await p.fill('[data-search]', 'password');
+    await quando(p, `${w} e quando sono troppe dice che sono le più vicine`, () => document.querySelector('.results-count')?.textContent === 'Le 40 risposte più vicine.');
+    await p.fill('[data-search]', 'stampamte');
+    await quando(p, `${w} anche con un errore di battitura si vede perché una risposta c'entra`, () => /stampant/i.test(document.querySelector('#guide-results mark')?.textContent));
+    await p.locator('[data-search]').focus();
+    await p.keyboard.press('Escape');
     await quando(p, `${w} Esc la svuota e tornano le strade`, () => !document.querySelector('#guide-results') && document.querySelector('.righe').offsetHeight > 0 && document.querySelector('.prima').dataset.pag === 'guide');
     await p.locator('[data-search]').blur();
+    // Andare e tornare: la strada resta aperta, il fuoco torna sulla tappa, e all'ultima tappa si va alla prima che manca.
+    await p.click(`${riga}1) .capo`);
+    await p.locator('.riga.su .tappe button').nth(7).click();
+    await inCima('Parole che si confondono');
+    await quando(p, `${w} all'ultima tappa propone la prima che manca`, () => /La prossima stella\s*Che cos.è un computer/.test(document.querySelector('.an-btn.next').innerText));
+    await p.click('.crumbs button');
+    await quando(p, `${w} indietro ritrova la strada aperta, con il fuoco sulla tappa`, () => !document.querySelector('#article-title') && document.querySelectorAll('.riga.su .tappe li').length === 8 && document.activeElement?.matches('.tappe li:last-child button'));
+    await p.locator('.riga.su .tappe button').first().click();
+    await inCima('Che cos\'è un computer');
+    // «Tutte le guide» esce dall'articolo; e da un capitolo si torna al suo articolo.
+    await premi(p, 'Tutte le guide');
+    await quando(p, `${w} «Tutte le guide» porta ai capitoli anche da un articolo`, () => !document.querySelector('#article-title') && Math.abs(document.querySelector('#fogli').getBoundingClientRect().top) < 40);
+    await p.locator('.capitolo summary', { hasText: 'Le basi dell' }).click();
+    await p.locator('.capitolo[open] li button').nth(2).click();
+    await quando(p, `${w} l'articolo aperto da un capitolo`, () => /Guida\s*\/\s*Le basi/.test(document.querySelector('.crumbs')?.innerText) || document.querySelector('#article-title'));
+    vero(`${w} «Riprendi» ricorda l'articolo, senza la strada di prima`, !/@/.test(await p.evaluate(() => localStorage['polaris.guide.last'])));
+    await p.click('.crumbs button');
+    await quando(p, `${w} indietro torna al capitolo, con il fuoco sull'articolo`, () => document.activeElement?.matches('.capitolo[open] li:nth-child(3) button'));
+    // Le schede con le frecce: il fuoco resta sulle schede.
+    await p.locator('.capitoli').waitFor();
+    await p.locator('#fogli [role=radio], #fogli [role=tab]').first().focus();
+    await p.keyboard.press('ArrowRight');
+    await sleep(500);
+    await p.keyboard.press('ArrowRight');
+    await quando(p, `${w} con le frecce si arriva a «Misure e azioni»`, () => /Misure e azioni/.test(document.activeElement?.textContent) && document.querySelector('#fogli .ref-card'));
+    await menu('guide');
+    // Una strada finita: si torna alle quattro, e la tastiera con loro.
+    await p.evaluate(() => localStorage.setItem('polaris.guide.read', JSON.stringify(['che-cos-e-un-computer', 'muoversi-in-windows', 'file-cartelle-estensioni', 'cercare-e-ordinare', 'programmi-e-licenze', 'bit-byte-unita', 'immagini-audio-video', 'parole-che-confondono'])));
+    await p.reload();
+    await p.waitForSelector('.prima .capo');
+    await menu('guide');
+    await p.click(`${riga}1) .capo`);
+    await quando(p, `${w} la strada finita lo dice, e non promette una prossima stella`, () => { const t = document.querySelector('.riga.su')?.innerText ?? ''; return /Strada finita/.test(t) && !/prossim/i.test(t); });
+    await p.locator('.riga.su .tappe button').last().click();
+    await p.locator('.an-btn.next', { hasText: 'Strada finita' }).click();
+    await quando(p, `${w} finita una strada si sceglie la prossima, dalla cima della pagina`, () => scrollY === 0 && !document.querySelector('.riga.su') && document.activeElement !== document.body);
   };
   if (parte === 'guida') {
     for (const [w, h] of [[390, 760], [1320, 880], [1280, 640]]) {
@@ -621,9 +673,16 @@ function agente(stato) {
       // Nella Guida indietro torna ai risultati della ricerca, poi alla Guida, e solo dopo alla Panoramica.
       await vai(p, 'guide');
       await p.fill('[data-search]', 'canale');
-      await quando(p, `${qui} i risultati prendono il posto del cielo e delle strade`, () => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return document.querySelector('#guide-results') && r('.palco').bottom <= 0 && r('.domande').top >= 0 && r('.domande').top < 60 && !r('.righe').height && r('.result').bottom < innerHeight; });
+      await quando(p, `${qui} i risultati prendono il posto del cielo e delle strade`, () => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return document.querySelector('#guide-results') && r('.palco').bottom <= 0 && r('.domande').top > -2 && r('.domande').top < 60 && !r('.righe').height && r('.result').bottom < innerHeight; });
       await p.locator('#guide-results .result').first().click();
       await quando(p, `${qui} dalla ricerca si apre un risultato, dal titolo`, () => { const y = document.querySelector('#article-title')?.getBoundingClientRect().top; return y > 0 && y < 200; });
+      // Dentro un articolo si cerca ancora e se ne apre un altro: indietro chiude l'articolo, non la ricerca che gli sta sotto.
+      await p.fill('[data-search]', 'stampante');
+      await p.locator('#guide-results .result').first().click();
+      await quando(p, `${qui} da un articolo si passa a un altro con la ricerca`, () => /stampa/i.test(document.querySelector('#article-title')?.textContent));
+      await indietro();
+      await quando(p, `${qui} indietro torna all'articolo di prima, la ricerca non si tocca`, () => document.querySelector('#article-title') && !/stampa/i.test(document.querySelector('#article-title').textContent) && document.querySelector('[data-search]').value === 'stampante');
+      await p.fill('[data-search]', 'canale');
       const guida = [];
       guida.push(await indietro()); await quando(p, `${qui} indietro torna ai risultati`, () => { const y = document.querySelector('.result')?.getBoundingClientRect().top; return !document.querySelector('#article-title') && y > 0 && y < innerHeight && document.querySelector('[data-search]').value === 'canale'; });
       guida.push(await indietro()); await quando(p, `${qui} poi la ricerca si svuota, e torna il cielo`, () => !document.querySelector('#guide-results') && document.querySelector('.prima').dataset.pag === 'guide' && document.querySelector('.palco').getBoundingClientRect().top === 0 && document.querySelector('.domande').getBoundingClientRect().bottom < innerHeight);

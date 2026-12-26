@@ -15,6 +15,8 @@ export interface Voce<T> {
 export interface Trovato<T> {
   cosa: T;
   punti: number;
+  /** Le radici con cui si è cercato, errori di battitura già corretti: servono a evidenziarle. */
+  trovate: Set<string>;
   estratto?: string;
 }
 
@@ -107,7 +109,7 @@ const MODI: [RegExp, string][] = [
   [/\bspen[gt]\w+\b/g, 'spegnere|spento'],
   [/\b(tolg\w+|togli\w*|tolt[oaie])\b/g, 'togliere|rimuovere|disinstallare'],
   [/\bconness[oaie]\b|\battacc(are|at[oaie]|o (il|lo|la|i|gli|le|un|una))\b/g, 'collegato|connesso|connessione'],
-  [/\bnon (va|vanno|funziona\w*)\b/g, 'problema|guasto'],
+  [/\bnon (mi |ti |ci |gli |le )?(va|vanno|funziona\w*)\b/g, 'problema|guasto'],
 ];
 
 /** I concetti della domanda: per ognuno la parola scritta e le radici che lo dicono. */
@@ -249,5 +251,5 @@ export function cerca<T>(domanda: string, voci: readonly Voce<T>[], quanti = 40)
   return ordine
     .filter((x) => x.punti >= ordine[0].punti / 5)
     .slice(0, quanti)
-    .map((x) => ({ cosa: voci[x.i].cosa, punti: x.punti, estratto: estratto(x.i) }));
+    .map((x) => ({ cosa: voci[x.i].cosa, punti: x.punti, trovate, estratto: estratto(x.i) }));
 }
