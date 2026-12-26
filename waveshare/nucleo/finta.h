@@ -15,7 +15,8 @@ typedef struct {
   uint32_t conta;
 } Finta;
 void finta_avvia(Finta *f, uint32_t seme);
-/** Fa passare il tempo fino a `a_ms`: consegna solo le trame del canale che si ascolta, come una radio vera. */
+/** Fa passare il tempo fino a `a_ms`: consegna solo le trame del canale che si ascolta, come una radio vera.
+ *  Mentre consegna una trama, f->adesso è il momento in cui è partita. */
 void finta_passa(Finta *f, uint32_t a_ms, int canale, FintaRiceve riceve, void *chi);
 /** Il segnale vero, in dBm, della rete «Casa 5G» in questo momento: per controllare le misure. */
 fis finta_segnale(const Finta *f, uint32_t ms);

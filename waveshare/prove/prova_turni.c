@@ -26,6 +26,7 @@ int main(void) {
 
   // si segue: si comincia da casa, 880 ms e poi 120 fuori; in 38 uscite si passa da tutti gli altri
   senti(1, "Casa", 36, -50); senti(2, "Faro", 44, -40); aria_segui(&a, "Casa", 5, 1000);
+  Turni nuovi; turni_avvia(&nuovi); UGUALE(turni_prossimo(&nuovi, ASCOLTO_SEGUE, &a).indice, c36);
   u = turni_prossimo(&t, ASCOLTO_SEGUE, &a); UGUALE(u.indice, c36); UGUALE(u.ms, 880);
   u = turni_prossimo(&t, ASCOLTO_SEGUE, &a); VERO(u.indice != c36); UGUALE(u.ms, 120);
   UGUALE(conta(&t, ASCOLTO_SEGUE, 76), 38000); UGUALE(volte[c36], 38); VERO(tutti(1, c36));
@@ -36,7 +37,7 @@ int main(void) {
   conta(&t, ASCOLTO_CERCA, 39); VERO(tutti(1, -1)); UGUALE(turni_prossimo(&t, ASCOLTO_SEGUE, &a).indice, c36);
 
   // altri due access point della stessa rete: un'uscita su due è per loro, a turno; quello a 2,4 GHz e quello sullo stesso canale no
-  senti(3, "Casa", 44, -70); senti(4, "Casa", 100, -80); senti(5, "Casa", 6, -30); senti(6, "Casa", 36, -80);
+  senti(3, "Casa", 44, -70); senti(4, "Casa", 100, -80); senti(5, "Casa", 6, -30); senti(6, "Casa", 36, -80); senti(7, "Casa", 44, -75);
   UGUALE(conta(&t, ASCOLTO_SEGUE, 304), 152000); UGUALE(volte[c36], 152);
   VICINO(volte[c44], 38 + 2, 1); VICINO(volte[c100], 38 + 2, 1); UGUALE(volte[canale_indice(6)], 2);
   conta(&t, ASCOLTO_GIRA, 5 * 38); VERO(tutti(4, c36)); // girando si passa da tutti allo stesso modo

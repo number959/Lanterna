@@ -90,6 +90,8 @@ bool trama_leggi(const uint8_t *d, int lungo, int canale, int rssi, int rumore, 
 typedef struct AccessPoint Ap;
 enum { DIMENTICA_MS = 90000, FRESCO_MS = 45000, PERSO_MS = 3000, ZITTO_MS = 1000, DIECI_SECONDI = 10000 / PASSO_MS };
 
+/** L'ora da ricordare. Zero vuol dire «mai», e allora si segna un millisecondo prima: mai nel futuro. */
+static uint32_t segno(uint32_t ms) { return ms ? ms : UINT32_MAX; }
 /** Millisecondi da quando lo si è sentito. L'ora ricomincia da zero ogni 49 giorni: si guardano solo le differenze. */
 static int32_t eta(const Aria *a, const Ap *x) { return x->visto ? (int32_t)(a->adesso - x->visto) : INT32_MAX; }
 static bool vivo(const Aria *a, const Ap *x) { return eta(a, x) <= DIMENTICA_MS; }
@@ -141,7 +143,7 @@ static void chiudi_passo(Aria *a) {
 static bool a_casa(const Aria *a) { return a->seguo >= 0 && a->ap[a->seguo].canale == CANALI[a->in_ascolto]; }
 static void ascolta(Aria *a, uint32_t fino) {
   if (a_casa(a)) { a->ascolto_ms += fino - a->adesso; a->muto_ms += fino - a->adesso; }
-  if (a->ascoltato[a->in_ascolto]) a->ascoltato[a->in_ascolto] = fino | 1;
+  if (a->ascoltato[a->in_ascolto]) a->ascoltato[a->in_ascolto] = segno(fino);
   a->adesso = fino;
 }
 /** Conta l'ascolto fino ad adesso e chiude i passi: ogni funzione che riceve l'ora comincia da qui. */
@@ -159,7 +161,7 @@ void aria_canale(Aria *a, int indice, uint32_t adesso) {
   aria_tempo(a, adesso);
   if (indice < 0 || indice >= ARIA_CANALI) return;
   a->in_ascolto = (uint8_t)indice;
-  a->ascoltato[indice] = adesso | 1;
+  a->ascoltato[indice] = segno(a->adesso);
 }
 
 /** Il posto di un access point: il suo, o uno libero, o quello del più vecchio. */
@@ -172,6 +174,7 @@ static Ap *posto(Aria *a, const Trama *t) {
   }
   memset(vecchio, 0, sizeof *vecchio);
   memcpy(vecchio->bssid, t->bssid, 6);
+  vecchio->occupato = vecchio->dispositivi = -1;
   return vecchio;
 }
 /** La prima lettera libera tra gli access point della stessa rete. */
@@ -204,12 +207,11 @@ void aria_trama(Aria *a, const Trama *t, uint32_t adesso) {
     x->rssi = media(x->rssi, t->rssi * 16, 4);
     if (t->rumore) x->rumore = x->rumore == NIENTE ? (int16_t)(t->rumore * 16) : media(x->rumore, t->rumore * 16, 16);
   }
-  x->visto = a->adesso | 1;
+  x->visto = segno(a->adesso);
   x->canale = t->canale;
   x->largo = t->largo;
   x->centro = t->centro ? t->centro : t->canale;
-  x->occupato = t->occupato;
-  x->dispositivi = t->dispositivi;
+  if (t->beacon || t->occupato >= 0) { x->occupato = t->occupato; x->dispositivi = t->dispositivi; } // certe risposte non lo dicono
   x->intervallo = t->intervallo;
   if (t->ssid[0] && strcmp(x->ssid, t->ssid)) { // chi nasconde il nome lo dice nelle risposte: non si dimentica all'annuncio dopo
     memcpy(x->ssid, t->ssid, sizeof x->ssid);
@@ -281,11 +283,11 @@ static bool di_altri(const Aria *a, const Ap *x) {
   return true;
 }
 /** Quanto è affollato un pezzo di banda, da 0 a 100: 100 * (1 - e^(-somma/2)), arrotondato. Una rete forte vale 39, tre 78. */
-static int carico(const Aria *a, int centro, int largo) {
+static int carico(const Aria *a, const bool *altri, int centro, int largo) {
   uint32_t somma = 0; // peso da 0 (-90 dBm) a 640 (-50), per i MHz in comune, per 100 (50..150 se dichiara quanto è occupato)
   for (int i = 0; i < ARIA_RETI; i++) {
     const Ap *x = &a->ap[i];
-    if (di_altri(a, x)) somma += (uint32_t)(tra(x->rssi + 90 * 16, 0, 640) * in_comune(centro, largo, x->centro, x->largo) * (x->occupato < 0 ? 100 : 50 + x->occupato));
+    if (altri[i]) somma += (uint32_t)(tra(x->rssi + 90 * 16, 0, 640) * in_comune(centro, largo, x->centro, x->largo) * (x->occupato < 0 ? 100 : 50 + x->occupato));
   }
   const uint64_t uno = 1u << 31;
   uint64_t y = ((uint64_t)somma << 23) / (128000u * (uint32_t)largo), e = uno - y + (y * y >> 32) - ((y * y >> 31) * y >> 31) / 6; // e^-y, con y = un 256esimo di quello che serve
@@ -315,14 +317,14 @@ static int primo_blocco(const int *c) {
   }
   return fila[0];
 }
-static int consiglio(const Aria *a, int canale) {
+static int consiglio(const Aria *a, const bool *altri, int canale) {
   if (a->banda == 2) {
-    int meglio = 1, c = carico(a, 1, 20);
-    for (int k = 6; k <= 11; k += 5) { int v = carico(a, k, 20); if (v < c) { c = v; meglio = k; } }
-    return (canale == 1 || canale == 6 || canale == 11) && carico(a, canale, 20) - c < 10 ? canale : meglio;
+    int meglio = 1, c = carico(a, altri, 1, 20);
+    for (int k = 6; k <= 11; k += 5) { int v = carico(a, altri, k, 20); if (v < c) { c = v; meglio = k; } }
+    return (canale == 1 || canale == 6 || canale == 11) && carico(a, altri, canale, 20) - c < 10 ? canale : meglio;
   }
   int c[6], mio = -1;
-  for (int i = 0; i < 6; i++) { c[i] = carico(a, BLOCCHI[i] + 6, 80); if (canale >= BLOCCHI[i] && canale <= BLOCCHI[i] + 12) mio = i; }
+  for (int i = 0; i < 6; i++) { c[i] = carico(a, altri, BLOCCHI[i] + 6, 80); if (canale >= BLOCCHI[i] && canale <= BLOCCHI[i] + 12) mio = i; }
   int m = primo_blocco(c);
   return mio < 0 || mio == m || c[mio] - c[m] < 15 ? canale : BLOCCHI[m];
 }
@@ -336,12 +338,11 @@ void aria_quadro(const Aria *a, Quadro *q) {
   for (int i = 0; i < ARIA_CANALI; i++) { q->canali[i].occupato = forte[i] = NIENTE; q->canali[i].ascoltato = a->ascoltato[i]; }
   for (int i = 0; i < ARIA_RETI; i++) {
     const Ap *x = &a->ap[i];
-    if (!vivo(a, x)) continue;
-    int c = canale_indice(x->canale);
+    q->quanti_ap += i == a->seguo || (a->ssid[0] && vivo(a, x) && stessa_rete(x, a->ssid, a->banda));
+    int c = vivo(a, x) ? canale_indice(x->canale) : -1;
     if (c < 0) continue;
     q->canali[c].reti++;
     if (x->occupato >= 0 && x->rssi > forte[c]) { forte[c] = x->rssi; q->canali[c].occupato = x->occupato; }
-    q->quanti_ap += a->ssid[0] && stessa_rete(x, a->ssid, a->banda);
   }
   if (!a->ssid[0]) return;
   q->seguo = true;
@@ -357,17 +358,19 @@ void aria_quadro(const Aria *a, Quadro *q) {
   q->canale = q->consiglio = mio->canale;
   q->largo = mio->largo;
   q->ap = (char)('A' + mio->nome);
-  q->sentita = a->muto_ms < PERSO_MS;
-  if (a->muto_ms <= ZITTO_MS) {
+  q->sentita = a->muto_ms < PERSO_MS && vivo(a, mio);
+  if (q->sentita && a->muto_ms <= ZITTO_MS) {
     q->segnale = mio->rssi * 16;
     if (mio->rumore != NIENTE) { q->rumore = mio->rumore * 16; q->margine = q->segnale - q->rumore; }
     for (int i = 3000 / PASSO_MS; i < 4000 / PASSO_MS && (p = aria_passo(a, i)); i++) if (p->segnale != NIENTE) { q->verso = q->segnale - p->segnale * 16; break; }
   }
   if (mio->dispositivi >= 0) q->dispositivi = mio->dispositivi;
   q->occupato = mio->occupato >= 0 ? mio->occupato : q->canali[canale_indice(mio->canale)].occupato;
+  bool altri[ARIA_RETI];
   for (int i = 0; i < ARIA_RETI; i++) {
     const Ap *x = &a->ap[i];
-    q->vicini += x->rssi > -75 * 16 && di_altri(a, x) && in_comune(mio->centro, mio->largo, x->centro, x->largo) > 0;
+    altri[i] = di_altri(a, x);
+    q->vicini += altri[i] && x->rssi > -75 * 16 && in_comune(mio->centro, mio->largo, x->centro, x->largo) > 0;
   }
-  q->consiglio = (uint8_t)consiglio(a, mio->canale);
+  q->consiglio = (uint8_t)consiglio(a, altri, mio->canale);
 }

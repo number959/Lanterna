@@ -18,7 +18,6 @@ void suono_avvia(Suono *s) { memset(s, 0, sizeof *s); }
 /** Una nota nuova. Tra una e l'altra passano almeno 5120 campioni e una nota ne dura 24.000: sei voci bastano, nessuna si taglia. */
 static void nota(Suono *s, fis segnale) {
   int k = s->prossima;
-  s->voci[k].fase = 0;
   s->voci[k].passo = NOTE[INTERO(mappa(segnale, FIS(-84), FIS(-46), 0, FIS(9)))];
   s->voci[k].forza = 0;
   s->voci[k].attacco = ATTACCO;

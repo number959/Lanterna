@@ -8,13 +8,15 @@ static Finta f; static Aria a; static Quadro q; static Turni turni;
 // ---- Chi ascolta e controlla ogni trama
 static struct { int trame, casa, casa_somma, lato, lato_casa, lato_somma, ordini, male, altri_canali, rumore_min, rumore_max; uint8_t visti[64][6]; int n, per_canale[ARIA_CANALI], piu_forte[ARIA_CANALI]; uint32_t ultima, somma; } o;
 static void azzera(void) { memset(&o, 0, sizeof o); o.rumore_min = 0; o.rumore_max = -999; }
+/** Un elemento della trama, o NULL. */
+static const uint8_t *cerca(const uint8_t *d, int n, int id) { for (int p = 36; p + 2 <= n; p += 2 + d[p + 1]) if (d[p] == id) return d + p; return NULL; }
 static void controlla(void *chi, const uint8_t *d, int n, int canale, int rssi, int rumore) {
   (void)chi; Trama t; uint8_t *c = malloc((size_t)n); memcpy(c, d, (size_t)n); bool si = trama_leggi(c, n, canale, rssi, rumore, &t); free(c);
   o.trame++; for (int i = 0; i < n; i++) o.somma = o.somma * 31 + d[i];
   o.somma += (uint32_t)rssi; if (!si || (int32_t)(f.adesso - o.ultima) < 0) o.male++; o.ultima = f.adesso;
   o.rumore_min = minimo(o.rumore_min, rumore); o.rumore_max = massimo(o.rumore_max, rumore);
   if (t.tipo == TRAMA_ORDINE) { o.ordini++; return; }
-  int i = canale_indice(t.canale), k = 0;
+  int i = canale_indice(t.canale), k = 0; const uint8_t *ds = cerca(d, n, 3); if (canale <= 13 ? !ds || ds[2] != t.canale : ds != NULL) o.male++;
   if (t.canale != canale) { if (canale > 13 || abs(t.canale - canale) != 1) o.altri_canali++; o.lato++; if (!strcmp(t.ssid, "Casa")) { o.lato_casa++; o.lato_somma += rssi; } return; }
   while (k < o.n && memcmp(o.visti[k], t.bssid, 6)) k++;
   if (k == o.n) { memcpy(o.visti[o.n++], t.bssid, 6); o.per_canale[i]++; }
@@ -60,7 +62,8 @@ static void prova_segnale(void) {
     VICINO(o.casa_somma / o.casa, STANZE[i], 1); VICINO(100 - o.casa * 1024 / 10000, PERSI[i], 4);
     VERO(o.rumore_min >= -97 && o.rumore_min <= -95 && o.rumore_max >= -88 && o.rumore_max <= -84); // ogni tanto sale
   }
-  finta_avvia(&f, 3); f.stanza = 0; f.disturbo = true; azzera(); finta_passa(&f, 9000, 36, controlla, NULL); UGUALE(o.rumore_min, -80); UGUALE(o.rumore_max, -80); VERO(o.casa > 80);
+  finta_avvia(&f, 3); f.stanza = 0; f.disturbo = true; azzera(); finta_passa(&f, 9000, 36, controlla, NULL); UGUALE(o.rumore_min, -80); UGUALE(o.rumore_max, -80); VERO(o.casa > 80); UGUALE(o.male, 0);
+  azzera(); finta_passa(&f, 14000, 48, controlla, NULL); UGUALE(o.trame, 0); // il rumore copre chi sta sotto -80
   // ordini a raffica: da 6 a 8 al secondo, solo sul canale della rete
   finta_avvia(&f, 3); f.raffica = true; azzera(); for (uint32_t t = 0; t < 60000; ) finta_passa(&f, t += 20, 36, controlla, NULL);
   VERO(o.ordini >= 360 && o.ordini <= 480); UGUALE(o.male, 0); azzera(); finta_passa(&f, 70000, 40, controlla, NULL); UGUALE(o.ordini, 0);

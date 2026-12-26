@@ -1,3 +1,4 @@
+#include <math.h>
 #include "aria.h"
 #include "prova.h"
 #include "suono.h"
@@ -25,6 +26,10 @@ int main(void) {
     UGUALE(note, (20 * SECONDO - 1) / NOTE[i].passo + 1);
     int m = picco(pcm, 20 * SECONDO); VERO(m > 12000 && m < 30000);
   }
+
+  // le dieci note, una per ogni pezzetto di segnale
+  static const int SEMITONI[10] = { 0, 2, 4, 7, 9, 12, 14, 16, 19, 21 };
+  for (int i = 0; i < 10; i++) { suono_avvia(&s); suono_riempi(&s, pcm, 5000, FIS(-84) + FIS(38) * i / 9, true); VICINO(altezza(pcm, 5000), 1468.3 * pow(2, SEMITONI[i] / 12.0), 12); }
 
   // attacco morbido, poi la coda: dopo un secondo e mezzo resta zero
   suono_avvia(&s); suono_riempi(&s, pcm, 1, FIS(-84), true); suono_riempi(&s, pcm + 1, 3 * SECONDO, FIS(-84), false);
