@@ -124,10 +124,10 @@ static void p_scelta(App *a, Aria *aria, Tela *t, int f) {
   Frase s;
   for (int i = 0; i < a->n_elenco; i++) {
     int y = PRIMA + i * ALTA + a->elenco_y;
-    if (y < 108 || y > 430) continue;
+    if (y < 122 || y > 430) continue;
     const ReteVista *v = &a->elenco[i];
     Giudizio g = giudizio_segnale(v->segnale == NIENTE ? NIENTE : FIS(v->segnale));
-    int b = f * minimo(256, minimo(y - 96, 434 - y) * 10) >> 8;
+    int b = f * minimo(256, minimo(y - 114, 434 - y) * 10) >> 8;
     astro(t, FIS(30), FIS(y - 6), FIS(3.4), g.tono, a->adesso, b);
     char nome[40];
     corto(nome, v->ssid, FORTE_18, 204);
@@ -276,10 +276,10 @@ static void p_arco(App *a, Tela *t, const Scheda *s, int f) {
   else componi(&w, "%s GHz%s", a->arco_banda ? "5" : "2,4", canale_radar(CANALI[i]) ? ", canale radar" : "");
   scrivi(t, FORTE_18, w.s, 16, 104, c->occupato != NIENTE ? COLORE[g.tono] : INK_OK, SINISTRA, f);
   Frase r;
-  componi(&r, c->reti == 1 ? "una rete qui sopra" : "%d reti qui sopra", c->reti);
+  componi(&r, c->reti == 1 ? "una rete" : "%d reti", c->reti);
   if (!c->ascoltato) componi(&w, "Non l’ho ancora ascoltato");
   else if (!c->reti) componi(&w, "Nessuna rete: è libero");
-  else if (c->occupato != NIENTE) componi(&w, "%s: %s", g.parola, r.s);
+  else if (c->occupato != NIENTE) componi(&w, "%s: %s qui sopra", g.parola, r.s);
   else componi(&w, "%s, occupazione non detta", r.s);
   scrivi(t, TESTO, w.s, 16, 127, INK_PIANO, SINISTRA, f);
   if (q->sentita && a->arco_banda == (q->banda == 5)) {
@@ -419,7 +419,7 @@ static void p_stanze(App *a, Tela *t, const Scheda *s, int f) {
   const fis CX = FIS(160), CY = FIS(192);
   Frase n;
   barra(a, t, s, "Le stanze");
-  Riquadro presi[STANZE_MAX * 2 + 2] = {{0, 0, LARGO, 34}, {136, 168, 48, 48}};
+  Riquadro presi[STANZE_MAX * 2 + 2] = {{0, 0, LARGO, 56}, {136, 168, 48, 48}};
   int np = 2, peggio = 0;
   fis x[STANZE_MAX], y[STANZE_MAX];
   for (int i = 0; i < a->n_stanze; i++) {

@@ -9,8 +9,8 @@ typedef struct {
   uint32_t adesso;       // millisecondi
   int stanza;            // -1: si cammina da soli; 0..: fermi nella stanza numero...
   bool disturbo;         // un disturbo che non è Wi-Fi: il rumore sale
-  bool raffica;          // qualcuno manda ordini di disconnessione a raffica
-  bool sparita;          // l'access point della rete si è spento
+  bool raffica;          // qualcuno manda ordini di disconnessione a raffica, sui canali del router di casa
+  bool sparita;          // il router di casa si è spento
   uint32_t prossimo[32]; // quando ciascun access point manda il prossimo annuncio, in microsecondi
   uint32_t conta;
 } Finta;
