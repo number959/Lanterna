@@ -25,13 +25,15 @@ static void riceve(void *pacchetto, wifi_promiscuous_pkt_type_t tipo) {
   if (trama_leggi(p->payload, (int)r->sig_len - 4, r->channel, r->rssi, r->noise_floor, &t) && xQueueSend(coda, &t, 0) != pdTRUE) perse++;
 }
 
-/** Aspetta una trama al massimo `ms`, consegna tutte quelle in coda e fa passare il tempo. */
-static void consegna(uint32_t ms) {
+/** Aspetta una trama al massimo `ms`, consegna tutte quelle in coda e fa passare il tempo. `canale` è quello nuovo (indice in CANALI), -1 se
+ *  non si è cambiato: si dice all'aria per ultimo, perché le trame in coda sono ancora di quello di prima. */
+static void consegna(uint32_t ms, int canale) {
   Trama t;
   BaseType_t c_e = xQueueReceive(coda, &t, pdMS_TO_TICKS(ms));
   xSemaphoreTake(lucchetto, portMAX_DELAY);
   for (; c_e; c_e = xQueueReceive(coda, &t, 0)) aria_trama(aria, &t, adesso());
-  aria_tempo(aria, adesso());
+  if (canale < 0) aria_tempo(aria, adesso());
+  else aria_canale(aria, canale, adesso());
   xSemaphoreGive(lucchetto);
 }
 
@@ -46,7 +48,7 @@ static void ascolta(void *x) {
       esp_wifi_set_promiscuous(acceso);
     }
     if (!acceso) {
-      consegna(50);
+      consegna(50, -1);
       continue;
     }
     xSemaphoreTake(lucchetto, portMAX_DELAY);
@@ -57,11 +59,9 @@ static void ascolta(void *x) {
       vTaskDelay(1); // se li rifiutasse tutti, il disegno deve comunque andare avanti
       continue;
     }
-    xSemaphoreTake(lucchetto, portMAX_DELAY);
-    aria_canale(aria, turno.indice, adesso());
-    xSemaphoreGive(lucchetto);
+    consegna(0, turno.indice);
     const uint32_t da = adesso();
-    for (uint32_t passati = 0; passati < turno.ms && modo == m; passati = adesso() - da) consegna(minimo(turno.ms - passati, 50));
+    for (uint32_t passati = 0; passati < turno.ms && modo == m; passati = adesso() - da) consegna(minimo(turno.ms - passati, 50), -1);
   }
 }
 
