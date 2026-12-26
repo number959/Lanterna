@@ -54,6 +54,8 @@ void componi(Frase *f, const char *m, ...) {
 
 // «Vicine» perché sono solo quelle forti (oltre -75 dBm): la pagina dei canali invece conta tutte quelle che si sentono.
 static const char *PAROLE[] = {"zero", "un’altra rete vicina", "altre due reti vicine", "altre tre reti vicine", "altre quattro reti vicine", "altre cinque reti vicine", "altre sei reti vicine"};
+/** «usano il 36», ma «usano l’11»: i canali che cominciano per vocale sono 1, 8 e 11. */
+static const char *il(int canale) { return canale == 1 || canale == 8 || canale == 11 ? "l’" : "il "; }
 static void altre_reti(Frase *f, int n) { if (n <= 6) componi(f, "%s", PAROLE[n]); else componi(f, "altre %d reti vicine", n); }
 
 Tono stella_dice(const Quadro *q, int quale, Frase *f) {
@@ -104,9 +106,9 @@ void racconta(const Quadro *q, Racconto *r) {
     if (m.tono >= TONO_ATTENZIONE) { r->tono = m.tono; componi(&r->sotto, "Il segnale supera il rumore solo di %d dB.", INTERO(q->margine)); }
     else if (o.tono >= TONO_ATTENZIONE) {
       r->tono = o.tono;
-      if (q->vicini) componi(&r->sotto, "Il canale però è %s: %s %s il %d.", o.parola, reti.s, q->vicini == 1 ? "usa" : "usano", q->canale);
+      if (q->vicini) componi(&r->sotto, "Il canale però è %s: %s %s %s%d.", o.parola, reti.s, q->vicini == 1 ? "usa" : "usano", il(q->canale), q->canale);
       else componi(&r->sotto, "Il canale però è %s. Nel conto c’è anche il traffico di questa rete.", o.parola);
-    } else if (q->occupato == NIENTE && q->vicini >= VICINI_TROPPI) { r->tono = TONO_ATTENZIONE; componi(&r->sotto, "Il canale però è affollato: %s %s il %d.", reti.s, "usano", q->canale); }
+    } else if (q->occupato == NIENTE && q->vicini >= VICINI_TROPPI) { r->tono = TONO_ATTENZIONE; componi(&r->sotto, "Il canale però è affollato: %s usano %s%d.", reti.s, il(q->canale), q->canale); }
     else if (q->persi != NIENTE && q->persi > PERSI_TROPPI) { r->tono = TONO_ATTENZIONE; componi(&r->sotto, "Però %d annunci su 100 non arrivano: di solito è interferenza.", q->persi); }
     else if (n.tono == TONO_ATTENZIONE) { r->tono = TONO_ATTENZIONE; componi(&r->sotto, "Il rumore però è un po’ alto: %d dBm.", INTERO(q->rumore)); }
     else {

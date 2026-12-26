@@ -225,7 +225,8 @@ static void p_orbita(App *a, const Aria *aria, Tela *t, const Scheda *s, int f) 
     astro(t, CX + px(an, r), CY + py(an, r), FIS(5), g.tono, a->adesso, f);
     punti(t, BIANCO, CX + px(an, FIS(66)), CY + py(an, FIS(66)), CX + px(an, r - FIS(8)), CY + py(an, r - FIS(8)), f >> 1, FIS(4.2));
   }
-  if (scelto) componi(&n, "%d secondi fa", (a->indietro * PASSO_MS + 500) / 1000);
+  int fa = (a->indietro * PASSO_MS + 500) / 1000;
+  if (scelto) componi(&n, !fa ? "Adesso" : fa == 1 ? "Un secondo fa" : "%d secondi fa", fa);
   else componi(&n, !q->sentita ? "Non la sento più." : q->verso > FIS(1.6) ? "Ti avvicini." : q->verso < FIS(-1.6) ? "Lo stai perdendo." : "Il segnale tiene.");
   scrivi(t, TITOLO, n.s, 16, 392, INK_TESTO, SINISTRA, f);
   if (q->quanti_ap > 1 && !scelto) { char ap[2] = {q->ap, 0}; componi(&n, "Segnale %s, access point %s", g.parola, ap); }
@@ -280,7 +281,7 @@ static void p_arco(App *a, Tela *t, const Scheda *s, int f) {
   Frase w, libero = {.n = 0};
   componi(&w, "Canale %d", CANALI[i]);
   scrivi(t, GRANDE, w.s, 16, 78, INK_TESTO, SINISTRA, f);
-  if (c->occupato != NIENTE) componi(&w, "%s GHz, occupato al %d %%", a->arco_banda ? "5" : "2,4", c->occupato);
+  if (c->occupato != NIENTE) componi(&w, "%s GHz, occupato: %d %%", a->arco_banda ? "5" : "2,4", c->occupato);
   else componi(&w, "%s GHz%s", a->arco_banda ? "5" : "2,4", canale_radar(CANALI[i]) ? ", canale radar" : "");
   scrivi(t, FORTE_18, w.s, 16, 104, c->occupato != NIENTE ? COLORE[g.tono] : INK_OK, SINISTRA, f);
   Frase r;
