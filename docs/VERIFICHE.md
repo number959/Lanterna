@@ -2570,14 +2570,14 @@ immagini al secondo, calore, durata della batteria, suono dell'altoparlante. L'e
 - Il nucleo, con gli stessi otto gruppi: circa 304.700 controlli. Le sette spiegazioni si aprono e si chiudono lasciando la pagina com'era; nessuna scritta ne copre un'altra e nessuna arriva sopra «Torna»; la radio intanto
   ascolta come prima e «Ascolta» continua a suonare. Le tre scale sono provate con 101 valori ciascuna: «adesso» compare una volta sola, accanto al giudizio giusto, e mai se il valore non è misurato.
 - La musica: i campioni che escono sono quelli della tabella, una volta sola; il primo tocco la sfuma senza scatti; insieme alle note di «Ascolta» non satura mai. Il livello è vicino a quello delle note.
-- La pagina di prova, in Chromium: 67 controlli. Da spenta non disegna e non suona; si accende con un tocco, con il mouse o da tastiera, e la musica parte; finita la musica l'altoparlante si spegne.
+- La pagina di prova, in Chromium: 68 controlli. Da spenta non disegna e non suona; si accende con un tocco, con il mouse o da tastiera, e la musica parte; finita la musica l'altoparlante si spegne.
 - Il programma per la scheda: compilato con l'ESP-IDF 5.5.4, 1,70 MB (erano 1,33) sui 4 che ha a disposizione. Sul processore simulato (QEMU) disegna gli stessi punti di gcc; la spiegazione più lunga costa
   9,6 milioni di istruzioni, circa 19 immagini al secondo: lì non si muove quasi niente.
 
 **Revisione indipendente.** Quattro revisori (i fatti, le parole, il codice della scheda, l'app e la pagina), ognuno seguito da un altro che provava a smentirlo. La squadra di IA del PC non è stata
-sentita: il PC di Giovanni non era collegato. Venti difetti veri, corretti; quelli del programma e della pagina con una prova che prima falliva. Quasi tutti stavano nelle frasi, che dicevano più del
-vero: gli annunci si perdono anche solo per la distanza, la PMF non ferma gli ordini falsi ma li fa ignorare, un microonde disturba solo i 2,4 GHz, i puntini corallo contano anche gli ordini delle
-reti vicine. Nel programma: «il punto debole», chiesto nel disegno, non compariva mai, perché con il nome della stanza davanti non ci stava (ora è nella riga sotto); tenendo il dito sul «?» delle
-stanze partiva una misura; aprire la spiegazione spegneva «Ascolta».
+sentita: il PC di Giovanni non era collegato. Ventiquattro segnalazioni, qualcuna doppia: una smentita, le altre corrette; i difetti di funzionamento hanno ognuno una prova che prima falliva. Quasi
+tutte erano nelle frasi, che dicevano più del vero o non si capivano: gli annunci si perdono anche solo per la distanza, la PMF non ferma gli ordini falsi ma li fa ignorare, un microonde disturba solo
+i 2,4 GHz, i puntini corallo contano anche gli ordini delle reti vicine. Nel programma: «il punto debole», chiesto nel disegno, non compariva mai, perché con il nome della stanza davanti non ci stava
+(ora è nella riga sotto); tenendo il dito sul «?» delle stanze partiva una misura; aprire la spiegazione spegneva «Ascolta».
 
 **Non provato**: la musica dall'altoparlante della scheda. Volume, disturbi e quanto resta delle note basse: un terzo della musica sta sotto i 250 Hz, e un altoparlante così piccolo le rende poco.

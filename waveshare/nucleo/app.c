@@ -745,7 +745,7 @@ void app_dito(App *a, Aria *aria, bool giu, int x, int y, uint32_t adesso) {
   } else if (giu && !a->dito.ignora) {
     if (!a->dito.mosso && !a->dito.tenuto && (x - a->dito.da_x > MOSSO || a->dito.da_x - x > MOSSO || y - a->dito.da_y > MOSSO || a->dito.da_y - y > MOSSO)) a->dito.mosso = true;
     if (a->dito.mosso) trascina(a, x - a->dito.x, y - a->dito.y, x, y);
-    else if (!a->dito.tenuto && adesso - a->dito.quando > TIENI_MS && (a->pagina == PAGINA_ORA || (a->pagina == PAGINA_STANZE && y > 82 && y < 370))) { // altrove, «?» compreso, un tocco lungo è un tocco
+    else if (!a->dito.tenuto && adesso - a->dito.quando > TIENI_MS && (a->pagina == PAGINA_ORA || (a->pagina == PAGINA_STANZE && y < 370 && (x < 264 || y >= 82)))) { // altrove, «?» compreso, un tocco lungo è un tocco
       a->dito.tenuto = true;
       if (a->pagina == PAGINA_STANZE && !a->misura_da && a->n_stanze < STANZE_MAX && a->q.sentita) { a->misura_da = adesso ? adesso : 1; a->misura_passo = aria->n; a->vuota_da = 0; }
     }

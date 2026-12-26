@@ -377,7 +377,7 @@ int main(void) {
   for (int i = 0; i < STANZE_MAX; i++) {
     c.finta.stanza = i % 5;
     aspetta(4000);
-    tieni(160, 300, 700);
+    tieni(160, i ? 46 : 300, 700); // anche sulla scritta «Tieni premuto: misuro qui»
     VERO(c.app.misura_da);
     aspetta(3700);
     tocca(30, 16); // durante la misura l'ora non si tocca, e nemmeno la spiegazione

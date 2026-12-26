@@ -153,6 +153,11 @@ async function pc(b) {
   await d.getByRole('button', { name: 'Punti veri' }).click();
   vero('punti veri', (await d.evaluate(() => getComputedStyle(document.getElementById('schermo')).imageRendering)) === 'pixelated');
   await p.screenshot({ path: `${FOTO}/pc-3-punti-veri.png` });
+  // I link del credito si aprono in una scheda a parte (qui senza uscire in rete): lo schermo resta dov'era.
+  await p.context().route('**/*', (r) => r.abort());
+  const aperte = [];
+  for (const l of await d.locator('p a').all()) { const nuova = p.waitForEvent('popup', { timeout: 3000 }).catch(() => null); await l.click({ timeout: 3000 }).catch(() => {}); const n = await nuova; aperte.push(!!n); await n?.close(); }
+  vero('i link del credito si aprono a parte, lo schermo resta', aperte.join() === 'true,true' && (await d.locator('#schermo').isVisible()), aperte.join());
   await chiudi('PC');
 }
 
