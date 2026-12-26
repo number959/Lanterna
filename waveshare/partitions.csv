@@ -1,0 +1,3 @@
+# In nvs c'è solo la calibrazione della radio: l'app non salva niente.
+nvs,     data, nvs,     0x9000,  0x6000
+app,     app,  factory, 0x10000, 4M
