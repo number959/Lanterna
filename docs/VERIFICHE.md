@@ -2503,7 +2503,7 @@ sotto, tutti i capitoli lungo la Via Lattea, un puntino per articolo; in cima, u
 Con la pagina è arrivato il capitolo «Le basi dell'informatica» (undici articoli; da dove viene ogni frase: `guida-fonti/basi.md`).
 
 **La ricerca**, provata con cinquanta domande scritte da chi non la conosceva e mai usate per costruirla: l'articolo giusto è il primo 40 volte su 50 ed è fra i primi tre 48 volte.
-Con la ricerca di prima erano 10 e 11. Tiene conto dei finali delle parole, degli errori di battitura e dei modi di dire («il PC è lento», «lo schermo è blu»). Quello che si scrive
+Con la ricerca di prima erano 10 e 11. Un altro aiutante ne ha scritte 118 sue, almeno una per articolo: primo 64 volte su 100, fra i primi tre 87. Tiene conto dei finali delle parole, degli errori di battitura e dei modi di dire («il PC è lento», «lo schermo è blu»). Quello che si scrive
 resta nella pagina: non si salva e non esce.
 
 **Provato.**
@@ -2522,6 +2522,9 @@ Altri due hanno provato a rompere solo la ricerca e solo il disegno della strada
 - cambiando domanda l'elenco delle risposte restava a metà, e Esc su una risposta usciva dalla Guida;
 - il pulsante «Copia» dei comandi non si vedeva più da quando c'è il disegno nuovo, in 20 articoli; rimesso, copriva la fine della didascalia: visto nel video, corretto;
 - con i colori ad alto contrasto di Windows le parole trovate sparivano.
+
+Restano com'erano, con il motivo: con il telefono girato il nome lungo di una stella in fila può coprire l'inizio della strada, perché più in basso non c'è posto; la ricerca non sa
+che cosa vuol dire una lettera da sola («disco C»), né le sigle che la Guida non spiega.
 
 **Non provato**: la pagina su un telefono vero, con un lettore di schermo vero e con i temi a contrasto elevato di un Windows vero. I nomi dei menu nel capitolo nuovo vengono dalla
 documentazione di Microsoft: vanno riletti su un Windows in italiano.
