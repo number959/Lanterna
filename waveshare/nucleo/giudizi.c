@@ -86,7 +86,7 @@ void racconta(const Quadro *q, Racconto *r) {
     componi(&r->titolo, "Qualcuno butta fuori i dispositivi.");
     componi(&r->sotto, "%d ordini in 10 secondi. Attiva la PMF, o passa a WPA3.", q->ordini);
   } else if (!q->sentita) {
-    bool mai = q->segnale == NIENTE;
+    bool mai = q->adesso - q->da < 6000; // appena scelta: può mancare solo il primo annuncio
     r->tono = mai ? TONO_NIENTE : TONO_PROBLEMA;
     componi(&r->titolo, mai ? "Sto ascoltando." : "Non la sento più.");
     componi(&r->sotto, mai ? "Aspetto il primo annuncio di questa rete." : "Qui non arriva, o l’access point è spento.");

@@ -80,8 +80,10 @@ int main(void) {
   q.banda = 2;
   dico(q, "C’è un disturbo che non sembra Wi-Fi.", "Rumore a −78 dBm. Forse un forno a microonde o una telecamera.");
   q.sentita = false;
+  q.adesso = 60000;
   UGUALE(dico(q, "Non la sento più.", NULL), TONO_PROBLEMA);
   q.segnale = NIENTE;
+  q.da = 1000; q.adesso = 6500;
   UGUALE(dico(q, "Sto ascoltando.", NULL), TONO_NIENTE);
   q.ordini = 21;
   UGUALE(dico(q, "Qualcuno butta fuori i dispositivi.", "21 ordini in 10 secondi. Attiva la PMF, o passa a WPA3."), TONO_PROBLEMA);
