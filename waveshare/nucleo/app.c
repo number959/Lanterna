@@ -29,7 +29,7 @@ static void vai(App *a, Pagina p) {
 
 /** Un nome lungo si accorcia con i puntini, senza spezzare una lettera accentata. */
 static void corto(char dove[40], const char *s, Carattere f, int max) {
-  int n = (int)strnlen(s, 36);
+  int n = (int)minimo((int32_t)strlen(s), 36);
   memcpy(dove, s, (size_t)n);
   dove[n] = 0;
   while (larga(f, dove) > max && n > 1) {
@@ -384,7 +384,13 @@ static void p_scia(App *a, const Aria *aria, Tela *t, int f) {
     char nome[24];
     app_nome(a->segni[i].nome, a->segni[i].numero, nome, sizeof nome);
     punti(t, CIANO, FIS(10), FIS(y), FIS(310), FIS(y), k * 100 >> 8, FIS(6));
-    scrivi(t, FORTE, nome, 306, y + 18, INK_TESTO, DESTRA, k);
+    // Il nome sta a destra, come la riva libera; se lì passa la corrente, dall'altra parte.
+    bool occupata = false;
+    for (int j = 0; j < 12; j++) {
+      const Passo *p = aria_passo(aria, (int)(aria->n - 1 - a->segni[i].passo) + j);
+      if (p && p->segnale != NIENTE && mappa(p->segnale * 16, FIS(-100), FIS(-40), 8, 300) > 290 - larga(FORTE, nome)) occupata = true;
+    }
+    scrivi(t, FORTE, nome, occupata ? 84 : 306, y + 18, INK_TESTO, occupata ? SINISTRA : DESTRA, k);
   }
   Frase n;
   if (g.tono == TONO_NIENTE) componi(&n, "−"); else componi(&n, "%d", INTERO(q->segnale));
@@ -509,7 +515,7 @@ static void p_ora(App *a, Tela *t, int f) {
     scrivi(t, TITOLO, "−", x, 340, INK_OK, CENTRO, f);
     zona(a, x - 60, 168, 120, 72, FAI_ORA, i * 2);
     zona(a, x - 60, 296, 120, 72, FAI_ORA, i * 2 + 1);
-    stellina(t, CIANO, FIS(160), FIS(246 + i * 30), FIS(1.6), f);
+    stellina(t, CIANO, FIS(160), FIS(248 + i * 30), FIS(2.6), f);
   }
   tasto(a, t, "Torna", 16, 468, SINISTRA, f, FAI_PAGINA, PAGINA_STELLA);
   tasto(a, t, "Va bene", 304, 468, DESTRA, f, FAI_REGOLA, 0);
