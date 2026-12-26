@@ -3,7 +3,7 @@
 #include "segni.h"
 #include <string.h>
 
-enum { MISURA_MS = 8000, NOME_MS = 12000, TIENI_MS = 450, MOSSO = 10 };
+enum { MISURA_MS = 8000, NOME_MS = 12000, TIENI_MS = 450, SORDO_MS = 300, MOSSO = 10 };
 static const char *const NOMI_STANZE[NOMI] = {"Ingresso", "Corridoio", "Salotto", "Cucina", "Studio", "Camera", "Bagno", "Terrazza", "Garage", "Cantina", "Ufficio", "Reception", "Sala d’attesa", "Ambulatorio", "Magazzino", "Sala server"};
 /** Dove sta la stella STARNET in ogni pagina: x, y e raggio. È ferma mentre si guarda, e cambiando pagina ci scivola. */
 static const int16_t POSTO[PAGINE][3] = {{160, 206, 104}, {160, 104, 58}, {160, 52, 20}, {160, 176, 98}, {160, 128, 25}, {160, 420, 34}, {160, 62, 22}, {160, 56, 30}, {160, 192, 34}, {160, 40, 18}, {160, 72, 34}};
@@ -25,7 +25,11 @@ static void vai(App *a, Pagina p) {
   a->da = a->adesso;
   a->indietro = -1;
   a->arco_preso = false;
+  a->togli_da = 0;
+  a->dito.ignora = true; // un dito già posato era per la pagina di prima
+  a->sordo = a->adesso + SORDO_MS;
 }
+static bool chiede_togli(const App *a) { return a->togli_da && a->adesso - a->togli_da < 4000; }
 
 /** Un nome lungo si accorcia con i puntini, senza spezzare una lettera accentata. */
 static void corto(char dove[40], const char *s, Carattere f, int max) {
@@ -139,6 +143,10 @@ static void p_scelta(App *a, Aria *aria, Tela *t, int f) {
     zona(a, 0, y - 30, LARGO, ALTA, FAI_RETE, i);
   }
   scrivi(t, TITOLO, "Che rete seguiamo?", 160, 100, INK_TESTO, CENTRO, f);
+  if (a->n_stanze) {
+    componi(&s, a->n_stanze == 1 ? "Un’altra rete cancella la stanza." : "Un’altra rete cancella le %d stanze.", a->n_stanze);
+    scrivi(t, PICCOLO, s.s, 160, 120, INK_ATTENZIONE, CENTRO, f);
+  }
   if (!a->n_elenco) scrivi_righe(t, CORPO, "Ascolto un canale per volta: le prime reti arrivano tra pochi secondi.", 160, 220, 260, 23, INK_PIANO, CENTRO, f);
   componi(&s, "ascolto il canale %d", CANALI[a->q.in_ascolto]);
   scrivi(t, PICCOLO, s.s, 304, 470, INK_PIANO, DESTRA, f);
@@ -495,7 +503,7 @@ static void p_stanze(App *a, Tela *t, const Scheda *s, int f) {
   scrivi(t, TESTO, che_si_fa(v), 16, 438, INK_TESTO, SINISTRA, f);
   if (a->n_stanze == STANZE_MAX) scrivi(t, PICCOLO, "Dodici stanze: è il massimo", 160, 50, INK_PIANO, CENTRO, f);
   else scrivi(t, PICCOLO, "Tieni premuto: misuro qui", 160, 50, INK_PIANO, CENTRO, f);
-  tasto(a, t, "Togli", 304, 468, DESTRA, f, FAI_TOGLI, 0);
+  tasto(a, t, chiede_togli(a) ? "Togli davvero" : "Togli", 304, 468, DESTRA, f, FAI_TOGLI, 0);
 }
 
 static void p_nome(App *a, Tela *t, int f) {
@@ -597,8 +605,10 @@ static void tocca(App *a, Aria *aria, int x, int y) {
       case FAI_ADESSO: a->indietro = -1; break;
       case FAI_LIBERO: { int c = canale_indice(a->q.consiglio); if (c >= 0) a->arco_i[a->arco_banda] = (uint8_t)(c - (a->arco_banda ? CANALI_24 : 0)); break; }
       case FAI_SEGNA: segna(a, aria); break;
-      case FAI_STANZA: a->scelta = (uint8_t)d; break;
+      case FAI_STANZA: a->scelta = (uint8_t)d; a->togli_da = 0; break;
       case FAI_TOGLI:
+        if (!chiede_togli(a)) { a->togli_da = a->adesso ? a->adesso : 1; a->sordo = a->adesso + SORDO_MS; break; } // una misura costa otto secondi e una camminata
+        a->togli_da = 0;
         if (a->scelta < a->n_stanze) {
           memmove(a->stanze + a->scelta, a->stanze + a->scelta + 1, sizeof a->stanze[0] * (size_t)(a->n_stanze - a->scelta - 1));
           a->n_stanze--;
@@ -651,11 +661,12 @@ void app_dito(App *a, Aria *aria, bool giu, int x, int y, uint32_t adesso) {
   if (giu && !a->dito.giu) {
     a->dito.giu = true;
     a->dito.mosso = a->dito.tenuto = false;
+    a->dito.ignora = (int32_t)(adesso - a->sordo) < 0;
     a->dito.x = a->dito.da_x = x;
     a->dito.y = a->dito.da_y = y;
     a->dito.quando = adesso;
     if (a->pagina == PAGINA_SCELTA && y > 100) a->elenco_fermo = true;
-  } else if (giu) {
+  } else if (giu && !a->dito.ignora) {
     if (!a->dito.mosso && !a->dito.tenuto && (x - a->dito.da_x > MOSSO || a->dito.da_x - x > MOSSO || y - a->dito.da_y > MOSSO || a->dito.da_y - y > MOSSO)) a->dito.mosso = true;
     if (a->dito.mosso) trascina(a, x - a->dito.x, y - a->dito.y, x, y);
     else if (!a->dito.tenuto && adesso - a->dito.quando > TIENI_MS) {
@@ -665,11 +676,11 @@ void app_dito(App *a, Aria *aria, bool giu, int x, int y, uint32_t adesso) {
     if (a->dito.tenuto && a->pagina == PAGINA_ORA && adesso - a->dito.quando > 110) { a->dito.quando = adesso; tocca(a, aria, x, y); } // tenendo premuto l'ora corre
     a->dito.x = x;
     a->dito.y = y;
-  } else if (a->dito.giu) {
+  } else if (!giu && a->dito.giu) {
     a->dito.giu = false;
     a->arco_preso = false;
     a->arco_off[0] = a->arco_off[1] = 0;
-    if (!a->dito.mosso && !a->dito.tenuto) tocca(a, aria, a->dito.da_x, a->dito.da_y);
+    if (!a->dito.mosso && !a->dito.tenuto && !a->dito.ignora) tocca(a, aria, a->dito.da_x, a->dito.da_y);
   }
 }
 

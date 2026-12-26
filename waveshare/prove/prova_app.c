@@ -79,8 +79,13 @@ int main(void) {
   // Prima del sì la radio non ascolta niente, qualunque cosa si tocchi.
   for (int i = 0; i < 40; i++) { catena_passo(&c, 50); UGUALE(c.app.modo, ASCOLTO_FERMO); }
   UGUALE(c.app.pagina, PAGINA_AVVIO);
-  aspetta(1500);
+  // Un dito posato durante l'apertura non preme quello che gli compare sotto.
+  catena_dito(&c, true, 160, 440);
+  aspetta(1200);
   UGUALE(c.app.pagina, PAGINA_PERMESSO);
+  molla();
+  UGUALE(c.app.pagina, PAGINA_PERMESSO);
+  aspetta(300);
   tocca(160, 100); tocca(300, 300); trascina(20, 400, 20, 100); molla();
   UGUALE(c.app.pagina, PAGINA_PERMESSO);
   UGUALE(c.app.modo, ASCOLTO_FERMO);
@@ -249,7 +254,28 @@ int main(void) {
     UGUALE(c.app.scelta, i);
     guarda("scelta");
   }
-  for (int i = STANZE_MAX; i > 0; i--) { tocca_scritta("Togli"); UGUALE(c.app.n_stanze, i - 1); aspetta(60); guarda("tolta"); }
+  // «Le stanze» e «Togli» stanno nello stesso posto: un tocco di troppo, svelto o lento, non cancella una misura.
+  tocca_scritta("Torna");
+  aspetta(900);
+  tocca_scritta("Le stanze");
+  tocca(290, 463);
+  UGUALE(c.app.pagina, PAGINA_STANZE);
+  UGUALE(c.app.n_stanze, STANZE_MAX);
+  aspetta(400);
+  tocca(290, 463);
+  UGUALE(c.app.n_stanze, STANZE_MAX);
+  VERO(c_e("Togli davvero"));
+  guarda("chiede");
+  aspetta(4000);
+  VERO(!c_e("Togli davvero"));
+  // Scegliendo un'altra rete le stanze si perdono: prima lo dice.
+  tocca_scritta("Torna"); aspetta(500); tocca_scritta("Casa 5G"); aspetta(3000);
+  VERO(c_e("cancella le 12 stanze"));
+  guarda("con le stanze misurate");
+  tocca_scritta("Casa 5G"); aspetta(900);
+  UGUALE(c.app.n_stanze, STANZE_MAX);
+  tocca_scritta("Le stanze"); aspetta(500);
+  for (int i = STANZE_MAX; i > 0; i--) { tocca_scritta("Togli"); aspetta(400); UGUALE(c.app.n_stanze, i); tocca_scritta("Togli davvero"); UGUALE(c.app.n_stanze, i - 1); aspetta(400); guarda("tolta"); }
   // La rete sparisce durante la misura: nessuna stella inventata.
   c.finta.sparita = true;
   tieni(160, 300, 700);
