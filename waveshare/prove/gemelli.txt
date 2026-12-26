@@ -1,0 +1,99 @@
+# Casi gemelli: le stesse reti passano da waveshare/nucleo/aria.c (prova_aria.c) e da core/src/engine/wifi.ts (core/test/waveshare.test.ts).
+# rete <bssid> <canale> <larghezza> <canale al centro, 0 a 20 MHz> <dBm> <occupato su 100, -1 se non lo dice> <nome; niente se è nascosta>
+# La prima rete è quella che si segue: tra quelle con il suo nome e la sua banda dev'essere la più forte.
+# atteso <vicini forti sul proprio canale> <canale consigliato>
+
+caso da sola va bene dov'è
+rete 02:01:00:00:00:01 36 80 42 -50 -1 Casa
+atteso 0 36
+
+caso da sola sul 2,4, ma non su 1, 6 o 11
+rete 02:01:00:00:00:01 3 20 0 -50 -1 Casa
+atteso 0 1
+
+caso 5 GHz affollato: si va dove non c'è nessuno
+rete 02:01:00:00:00:01 36 80 42 -50 58 Casa
+rete 02:02:00:00:00:02 36 80 42 -60 -1 Faro
+rete 02:03:00:00:00:03 40 80 42 -66 -1 Bosco
+atteso 2 52
+
+caso vicini presenti ma deboli: si resta
+rete 02:01:00:00:00:01 44 80 42 -50 -1 Casa
+rete 02:02:00:00:00:02 36 80 42 -82 -1 Faro
+rete 02:03:00:00:00:03 48 20 0 -75 -1 Bosco
+atteso 0 44
+
+caso -75 non è forte, -74 sì
+rete 02:01:00:00:00:01 36 20 0 -50 -1 Casa
+rete 02:02:00:00:00:02 36 20 0 -75 -1 Faro
+rete 02:03:00:00:00:03 36 20 0 -74 -1 Bosco
+atteso 1 36
+
+caso la rete degli ospiti dello stesso apparecchio non dà fastidio
+rete 02:01:00:00:00:01 36 80 42 -50 -1 Casa
+rete 02:01:00:00:00:02 36 80 42 -50 -1 Ospiti
+rete 06:01:00:00:00:01 36 80 42 -51 -1 Televisori
+rete 02:01:00:00:00:11 36 80 42 -52 -1 Faro
+atteso 1 52
+
+caso un altro access point della stessa rete non è un vicino, ma i suoi ospiti restano suoi
+rete 02:01:00:00:00:01 36 80 42 -50 -1 Casa
+rete 02:09:00:00:00:01 36 80 42 -55 -1 Casa
+rete 02:09:00:00:00:02 36 80 42 -55 -1 Ospiti
+atteso 0 36
+
+caso una rete a 160 MHz occupa due blocchi
+rete 02:01:00:00:00:01 36 80 42 -50 -1 Casa
+rete 02:02:00:00:00:02 52 160 50 -55 -1 Faro
+atteso 1 100
+
+caso rete nascosta: si conta lo stesso
+rete 02:01:00:00:00:01 36 20 0 -50 -1 Casa
+rete 02:02:00:00:00:02 36 80 42 -52 -1
+atteso 1 52
+
+caso 40 MHz sopra il canale 6: si va in basso
+rete 02:01:00:00:00:01 6 20 0 -50 -1 Casa
+rete 02:02:00:00:00:02 6 40 8 -50 -1 Faro
+atteso 1 1
+
+caso 40 MHz sotto il canale 6: si va in alto
+rete 02:01:00:00:00:01 6 20 0 -50 -1 Casa
+rete 02:02:00:00:00:02 6 40 4 -50 -1 Faro
+atteso 1 11
+
+caso 2,4 GHz: tutti e tre occupati, il meno peggio, ma il canale 11 va già bene
+rete 02:01:00:00:00:01 11 20 0 -50 -1 Casa
+rete 02:02:00:00:00:02 1 20 0 -60 -1 Faro
+rete 02:03:00:00:00:03 6 20 0 -58 -1 Bosco
+rete 02:04:00:00:00:04 11 20 0 -56 -1 Ponte
+rete 02:05:00:00:00:05 9 20 0 -88 -1 Vento
+atteso 1 11
+
+caso il canale dichiarato pieno pesa di più
+rete 02:01:00:00:00:01 1 20 0 -50 -1 Casa
+rete 02:02:00:00:00:02 1 20 0 -58 100 Faro
+rete 02:03:00:00:00:03 6 20 0 -58 0 Bosco
+rete 02:04:00:00:00:04 11 20 0 -58 40 Ponte
+atteso 1 6
+
+caso canale 165, fuori dai blocchi: si resta
+rete 02:01:00:00:00:01 165 20 0 -50 -1 Casa
+rete 02:02:00:00:00:02 165 20 0 -52 -1 Faro
+atteso 1 165
+
+caso dal 149 pieno si torna al 36, che si può usare a piena potenza
+rete 02:01:00:00:00:01 149 80 155 -50 -1 Casa
+rete 02:02:00:00:00:02 157 80 155 -52 -1 Faro
+rete 02:03:00:00:00:03 36 20 0 -70 -1 Bosco
+atteso 1 36
+
+caso i confronti girano in tondo (36 batte 52, 52 batte 149, 149 batte 36): si ordina come le pagine
+rete 02:01:00:00:00:01 100 80 106 -50 -1 Casa
+rete 02:02:00:00:00:02 36 80 42 -77 -1 Faro
+rete 02:03:00:00:00:03 52 80 58 -83 -1 Bosco
+rete 02:04:00:00:00:04 100 80 106 -50 -1 Ponte
+rete 02:05:00:00:00:05 104 80 106 -50 -1 Vento
+rete 02:06:00:00:00:06 116 80 122 -60 -1 Mulino
+rete 02:07:00:00:00:07 132 80 138 -60 -1 Marea
+atteso 2 36

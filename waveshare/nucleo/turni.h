@@ -3,6 +3,7 @@
 
 // Una radio sola, un canale per volta: chi decide dove ascoltare, e per quanto. Solo ascolto, mai una trasmissione.
 typedef enum {
+  ASCOLTO_FERMO,   // prima della conferma del permesso: la radio non ascolta niente. Il turno è {0, 200} e chi chiama non accende l'ascolto
   ASCOLTO_CERCA,   // si cercano le reti: un giro dietro l'altro su tutti i canali, 120 ms ciascuno (un annuncio arriva ogni 102)
   ASCOLTO_SEGUE,   // si segue una rete: il suo canale, e una volta al secondo 120 ms su un altro
   ASCOLTO_GIRA,    // pagina dei canali: metà e metà
@@ -10,6 +11,7 @@ typedef enum {
 typedef struct {
   uint8_t giro;         // il prossimo canale da visitare
   bool fuori;           // l'ultimo turno era lontano dal canale della rete
+  uint8_t conta;        // uscite fatte
   bool muto[ARIA_CANALI]; // la radio non ci è voluta andare: non si riprova
 } Turni;
 typedef struct {
