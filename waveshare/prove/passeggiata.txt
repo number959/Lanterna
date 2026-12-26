@@ -2,34 +2,34 @@
 ora 10:24
 batteria 82
 film passeggiata
-t 6200                 # l'apertura e il permesso
+t 5600                 # l'apertura e il permesso
 tocca 160 440
-t 6500                 # le reti arrivano una alla volta
-tocca 160 140
-t 4000                 # la stella, ferma
-tocca 160 78
-t 1000
-tocca 278 460          # Ascolta
-t 13000                # si cammina
-trascina 262 170 250 235 500
-trascina 250 235 190 285 900
-t 1500
-tocca 40 460
-t 700
-tocca 258 176          # i canali
-t 1800
-trascina 260 200 60 200 1800
+t 4800                 # le reti arrivano una alla volta, poi si mettono in ordine
+tocca 160 240          # Casa 5G
+t 5000                 # la stella, ferma
+tocca 160 78           # Segnale
 t 900
-trascina 220 320 100 320 1500
+tocca 278 460          # Ascolta
+t 12000                # si cammina
+trascina 110 105 70 160 700
+trascina 70 160 60 230 1300
+t 1200
+tocca 40 460           # Torna
+t 600
+tocca 258 176          # i canali
 t 1500
-tocca 40 460
+trascina 270 210 60 200 2200
 t 700
+trascina 230 320 90 320 1600
+t 1100
+tocca 40 460
+t 600
 tocca 62 176           # la scia
-t 3000
+t 2200
 tocca 160 260          # un segno
-t 1300
+t 1100
 tocca 200 166          # Cucina
-t 3000
+t 2300
 tocca 40 460
 t 700
 fine
@@ -38,27 +38,26 @@ tocca 270 460
 stanza 0
 t 3000
 tieni 160 300 700
-t 8000
-tocca 50 124           # Ingresso
-stanza 2
+t 8500
+tocca 50 166           # Salotto
+stanza 1
 t 3000
 tieni 160 300 700
-t 8000
-tocca 50 208           # Studio
-t 300
+t 8500
+tocca 200 166          # Cucina
+t 500
 tocca 40 460
-stanza 3
-t 3000
+stanza 0               # si riprende con il segnale forte che c'era: l'attacco non si vede
+t 6000
 riprendi passeggiata
 t 300
 tocca 270 460          # le stanze: due ci sono, la terza nasce adesso
-t 1800
+stanza 3
+t 1500
 tieni 160 300 700
-t 7700
-t 900
+t 8500
 tocca 200 208          # Camera
-t 2800
-tocca 40 460
-stanza -1
-t 3500
+t 2600
+tocca 40 460           # si finisce fermi in camera: la stella dice la stessa cosa, e che cosa fare
+t 3000
 fine

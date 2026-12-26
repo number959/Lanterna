@@ -21,10 +21,10 @@ h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; c
 #schermo:focus-visible { outline-offset: 10px; }
 #dito { position: absolute; width: 40px; height: 40px; margin: -20px; border: 3px solid #fff; border-radius: 50%; outline: 2px solid #020714; pointer-events: none; }
 #dito.giu { background: #5cc8ffa0; scale: .8; }
-.comandi { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 22px; }
+.comandi { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: clamp(16px, 2vw, 28px); }
 button { min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: underline 2px var(--ciano); text-underline-offset: 7px; }
 button[aria-pressed=true] { color: var(--ciano); text-decoration-thickness: 5px; }
-p { margin: 0; max-width: 90ch; padding: 0 10px; text-align: center; text-wrap: balance; }
+p { margin: 0; padding: 0 10px; font-size: 14px; text-align: center; text-wrap: balance; }
 #tasti { display: none; }
 @media (hover: hover) and (pointer: fine) { #tasti { display: inline; } }
 [hidden] { display: none; }
@@ -37,19 +37,22 @@ p { margin: 0; max-width: 90ch; padding: 0 10px; text-align: center; text-wrap: 
   <canvas id="schermo" width="320" height="480" tabindex="0" role="application" aria-label="Lo schermo della scheda" aria-describedby="tasti"></canvas>
   <span id="dito" hidden></span>
 </div>
-<div class="comandi" role="group" aria-label="Che cosa succede">
+<div class="comandi" role="group" aria-label="Dove sei">
   <button data-stanza="-1" aria-pressed="true">Cammina</button>
-  <button data-caso="disturbo" aria-pressed="false">Un disturbo</button>
-  <button data-caso="raffica" aria-pressed="false">Ordini a raffica</button>
-  <button data-caso="sparita" aria-pressed="false">La rete sparisce</button>
-</div>
-<div class="comandi" role="group" aria-label="Fermi in una stanza">
-  <button data-stanza="0" aria-pressed="false">Soggiorno</button>
+  <button data-stanza="0" aria-pressed="false">Salotto</button>
   <button data-stanza="1" aria-pressed="false">Cucina</button>
-  <button data-stanza="2" aria-pressed="false">Camera</button>
+  <button data-stanza="3" aria-pressed="false">Camera</button>
+  <button data-stanza="4" aria-pressed="false">Cantina</button>
+</div>
+<div class="comandi">
+  <div class="comandi" role="group" aria-label="Che cosa succede">
+    <button data-caso="disturbo" aria-pressed="false">Un disturbo</button>
+    <button data-caso="raffica" aria-pressed="false">Ordini a raffica</button>
+    <button data-caso="sparita" aria-pressed="false">La rete sparisce</button>
+  </div>
   <button id="veri" aria-pressed="false">Punti veri</button>
 </div>
-<p id="riga">L'aria qui è inventata: reti e numeri non sono i tuoi. Il programma è lo stesso della scheda. <span id="tasti">Con la tastiera: Tab fino allo schermo, le frecce muovono il dito, Invio tocca.</span></p>
+<p id="riga">L'aria è inventata: la scheda arriva a gennaio. <span id="tasti">Con la tastiera: Tab fino allo schermo, le frecce muovono il dito, Invio tocca.</span></p>
 </main>
 <script id="programma" type="text/plain">@PROGRAMMA@</script>
 <script>
