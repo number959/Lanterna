@@ -177,10 +177,11 @@ static VELOCE void s_fondo(const Tela *t, int y0, int alto, uint32_t *v) {
       uint32_t b = verso(su[i + 1], giu[i + 1], k);
       if (a == b) for (int j = 0; j < 8; j++) v[j] = a;
       else {
-        // Otto passi dritti da a a b, con otto bit di resto per colore.
-        uint32_t r8 = a >> 16 << 8, g8 = a & 0xFF00, b8 = (a & 255) << 8;
-        uint32_t dr = ((b >> 16) - (a >> 16)) << 5, dg = ((b >> 8 & 255) - (a >> 8 & 255)) << 5, db = ((b & 255) - (a & 255)) << 5;
-        for (int j = 0; j < 8; j++, r8 += dr, g8 += dg, b8 += db) v[j] = (r8 & 0xFF00) << 8 | (g8 & 0xFF00) | (b8 >> 8 & 255);
+        // Otto passi dritti da a a b, con otto bit di resto per colore. Rosso e blu vanno insieme: il blu non esce mai dai suoi 16 bit.
+        uint32_t rb = (a & 0xFF00FF) << 8, g = a & 0xFF00, drb = ((b & 0xFF00FF) - (a & 0xFF00FF)) << 5, dg = ((b & 0xFF00) - g) >> 3;
+#define PASSO(j) v[j] = (rb >> 8 & 0xFF00FF) | (g & 0xFF00); rb += drb; g += dg
+        PASSO(0); PASSO(1); PASSO(2); PASSO(3); PASSO(4); PASSO(5); PASSO(6); PASSO(7);
+#undef PASSO
       }
       a = b;
     }
@@ -269,9 +270,14 @@ static VELOCE void s_scritte(const Tela *t, int y0, int alto, uint32_t *v) {
             if ((unsigned)y >= (unsigned)alto) continue;
             const uint8_t *mm = m + (r >> 1) * passo;
             uint32_t *p = v + y * LARGO + x;
-            for (int c = 0; c < g->w * 2; c++) {
-              uint32_t k = mm[c >> 2] >> (c >> 1 & 1) * 4 & 15;
-              if (k && (unsigned)(x + c) < LARGO) p[c] = verso(p[c], BUIO, k * forza >> 8);
+            for (int c = 0; c < g->w; c++, p += 2) { // ogni punto dell'alone ne copre due per riga: stessa forza, conti fatti una volta
+              uint32_t k = mm[c >> 1] >> (c & 1) * 4 & 15;
+              if (!k) continue;
+              k = k * forza >> 8;
+              const uint32_t resta = 256 - k, rb = (BUIO & 0xFF00FF) * k, verde = (BUIO & 0xFF00) * k;
+              for (int i = 0; i < 2; i++)
+                if ((unsigned)(x + 2 * c + i) < LARGO)
+                  p[i] = (((p[i] & 0xFF00FF) * resta + rb) & 0xFF00FF00) >> 8 | (((p[i] & 0xFF00) * resta + verde) >> 8 & 0xFF00);
             }
           }
         }
@@ -285,9 +291,14 @@ static VELOCE void s_punti(int y0, int alto, uint16_t *dove, const uint32_t *v) 
   for (int y = y0; y < y0 + alto; y++) {
     uint32_t r[4];
     for (int i = 0; i < 4; i++) r[i] = (RETE[y & 3][i] >> 1) * 0x010001u | (uint32_t)(RETE[y & 3][i] >> 2) << 8;
-    for (int x = 0; x < LARGO; x++) {
-      uint32_t p = somma(*v++, r[x & 3]);
-      *dove++ = (uint16_t)((p >> 16 & 0xF8) | (p >> 13 & 7) | (p << 3 & 0xE000) | (p << 5 & 0x1F00));
+    for (int x = 0; x < LARGO; x += 4, v += 4, dove += 4) { // quattro per volta: il cielo è scuro, e sotto metà luce una somma non può uscire
+      const bool chiari = (v[0] | v[1] | v[2] | v[3]) & 0x808080;
+#define PUNTO(i) { \
+        const uint32_t p = chiari ? somma(v[i], r[i]) : v[i] + r[i], rb = p & 0xF800F8, g = p & 0xFC00; \
+        dove[i] = (uint16_t)(rb >> 16 | rb << 5 | g >> 13 | g << 3); }
+      if (chiari) { PUNTO(0) PUNTO(1) PUNTO(2) PUNTO(3) }
+      else { PUNTO(0) PUNTO(1) PUNTO(2) PUNTO(3) }
+#undef PUNTO
     }
   }
 }

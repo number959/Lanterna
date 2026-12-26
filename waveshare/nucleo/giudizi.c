@@ -52,8 +52,9 @@ void componi(Frase *f, const char *m, ...) {
   va_end(v);
 }
 
-static const char *PAROLE[] = {"zero", "un’altra rete", "altre due reti", "altre tre reti", "altre quattro reti", "altre cinque reti", "altre sei reti"};
-static void altre_reti(Frase *f, int n) { if (n <= 6) componi(f, "%s", PAROLE[n]); else componi(f, "altre %d reti", n); }
+// «Vicine» perché sono solo quelle forti (oltre -75 dBm): la pagina dei canali invece conta tutte quelle che si sentono.
+static const char *PAROLE[] = {"zero", "un’altra rete vicina", "altre due reti vicine", "altre tre reti vicine", "altre quattro reti vicine", "altre cinque reti vicine", "altre sei reti vicine"};
+static void altre_reti(Frase *f, int n) { if (n <= 6) componi(f, "%s", PAROLE[n]); else componi(f, "altre %d reti vicine", n); }
 
 Tono stella_dice(const Quadro *q, int quale, Frase *f) {
   if (!q->sentita && quale != STELLA_DISTURBI) {
@@ -84,7 +85,7 @@ void racconta(const Quadro *q, Racconto *r) {
   if (q->ordini > ORDINI_RAFFICA) {
     r->tono = TONO_PROBLEMA;
     componi(&r->titolo, "Qualcuno butta fuori i dispositivi.");
-    componi(&r->sotto, "%d ordini in 10 secondi: un attacco, o un guasto. Attiva la PMF o WPA3.", q->ordini);
+    componi(&r->sotto, "%d ordini di uscire in 10 secondi. Attacco o guasto: attiva la PMF.", q->ordini);
   } else if (!q->sentita) {
     bool mai = q->adesso - q->da < 6000; // appena scelta: può mancare solo il primo annuncio
     r->tono = mai ? TONO_NIENTE : TONO_PROBLEMA;
@@ -100,7 +101,7 @@ void racconta(const Quadro *q, Racconto *r) {
     componi(&r->sotto, s.tono == TONO_INFO ? "Per lavorare basta, per i video è al limite." : s.tono == TONO_ATTENZIONE ? "Una videochiamata può saltare. Avvicina l’access point, o aggiungine uno." : "Il collegamento può cadere. Qui serve un access point più vicino.");
   } else {
     componi(&r->titolo, m.tono >= TONO_ATTENZIONE ? "Arriva, ma c’è rumore." : INTERO(q->segnale) >= -60 ? "Qui arriva forte." : "Qui arriva bene.");
-    if (m.tono >= TONO_ATTENZIONE) { r->tono = m.tono; componi(&r->sotto, "Il segnale esce dal rumore solo di %d dB.", INTERO(q->margine)); }
+    if (m.tono >= TONO_ATTENZIONE) { r->tono = m.tono; componi(&r->sotto, "Il segnale supera il rumore solo di %d dB.", INTERO(q->margine)); }
     else if (o.tono >= TONO_ATTENZIONE) {
       r->tono = o.tono;
       if (q->vicini) componi(&r->sotto, "Il canale però è %s: %s %s il %d.", o.parola, reti.s, q->vicini == 1 ? "usa" : "usano", q->canale);

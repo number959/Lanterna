@@ -97,3 +97,57 @@ rete 02:05:00:00:00:05 104 80 106 -50 -1 Vento
 rete 02:06:00:00:00:06 116 80 122 -60 -1 Mulino
 rete 02:07:00:00:00:07 132 80 138 -60 -1 Marea
 atteso 2 36
+
+caso primo e ultimo byte diversi: non è lo stesso apparecchio
+rete 06:00:00:00:00:11 165 20 0 -53 62 Casa
+rete 02:00:00:00:00:12 165 20 0 -47 -1 Ponte
+atteso 1 165
+
+caso stesso apparecchio, ma su un altro canale: si conta
+rete 02:01:00:00:00:02 56 160 50 -66 -1 Casa
+rete 06:01:00:00:00:02 64 20 0 -54 -1 Faro
+atteso 1 56
+
+caso sopra -50 dBm il peso non cresce più
+rete 02:01:00:00:00:11 1 40 3 -42 -1 Casa
+rete 06:02:00:00:00:01 4 20 0 -46 27 
+atteso 1 1
+
+caso non è un vicino forte, ma il suo peso basta per cambiare
+rete 06:00:00:00:00:31 52 80 58 -64 -1 Casa
+rete 02:00:00:00:00:02 60 80 58 -75 -1 Ponte
+atteso 0 36
+
+caso i carichi si arrotondano, non si tagliano
+rete 06:01:00:00:00:11 5 20 0 -60 -1 Casa
+rete 02:01:00:00:00:12 4 20 0 -87 -1 Faro
+atteso 0 11
+
+caso tra due blocchi con dieci punti giusti di differenza vince il meno affollato
+rete 06:00:00:00:00:12 104 160 114 -66 23 Casa
+rete 02:00:00:00:00:11 64 20 0 -66 32 Casa
+rete 02:02:00:00:00:11 153 20 0 -71 -1 
+rete 02:02:00:00:00:02 36 20 0 -41 33 Bosco
+rete 02:01:00:00:00:01 136 20 0 -41 -1 
+rete 06:01:00:00:00:01 108 80 106 -68 -1 Bosco
+atteso 1 52
+
+caso sul 2,4 si cambia da dieci punti in su
+rete 06:02:00:00:00:11 6 20 0 -76 -1 Casa
+rete 02:01:00:00:00:31 4 20 0 -72 -1 Faro
+atteso 1 11
+
+caso sul 2,4 con nove punti si resta
+rete 02:02:00:00:00:02 11 20 0 -78 -1 Casa
+rete 02:02:00:00:00:01 13 20 0 -75 -1 
+atteso 0 11
+
+caso l'ultimo canale del blocco
+rete 02:01:00:00:00:31 128 160 114 -71 92 Casa
+rete 02:01:00:00:00:01 112 160 114 -62 -1 Faro
+atteso 1 36
+
+caso sul 5 si cambia da quindici punti in su
+rete 02:00:00:00:00:01 128 160 114 -69 -1 Casa
+rete 02:01:00:00:00:11 120 160 114 -64 0 
+atteso 1 36

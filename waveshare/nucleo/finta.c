@@ -121,7 +121,6 @@ void finta_avvia(Finta *f, uint32_t seme) {
   for (int i = 0; i <= ORDINI; i++) f->prossimo[i] = (uint32_t)scelto(f, 0, OGNI_US);
 }
 
-/** Mentre consegna una trama, f->adesso è il momento in cui è partita. */
 void finta_passa(Finta *f, uint32_t a_ms, int canale, FintaRiceve riceve, void *chi) {
   uint32_t passati = a_ms - f->adesso, fine = a_ms * 1000; // microsecondi: ricominciano da zero ogni 71 minuti, contano le differenze
   if ((int32_t)passati < 0) return;

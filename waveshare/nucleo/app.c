@@ -3,7 +3,7 @@
 #include "segni.h"
 #include <string.h>
 
-enum { MISURA_MS = 8000, NOME_MS = 12000, TIENI_MS = 450, MOSSO = 10 };
+enum { MISURA_MS = 8000, NOME_MS = 12000, TIENI_MS = 450, SORDO_MS = 300, MOSSO = 10 };
 static const char *const NOMI_STANZE[NOMI] = {"Ingresso", "Corridoio", "Salotto", "Cucina", "Studio", "Camera", "Bagno", "Terrazza", "Garage", "Cantina", "Ufficio", "Reception", "Sala d’attesa", "Ambulatorio", "Magazzino", "Sala server"};
 /** Dove sta la stella STARNET in ogni pagina: x, y e raggio. È ferma mentre si guarda, e cambiando pagina ci scivola. */
 static const int16_t POSTO[PAGINE][3] = {{160, 206, 104}, {160, 104, 58}, {160, 52, 20}, {160, 176, 98}, {160, 128, 25}, {160, 420, 34}, {160, 62, 22}, {160, 56, 30}, {160, 192, 34}, {160, 40, 18}, {160, 72, 34}};
@@ -25,7 +25,11 @@ static void vai(App *a, Pagina p) {
   a->da = a->adesso;
   a->indietro = -1;
   a->arco_preso = false;
+  a->togli_da = 0;
+  a->dito.ignora = true; // un dito già posato era per la pagina di prima
+  a->sordo = a->adesso;
 }
+static bool chiede_togli(const App *a) { return a->togli_da && a->adesso - a->togli_da < 4000; }
 
 /** Un nome lungo si accorcia con i puntini, senza spezzare una lettera accentata. */
 static void corto(char dove[40], const char *s, Carattere f, int max) {
@@ -139,6 +143,10 @@ static void p_scelta(App *a, Aria *aria, Tela *t, int f) {
     zona(a, 0, y - 30, LARGO, ALTA, FAI_RETE, i);
   }
   scrivi(t, TITOLO, "Che rete seguiamo?", 160, 100, INK_TESTO, CENTRO, f);
+  if (a->n_stanze) {
+    componi(&s, a->n_stanze == 1 ? "Un’altra rete cancella la stanza." : "Un’altra rete cancella le %d stanze.", a->n_stanze);
+    scrivi(t, PICCOLO, s.s, 160, 120, INK_ATTENZIONE, CENTRO, f);
+  }
   if (!a->n_elenco) scrivi_righe(t, CORPO, "Ascolto un canale per volta: le prime reti arrivano tra pochi secondi.", 160, 220, 260, 23, INK_PIANO, CENTRO, f);
   componi(&s, "ascolto il canale %d", CANALI[a->q.in_ascolto]);
   scrivi(t, PICCOLO, s.s, 304, 470, INK_PIANO, DESTRA, f);
@@ -283,9 +291,9 @@ static void p_arco(App *a, Tela *t, const Scheda *s, int f) {
   else componi(&w, "%s, occupazione non detta", r.s);
   scrivi(t, TESTO, w.s, 16, 127, INK_PIANO, SINISTRA, f);
   if (q->sentita && a->arco_banda == (q->banda == 5)) {
-    if (q->consiglio == q->canale) { if (CANALI[i] == q->canale) scrivi(t, PICCOLO, "Il tuo: va già bene", 304, 66, INK_OK, DESTRA, f); }
+    if (q->consiglio == q->canale) { if (CANALI[i] == q->canale) scrivi(t, TESTO, "È già il più libero", 150, 468, INK_OK, CENTRO, f); }
     else if (CANALI[i] != q->consiglio) { componi(&w, "Più libero: %d", q->consiglio); libero = w; }
-    else scrivi(t, PICCOLO, "È il più libero", 304, 66, INK_OK, DESTRA, f);
+    else scrivi(t, TESTO, "È il più libero", 150, 468, INK_OK, CENTRO, f);
   }
   fondo_pagina(a, t, f);
   if (libero.n) tasto(a, t, libero.s, 150, 468, CENTRO, f, FAI_LIBERO, 0);
@@ -298,7 +306,7 @@ static void p_rumore(App *a, const Aria *aria, Tela *t, const Scheda *s, int f) 
   const fis A = FIS(384), B = FIS(268);
   Giudizio g = giudizio_margine(q->sentita ? q->margine : NIENTE), r = giudizio_rumore(q->rumore);
   barra(a, t, s, q->ssid);
-  scrivi(t, FORTE_18, "Quanto esce dal rumore", 160, 118, COLORE[g.tono], CENTRO, f);
+  scrivi(t, FORTE_18, "Quanto supera il rumore", 160, 118, COLORE[g.tono], CENTRO, f);
   Frase n;
   if (g.tono == TONO_NIENTE) componi(&n, "−"); else componi(&n, "%d", INTERO(q->margine));
   scrivi(t, NUMERO, n.s, 160, 204, INK_TESTO, CENTRO, f);
@@ -342,7 +350,7 @@ static void p_scia(App *a, const Aria *aria, Tela *t, int f) {
   const Quadro *q = &a->q;
   enum { Y0 = 118 };
   Giudizio g = giudizio_segnale(q->sentita ? q->segnale : NIENTE), m = giudizio_margine(q->sentita ? q->margine : NIENTE);
-  int frazione = (int)tra((int32_t)(a->adesso - aria->passo_da), 0, PASSO_MS), densi = 11 * a->densita / 255;
+  int frazione = (int)tra((int32_t)(a->adesso - aria->passo_da), 0, PASSO_MS), densi = 11 * a->densita / 255, della_raffica = -10;
   for (int i = 0; i < 210; i++) {
     const Passo *p = aria_passo(aria, i);
     if (!p) break;
@@ -371,15 +379,22 @@ static void p_scia(App *a, const Aria *aria, Tela *t, int f) {
       if (raffica && ordini_qui(aria, i + 1) < 5) { // una riga sola, dove comincia
         for (fis x = riva; x < FIS(312); x += FIS(5)) luce(t, CORALLO, x, y + (3 * seno((ang)(x * 41)) >> 7), FIS(1.5), k);
         astro(t, FIS(290), y, FIS(4.5), TONO_PROBLEMA, a->adesso, k);
-        if (y > FIS(Y0 + 14)) scrivi(t, FORTE, "disconnessione sospetta", INTERO(riva) + 8, INTERO(y) - 8, INK_PROBLEMA, SINISTRA, k);
-      } else if (!raffica) luce(t, CORALLO, FIS(306), y, FIS(1.7), k);
+        bool segnata = false; // con una stanza segnata proprio lì resta scritto il suo nome
+        for (int j = 0; j < a->n_segni; j++) { int d = (int)(aria->n - 1 - a->segni[j].passo) - i; segnata |= d > -12 && d < 12; }
+        if (y > FIS(Y0 + 14) && !segnata) scrivi(t, FORTE, "disconnessione sospetta", INTERO(riva) + 8, INTERO(y) - 8, INK_PROBLEMA, SINISTRA, k);
+      }
+      if (raffica) della_raffica = i; // i suoi primi ordini, pochi passi prima della riga, non sono ordini singoli
+      else if (i - della_raffica >= 10) luce(t, CORALLO, FIS(306), y, FIS(1.7), k);
     }
   }
   if (q->sentita) astro(t, mappa(q->segnale, FIS(-100), FIS(-40), FIS(8), FIS(300)), FIS(Y0), FIS(5.5), g.tono, a->adesso, f);
   for (int i = 0; i < a->n_segni; i++) {
+    if (aria->n - 1 - a->segni[i].passo >= ARIA_PASSI) continue; // uscito dalla scia da un pezzo
     int32_t eta = (int32_t)(aria->n - 1 - a->segni[i].passo) * PASSO_MS + frazione;
     int y = Y0 + eta * 86 / 10000;
     if (eta < 0 || y > 446) continue;
+    bool coperto = false; // due nomi a meno di due secondi: resta scritto l'ultimo
+    for (int j = i + 1; j < a->n_segni; j++) if (a->segni[j].passo - a->segni[i].passo < 11) coperto = true;
     int k = f * minimo(256, (450 - y) * 10) >> 8;
     char nome[24];
     app_nome(a->segni[i].nome, a->segni[i].numero, nome, sizeof nome);
@@ -390,7 +405,7 @@ static void p_scia(App *a, const Aria *aria, Tela *t, int f) {
       const Passo *p = aria_passo(aria, (int)(aria->n - 1 - a->segni[i].passo) + j);
       if (p && p->segnale != NIENTE && mappa(p->segnale * 16, FIS(-100), FIS(-40), 8, 300) > 290 - larga(FORTE, nome)) occupata = true;
     }
-    scrivi(t, FORTE, nome, occupata ? 84 : 306, y + 18, INK_TESTO, occupata ? SINISTRA : DESTRA, k);
+    if (!coperto) scrivi(t, FORTE, nome, occupata ? 84 : 306, y - 6, INK_TESTO, occupata ? SINISTRA : DESTRA, k);
   }
   Frase n;
   if (g.tono == TONO_NIENTE) componi(&n, "−"); else componi(&n, "%d", INTERO(q->segnale));
@@ -489,7 +504,7 @@ static void p_stanze(App *a, Tela *t, const Scheda *s, int f) {
   scrivi(t, TESTO, che_si_fa(v), 16, 438, INK_TESTO, SINISTRA, f);
   if (a->n_stanze == STANZE_MAX) scrivi(t, PICCOLO, "Dodici stanze: è il massimo", 160, 50, INK_PIANO, CENTRO, f);
   else scrivi(t, PICCOLO, "Tieni premuto: misuro qui", 160, 50, INK_PIANO, CENTRO, f);
-  tasto(a, t, "Togli", 304, 468, DESTRA, f, FAI_TOGLI, 0);
+  tasto(a, t, chiede_togli(a) ? "Togli davvero" : "Togli", 304, 468, DESTRA, f, FAI_TOGLI, 0);
 }
 
 static void p_nome(App *a, Tela *t, int f) {
@@ -591,8 +606,10 @@ static void tocca(App *a, Aria *aria, int x, int y) {
       case FAI_ADESSO: a->indietro = -1; break;
       case FAI_LIBERO: { int c = canale_indice(a->q.consiglio); if (c >= 0) a->arco_i[a->arco_banda] = (uint8_t)(c - (a->arco_banda ? CANALI_24 : 0)); break; }
       case FAI_SEGNA: segna(a, aria); break;
-      case FAI_STANZA: a->scelta = (uint8_t)d; break;
+      case FAI_STANZA: a->scelta = (uint8_t)d; a->togli_da = 0; break;
       case FAI_TOGLI:
+        if (!chiede_togli(a)) { a->togli_da = a->adesso ? a->adesso : 1; a->sordo = a->adesso; break; } // una misura costa otto secondi e una camminata
+        a->togli_da = 0;
         if (a->scelta < a->n_stanze) {
           memmove(a->stanze + a->scelta, a->stanze + a->scelta + 1, sizeof a->stanze[0] * (size_t)(a->n_stanze - a->scelta - 1));
           a->n_stanze--;
@@ -645,11 +662,12 @@ void app_dito(App *a, Aria *aria, bool giu, int x, int y, uint32_t adesso) {
   if (giu && !a->dito.giu) {
     a->dito.giu = true;
     a->dito.mosso = a->dito.tenuto = false;
+    a->dito.ignora = adesso - a->sordo < SORDO_MS;
     a->dito.x = a->dito.da_x = x;
     a->dito.y = a->dito.da_y = y;
     a->dito.quando = adesso;
     if (a->pagina == PAGINA_SCELTA && y > 100) a->elenco_fermo = true;
-  } else if (giu) {
+  } else if (giu && !a->dito.ignora) {
     if (!a->dito.mosso && !a->dito.tenuto && (x - a->dito.da_x > MOSSO || a->dito.da_x - x > MOSSO || y - a->dito.da_y > MOSSO || a->dito.da_y - y > MOSSO)) a->dito.mosso = true;
     if (a->dito.mosso) trascina(a, x - a->dito.x, y - a->dito.y, x, y);
     else if (!a->dito.tenuto && adesso - a->dito.quando > TIENI_MS) {
@@ -659,11 +677,11 @@ void app_dito(App *a, Aria *aria, bool giu, int x, int y, uint32_t adesso) {
     if (a->dito.tenuto && a->pagina == PAGINA_ORA && adesso - a->dito.quando > 110) { a->dito.quando = adesso; tocca(a, aria, x, y); } // tenendo premuto l'ora corre
     a->dito.x = x;
     a->dito.y = y;
-  } else if (a->dito.giu) {
+  } else if (!giu && a->dito.giu) {
     a->dito.giu = false;
     a->arco_preso = false;
     a->arco_off[0] = a->arco_off[1] = 0;
-    if (!a->dito.mosso && !a->dito.tenuto) tocca(a, aria, a->dito.da_x, a->dito.da_y);
+    if (!a->dito.mosso && !a->dito.tenuto && !a->dito.ignora) tocca(a, aria, a->dito.da_x, a->dito.da_y);
   }
 }
 
@@ -683,7 +701,7 @@ void app_disegna(App *a, Aria *aria, const Scheda *s, Tela *t, uint32_t adesso) 
     luce(t, BIANCO, (fis)(caso(i * 2 + 31) * FIS(LARGO) >> 16), (fis)((uint64_t)caso(i * 2 + 32) * FIS(ALTO) >> 16), FIS(1.7), p >> 1);
   }
   // Dove deve stare la stella: ci arriva in un terzo di secondo.
-  int k = minimo(256, a->dt * 8 * 256 / 1000), f = (int)minimo((int32_t)(adesso - a->da) * 255 / 350, 255);
+  int k = minimo(256, a->dt * 8 * 256 / 1000), f = adesso - a->da < 350 ? (int)(adesso - a->da) * 255 / 350 : 255;
   for (int i = 0; i < 3; i++) a->stella[i] += (FIS(POSTO[a->pagina][i]) - a->stella[i]) * k >> 8;
   if (a->pagina != PAGINA_AVVIO) polare(t, a->stella[0], a->stella[1], a->stella[2], adesso, 255, a->densita);
   switch (a->pagina) {

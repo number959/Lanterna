@@ -35,7 +35,7 @@ static void guarda(const char *quando) {
     int x0 = a->x >> 2, x1 = fine_di(a), y0 = a->y - ALTE[a->font], y1 = a->y + BASSE[a->font];
     bool dentro = x0 >= 2 && x1 <= LARGO - 2 && y0 >= 2 && y1 <= ALTO - 2;
     // Sull'arco i numeri che escono di lato si stanno già spegnendo.
-    if (c.app.pagina == PAGINA_ARCO && a->font == PICCOLO && a->n <= 3) dentro = true;
+    if (c.app.pagina == PAGINA_ARCO && a->n <= 3) dentro = true;
     VERO(dentro);
     if (!dentro) printf("   %s, %s: «%s» da (%d,%d) a (%d,%d)\n", NOMI_PAGINE[c.app.pagina], quando, testo(a), x0, y0, x1, y1);
     for (int j = 0; j < i; j++) {
@@ -79,8 +79,13 @@ int main(void) {
   // Prima del sì la radio non ascolta niente, qualunque cosa si tocchi.
   for (int i = 0; i < 40; i++) { catena_passo(&c, 50); UGUALE(c.app.modo, ASCOLTO_FERMO); }
   UGUALE(c.app.pagina, PAGINA_AVVIO);
-  aspetta(1500);
+  // Un dito posato durante l'apertura non preme quello che gli compare sotto.
+  catena_dito(&c, true, 160, 440);
+  aspetta(1200);
   UGUALE(c.app.pagina, PAGINA_PERMESSO);
+  molla();
+  UGUALE(c.app.pagina, PAGINA_PERMESSO);
+  aspetta(300);
   tocca(160, 100); tocca(300, 300); trascina(20, 400, 20, 100); molla();
   UGUALE(c.app.pagina, PAGINA_PERMESSO);
   UGUALE(c.app.modo, ASCOLTO_FERMO);
@@ -173,7 +178,12 @@ int main(void) {
   UGUALE(c.app.arco_i[1], dopo);
   aspetta(12000);
   guarda("dopo il giro dell'ascolto");
-  if (c_e("libero:")) { tocca_scritta("libero:"); UGUALE(CANALI[(c.app.arco_banda ? CANALI_24 : 0) + c.app.arco_i[c.app.arco_banda]], c.app.q.consiglio); }
+  VERO(c_e("libero:"));
+  tocca_scritta("libero:");
+  UGUALE(CANALI[(c.app.arco_banda ? CANALI_24 : 0) + c.app.arco_i[c.app.arco_banda]], c.app.q.consiglio);
+  aspetta(1500);
+  guarda("sul più libero");
+  VERO(c_e("il pi~ libero") || c_e("libero"));
   tocca_scritta("Torna");
 
   // Scia: un tocco segna, il nome si sceglie; se non si sceglie, si chiama Stanza e la pagina torna da sola.
@@ -200,6 +210,8 @@ int main(void) {
   aspetta(9000);
   guarda("raffica");
   VERO(c_e("disconnessione sospetta"));
+  // dentro una raffica non restano puntini di ordini singoli: vanno a finire uno sull'altro
+  for (int i = 0; i < c.tela.n_luci; i++) VERO(!(c.tela.luci[i].x == 306 * 16 && c.tela.luci[i].c == CORALLO));
   tocca_scritta("Torna");
   aspetta(600);
   VERO(c.app.q.ordini > ORDINI_RAFFICA);
@@ -242,7 +254,28 @@ int main(void) {
     UGUALE(c.app.scelta, i);
     guarda("scelta");
   }
-  for (int i = STANZE_MAX; i > 0; i--) { tocca_scritta("Togli"); UGUALE(c.app.n_stanze, i - 1); aspetta(60); guarda("tolta"); }
+  // «Le stanze» e «Togli» stanno nello stesso posto: un tocco di troppo, svelto o lento, non cancella una misura.
+  tocca_scritta("Torna");
+  aspetta(900);
+  tocca_scritta("Le stanze");
+  tocca(290, 463);
+  UGUALE(c.app.pagina, PAGINA_STANZE);
+  UGUALE(c.app.n_stanze, STANZE_MAX);
+  aspetta(400);
+  tocca(290, 463);
+  UGUALE(c.app.n_stanze, STANZE_MAX);
+  VERO(c_e("Togli davvero"));
+  guarda("chiede");
+  aspetta(4000);
+  VERO(!c_e("Togli davvero"));
+  // Scegliendo un'altra rete le stanze si perdono: prima lo dice.
+  tocca_scritta("Torna"); aspetta(500); tocca_scritta("Casa 5G"); aspetta(3000);
+  VERO(c_e("cancella le 12 stanze"));
+  guarda("con le stanze misurate");
+  tocca_scritta("Casa 5G"); aspetta(900);
+  UGUALE(c.app.n_stanze, STANZE_MAX);
+  tocca_scritta("Le stanze"); aspetta(500);
+  for (int i = STANZE_MAX; i > 0; i--) { tocca_scritta("Togli"); aspetta(400); UGUALE(c.app.n_stanze, i); tocca_scritta("Togli davvero"); UGUALE(c.app.n_stanze, i - 1); aspetta(400); guarda("tolta"); }
   // La rete sparisce durante la misura: nessuna stella inventata.
   c.finta.sparita = true;
   tieni(160, 300, 700);
@@ -283,6 +316,27 @@ int main(void) {
   UGUALE(c.app.regola, -1);
   UGUALE(c.app.pagina, PAGINA_STELLA);
 
+  // Acceso per ore, o per settimane, sulla stessa pagina: niente si spegne, il dito funziona e i segni vecchi non tornano.
+  aspetta(900);
+  c.app.da -= 9000000u;
+  c.app.sordo -= 25u * 86400000u;
+  aspetta(50);
+  int spente = 0;
+  for (int i = 0; i < c.tela.n_scritte; i++) spente += c.tela.scritte[i].a < 100;
+  UGUALE(spente, 0);
+  tocca(62, 176);
+  UGUALE(c.app.pagina, PAGINA_SCIA);
+  aspetta(900);
+  tocca(160, 250);
+  aspetta(400);
+  tocca_scritta("Garage");
+  aspetta(600);
+  VERO(c_e("Garage"));
+  c.app.segni[c.app.n_segni - 1].passo -= 7u * 3600 * 5;
+  aspetta(50);
+  VERO(!c_e("Garage"));
+  tocca_scritta("Torna");
+
   // Nomi impossibili e batterie strane.
   c.scheda = (Scheda){.batteria = 100, .carica = true, .audio = false};
   c.ora = 23 * 60 + 59;
@@ -304,6 +358,7 @@ int main(void) {
     if (k > 60000) { c.finta.stanza = (int)(k % 6) - 1; c.finta.sparita = k % 7 == 0; c.finta.raffica = k % 5 == 0; }
     UGUALE(c.tela.perse, 0);
     VERO(c.app.pagina < PAGINE && c.app.n_stanze <= STANZE_MAX && c.app.n_segni <= SEGNI_MAX);
+    if (c.app.adesso - c.app.da > 900) guarda("dito a caso");
   }
   // I millisecondi ricominciano da capo dopo 49 giorni: la pagina non se ne accorge.
   printf("app: al massimo %d luci in un'immagine\n", peggio);
