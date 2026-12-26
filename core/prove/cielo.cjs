@@ -256,6 +256,13 @@ function agente(stato) {
     await quando(p, `${w} e il tasto li fa tornare tutti`, (n) => document.querySelectorAll('.puntini i').length === n && !document.querySelector('.capitolo > .btn'), tutti.puntini);
     await p.keyboard.press('/');
     await quando(p, `${w} «/» porta alla ricerca`, () => document.activeElement?.matches('[data-search]'));
+    // Alla prima lettera non c'è ancora niente da trovare: lo dice solo a chi si ferma.
+    await p.keyboard.type('zq');
+    const niente = await p.locator('.trovati .results-count').innerText();
+    vero(`${w} mentre si scrive non dice subito che non trova niente`, !/Non trovo/.test(niente), niente);
+    await quando(p, `${w} se ci si ferma lo dice`, () => /^Non trovo niente per «zq»/.test(document.querySelector('.trovati .results-count')?.textContent));
+    await p.keyboard.press('Backspace');
+    await p.keyboard.press('Backspace');
     await p.keyboard.type('canale');
     await quando(p, `${w} e si cerca, al posto delle quattro strade`, () => document.querySelectorAll('#guide-results .result').length > 3 && !document.querySelector('.righe').offsetHeight);
     const primo = await p.locator('.r-title').first().innerText();

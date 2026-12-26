@@ -713,6 +713,12 @@ export function Domande({ go }: Pick<ViewProps, 'go'>) {
     const t = setInterval(() => prepara(tutte(), 6) && clearInterval(t), 40);
     return () => clearInterval(t);
   }, []);
+  // «Non trovo niente» lo dice a chi si ferma, non a ogni lettera di chi sta scrivendo.
+  const [fermo, setFermo] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setFermo(q), 700);
+    return () => clearTimeout(t);
+  }, [q]);
   // Il tasto indietro del telefono: dall'articolo ai risultati, dai risultati alle strade.
   useIndietro(() => setQ(''), TELEFONO && !!q);
   // Nella finestra stretta il cielo copre mezza pagina: con i risultati scorre via, e svuotando il campo torna.
@@ -747,7 +753,7 @@ export function Domande({ go }: Pick<ViewProps, 'go'>) {
       {hits && (
         <div className="trovati">
           <p className="results-count" role="status">
-            {hits.length ? `${conta(hits.length, 'risposta', 'risposte')}, la prima è la più vicina.` : `Non trovo niente per «${q.trim()}». Prova con un’altra parola, per esempio «Wi-Fi» o «password».`}
+            {hits.length ? `${conta(hits.length, 'risposta', 'risposte')}, la prima è la più vicina.` : fermo === q ? `Non trovo niente per «${q.trim()}». Prova con un’altra parola, per esempio «Wi-Fi» o «password».` : ' '}
           </p>
           <ul className="results" id="guide-results">
             {hits.map((h) => (
