@@ -17,6 +17,15 @@ static void polvere(uint32_t ms) {
   else if (ms < 48 && app.densita < 255) app.densita++;
 }
 
+/** Una lettura del vetro. Il tempo non deve mai andare all'indietro rispetto a quello dato ad app_disegna. */
+static void dito(SemaphoreHandle_t lucchetto, uint32_t quando) {
+  static int x, y;
+  const bool giu = tocco_leggi(&x, &y);
+  xSemaphoreTake(lucchetto, portMAX_DELAY);
+  app_dito(&app, &aria, giu, x, y, quando);
+  xSemaphoreGive(lucchetto);
+}
+
 void app_main(void) {
   static Scheda scheda = {.batteria = -1, .minuti = -1};
   const SemaphoreHandle_t lucchetto = xSemaphoreCreateMutex();
@@ -37,7 +46,6 @@ void app_main(void) {
   if (!schermo) scheda.guasto = "Lo schermo non parte.";
   if (scheda.guasto) printf("guasto: %s\n", scheda.guasto);
 
-  int x = 0, y = 0;
   uint32_t immagini = 0, secondo = 0, conto = adesso(), sentite = 0;
   for (;;) {
     const uint32_t inizio = adesso();
@@ -47,10 +55,9 @@ void app_main(void) {
       scheda.minuti = orologio_minuti();
     }
     orologio_seriale();
-    const bool giu = tocco_leggi(&x, &y);
+    dito(lucchetto, inizio);
 
     xSemaphoreTake(lucchetto, portMAX_DELAY);
-    app_dito(&app, &aria, giu, x, y, inizio);
     app_disegna(&app, &aria, &scheda, &tela, inizio);
     xSemaphoreGive(lucchetto);
     radio_modo(app.modo);
@@ -66,6 +73,7 @@ void app_main(void) {
       uint16_t *punti = schermo_striscia();
       tela_striscia(&tela, riga, STRISCIA, punti, appoggio);
       schermo_manda(riga, STRISCIA, punti);
+      if (riga % (5 * STRISCIA) == 4 * STRISCIA && riga < ALTO - STRISCIA) dito(lucchetto, adesso()); // ogni 12 ms: un tocco svelto ne dura 40
     }
     if (!immagini++) espansore_luce(200); // solo ora: prima si vedrebbe la memoria dello schermo com'era
     polvere(adesso() - inizio);
