@@ -30,6 +30,11 @@ foto 09-canali-girati
 tocca 160 300          # l'altra banda
 t 1500
 foto 10-canali-banda
+tocca 160 200          # di nuovo i 5 GHz
+t 300
+tocca 150 460          # Più libero
+t 1500
+foto 10b-canali-piu-libero
 tocca 40 460
 t 500
 tocca 160 274          # Rumore
