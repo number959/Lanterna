@@ -1,5 +1,5 @@
 // Prove della pagina vera in Chromium, con un agente finto. Prima `npm run build`, poi:
-//   NODE_PATH=$(npm root -g) node prove/cielo.cjs <misure [LxA]|fogli [LxA]|gesti|casi|diretta|film [cartella delle foto]>
+//   NODE_PATH=$(npm root -g) node prove/cielo.cjs <misure [LxA]|fogli [LxA]|gesti|guida|casi|diretta|film [cartella delle foto]>
 //   NODE_PATH=$(npm root -g) node prove/cielo.cjs telefono [LxA]   la pagina dentro l'app Android: guscio finto, analisi senza MAC, dita. Nelle foto: +telefono, +permesso, +studio
 //   NODE_PATH=$(npm root -g) node prove/cielo.cjs foto <L> <A> <cartella> pagina[:stella][+opzione]…   opzioni: demo, clinica, chiaro, cliente, fogli, buio, vuoto, attesa, errore, inventario, giro (PC salvati oggi e un nome doppio), dialogo, lavoro, esito, clic=<testo>, foglio=<scheda da portare in cima>, secondi=<N> (il tempo passa in fretta: per il monitor), buco, lento, muto
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), vm = require('vm');
@@ -222,6 +222,58 @@ function agente(stato) {
   const inVista = (q) => { const e = document.querySelector(q), r = e?.getBoundingClientRect(); return !!r && r.top < innerHeight && r.bottom > 0; };
   /** Il cielo si sta muovendo? */
   const passano = (p) => p.evaluate(async () => { const F = document.querySelector('.scena').cielo.F, t = F.t; await new Promise((f) => setTimeout(f, 600)); return F.t > t; });
+
+  /** La Guida, con le dita e con i tasti: le strade, la lettura, i capitoli, la ricerca. */
+  const laGuida = async (p, w, menu) => {
+    // La Guida: si sceglie una strada, si legge fino in fondo, la prossima stella porta avanti.
+    await menu('guide');
+    const inCima = (titolo) => quando(p, `${w} si legge «${titolo}», dal titolo`, (titolo) => { const e = document.querySelector('#article-title'), y = e?.getBoundingClientRect().top; return e?.textContent === titolo && y > 0 && y < 160 && document.activeElement?.id === 'articolo'; }, titolo);
+    const crumb = () => p.locator('.crumbs').innerText();
+    await p.click(`${riga}2) .capo`);
+    await quando(p, `${w} dentro la strada ci sono le sue tappe, la prima è la prossima`, () => document.querySelectorAll('.riga:nth-child(2) .tappe li').length === 9 && document.querySelector('.tappe li:first-child [aria-current="step"]') && document.querySelectorAll('.riga[data-tono="ok"]').length === 4);
+    await p.locator('.riga.su .tasto', { hasText: /^Comincia$/ }).click();
+    await inCima('Come funziona il Wi-Fi');
+    vero(`${w} dice a che punto è della strada`, /La mia rete di casa, 1 di 9/.test(await crumb()), await crumb());
+    vero(`${w} aprire un articolo non basta per averlo letto`, !(await p.evaluate(() => localStorage['polaris.guide.read'])));
+    await p.evaluate(() => document.querySelector('.article-nav').scrollIntoView({ block: 'end' }));
+    await quando(p, `${w} arrivati in fondo è letto`, () => JSON.parse(localStorage['polaris.guide.read'] ?? '[]').join() === 'wifi-come-funziona');
+    await p.click('.an-btn.next');
+    await quando(p, `${w} la prossima stella è la seconda tappa, dal titolo`, () => { const y = document.querySelector('#article-title')?.getBoundingClientRect().top; return /La mia rete di casa, 2 di 9/.test(document.querySelector('.crumbs').innerText) && y > 0 && y < 160; });
+    await p.click('.crumbs button');
+    await quando(p, `${w} indietro torna all'articolo di prima`, () => /1 di 9/.test(document.querySelector('.crumbs')?.innerText));
+    await menu('guide');
+    await quando(p, `${w} e la strada sa che un articolo è letto`, () => /1 letto su 9/.test(document.querySelector('.riga:nth-child(2) .capo').textContent) && /1 articolo letto su/.test(document.querySelector('.dati').innerText));
+    // I capitoli: se ne apre uno alla volta; per il cliente ci sono solo gli articoli semplici.
+    await premi(p, 'Tutte le guide');
+    const capitoli = () => p.evaluate(() => ({ aperti: [...document.querySelectorAll('.capitolo[open] h3')].map((e) => e.textContent).join(), puntini: document.querySelectorAll('.puntini i').length }));
+    await p.locator('.capitolo summary').nth(1).click();
+    await p.locator('.capitolo summary').nth(2).click();
+    await quando(p, `${w} si apre un capitolo alla volta, e resta in vista`, () => { const e = document.querySelectorAll('.capitolo[open]'), y = e[0]?.querySelector('summary').getBoundingClientRect(); return e.length === 1 && e[0].querySelector('h3').textContent === 'Il computer' && y.top >= 0 && y.bottom <= innerHeight; });
+    const tutti = await capitoli();
+    await p.evaluate(() => [...document.querySelectorAll('.chi button')].find((b) => b.textContent === 'Cliente').click());
+    await quando(p, `${w} per il cliente gli articoli sono di meno`, (n) => document.querySelectorAll('.puntini i').length < n / 1.5 && /da tecnico/.test(document.querySelector('.capitolo[open] > .btn')?.textContent), tutti.puntini);
+    await p.click('.capitolo[open] > .btn');
+    await quando(p, `${w} e il tasto li fa tornare tutti`, (n) => document.querySelectorAll('.puntini i').length === n && !document.querySelector('.capitolo > .btn'), tutti.puntini);
+    await p.keyboard.press('/');
+    await quando(p, `${w} «/» porta alla ricerca`, () => document.activeElement?.matches('[data-search]'));
+    await p.keyboard.type('canale');
+    await quando(p, `${w} e si cerca, al posto delle quattro strade`, () => document.querySelectorAll('#guide-results .result').length > 3 && !document.querySelector('.righe').offsetHeight);
+    const primo = await p.locator('.r-title').first().innerText();
+    await p.keyboard.press('Enter');
+    await quando(p, `${w} Invio apre la prima risposta`, (t) => document.querySelector('#article-title')?.textContent.toLowerCase() === t.toLowerCase() || document.querySelector('#fogli').contains(document.activeElement), primo);
+    await p.keyboard.press('/');
+    await quando(p, `${w} e «/» torna alla ricerca, com'era`, () => document.activeElement?.matches('[data-search]') && document.activeElement.value === 'canale' && scrollY < 5);
+    await p.keyboard.press('Escape');
+    await quando(p, `${w} Esc la svuota e tornano le strade`, () => !document.querySelector('#guide-results') && document.querySelector('.righe').offsetHeight > 0 && document.querySelector('.prima').dataset.pag === 'guide');
+    await p.locator('[data-search]').blur();
+  };
+  if (parte === 'guida') {
+    for (const [w, h] of [[390, 760], [1320, 880], [1280, 640]]) {
+      const p = await apri(w, h);
+      await laGuida(p, w, async (id) => { if (w < 1000) await p.click('.barra'); await p.click(`.voci [data-pag="${id}"]`); });
+      await p.context().close();
+    }
+  }
 
   if (parte === 'film') {
     const cartella = resto[0], aspetta = (p, cosa, f, arg) => p.waitForFunction(f, arg, { timeout: 240000, polling: 30 }).then(() => vero(cosa, true), async () => vero(cosa, false, await p.evaluate(() => document.querySelector('.apertura')?.outerHTML.slice(0, 300) ?? 'niente film')));
@@ -561,12 +613,13 @@ function agente(stato) {
       while (await p.evaluate(() => document.querySelector('.app').classList.contains('col-menu'))) await indietro();
       // Nella Guida indietro torna ai risultati della ricerca, poi alla Guida, e solo dopo alla Panoramica.
       await vai(p, 'guide');
-      await p.fill('.guide-bar input', 'canale');
+      await p.fill('[data-search]', 'canale');
+      await quando(p, `${qui} i risultati prendono il posto del cielo e delle strade`, () => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return document.querySelector('#guide-results') && r('.palco').bottom <= 0 && r('.domande').top >= 0 && r('.domande').top < 60 && !r('.righe').height && r('.result').bottom < innerHeight; });
       await p.locator('#guide-results .result').first().click();
-      await quando(p, `${qui} dalla ricerca si apre un risultato`, () => !document.querySelector('#guide-results'));
+      await quando(p, `${qui} dalla ricerca si apre un risultato, dal titolo`, () => { const y = document.querySelector('#article-title')?.getBoundingClientRect().top; return y > 0 && y < 200; });
       const guida = [];
-      guida.push(await indietro()); await quando(p, `${qui} indietro torna ai risultati`, () => document.querySelector('#guide-results') && document.querySelector('.guide-bar input').value === 'canale');
-      guida.push(await indietro()); await quando(p, `${qui} poi la ricerca si svuota`, () => !document.querySelector('#guide-results') && document.querySelector('.prima').dataset.pag === 'guide');
+      guida.push(await indietro()); await quando(p, `${qui} indietro torna ai risultati`, () => { const y = document.querySelector('.result')?.getBoundingClientRect().top; return !document.querySelector('#article-title') && y > 0 && y < innerHeight && document.querySelector('[data-search]').value === 'canale'; });
+      guida.push(await indietro()); await quando(p, `${qui} poi la ricerca si svuota, e torna il cielo`, () => !document.querySelector('#guide-results') && document.querySelector('.prima').dataset.pag === 'guide' && document.querySelector('.palco').getBoundingClientRect().top === 0 && document.querySelector('.domande').getBoundingClientRect().bottom < innerHeight);
       guida.push(await indietro()); await quando(p, `${qui} e dalla Guida alla Panoramica`, () => document.querySelector('.prima').dataset.pag === 'overview');
       vero(`${qui} e solo allora lascia uscire dalla Guida`, guida.concat(await indietro()).join() === 'true,true,true,false', guida.join());
       vero(`${qui} il computer non si interroga mai`, !stato.chiamate.some((c) => /api\/(inventario|trasferimento)/.test(c)), stato.chiamate.join(' '));
@@ -1043,7 +1096,7 @@ function agente(stato) {
       await p.keyboard.press('/');
       await quando(p, `${w} / porta alla ricerca della guida`, () => document.activeElement?.matches('[data-search]') && document.querySelector('.prima').dataset.pag === 'guide');
       await p.keyboard.type('mtu');
-      await quando(p, `${w} e si può scrivere`, () => /mtu/i.test(document.querySelector('#fogli').innerText) && document.querySelector('[data-search]').value === 'mtu');
+      await quando(p, `${w} e si può scrivere`, () => /mtu/i.test(document.querySelector('#guide-results')?.innerText) && document.querySelector('[data-search]').value === 'mtu');
       await p.evaluate(() => document.activeElement.blur());
       // Il monitor: parte da solo, si ascolta, si ferma, si salva, si azzera.
       await p.keyboard.press('9');
@@ -1068,18 +1121,7 @@ function agente(stato) {
       vero(`${w} il cielo si muove`, await passano(p));
       await p.evaluate(() => window.occhio([{ isIntersecting: false }, { isIntersecting: true }]));
       vero(`${w} scesi e risaliti in fretta, il cielo si muove ancora`, await passano(p));
-      // La guida: una misura detta in quattro modi, la sua spiegazione, la ricerca.
-      await menu('guide');
-      await p.click(`${riga}2) .capo`);
-      await quando(p, `${w} la guida mostra la scala del valore`, () => document.querySelector('.riga:nth-child(2) .dentro .scala') && document.querySelectorAll('.riga[data-tono="ok"]').length === 4);
-      await p.keyboard.press('Escape');
-      await premi(p, 'Spiega questo valore');
-      await quando(p, `${w} e porta alla sua spiegazione`, () => document.activeElement?.id === 'm-lan.gwloss' && scrollY > 200);
-      await p.keyboard.press('/');
-      await quando(p, `${w} «/» porta alla ricerca`, () => document.activeElement?.matches('[data-search]'));
-      await p.keyboard.type('canale');
-      await quando(p, `${w} e si cerca`, () => document.querySelectorAll('#guide-results .result').length > 3);
-      await p.locator('[data-search]').blur();
+      await laGuida(p, w, menu);
       // Dalle parole al piano, alle schede e agli altri giudizi.
       await p.keyboard.press('2');
       await premi(p, 'Apri il piano d’azione');
@@ -1268,7 +1310,7 @@ function agente(stato) {
     p = await apri(1320, 880);
     await quando(p, 'senza nessun rapporto lo dice', () => /L’analisi non è riuscita/.test(document.querySelector('.frase').textContent) && document.querySelectorAll('.riga').length === 4 && /Rifai/.test(document.querySelector('.comandi').textContent));
     await p.keyboard.press('/');
-    await quando(p, 'la guida si legge anche senza un rapporto', () => document.activeElement?.matches('[data-search]') && document.querySelector('#foglio-guida .guide-bar') && /Ogni valore ha la sua spiegazione/.test(document.querySelector('.frase').textContent));
+    await quando(p, 'la guida si legge anche senza un rapporto', () => document.activeElement?.matches('[data-search]') && document.querySelectorAll('#foglio-guida .capitolo').length > 10 && document.querySelector('.frase').textContent === 'Da dove parti?');
     await vai(p, 'monitor');
     await quando(p, 'e il monitor misura lo stesso', () => document.querySelectorAll('#foglio-monitor tbody tr').length === 4);
     // Inventario tecnico: i comandi sono nella pagina, quindi lì la barra in fondo non serve; dalle stelle si va alle tabelle.

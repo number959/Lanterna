@@ -192,6 +192,7 @@ button.barra { position: fixed; z-index: 31; left: 0; right: 0; bottom: 0; displ
   /* Chi si sposta con Tab non deve perdere il fuoco sotto il cielo o dietro la barra. */
   .parole :is(button, summary) { scroll-margin: calc(var(--cielo) + 24px) 0 12px; }
   html { scroll-padding-bottom: var(--barra); }
+  .prima:has(.trovati) .palco { position: relative; }
 }
 /* Finestra stretta e bassa (testo ingrandito, telefono di traverso): tra il cielo e la barra non resterebbe posto per leggere. Il cielo si
    abbassa e scorre via con la pagina. */
@@ -242,6 +243,12 @@ button.barra { position: fixed; z-index: 31; left: 0; right: 0; bottom: 0; displ
   .riga > .fatto { right: 0; top: 10px; }
   .riga:not(.su):has(> .fatto) > .capo { padding-right: 92px; }
   .riga.su > .fatto { margin: -4px 0 6px; padding-left: 4px; } /* la lista taglia quello che esce a sinistra */
+  .prima:not(.buio).aperta .domande { display: none; }
+  .parole > .domande:has(.trovati) { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .domande > :not(.trovati) { flex: none; }
+  .prima .esempi .tasto { min-height: 34px; }
+  .prima .esempi .tasto::after { bottom: 4px; }
+  .trovati { min-height: 0; padding-bottom: 26px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
   .prima:not(.buio).aperta :is(.adesso, .dati:not(:has(.nuova)), .testa h1) { display: none; }
   .prima:not(.buio).aperta .testa { justify-content: flex-end; pointer-events: none; }
   .aperta .testa .chi { pointer-events: auto; }
@@ -266,7 +273,7 @@ button.barra { position: fixed; z-index: 31; left: 0; right: 0; bottom: 0; displ
 @container prima (max-height: 840px) { .adesso :is(.misura, .lungo) { display: none; } .righe { margin-top: 16px; } }
 /* Le azioni del piano hanno titoli lunghi: due righe qui, per intero dentro la stella. */
 @container prima (max-height: 810px) { [data-pag='plan'] .riga:not(.su) .detto b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 16px; line-height: 21px; } }
-@container prima (max-height: 785px) { .riga:not(.su) small, .adesso .fare { display: none; } }
+@container prima (max-height: 785px) { .riga:not(.su) small, .adesso .fare, .esempi { display: none; } }
 @container prima (max-height: 660px) { .adesso .perche { display: none; } }
 /* Le quattro risposte si leggono tutte senza scorrere. */
 @container prima (max-height: 620px) { .prima .righe { margin-top: 8px; } .prima .capo { padding: 3px 0 5px; } .riga:not(.su) .detto b { font-size: 17px; line-height: 21px; } }

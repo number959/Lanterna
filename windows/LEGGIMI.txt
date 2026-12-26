@@ -99,7 +99,8 @@ COSA FA
   le porta nel test di segmentazione.
   103 guide, con schemi animati e nove videoguide narrate in italiano,
   spiegano come si usa il programma, il computer e la rete, dalle basi alle
-  reti cliniche. Dalla versione 0.13.1 la voce delle videoguide e' una
+  reti cliniche. In cima alla pagina si cerca con parole tue; le quattro
+  stelle sono quattro strade di lettura gia' in ordine. Dalla versione 0.13.1 la voce delle videoguide e' una
   registrazione inclusa nel programma (voce sintetica): non serve una voce
   installata e nulla esce dal computer. In alternativa si puo' scegliere
   una voce italiana di Windows.

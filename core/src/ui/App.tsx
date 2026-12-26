@@ -5,6 +5,7 @@ import { analyze, ENGINE_VERSION, primaryAdapter, renderText, surveyForExport } 
 import { qui as chiMisura } from '../engine/dispositivo';
 import type { MomentoVivo } from '../engine/diretta';
 import type { AnswerValue, CertData, CpuBench, DiskBench, RamTest, InfraData, PcData, Scan, SpaceReport, SpeedTest, SurveySample, WifiSurvey } from '../engine';
+import { guideById, GUIDES, PERCORSI } from '../guides';
 import { clinicScan } from '../demo/clinic';
 import { demoScan } from '../demo/sample';
 import { agentInfo, download, isScan, lastScan, licenze, openTool, runScan } from './api';
@@ -20,7 +21,7 @@ import { STELLE, type PaginaAnalisi } from './cielo/frasi';
 import { haLuce, luceLenta } from './cielo/luce';
 import { Leva, Menu, Tendina } from './cielo/menu';
 import { Prima, stonata, type Comando } from './cielo/pagina';
-import { bello, frasetta, inBreve, punto, puntaDi, quadro, quadroAttesa, quadroVuoto, senzaScheda, stellaDi, type Quadro } from './cielo/stelle';
+import { bello, conta, frasetta, inBreve, punto, puntaDi, quadro, quadroAttesa, quadroVuoto, senzaScheda, stellaDi, type Quadro } from './cielo/stelle';
 import { quadroVivo, TONO } from './cielo/stelle-vive';
 import { Tempo } from './cielo/tempo';
 import { gruppoDelPiano, quadroGuida, quadroInventario, quadroMonitor, quadroPiano, quadroTrasferimento } from './cielo/stelle-altre';
@@ -30,6 +31,7 @@ import { DocumentPreview } from './document';
 import { GuideLinkContext, ToastProvider, useToast } from './components';
 import { readError } from './errors';
 import { setFxPref, useFx } from './fx';
+import { Domande, Tappe } from './guides';
 import { reteDi, useLocalState } from './hooks';
 import { InventarioBarra, InventarioView, nonSalvati, righeCambiate, useExcel, useInventario, useIstantanea, useScansione } from './inventario';
 import { DialogoSalva, DialogoScelta } from './inventario-dialoghi';
@@ -206,7 +208,7 @@ function Shell() {
   const [demoKind, setDemoKind] = useLocalState<DemoKind>('polaris.demo', 'home');
   const [theme, setTheme] = useTheme();
   const [soundOn, setSoundOn] = useSound();
-  const [tecnico, setTecnico] = useLocalState('polaris.tecnico', true);
+  const [tecnico, setTecnico] = useLocalState('polaris.tecnico', true), [giaLetti] = useLocalState<string[]>('polaris.guide.read', []), [ultima] = useLocalState<string | undefined>('polaris.guide.last', undefined);
   const [rossa, setRossa] = useState(false);
   const fx = useFx();
   const fermo = !!reduce || fx.lite || luceLenta();
@@ -564,7 +566,7 @@ function Shell() {
   // Dopo il cambio: alla scheda chiesta, al punto della guida, o in cima. Alle azioni ci porta il piano.
   useEffect(() => {
     if (!salto.n) return;
-    const behavior = reduce ? 'auto' : 'smooth', el = document.getElementById(salto.foglio ? `foglio-${salto.foglio}` : view === 'guide' && focus ? 'fogli' : '');
+    const behavior = reduce ? 'auto' : 'smooth', el = document.getElementById(salto.foglio ? `foglio-${salto.foglio}` : view !== 'guide' || !focus ? '' : document.getElementById('articolo') ? 'articolo' : 'fogli');
     if (el) {
       el.scrollIntoView({ behavior, block: 'start' });
       el.focus({ preventScroll: true });
@@ -579,7 +581,7 @@ function Shell() {
   useEffect(() => {
     if (!coperta && document.activeElement === document.body) allaPagina();
   }, [coperta]);
-  const cerca = () => (go('guide', 'cerca'), focusSearch());
+  const cerca = () => (go('guide'), focusSearch());
   /** Tocca una stella: nella Panoramica porta alla sua pagina, altrove la apre o la chiude. */
   const apri = (i: number) => {
     const q = visti[view].stelle[i];
@@ -725,10 +727,10 @@ function Shell() {
   const quadriAnalisi = useMemo(() => {
     const q = Object.fromEntries(PAGINE.map((p) => [p, quadroVuoto()])) as Record<PaginaId, Quadro>;
     q.plan = quadroPiano(scanning ? null : analysis, fatti, gruppo, scanning);
-    q.guide = quadroGuida(scanning ? null : effective, analysis);
+    q.guide = quadroGuida(giaLetti);
     for (const p of ANALISI) q[p] = scanning ? quadroAttesa(p, busy ? progress?.steps ?? [] : null) : effective && analysis ? quadro(p, effective, analysis) : quadroVuoto(p, error);
     return q;
-  }, [scanning, busy, progress, effective, analysis, error, fatti, gruppo]);
+  }, [scanning, busy, progress, effective, analysis, error, fatti, gruppo, giaLetti]);
   const stelleMonitor = useMemo(() => quadroMonitor({ live: monitor.live, running: monitor.running, samples: monitor.samples, riepilogo: monitor.riepilogo }), [monitor.live, monitor.running, monitor.samples, monitor.riepilogo]);
   const scansioneInv = useScansione(), [aggiorno, aggiornaFoglio] = useExcel(inv);
   const stelleInventario = useMemo(
@@ -801,6 +803,9 @@ function Shell() {
     },
   };
 
+  // Nella Guida dentro ogni stella c'è la sua strada. Una stella che si apre svuota la ricerca, che sta al suo posto.
+  const strade = { dentro: (i: number) => <Tappe strada={PERCORSI[i]} letti={giaLetti} apri={(id) => go('guide', `g:${id}@${PERCORSI[i].id}`)} />, sopra: <Domande key={String(aperta >= 0)} go={go} /> };
+
   // Nell'inventario le stelle portano alla loro parte della pagina.
   const scomparti = {
     dentro: (i: number) => {
@@ -842,8 +847,8 @@ function Shell() {
       ];
     }
     if (view === 'guide') {
-      const f = quadri.guide.stelle[0].giudizi[0];
-      return [{ id: 'cerca', nome: 'Cerca', fai: cerca }, ...(f ? [{ id: 'valore', nome: 'Spiega questo valore', fai: () => go('guide', `m:${f.metric}`) }] : [])];
+      // L'ultima può essere scritta con la sua strada: «dns@casa».
+      return ultima && guideById(ultima.split('@')[0]) ? [{ id: 'riprendi', nome: 'Riprendi l’ultimo articolo', fai: () => go('guide', `g:${ultima}`) }] : [];
     }
     if (scanning || !props || !analysis) return rifai;
     /** Un comando che porta alla scheda da cui si parte: lì ci sono le scelte e le conferme. */
@@ -896,6 +901,8 @@ function Shell() {
     ) : agent && (view === 'monitor' || view === 'inventario' || view === 'trasferimento') ? (
       // Queste pagine raccontano il PC di adesso, non l'analisi.
       [infoTrasf?.pc, quadroDiAllora && `misura delle ${new Date(momento!).toLocaleTimeString('it-IT')}`].filter((x) => !!x).join(', ') || null
+    ) : view === 'guide' ? (
+      `${conta(GUIDES.filter((g) => giaLetti.includes(g.id)).length, 'articolo letto', 'articoli letti')} su ${GUIDES.length}`.replace(/^0 articoli letti su (\d+)/, '$1 articoli')
     ) : scan && !scanning ? (
       <>
         {`${source === 'file' ? 'Rapporto aperto da file: ' : ''}${scan.agent.host ?? `questo ${chiMisura(scan)}`}, ${
@@ -982,7 +989,7 @@ function Shell() {
           <Prima
             pagina={view} punta={punta} quadri={visti} aperta={aperta} apri={apri} vai={go} comandi={comandi} dati={dati} errore={view === 'monitor' && monitor.perche ? frasetta(monitor.perche) : error} avviso={(view === 'overview' || view === 'wifi' || (TELEFONO && (view in STELLE || (view === 'monitor' && avvisi(telefono)[0]?.id === 'rete')))) && <AvvisiTelefono stato={telefono} rifai={!manca && mancava.current.che && live && !scanning ? () => (siPerde ? setChiede(true) : void scanNow()) : undefined} />} tecnico={tecnico} onTecnico={setTecnico}
             giro={scan ? `${source}${scan.agent.startedAt}${view === 'plan' ? gruppo : ''}` : ''} attesa={scanning} fermo={fermo || fx.prova} chiaro={temaVero(theme) === 'light'} spento={sipario} cielo={cielo} apriGiudizio={apriGiudizio}
-            tempo={ultimo > 0 && <Tempo momenti={momenti} scelto={scelto} onScelto={sposta} aperta={aperta} />} {...(view === 'plan' ? azioni : view === 'inventario' ? scomparti : view === 'trasferimento' ? tappe : valori)}
+            tempo={ultimo > 0 && <Tempo momenti={momenti} scelto={scelto} onScelto={sposta} aperta={aperta} />} {...(view === 'plan' ? azioni : view === 'guide' ? strade : view === 'inventario' ? scomparti : view === 'trasferimento' ? tappe : valori)}
           />
           {schede && (
             <div className="fogli" id="fogli" tabIndex={-1}>

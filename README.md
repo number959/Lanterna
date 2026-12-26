@@ -403,8 +403,10 @@ La pagina **Inventario tecnico** serve a chi censisce i PC di uno studio, di un'
 ![Guide](docs/img/guide.webp)
 
 103 guide in undici capitoli (usare STARNET Polaris, le basi dell'informatica, il computer, trasferimento dati, fondamenti, Wi-Fi, rete cablata,
-servizi, sicurezza, reti complesse e sanità, diagnosi), quattro percorsi di lettura già ordinati, un glossario di 314 voci e la ricerca unificata su
-guide, glossario, misure e azioni. Il capitolo sulle basi parte da zero: file e cartelle, Windows, programmi, bit e byte; da dove viene ogni frase è in
+servizi, sicurezza, reti complesse e sanità, diagnosi) e un glossario di 314 voci. In cima alla pagina si cerca **con parole tue** («Perché cade il
+Wi-Fi?») in guide, glossario, misure e azioni. Le quattro stelle sono **quattro strade già in ordine**: parto da zero, la mia rete di casa, tecnico alle
+prime armi, studio o clinica. Dentro ognuna ci sono i suoi articoli, quelli letti e il prossimo. Sotto, tutti i capitoli lungo la Via Lattea, un puntino
+per articolo; con «Cliente» restano solo gli articoli semplici. Il capitolo sulle basi parte da zero: file e cartelle, Windows, programmi, bit e byte; da dove viene ogni frase è in
 [docs/guida-fonti](docs/guida-fonti/basi.md). La guida
 d'uso parte dai primi passi e arriva alla riga di comando e alla cassetta degli attrezzi; il capitolo sul computer spiega
 componenti, scheda tecnica, sensori in tempo reale, dischi HDD e SSD, attributi SMART, cosa occupa spazio e come liberarlo, test di velocità, memoria, avvio, aggiornamenti, antivirus e

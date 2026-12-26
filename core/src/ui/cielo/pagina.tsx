@@ -64,11 +64,13 @@ interface Props {
   /** Quello che una pagina aggiunge alle sue stelle: un comando di fianco alla riga, e altro dentro quando è aperta. */
   lato?: (i: number) => ReactNode;
   dentro?: (i: number) => ReactNode;
+  /** In cima alle parole: la ricerca della Guida. */
+  sopra?: ReactNode;
   /** La striscia del tempo, dove c'è una storia. */
   tempo?: ReactNode;
 }
 
-export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati, errore, avviso, tecnico, onTecnico, giro, attesa, fermo, chiaro, spento, cielo, apriGiudizio, lato, dentro, tempo }: Props) {
+export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati, errore, avviso, tecnico, onTecnico, giro, attesa, fermo, chiaro, spento, cielo, apriGiudizio, lato, dentro, sopra, tempo }: Props) {
   const quadro = quadri[pagina], parole = useRef<HTMLDivElement>(null), casa = pagina === 'overview';
   const [buio, setBuio] = useState(false), [toccata, setToccata] = useState(false);
   // Arrivata un'analisi, le stelle che il raggio non ha ancora raggiunto restano com'erano; `colpi` fa riscrivere la riga.
@@ -144,6 +146,7 @@ export function Prima({ pagina, punta, quadri, aperta, apri, vai, comandi, dati,
           </div>
         </header>
         <div className="dati">{dati}</div>
+        {sopra}
         {errore && (
           <p className="errore" role="alert">
             {errore}

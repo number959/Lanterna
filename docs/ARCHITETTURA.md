@@ -193,8 +193,10 @@ Organizzazione di `core/src/ui/`:
   manuale, in «Altro», vince sulla misura ed è ricordata.
 - `charts.tsx`: grafici SVG disegnati alla larghezza reale del contenitore (1 unità = 1 pixel, testi mai deformati), curve monotone
   che non inventano picchi; il monitor scorre in modo continuo invece che a scatti.
-- `guides.tsx` e `diagrams.tsx`: il centro guide (biblioteca, lettore con indice, glossario, riferimento delle soglie, ricerca) e i
-  diagrammi SVG animati all'ingresso nella vista, fermi con "riduci movimento".
+- `guides.tsx` e `diagrams.tsx`: la Guida e i diagrammi SVG animati all'ingresso nella vista, fermi con "riduci movimento". `Domande` è la ricerca in
+  cima alla pagina (`guides/cerca.ts`): i risultati prendono il posto delle quattro strade. `Tappe` sono gli articoli di una strada, dentro la sua stella
+  (`guides/percorsi.ts`, `quadroGuida`). `Capitoli` è l'elenco lungo la Via Lattea, `Reader` il lettore: un articolo è letto quando si arriva in fondo
+  (`polaris.guide.read`). `g:<guida>@<strada>` apre un articolo dentro una strada: precedente e successiva sono i suoi.
 - `certs.tsx`: "Servizi con connessione cifrata" nell'Infrastruttura. I servizi si ricordano per rete (gateway); il controllo in
   corso e l'ultimo errore vivono a livello di modulo. Il risultato entra nel rapporto in `infra.certs` solo se il rapporto
   mostrato è ancora quello della stessa rete e della stessa origine (`addCerts` con `sameCertTarget`, come per lo spazio).

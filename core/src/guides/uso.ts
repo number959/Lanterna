@@ -13,12 +13,12 @@ export const uso: Guide[] = [
     level: 'base',
     tags: ['da dove comincio', 'da dove parto', 'percorso', 'percorsi', 'strada', 'strade', 'in che ordine', 'imparare', 'studiare', 'corso', 'lezioni', 'principiante', 'da zero', 'non so niente', 'tecnico', 'rete di casa', 'studio', 'clinica'],
     blocks: [
-      { t: 'p', text: 'Nella Guida ci sono più di cento articoli. Per imparare non serve leggerli in fila: qui trovi quattro strade già ordinate, dal primo passo all\'ultimo. Scegli quella che ti somiglia.' },
+      { t: 'p', text: 'Nella Guida ci sono più di cento articoli. Per imparare non serve leggerli in fila: qui trovi quattro strade già ordinate, dal primo passo all\'ultimo. Scegli quella che ti somiglia. Sono le quattro stelle in cima alla pagina **Guida**.' },
       { t: 'h', text: 'Come si usano' },
       { t: 'list', items: [
         'Vai in ordine: si comincia dalle cose che servono per capire le altre.',
         'Se un argomento lo conosci già, saltalo. Ogni articolo si capisce anche da solo.',
-        'Polaris segna come letti gli articoli che apri e ricorda l\'ultimo. Resta tutto sull\'apparecchio che stai usando.',
+        'Un articolo conta come letto quando arrivi in fondo. La stella della strada ti dice qual è il prossimo. Resta tutto sull\'apparecchio che stai usando.',
         'Ogni articolo dice il suo livello: base, intermedio o avanzato. Se uno è troppo difficile, passa oltre e torna dopo.',
       ] },
       { t: 'note', kind: 'tip', title: 'Hai un problema adesso?', text: 'Non partire da una strada. Scrivi che cosa succede nella ricerca, in cima alla Guida, oppure apri [[problemi-tipici]].' },
@@ -91,7 +91,7 @@ export const uso: Guide[] = [
         ['7', 'Infrastruttura', 'Apparati, Separazione, Servizi, Autovalutazione', 'VLAN lette dagli apparati, verifiche di segmentazione e servizi, certificati dei servizi interni, autovalutazione', 'reti aziendali e strutture sanitarie, solo su richiesta'],
         ['8', 'Piano d\'azione', 'le prime quattro cose da fare: dentro ci sono i passi, di fianco **Fatto**', 'tutto il piano in ordine di priorità, con i passi guidati per la versione di Windows del PC, i pulsanti che aprono le pagine giuste, i comandi da copiare e i programmi utili', 'per risolvere, un passo alla volta'],
         ['9', 'Monitor', 'Sito, Nomi (DNS), Operatore, Router', 'una misura al secondo, con interruzioni e picchi', 'problemi intermittenti'],
-        ['0', 'Guida', 'Laboratorio, Tecnico, Ufficio, Cliente: il valore peggiore di questa analisi, detto in quattro modi', 'biblioteca, videoguide, glossario, come leggere i valori', 'per capire e approfondire'],
+        ['0', 'Guida', 'Parto da zero, La mia rete di casa, Tecnico alle prime armi, Studio o clinica: di ogni strada, il prossimo articolo da leggere', 'tutti i capitoli, videoguide, glossario, misure e azioni', 'per capire e approfondire'],
       ] },
       { t: 'p', text: 'Con i tasti da 1 a 0 si passa da una sezione all\'altra; il tasto / apre la ricerca della guida; Esc torna indietro di un passo: chiude la stella aperta, poi riporta alla Panoramica. Sul telefono e nelle finestre strette il menu si apre dalla barra in basso.' },
       { t: 'p', text: 'Nel menu ci sono altre due pagine, senza un tasto: **Inventario tecnico**, che salva i dati dei PC di una struttura, e **Trasferimento dati**, che copia le cartelle di un PC su una penna USB o un disco esterno (vedi [[trasferimento-copia]]), le rimette sul PC nuovo (vedi [[trasferimento-ritorno]]) e può mandare una copia su MEGA (vedi [[trasferimento-mega]]).' },
@@ -123,7 +123,7 @@ export const uso: Guide[] = [
         'a destra il valore misurato;',
         'aprendo la scheda: che cos\'è, la scala con le soglie, perché conta, i limiti, le guide collegate e le azioni del piano che risolvono il problema.',
       ] },
-      { t: 'note', kind: 'tip', text: 'Nella Guida, la scheda "Come leggere i valori" raccoglie la spiegazione di ogni misura, divisa per area: è il riferimento da tenere a portata di mano.' },
+      { t: 'note', kind: 'tip', text: 'Nella Guida, la scheda "Misure e azioni" raccoglie la spiegazione di ogni misura, divisa per area: è il riferimento da tenere a portata di mano.' },
     ],
   },
   {

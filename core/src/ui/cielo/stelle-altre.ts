@@ -1,16 +1,17 @@
 import { thousands } from '../../engine/fmt';
 import { sizeText } from '../../engine/space';
-import { METRICS, type Analysis, type Finding, type PlanItem, type Scan } from '../../engine';
+import type { Analysis, PlanItem } from '../../engine';
 import type { ReteInventario, RigaInv, StatoInventario } from '../api';
 import type { Scansione } from '../inventario';
+import { guideById, PERCORSI } from '../../guides';
 import { giornoOra, nomiDoppi, ora as alle, salvatiOggi } from '../inventario-dialoghi';
 import { PER_STRADA, percentile, SERIE, type MonitorEvent, type MonitorSession, type Serie } from '../monitor';
 import { TELEFONO } from '../telefono';
 import { quantita } from '../trasferimento/comuni';
 import type { Avanzamento, InfoTrasferimento, StatoCopia, StatoMega, StatoRitorno } from '../trasferimento/tipi';
 import { cl } from './lib';
-import { fraseIntera, valoreBreve } from './frasi';
-import { bello, conta, corto, DI_TONO, elenco, gradino, misura, paginaDi, passo, primo, quadro, quadroVuoto, scala, scalaDi, stellaDi, type Quadro, type Stella } from './stelle';
+import { fraseIntera } from './frasi';
+import { bello, conta, corto, DI_TONO, elenco, gradino, misura, primo, quadroVuoto, scalaDi, stellaDi, type Quadro, type Stella } from './stelle';
 
 // Le quattro stelle delle pagine che non vengono dai giudizi: il piano, il monitor, la guida, l'inventario, il trasferimento.
 // Anche qui solo conti: niente che Polaris non sappia già.
@@ -169,30 +170,17 @@ export function quadroMonitor({ live, running, samples, riepilogo }: Pick<Monito
 }
 
 // ---- Guida -----------------------------------------------------------------------------------------------------------------------
-/** I quattro modi, dai numeri alle parole: per chi sono, e che cosa si vede nel disegno. */
-const MODI: [nome: string, per: string, che: string][] = [
-  ['Laboratorio', 'per il laboratorio', 'Sette righe fitte: tutti i numeri, per chi li sa leggere.'],
-  ['Tecnico', 'per il tecnico', 'Meno righe: il numero, e dove sta tra buono e cattivo.'],
-  ['Ufficio', 'per l’ufficio', 'Ancora meno: che cosa vuol dire, e che cosa serve per sistemarlo.'],
-  ['Cliente', 'per il cliente', 'Due righe sole: quello che basta sapere.'],
-];
-/** Una misura sola detta in quattro modi: quella che sta peggio tra quelle con una scala. Le parole sono quelle del motore e delle altre pagine. */
-export function quadroGuida(s: Scan | null, a: Analysis | null): Quadro {
-  const conScala = s && a ? a.findings.filter((f) => ((g) => !!g && gradino(g, f.numeric!)[2] === (DI_TONO[f.severity] ?? 'ok'))(scala(f, s))) : [];
-  const sana = (f: Finding) => f.severity === 'ok' && !a!.findings.some((x) => DI_TONO[x.severity] && paginaDi(x) === paginaDi(f)), q = primo(conScala) ?? conScala.find(sana);
-  if (!s || !a || !q) return vuoto('Ogni valore ha la sua spiegazione.', 'Le guide sono qui sotto. Dopo un’analisi le quattro stelle prendono una misura e la dicono in quattro modi, dai numeri alle parole semplici.');
-  const g = scala(q, s)!, grado = gradino(g, q.numeric!)[1], M = METRICS[q.metric], suoi = M?.scale?.filter((x) => x.severity === q.severity) ?? [], piano = DI_TONO[q.severity] && passo(q, a), breve = bello(valoreBreve(q));
-  const verdetto = bello(q.verdict), detto = verdetto.split(/: |[.!?](?: |$)/)[0], resto = verdetto.slice(detto.length).replace(/^[:.!?]\s*/, '');
-  const modi: Partial<Stella>[] = [
-    { titolo: bello(`${q.title}: ${q.value}`), breve, perche: bello(M?.what ?? ''), misura: bello(M?.limits ?? '') },
-    { titolo: `${breve || bello(q.value)}, ${grado}`, breve: grado, perche: suoi.length === 1 ? bello(suoi[0].meaning) : '', scala: g, v: q.numeric },
-    { titolo: detto, perche: resto.charAt(0).toUpperCase() + resto.slice(1), ...(piano && { breve: `impatto ${piano.action.impact}`, azione: { id: piano.action.id, titolo: bello(piano.action.title) } }) },
-    { titolo: DI_TONO[q.severity] ? fraseIntera(q) : quadro(paginaDi(q), s, a).frase.replace(/\.$/, '') },
-  ];
-  return {
-    stelle: modi.map((x, i) => ({ ...SPENTA, id: MODI[i][0], nome: MODI[i][0], tono: 'ok', sotto: MODI[i][1], che: MODI[i][2], giudizi: [q], disegno: { tipo: 'righe', livello: i as 0 | 1 | 2 | 3 }, ...x })),
-    frase: 'La stessa cosa, detta in quattro modi.', perche: 'Dalla misura alle parole semplici. Apri la stella giusta per chi hai davanti.', misura: 'Ogni valore di Polaris ha la sua spiegazione qui.', fare: '',
-  };
+/** Le quattro stelle sono le quattro strade di lettura: quanti articoli sono letti, e qual è il prossimo. */
+export function quadroGuida(letti: string[]): Quadro {
+  const stelle = PERCORSI.map((p): Stella => {
+    const passi = p.guide.map((id) => letti.indexOf(id) >= 0), n = passi.filter(Boolean).length, tutti = passi.length, poi = guideById(p.guide[passi.indexOf(false)]), prossimo = poi && bello(poi.title);
+    return {
+      ...SPENTA, id: p.id, nome: p.nome, tono: 'ok', breve: `${n} di ${tutti}`, perche: bello(p.perChi), disegno: { tipo: 'strada', passi, prossimo },
+      titolo: prossimo ?? 'Strada finita', sotto: !poi ? `${tutti} articoli letti` : n ? `${conta(n, 'letto', 'letti')} su ${tutti}` : `${tutti} articoli, si comincia da qui`,
+      che: 'Ogni stella è un articolo: quelle accese li hai letti, la più grande è il prossimo.',
+    };
+  });
+  return { stelle, frase: 'Da dove parti?', perche: 'Quattro strade già in ordine. Ti fermi quando vuoi: la prossima stella resta accesa.', misura: '', fare: '' };
 }
 
 // ---- Inventario tecnico ------------------------------------------------------------------------------------------------------------
