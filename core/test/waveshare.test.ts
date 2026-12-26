@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { SCALE } from '../src/engine/diretta';
 import { adviseChannels, bandOf, channelToFreq, cochannel, siblingOf } from '../src/engine/wifi';
 import type { Bss } from '../src/engine';
 
@@ -46,4 +47,13 @@ describe('le regole sui canali sono le stesse nella app per il Waveshare', () =>
     expect(cochannel(mia, reti).strong.filter((b) => !sorella(b)).length).toBe(vicini);
     expect(adviseChannels(reti, mia.ssid).find((a) => a.band === mia.band)?.recommended).toBe(consiglio);
   });
+});
+
+it('soglie e parole dei giudizi sono quelle del Wi-Fi in diretta', () => {
+  const c = readFileSync(new URL('../../waveshare/nucleo/giudizi.c', import.meta.url), 'utf8');
+  for (const nome of ['segnale', 'rumore', 'margine', 'occupato']) {
+    const riga = new RegExp(`Gradino ${nome.toUpperCase()}\\[\\] = \\{(.*)\\};`).exec(c)?.[1] ?? '';
+    const gradini = [...riga.matchAll(/\{(-?\d+), "([^"]+)", TONO_(\w+)\}/g)].map(([, q, parola, tono]) => [Math.abs(Number(q)) === 999 ? Number(q) * Infinity : Number(q), parola, tono.toLowerCase()]);
+    expect(gradini, nome).toEqual(SCALE[nome].g);
+  }
 });
