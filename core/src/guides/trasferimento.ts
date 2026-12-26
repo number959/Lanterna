@@ -75,7 +75,7 @@ export const trasferimento: Guide[] = [
       { t: 'list', ordered: true, items: [
         '**Scegli la copia**. Se è finita con errori o è stata interrotta lo vedi accanto al nome: i file che mancano sono nel suo rapporto.',
         '**Abbina**. Scegli di chi erano i file sul PC vecchio. Le cartelle che stavano fuori dal profilo, per esempio `D:\\Foto`, vanno in **Dati dal PC vecchio**; puoi mandarle in una cartella dell\'utente oppure, se anche questo PC ha quel disco, al loro posto.',
-        '**Controlla**. Per ogni cartella: quanti file arrivano, quanti ci sono già, quali cambiano nome e se lo spazio basta. Finora non è stato scritto niente. Se lo spazio non basta puoi continuare lo stesso: tornano i file che ci stanno, sul disco resta libero almeno 1 GB e gli altri rimangono nella copia.',
+        '**Controlla**. Per ogni cartella: quanti file arrivano, quanti ci sono già, quali cambiano nome e se lo spazio basta. Finora non è stato scritto niente. Se lo spazio non basta puoi continuare lo stesso: tornano i file che ci stanno, sul disco resta libero almeno 1 GB e gli altri rimangono nella copia. Se vuoi, **Controlla la copia** fa guardare i file a Microsoft Defender prima che tornino.',
         '**Ritorno**. Si può interrompere in ogni momento: i file già rimessi restano.',
         '**Rapporto**. Che cosa è stato rimesso, che cosa no e perché. Fra i problemi ci sono anche i file che erano stati copiati e che sulla penna non ci sono più. Il rapporto e l\'elenco di tutti i file per Excel (`.csv`) stanno nella cartella della copia, o in `Dati dal PC vecchio` se sulla penna non si può scrivere.',
       ] },
@@ -87,6 +87,7 @@ export const trasferimento: Guide[] = [
         ['archivi di posta di Outlook (`.pst`)', 'in `Documenti\\File di Outlook`; nel profilo, se Documenti è in OneDrive o su un server'],
         ['AppData e la vecchia cartella OneDrive', 'restano nella copia; con le opzioni di **Controlla** vanno in `Dati dal PC vecchio`'],
         ['cartelle con il nome di un collegamento nascosto di Windows, per esempio `Menu Avvio`', 'accanto, con «(dal PC vecchio)» nel nome'],
+        ['file in cui il controllo virus ha trovato una minaccia', 'restano nella copia: il rapporto li elenca'],
         ['file che sulla penna si sono rovinati', 'in `Dati dal PC vecchio\\Rovinati sulla penna`: non finiscono in mezzo a quelli buoni'],
       ] },
       { t: 'h', text: 'Se un file c\'è già' },

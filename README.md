@@ -136,6 +136,9 @@ script PowerShell nascosto: nessuna impostazione viene modificata.
 - **Microsoft Defender**: protezione in tempo reale e da manomissioni, firme, ultime scansioni e cronologia delle minacce (nome,
   gravità e stato, senza percorsi dei file né nomi utente). Su richiesta, scansione rapida o completa e aggiornamento delle firme
   con lo strumento ufficiale `MpCmdRun`; una scansione si può interrompere.
+- **Controllo virus**: Microsoft Defender guarda una penna, un disco o una cartella a scelta, anche dentro gli archivi, e Polaris
+  dice che cosa ha trovato, in quale file e che cosa vuol dire quel nome. Non cancella e non sposta niente. La copia di un PC
+  vecchio si controlla prima del ritorno: i file con una minaccia restano nella copia.
 - **Scheda tecnica**, come in CPU-Z: processore (famiglia, modello e stepping, core P ed E, cache per livello, istruzioni,
   virtualizzazione), scheda madre e BIOS, moduli di memoria con slot, tipo e velocità, firmware UEFI, Secure Boot, TPM, scheda
   video e schermo. Giudizi su canali e velocità della memoria, Secure Boot, TPM e requisiti verificabili di Windows 11.
@@ -251,7 +254,7 @@ serie.
 | --- | --- |
 | Computer | versione e supporto di Windows, RAM installata e in uso, carico del processore e processi, velocità dei core in tempo reale, salute dei dischi (stato, attributi SMART, registro NVMe, usura, temperatura, errori), tipo del disco di sistema, spazio per volume, cosa occupa spazio (cartelle, file più grandi, tipi di file, cartelle note di Windows, spazio recuperabile), programmi all'avvio, riavvio e riavvii in sospeso, spegnimenti imprevisti, schermate blu e loro file (codice, parametri, driver indicato, impostazioni dei dump), errori hardware e di disco nel registro, antivirus e Microsoft Defender (protezione, firme, scansioni, minacce), ultimo aggiornamento, batteria, piano di alimentazione, driver video, scheda tecnica (processore, memoria e canali, scheda madre, firmware, Secure Boot, TPM, video) |
 | Test di velocità (su richiesta) | processore con un thread e con tutti, punta e velocità mantenuta; disco con il profilo di CrystalDiskMark (SEQ1M Q8T1, SEQ1M Q1T1, RND4K Q32T1, RND4K Q1T1), in MB/s e IOPS |
-| Antivirus (su richiesta) | scansione rapida o completa e aggiornamento delle firme di Microsoft Defender |
+| Antivirus (su richiesta) | scansione rapida o completa e aggiornamento delle firme di Microsoft Defender; controllo di una penna, un disco o una cartella, senza toccare i file |
 | Wi-Fi | potenza in dBm, qualità, velocità radio, banda, standard (Wi-Fi 4…7), larghezza di canale, reti sullo stesso canale, canali 2,4 GHz sovrapposti, carico dichiarato dall'access point (BSS Load), sicurezza (WPA2/WPA3 Personal ed Enterprise, TKIP, PMF, WPS), canale consigliato per 2,4 e 5 GHz |
 | Wi-Fi in diretta (con la pagina aperta) | una volta al secondo: segnale, access point e cambi, canale, velocità in ricezione e in invio, risposta, regolarità e perdite verso il router, invii ripetuti; ogni cinque secondi le reti sul canale, l'occupazione e i dispositivi dichiarati dall'access point, la protezione |
 | Mappa del Wi-Fi (su richiesta) | per ogni stanza: segnale una volta al secondo per 15 secondi (mediana, peggiore 10 %, oscillazione), cambi di access point, perdite, tempi e jitter verso il router, reti vicine sullo stesso canale; giudizio per stanza e azioni |
@@ -568,7 +571,8 @@ PC con scheda Wi-Fi: [docs/VERIFICHE.md](docs/VERIFICHE.md).
   sostituita da `%USERPROFILE%`, i numeri di serie dei dischi non vengono letti e degli eventi si conservano solo origine,
   codice, numero e data (il dettaglio solo per schermate blu, dischi e file system).
 - Di Microsoft Defender si leggono stato e cronologia delle minacce con nome, gravità e stato, senza percorsi dei file né nomi
-  utente; scansioni e aggiornamento delle firme partono solo su richiesta (la scansione completa con una conferma).
+  utente; scansioni e aggiornamento delle firme partono solo su richiesta (la scansione completa con una conferma). I percorsi
+  trovati dal controllo virus li vede solo la pagina aperta da Polaris: mai nei rapporti, nel documento stampabile o nel browser.
 - La cassetta degli attrezzi apre solo voci della sua lista bianca. I programmi inclusi si avviano solo se l'eseguibile è
   quello originale: una copia modificata o sostituita viene segnalata e non parte.
 - I programmi scaricati arrivano solo quando li chiedi e solo dai siti del produttore (`download.cpuid.com`,

@@ -24,6 +24,7 @@ import { AffidabilitaCard, AvvioCard } from '../stability';
 import { TELEFONO } from '../telefono';
 import { Toolbox, ToolShortcut } from '../toolbox';
 import { UsbCard } from '../usb';
+import { VirusCard } from '../virus';
 import {
   AccessPoint, Collegamento, DispositiviUpnp, FirewallPc, IlRouter, Latenza, Mappa, MisureNonRiuscite, MonitorView, Percorso, PlanView, RetiVisibili, RouterCambiato, SchedaInUso, SchedeDiRete, Section, ServiziRouter, Spettro, TempiDns, Traffico, TrattoRouter, TuttiIGiudizi, Vicini,
   WifiFermo, type View, type ViewProps,
@@ -122,6 +123,7 @@ export const FOGLI: Record<PaginaFogli, Foglio[]> = {
     { id: 'upnp', stelle: ['upnp'], titolo: 'Dispositivi UPnP in rete', se: ({ scan }) => scan.gateway?.upnp?.devices.length, C: DispositiviUpnp },
     { id: 'firewall', stelle: ['difese'], titolo: 'Firewall di questo PC', se: ({ scan }) => scan.firewall, C: FirewallPc },
     { id: 'antivirus', stelle: ['difese'], titolo: 'Antivirus', se: pc((d) => d.defender || d.threats || d.antivirus), C: DefenderCard },
+    { id: 'controllo-virus', stelle: ['difese'], titolo: 'Controllo virus', se: pc((d, p) => d.defender && p.source !== 'file'), C: VirusCard },
     { id: 'aggiornamenti', stelle: ['difese'], titolo: 'Windows Update', se: pc((d) => d.updates), C: (p) => <AggiornamentiCard pc={p.scan.pc!} live={p.live} now={ora(p)} /> },
     { id: 'windows-11', stelle: ['difese'], titolo: 'Requisiti di Windows 11', se: pc((_, p) => win11Requirements(p.scan).length), C: Win11Card, strumenti: [['pc-health-check', 'per la verifica ufficiale di Microsoft, compreso il modello del processore']] },
     { id: 'protezione', stelle: ['accessi'], titolo: 'Protezione dei dati e degli accessi', se: pc((d) => d.encryption || d.backup || d.accounts || d.access), C: ({ scan, analysis, live }) => <ProtectionCard pc={scan.pc!} findings={analysis.findings} live={live} /> },

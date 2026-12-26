@@ -532,7 +532,13 @@ async function misuraVelocita(onProgress: (st: SpeedState) => void, opts: { resu
 
 // ---- Microsoft Defender: scansioni e aggiornamento delle firme su richiesta.
 
-export type DefenderAction = 'quick' | 'full' | 'update';
+export type DefenderAction = 'quick' | 'full' | 'update' | 'custom';
+
+/** Una minaccia trovata dal controllo virus, con i file che la contengono. */
+export interface Minaccia {
+  name: string;
+  files: string[];
+}
 
 export interface DefenderResult {
   action: DefenderAction;
@@ -542,11 +548,16 @@ export interface DefenderResult {
   newThreats: number;
   defender?: DefenderInfo;
   threats: Threat[] | null;
+  /** Solo del controllo virus ("custom"): che cosa ha guardato e che cosa ha trovato. */
+  path?: string;
+  found?: Minaccia[];
 }
 
 export interface DefenderState {
   running: boolean;
   action?: DefenderAction;
+  /** Che cosa guarda il controllo virus. */
+  path?: string;
   startedAt?: string;
   error?: string;
   result?: DefenderResult;
@@ -563,14 +574,13 @@ export async function stopDefender(): Promise<void> {
 /**
  * Avvia un'operazione di Defender e ne attende la fine (una scansione
  * completa può durare ore: lo stato si controlla ogni secondo); `resume`
- * segue un'operazione già avviata.
+ * segue un'operazione già avviata. `path` serve solo a "custom".
  */
-export async function runDefender(action: DefenderAction, onProgress: (st: DefenderState) => void, opts: { resume?: boolean } = {}): Promise<DefenderResult> {
-  if (!opts.resume) await postJson<{ started: boolean }>('api/defender', { action });
+export async function runDefender(action: DefenderAction, opts: { resume?: boolean; path?: string } = {}): Promise<DefenderResult> {
+  if (!opts.resume) await postJson<{ started: boolean }>('api/defender', { action, path: opts.path || undefined });
   for (;;) {
     await new Promise((r) => setTimeout(r, 1000));
     const st = await defenderStatus();
-    onProgress(st);
     if (!st.running) {
       if (st.error) throw new Error(st.error);
       if (!st.result) throw new Error('Operazione terminata senza esito');
@@ -578,6 +588,9 @@ export async function runDefender(action: DefenderAction, onProgress: (st: Defen
     }
   }
 }
+
+/** Apre la finestra di Windows per scegliere una cartella: risponde quando si chiude, "" se si annulla. */
+export const scegliCartella = async () => (await postJson<{ path: string }>('api/defender/cartella', {})).path;
 
 // ---- Cassetta degli attrezzi: l'agente apre solo voci della sua lista bianca.
 

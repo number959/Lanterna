@@ -14,7 +14,7 @@ import { Modale } from '../modale';
 import { duration } from '../views';
 import { useIstantaneaTrasferimento } from './stato';
 import type { Trasferimento } from './stato';
-import type { Avanzamento, Causa, Chiave, Copia, Gruppo } from './tipi';
+import type { Avanzamento, Causa, Chiave, Copia, Gruppo, Unita } from './tipi';
 
 // Pezzi usati da più schede del trasferimento.
 
@@ -31,6 +31,11 @@ const GRAVITA: Record<Causa['gravita'], Severity> = { errore: 'crit', avviso: 'w
 
 export const quando = (iso: string) => `${dateIt(iso.slice(0, 10))} alle ${ora(iso)}`;
 export const quantita = ({ file, byte }: { file: number; byte: number }) => `${thousands(file)} file, ${sizeText(byte)}`;
+
+export const nomeUnita = ({ radice, etichetta, sistema }: Unita) => {
+  const lettera = radice.replace(/\\$/, '');
+  return sistema ? `Disco di Windows (${lettera})` : etichetta ? `${etichetta} (${lettera})` : `Unità ${lettera}`;
+};
 
 /** Finestra per un'azione non riuscita. */
 export function Rifiuto({ titolo, testo, onChiudi }: { titolo: string; testo: string; onChiudi: () => void }) {

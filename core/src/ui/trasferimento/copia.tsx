@@ -6,7 +6,7 @@ import { confermaLavoro } from '../api';
 import { SevIcon, Stat } from '../components';
 import { Modale } from '../modale';
 import { AlberoCopia } from './albero';
-import { Allarme, Attenzione, Barra, DatiCopia, Distintivo, Interrompi, Parallelo, Passi, Problemi, quando, STATI, useApri, useTitolo } from './comuni';
+import { Allarme, Attenzione, Barra, DatiCopia, Distintivo, Interrompi, nomeUnita, Parallelo, Passi, Problemi, quando, STATI, useApri, useTitolo } from './comuni';
 import { scelteDi, usabile } from './scelte';
 import { mandaSuMega } from './scelte-mega';
 import type { IstantaneaScelte, Scelte } from './scelte';
@@ -16,11 +16,6 @@ import { useIstantaneaTrasferimento } from './stato';
 import type { Trasferimento } from './stato';
 
 // Scheda «Copia dal PC vecchio»: le scelte, la copia in corso e com'è finita.
-
-const nomeUnita = ({ radice, etichetta, sistema }: Unita) => {
-  const lettera = radice.replace(/\\$/, '');
-  return sistema ? `Disco di Windows (${lettera})` : etichetta ? `${etichetta} (${lettera})` : `Unità ${lettera}`;
-};
 
 export function SchedaCopia({ t, agente }: { t: Trasferimento; agente: boolean }) {
   const s = scelteDi(t, agente);

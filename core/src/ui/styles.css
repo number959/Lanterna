@@ -949,7 +949,8 @@ a.btn { text-decoration: none; }
 .threat-list li { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--line); }
 .threat-head { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .threat-head b { overflow-wrap: anywhere; font-size: 14px; }
-.threat-list li > .faint { padding-left: 21px; }
+.threat-list li > .faint, .threat-file { padding-left: 21px; }
+.threat-file { font-size: 13.5px; overflow-wrap: anywhere; }
 /* Scheda tecnica, come CPU-Z */
 .hw-head { flex-wrap: wrap; }
 .hw-tabs { margin: 2px 0 16px; }

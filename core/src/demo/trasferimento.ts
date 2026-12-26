@@ -1,3 +1,4 @@
+import type { Minaccia } from '../ui/api';
 import type { Albero, Conteggio, Elenco, Impostazioni, InfoMega, InfoRitorno, InfoTrasferimento, LetturaCopia, Nodo, PianoRitorno, RichiestaRitorno, Riepilogo, Unita, UnitaECopie } from '../ui/trasferimento/tipi';
 
 // Dati dimostrativi della pagina «Trasferimento dati»: lo stesso PC delle altre (sample.ts).
@@ -132,6 +133,12 @@ const DATI = `${mario}\\Dati dal PC vecchio`;
 /** Le cartelle di mario che il PC nuovo tiene in OneDrive. */
 const nuvola: [string, number, number][] = [['Desktop', 214, 1320], ['Documenti', 6480, 3140], ['Immagini', 4950, 12_600]];
 
+/** La cartella che si «sceglie» per il controllo virus. */
+export const CARTELLA_DEMO = `${mario}\\Downloads`;
+/** Il file infetto della copia di mario, e se il controllo l'ha già trovato. */
+const INFETTO = { file: `E:\\SalvaDati_${PC}_2026-12-14_0915\\C\\Users\\mario\\Downloads\\attivatore.zip`, mb: 3.4 };
+let trovato = false;
+
 /** Come il piano dell'agente, per la copia di mario. */
 function piano({ scelte: s }: RichiestaRitorno): PianoRitorno {
   const riepiloghi: Riepilogo[] = [];
@@ -141,7 +148,7 @@ function piano({ scelte: s }: RichiestaRitorno): PianoRitorno {
     else riepiloghi.push({ dest, file, byte: mb * MB, presenti: 0, conflitti: 0, nomiCorretti: 0, lunghi: 0, esclusi: 0, libero: 297e9, margine: 25.6e9, basta: true, ...p });
   };
   if (s.oneDrive === 'onedrive') for (const [n, file, mb] of nuvola) va(`${mario}\\OneDrive\\${n}`, file, mb);
-  va(`${mario}\\Downloads`, 318, 2410, { presenti: 12, conflitti: 1 });
+  va(`${mario}\\Downloads`, trovato ? 317 : 318, trovato ? 2410 - INFETTO.mb : 2410, { presenti: 12, conflitti: 1 });
   va(`${mario}\\Music`, 86, 702);
   va(`${mario}\\Videos`, 41, 8900);
   if (s.oneDrive === 'dati') for (const [, file, mb] of nuvola) va(DATI, file, mb);
@@ -155,6 +162,7 @@ function piano({ scelte: s }: RichiestaRitorno): PianoRitorno {
     oneDrive: { file: 11_644, byte: 17_060 * MB },
     server: { file: 0, byte: 0 },
     esclusi: [
+      ...(trovato ? [{ regola: 'minaccia trovata da Microsoft Defender', file: 1, byte: INFETTO.mb * MB }] : []),
       ...(s.appData ? [] : [{ regola: 'AppData del vecchio profilo', file: 48_312, byte: 11_420 * MB }]),
       ...(s.vecchiaOneDrive ? [] : [{ regola: 'vecchia cartella OneDrive', file: 1120, byte: 905 * MB }]),
     ],
@@ -180,5 +188,11 @@ export const agenteDemo = {
   ritorno: async (): Promise<InfoRitorno> => ({ copie: unitaECopie.copie, utente: 'mario', stessoUtente: true, motivo: '', riapri: true }),
   leggiCopia: async (copia: string) => letture[unitaECopie.copie.findIndex((c) => c.percorso === copia)],
   anteprima: async (r: RichiestaRitorno, _signal?: AbortSignal) => piano(r),
+  /** Il controllo virus di quel percorso: un file infetto, se comprende la copia di mario. */
+  controlla: (percorso: string): Minaccia[] => {
+    if (INFETTO.file.indexOf(percorso)) return [];
+    trovato = true;
+    return [{ name: 'HackTool:Win32/AutoKMS', files: [INFETTO.file] }];
+  },
   mega: async (): Promise<InfoMega> => ({ accesso: true, email: 'copie@esempio.it', attesa: 0, messaggio: '', spazio: { usato: 6.1e9, totale: 21.5e9 }, copie: unitaECopie.copie }),
 };

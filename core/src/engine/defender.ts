@@ -10,6 +10,23 @@ type Add = (f: Omit<Finding, 'actions'> & { actions?: string[] }) => void;
 const DAY = 86400000;
 
 export const THREAT_SEVERITY: Record<ThreatSeverity, string> = { low: 'bassa', moderate: 'media', high: 'alta', severe: 'grave', unknown: 'non indicata' };
+/** Che cosa vuol dire la prima parte del nome di una minaccia, dai tipi di Microsoft (learn.microsoft.com, «Malware names»). */
+export const THREAT_TYPES: { nomi: string[]; sev: Severity; testo: string }[] = [
+  { nomi: ['Ransom'], sev: 'crit', testo: 'blocca i file e chiede un riscatto' },
+  { nomi: ['Backdoor', 'RemoteAccess'], sev: 'crit', testo: 'lascia entrare qualcuno da fuori e gli fa comandare il PC' },
+  { nomi: ['PWS', 'TrojanSpy', 'Spyware', 'MonitoringTool'], sev: 'crit', testo: 'spia: raccoglie password e altri dati' },
+  { nomi: ['Worm'], sev: 'crit', testo: 'si copia da solo su altri PC, cartelle condivise e penne' },
+  { nomi: ['Virus'], sev: 'crit', testo: "si attacca ad altri file e passa da uno all'altro" },
+  { nomi: ['Trojan'], sev: 'crit', testo: 'finge di essere un programma innocuo' },
+  { nomi: ['Exploit'], sev: 'crit', testo: 'sfrutta il difetto di un programma non aggiornato' },
+  { nomi: ['HackTool', 'VirTool'], sev: 'crit', testo: 'attrezzo per entrare dove non si dovrebbe o per aggirare una licenza' },
+  { nomi: ['PUA', 'Adware', 'SoftwareBundler', 'BrowserModifier'], sev: 'warn', testo: 'non è un virus ma un programma invadente: pubblicità, o altri programmi installati insieme' },
+];
+/** Il tipo di una minaccia, se si conosce. EICAR è il file di prova che tutti gli antivirus riconoscono apposta. */
+export const threatType = (nome: string): { sev: Severity; testo: string } | undefined =>
+  /EICAR/i.test(nome)
+    ? { sev: 'info', testo: "file di prova: non è un virus, serve a vedere se l'antivirus funziona" }
+    : THREAT_TYPES.filter((x) => x.nomi.some((n) => nome.indexOf(n) === 0))[0];
 export const THREAT_STATUS: Record<ThreatStatus, string> = {
   detected: 'rilevata, da risolvere',
   cleaned: 'ripulita',

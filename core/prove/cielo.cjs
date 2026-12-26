@@ -1,5 +1,5 @@
 // Prove della pagina vera in Chromium, con un agente finto. Prima `npm run build`, poi:
-//   NODE_PATH=$(npm root -g) node prove/cielo.cjs <misure [LxA]|fogli [LxA]|gesti|guida|casi|diretta|film [cartella delle foto]>
+//   NODE_PATH=$(npm root -g) node prove/cielo.cjs <misure [LxA]|fogli [LxA]|gesti|guida|casi|virus [cartella delle foto]|diretta|film [cartella delle foto]>
 //   NODE_PATH=$(npm root -g) node prove/cielo.cjs telefono [LxA]   la pagina dentro l'app Android: guscio finto, analisi senza MAC, dita. Nelle foto: +telefono, +permesso, +studio
 //   NODE_PATH=$(npm root -g) node prove/cielo.cjs foto <L> <A> <cartella> pagina[:stella][+opzione]…   opzioni: demo, clinica, chiaro, cliente, fogli, buio, vuoto, attesa, errore, inventario, giro (PC salvati oggi e un nome doppio), dialogo, lavoro, esito, clic=<testo>, foglio=<scheda da portare in cima>, secondi=<N> (il tempo passa in fretta: per il monitor), buco, lento, muto
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), vm = require('vm');
@@ -111,6 +111,19 @@ async function wifi(q, u, stato) {
   return stato.lettura.avvia().then(() => ({}));
 }
 
+/** Il controllo virus finto: `stato.controllo` è quello in corso o finito, e dura `stato.dura` millisecondi. */
+async function virus(q, u, stato) {
+  if (u.pathname.endsWith('/cartella')) return { path: stato.scelta ?? 'C:\\Users\\mario\\Downloads' };
+  const c = stato.controllo;
+  if (q.method === 'DELETE') return (c.ferma = true), {};
+  if (q.method === 'POST') return (stato.controllo = { ...(await corpo(q)), da: Date.now() }), { started: true };
+  if (!c) return { running: false };
+  const inCorso = !c.ferma && Date.now() - c.da < (stato.dura ?? 1500), base = { running: inCorso, action: c.action, path: c.path, startedAt: new Date(c.da).toISOString() };
+  if (inCorso || c.ferma) return { ...base, error: c.ferma ? 'operazione interrotta' : undefined };
+  const found = TRASF.agenteDemo.controlla(c.path);
+  return { ...base, result: { action: c.action, path: c.path, startedAt: base.startedAt, durationMs: 194000, newThreats: found.length, threats: null, found, message: '' } };
+}
+
 /** L'agente finto: `stato` si cambia dalla prova. Senza scansione risponde come un agente appena aperto. */
 function agente(stato) {
   const srv = http.createServer((q, r) => {
@@ -144,6 +157,7 @@ function agente(stato) {
       if (p === 'api/inventario/rete') return json(RETE);
       if (p === 'api/inventario/controllo') return json(stato.giro && !stato.doppione ? CONTROLLO_GIRO : CONTROLLO);
       if (p.startsWith('api/wifi/diretta')) return wifi(q, u, stato).then(json, (e) => json({ error: e.message }, 404));
+      if (p.startsWith('api/defender')) return virus(q, u, stato).then(json);
       if (p.startsWith('api/trasferimento')) return trasferimento(q, u, stato).then(json, (e) => json({ error: e.message }, 422));
       return json({ error: 'non previsto nella prova' }, 404);
     }
@@ -995,6 +1009,63 @@ function agente(stato) {
     }
   }
   // Il Wi-Fi in diretta: le stelle seguono le letture, e la lettura c'è solo finché si guarda la pagina.
+  if (parte === 'virus') {
+    const cartella = resto[0], foto = async (p, nome) => cartella && (fs.mkdirSync(cartella, { recursive: true }), await sleep(700), await p.screenshot({ path: path.join(cartella, `${nome}.png`) }));
+    const scheda = '#foglio-controllo-virus', testo = (p, q) => p.locator(q).innerText();
+    for (const [w, h] of [[1280, 800], [390, 844]]) {
+      Object.assign(stato, { agente: true, scan: demo.casa, controllo: null, dura: 2500, chiamate: [] });
+      const p = await apri(w, h, { deviceScaleFactor: 2 });
+      await vai(p, 'router');
+      await p.evaluate(() => document.querySelectorAll('.capo')[2].click());
+      const inCima = () => p.evaluate((q) => document.querySelector(q).scrollIntoView({ block: 'start' }), scheda);
+      await quando(p, `${w} le unità compaiono da sole, prima la penna`, (q) => [...document.querySelectorAll(`${q} .chip-actions button`)].map((b) => b.textContent.trim()).join('|') === 'KINGSTON (E:)|Disco esterno (F:)|Disco di Windows (C:)|Scegli una cartella…', scheda);
+      vero(`${w} prima di partire dice che non tocca i file`, /non cancella e non sposta niente/.test(await testo(p, scheda)));
+      await inCima();
+      await foto(p, `${w}-scelta`);
+      await premi(p, 'KINGSTON', scheda);
+      await quando(p, `${w} parte, e intanto si può solo interrompere`, (q) => /Controllo E:\\ da 0:0\d/.test(document.querySelector(q).innerText) && [...document.querySelectorAll(`${q} .chip-actions button`)].every((b) => b.disabled), scheda);
+      await foto(p, `${w}-in-corso`);
+      await quando(p, `${w} dice che cosa ha trovato, che cosa vuol dire e dove`, (q) => /Trovata 1 minaccia in E:\\/.test(document.querySelector(q).innerText) && /HackTool:Win32\/AutoKMS[^]*aggirare una licenza[^]*attivatore\.zip/.test(document.querySelector(q).innerText), scheda);
+      vero(`${w} lo chiede all'agente con il percorso`, stato.controllo.path === 'E:\\' && stato.controllo.action === 'custom');
+      vero(`${w} non sborda`, await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+      await inCima();
+      await foto(p, `${w}-trovata`);
+      vero(`${w} niente percorsi in localStorage`, !/attivatore|SalvaDati/.test(await p.evaluate(() => JSON.stringify(localStorage))));
+      // Ricaricata la pagina, l'esito si ritrova; cambiata pagina, il controllo continua e si ritrova.
+      await p.reload();
+      await p.waitForSelector('.app:not([inert]) .riga');
+      await vai(p, 'router');
+      await p.evaluate(() => document.querySelectorAll('.capo')[2].click());
+      await quando(p, `${w} ricaricata la pagina, l'esito c'è ancora`, (q) => /Trovata 1 minaccia/.test(document.querySelector(q)?.innerText), scheda);
+      stato.dura = 6000;
+      await premi(p, 'Scegli una cartella', scheda);
+      await quando(p, `${w} la cartella scelta si controlla`, (q) => /Controllo C:\\Users\\mario\\Downloads da/.test(document.querySelector(q).innerText), scheda);
+      await vai(p, 'wifi');
+      await vai(p, 'router');
+      await p.evaluate(() => document.querySelectorAll('.capo')[2].click());
+      await quando(p, `${w} cambiata pagina, continua`, (q) => /Controllo C:\\Users/.test(document.querySelector(q)?.innerText), scheda);
+      await premi(p, 'Interrompi', scheda);
+      await quando(p, `${w} si interrompe`, (q) => /Controllo di C:\\Users\\mario\\Downloads interrotto/.test(document.querySelector(q).innerText) && !document.querySelector(`${q} .chip-actions button`).disabled, scheda);
+      // La copia, prima del ritorno.
+      stato.dura = 2500;
+      await vai(p, 'trasferimento');
+      await p.evaluate(() => [...document.querySelectorAll('.capo')].find((b) => /Ritorno/.test(b.textContent)).click());
+      await p.locator('label', { hasText: 'PORTATILE-DEMO' }).click();
+      for (let i = 0; i < 2; i++) await p.locator('.trasf-fondo button', { hasText: 'Avanti' }).click(), await sleep(300);
+      await p.locator('label', { hasText: 'Rimetti in Dati dal PC vecchio' }).click();
+      const avvia = () => p.locator('button', { hasText: 'Avvia il ritorno' }).isDisabled();
+      await quando(p, `${w} il ritorno può partire`, () => ![...document.querySelectorAll('button')].find((b) => /Avvia il ritorno/.test(b.textContent))?.disabled);
+      await p.locator('button', { hasText: 'Controlla la copia' }).click();
+      await quando(p, `${w} la copia si controlla`, () => /Controllo la copia da/.test(document.querySelector('#fogli, main, body').innerText));
+      vero(`${w} e intanto il ritorno aspetta`, await avvia());
+      await quando(p, `${w} il file infetto resta nella copia`, () => /Trovata 1 minaccia nella copia/.test(document.body.innerText) && /minaccia trovata da Microsoft Defender: 1 file/.test(document.body.innerText));
+      vero(`${w} finito il controllo il ritorno può partire`, !(await avvia()));
+      await p.evaluate(() => [...document.querySelectorAll('h3')].find((e) => e.textContent === 'Controllo virus').scrollIntoView({ block: 'center' }));
+      await foto(p, `${w}-copia`);
+      vero(`${w} la copia non sborda`, await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+      await p.context().close();
+    }
+  }
   if (parte === 'diretta') {
     const chieste = (che) => stato.chiamate.filter((x) => x.includes('api/wifi/diretta') && x.startsWith(che)).length, dati = (p) => p.locator('.dati').textContent(), detto = (p, i) => p.locator(`${riga}${i}) .detto`).textContent();
     for (const [w, h] of [[1320, 880], [390, 844]]) {

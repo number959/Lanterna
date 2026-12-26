@@ -1,5 +1,6 @@
 import { agenteDemo } from '../../demo/trasferimento';
 import { anteprimaRitorno, avviaRitorno, leggiCopia, ritornoInfo } from '../api';
+import { ascoltaDefender, defender, staIn } from '../defender';
 import { readError } from '../errors';
 import { chiave, senza } from './selezione';
 import type { Trasferimento } from './stato';
@@ -104,6 +105,15 @@ function ritorno(t: Trasferimento, agente: boolean) {
     if (!l.stato.esito) void anteprima();
   }
   t.ascolta(seNonParte);
+
+  /** Un controllo virus finito cambia che cosa resta nella copia: l'anteprima si rifà. */
+  let visto = defender().controllo;
+  ascoltaDefender(() => {
+    const { controllo } = defender();
+    if (controllo === visto) return;
+    visto = controllo;
+    if (controllo?.result && snap.passo === 3 && staIn(controllo.path, snap.copia)) void anteprima();
+  });
 
   return {
     ascolta: (f: () => void) => {

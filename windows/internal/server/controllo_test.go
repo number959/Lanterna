@@ -72,11 +72,11 @@ func TestControlloVirus(t *testing.T) {
 		t.Fatalf("cartella: %d %s", r.Code, r.Body)
 	}
 	controlla(penna)
-	if r := chiama("GET", "/api/defender", "", false); strings.Contains(r.Body.String(), "gioco.exe") || strings.Contains(r.Body.String(), "SalvaDati") {
+	if r := chiama("GET", "/api/defender", "", false); strings.Contains(r.Body.String(), "gioco.exe") || strings.Contains(r.Body.String(), "SalvaDati") || strings.Contains(r.Body.String(), "path") {
 		t.Fatalf("percorsi senza chiave: %s", r.Body)
 	}
 	var st defenderState
-	if err := json.Unmarshal(chiama("GET", "/api/defender", "", true).Body.Bytes(), &st); err != nil || st.Result == nil || st.Result.Path != penna || len(st.Result.Found) != 1 {
+	if err := json.Unmarshal(chiama("GET", "/api/defender", "", true).Body.Bytes(), &st); err != nil || st.Path != penna || st.Result == nil || st.Result.Path != penna || len(st.Result.Found) != 1 {
 		t.Fatalf("esito: %+v %v", st, err)
 	}
 

@@ -29,9 +29,10 @@ import {
 import type { AttrState, ChannelMode, CpuBench, DiskBench, Display, Hardware, EventGroup, EventKind, Finding, NVMeHealth, PcData, PhysicalDisk, Scan, Severity, StartupItem, Volume } from '../engine';
 import { simulatedCpuBench, simulatedDiskBench } from '../demo/simulate';
 import { guideById } from '../guides';
-import { benchStatus, defenderStatus, runBench, runDefender, stopBench, stopDefender } from './api';
+import { benchStatus, defenderStatus, runBench, stopBench } from './api';
 import type { BenchRequest, DefenderAction, DefenderResult } from './api';
 import { Segmented, SevIcon, Stat, TableWrap, fmtNum, sevColor, useOpenGuide, useToast } from './components';
+import { DEF_LABEL, defender, fermaDefender, interrotta, mmss, startDefender, useDefender } from './defender';
 import { provaInCorso } from './fx';
 import { useWidth } from './hooks';
 import { CoreClock } from './clock';
@@ -808,7 +809,7 @@ export function BenchCard({ parte, scan, live, source, analysis, addBench }: Vie
   const volDisk = scan.pc?.disks?.find((d) => d.id !== undefined && d.id === vol?.disk);
   const lowSpace = vol ? vol.freeGB < 2.2 : false;
   // Un'operazione di Defender in corso falserebbe le misure: il server rifiuterebbe il test.
-  const defRun = useDefenderRun();
+  const defRun = useDefender().run;
   // Anche l'analisi dello spazio legge il disco: le misure sarebbero falsate.
   const spaceBusy = useSpaceRun();
   const busy = !!run || !!defRun || !!spaceBusy;
@@ -1206,91 +1207,12 @@ const PLAN: Record<string, string> = { balanced: 'Bilanciato', high: 'Prestazion
 
 // ---------------------------------------------------------------- Microsoft Defender
 
-interface DefenderRun {
-  action: DefenderAction;
-  startedAt: number;
-}
-
-const DEF_LABEL: Record<DefenderAction, string> = { quick: 'Scansione rapida', full: 'Scansione completa', update: 'Aggiornamento delle firme' };
-
-// Come per i test di velocità, l'operazione continua anche cambiando pagina.
-let defPromise: Promise<DefenderResult> | null = null;
-let defLast: DefenderRun | null = null;
-let defCancel: (() => void) | null = null;
-const defListeners = new Set<(r: DefenderRun | null) => void>();
-const publishDef = (r: DefenderRun | null) => {
-  defLast = r;
-  defListeners.forEach((f) => f(r));
-};
-
-function useDefenderRun(): DefenderRun | null {
-  const [run, setRun] = useState<DefenderRun | null>(defLast);
-  useEffect(() => {
-    defListeners.add(setRun);
-    return () => {
-      defListeners.delete(setRun);
-    };
-  }, []);
-  return run;
-}
-
-/** Esito simulato per le demo: nessuna nuova minaccia, firme di una versione più avanti. */
-function simulateDefender(scan: Scan, action: DefenderAction): Promise<DefenderResult> {
-  const d = scan.pc?.defender;
-  const ms = action === 'full' ? 9000 : action === 'quick' ? 5000 : 2500;
-  return new Promise((resolve, reject) => {
-    const timer = window.setTimeout(() => {
-      const now = new Date().toISOString();
-      const next = d?.signatureVersion?.replace(/\.(\d+)\.0$/, (_, n) => `.${Number(n) + 1}.0`);
-      const defender = d
-        ? action === 'update'
-          ? { ...d, signatureVersion: next, signatureAgeDays: 0, signatureUpdated: now }
-          : action === 'quick'
-            ? { ...d, quickScanAgeDays: 0, quickScanEnd: now }
-            : { ...d, fullScanAgeDays: 0, fullScanEnd: now }
-        : undefined;
-      resolve({
-        action,
-        startedAt: now,
-        durationMs: ms,
-        newThreats: 0,
-        defender,
-        threats: scan.pc?.threats ?? [],
-        message: action === 'update' ? `Firme aggiornate: versione ${next ?? 'più recente'} (simulazione).` : `${DEF_LABEL[action]} completata: nessuna nuova minaccia rilevata (simulazione).`,
-      });
-    }, ms);
-    defCancel = () => {
-      clearTimeout(timer);
-      reject(new Error('operazione interrotta'));
-    };
-  });
-}
-
-function startDefender(live: boolean, scan: Scan, action: DefenderAction, done: (r: DefenderResult) => void, fail: (e: Error) => void, resume?: { action: DefenderAction; startedAt?: string }) {
-  if (defPromise) return;
-  const t0 = resume?.startedAt ? Date.parse(resume.startedAt) || Date.now() : Date.now();
-  publishDef({ action, startedAt: t0 });
-  defPromise = live ? runDefender(action, () => undefined, { resume: !!resume }) : simulateDefender(scan, action);
-  defPromise
-    .then(done, (e) => fail(e instanceof Error ? e : new Error(String(e))))
-    .finally(() => {
-      defPromise = null;
-      defCancel = null;
-      publishDef(null);
-    });
-}
-
 const ago = (days?: number, end?: string) => (end ? `${dateIt(end)} (${days === undefined ? '' : days === 0 ? 'oggi' : days === 1 ? 'ieri' : `${days} giorni fa`})`.replace(' ()', '') : 'mai');
-const mmss = (ms: number) => {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-};
-
 export function DefenderCard({ scan, live, source, analysis, patchPc }: ViewProps) {
   const toast = useToast();
   const pc = scan.pc!;
   const d = pc.defender;
-  const run = useDefenderRun();
+  const { run } = useDefender();
   const [now, setNow] = useState(Date.now());
   const [confirmFull, setConfirmFull] = useState(false);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
@@ -1321,17 +1243,17 @@ export function DefenderCard({ scan, live, source, analysis, patchPc }: ViewProp
     else toast(`${DEF_LABEL[r.action]} completata`, 'ok', 'complete');
   };
   const fail = (e: Error) => {
-    setMsg({ text: /interrott/i.test(e.message) ? 'Operazione interrotta.' : e.message, error: !/interrott/i.test(e.message) });
-    if (!/interrott/i.test(e.message)) toast(`Defender: ${e.message}`, 'error');
+    setMsg({ text: interrotta(e.message) ? 'Operazione interrotta.' : e.message, error: !interrotta(e.message) });
+    if (!interrotta(e.message)) toast(`Defender: ${e.message}`, 'error');
   };
 
   // Un'operazione avviata prima (anche da un'altra finestra) si riprende.
   useEffect(() => {
-    if (!live || defPromise) return;
+    if (!live || defender().run) return;
     let alive = true;
     defenderStatus()
       .then((st) => {
-        if (alive && st.running && st.action) startDefender(true, scan, st.action, done, fail, { action: st.action, startedAt: st.startedAt });
+        if (alive && st.running && st.action && st.action !== 'custom') startDefender(true, st.action, { resume: true, startedAt: st.startedAt, done, fail });
       })
       .catch(() => undefined);
     return () => {
@@ -1343,12 +1265,9 @@ export function DefenderCard({ scan, live, source, analysis, patchPc }: ViewProp
   const start = (action: DefenderAction) => {
     setConfirmFull(false);
     setMsg(null);
-    startDefender(live, scan, action, done, fail);
+    startDefender(live, action, { scan, done, fail });
   };
-  const stop = () => {
-    if (live) stopDefender().catch((e) => toast(`Interruzione non riuscita: ${e instanceof Error ? e.message : e}`, 'error'));
-    else defCancel?.();
-  };
+  const stop = () => void fermaDefender(live).catch((e) => toast(`Interruzione non riuscita: ${e instanceof Error ? e.message : e}`, 'error'));
 
   const mode = !d ? undefined : d.mode === 'passive' ? 'passive' : d.realTime ? 'on' : 'off';
   const pill: { sev: Severity; text: string } | undefined =
@@ -1427,7 +1346,8 @@ export function DefenderCard({ scan, live, source, analysis, patchPc }: ViewProp
                   </m.div>
                 )}
               </AnimatePresence>
-              {run && (
+              {run?.action === 'custom' && <span className="faint" style={{ fontSize: 14 }}>Attendi la fine del controllo virus.</span>}
+              {run && run.action !== 'custom' && (
                 <div className="bench-live defender-live">
                   <div className="progress indeterminate" role="progressbar" aria-label={`${DEF_LABEL[run.action]} in corso`} aria-valuetext={`in corso da ${mmss(now - run.startedAt)}`}>
                     <i />

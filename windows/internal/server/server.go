@@ -299,6 +299,7 @@ type Server struct {
 	defMu      sync.Mutex
 	defRunning bool
 	defAction  string
+	defPath    string // che cosa guarda il controllo virus
 	defStarted string
 	defErr     string
 	defResult  *defender.Result
@@ -754,6 +755,7 @@ func (s *Server) WaitSpace() {
 type defenderState struct {
 	Running   bool             `json:"running"`
 	Action    string           `json:"action,omitempty"`
+	Path      string           `json:"path,omitempty"` // solo per il controllo virus
 	StartedAt string           `json:"startedAt,omitempty"`
 	Error     string           `json:"error,omitempty"`
 	Result    *defender.Result `json:"result,omitempty"`
@@ -773,7 +775,7 @@ func (s *Server) startDefender(action, path string) error {
 		return errors.New("operazione di Microsoft Defender già in corso")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), defender.Timeouts[action])
-	s.defRunning, s.defAction, s.defStarted, s.defErr, s.defCancel = true, action, time.Now().UTC().Format(time.RFC3339), "", cancel
+	s.defRunning, s.defAction, s.defPath, s.defStarted, s.defErr, s.defCancel = true, action, path, time.Now().UTC().Format(time.RFC3339), "", cancel
 	s.defFinish = make(chan struct{})
 	finish := s.defFinish
 	go func() {
@@ -1342,12 +1344,12 @@ func (s *Server) comuni(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET /api/defender", func(w http.ResponseWriter, r *http.Request) {
 		s.defMu.Lock()
-		st := defenderState{Running: s.defRunning, Action: s.defAction, StartedAt: s.defStarted, Error: s.defErr, Result: s.defResult}
+		st := defenderState{Running: s.defRunning, Action: s.defAction, Path: s.defPath, StartedAt: s.defStarted, Error: s.defErr, Result: s.defResult}
 		s.defMu.Unlock()
 		// I percorsi del controllo virus li vede solo la pagina con la chiave, come quelli del trasferimento.
 		if !s.trasf.dentro(r) {
 			if st.Action == defender.Custom {
-				st.Error = ""
+				st.Path, st.Error = "", ""
 			}
 			if st.Result != nil && st.Result.Action == defender.Custom {
 				st.Result = nil

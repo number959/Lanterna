@@ -1,5 +1,6 @@
 import { BUGCHECKS, dateIt, WIN10_EOS, WIN10_ESU_CONSUMER, WIN11_EOS } from '../engine/pc';
 import { BUGCHECKS_MORE } from '../engine/crash';
+import { THREAT_TYPES } from '../engine/defender';
 import { DEVICE_PROBLEMS } from '../engine/devices';
 import { EXCEPTION_TEXT } from '../engine/boot';
 import { WU_ERRORS } from '../engine/maint';
@@ -583,9 +584,9 @@ export const pc: Guide[] = [
     level: 'base',
     metrics: ['pc.threats', 'pc.defender'],
     actions: ['remove-threats', 'defender-protection', 'enable-antivirus', 'update-antivirus'],
-    tags: ['antivirus', 'defender', 'microsoft defender', 'sicurezza di windows', 'scansione', 'scansione rapida', 'scansione completa', 'analisi offline', 'quarantena', 'minacce', 'malware', 'trojan', 'pua', 'firme', 'definizioni', 'manomissioni', 'tamper protection', 'mpcmdrun', 'malwarebytes', 'eset', 'safety scanner', 'seconda opinione', 'virus', 'ho preso un virus', 'togliere un virus', 'pulire', 'infetto', 'comprare un antivirus', 'controllare se ho virus', 'controllo virus', 'file sospetto', 'minaccia trovata'],
+    tags: ['antivirus', 'defender', 'microsoft defender', 'sicurezza di windows', 'scansione', 'scansione rapida', 'scansione completa', 'analisi offline', 'quarantena', 'minacce', 'malware', 'trojan', 'pua', 'firme', 'definizioni', 'manomissioni', 'tamper protection', 'mpcmdrun', 'malwarebytes', 'eset', 'safety scanner', 'seconda opinione', 'virus', 'ho preso un virus', 'togliere un virus', 'pulire', 'infetto', 'comprare un antivirus', 'controllare se ho virus', 'controllo virus', 'controllare una penna', 'penna infetta', 'chiavetta infetta', 'ransomware', 'hacktool', 'file sospetto', 'minaccia trovata'],
     blocks: [
-      { t: 'p', text: 'Windows include un antivirus completo, **Microsoft Defender** (in Windows: Antivirus Microsoft Defender, nella app Sicurezza di Windows). Se non è installato un altro antivirus è lui a proteggere il PC; se ne installi un altro, Defender passa da solo in **modalità passiva** e lascia il controllo in tempo reale al nuovo prodotto.' },
+      { t: 'p', text: 'Windows include un antivirus completo, **Microsoft Defender** (in Windows: Antivirus Microsoft Defender, nella app Sicurezza di Windows). Se non è installato un altro antivirus è lui a proteggere il PC; se ne installi un altro, di solito Defender si spegne da solo e lascia il posto al nuovo prodotto (sui PC gestiti da un\'azienda può restare in **modalità passiva**).' },
       { t: 'table', head: ['Componente', 'Che cosa fa'], rows: [
         ['Protezione in tempo reale', 'controlla ogni file mentre viene aperto, scaricato o copiato: è la difesa principale'],
         ['Protezione basata sul cloud', 'per i file sconosciuti chiede un giudizio ai server Microsoft, così le minacce nuove si riconoscono in pochi minuti'],
@@ -600,8 +601,26 @@ export const pc: Guide[] = [
         ['Offline', 'il disco prima che Windows parta, dove certi malware non possono nascondersi', 'circa 15 minuti, con riavvio', 'quando una minaccia ritorna o non si riesce a rimuovere'],
       ] },
       { t: 'p', text: 'In Router e sicurezza > Difese puoi avviare la scansione rapida o completa e l\'aggiornamento delle firme: Polaris usa lo strumento ufficiale di Defender (MpCmdRun), come se partissero da Sicurezza di Windows. Le minacce trovate le gestisce Defender secondo le sue impostazioni, di norma con la quarantena; la scansione si può interrompere. L\'analisi offline si avvia da Sicurezza di Windows > Protezione da virus e minacce > Opzioni di analisi.' },
+      { t: 'h', text: 'Controllare una penna, un disco o una cartella' },
+      { t: 'p', text: 'In **Router e sicurezza > Difese > Controllo virus** scegli una penna, un disco o una cartella: Microsoft Defender guarda tutti i file, anche dentro gli archivi, e Polaris dice che cosa ha trovato e in quale file. A differenza delle scansioni qui sopra **non cancella e non sposta niente**: che cosa farne lo decidi tu.' },
+      { t: 'list', items: [
+        'Serve Microsoft Defender acceso: se c\'è un altro antivirus di solito è spento, e Polaris lo dice.',
+        'Guarda anche le cartelle che qualcuno ha escluso nelle impostazioni di Defender.',
+        'Dentro un archivio chiuso con una password non può guardare nessuno senza la password.',
+        'Una cartella di rete si controlla dal PC che la contiene: da qui Defender di solito non ha il permesso di leggerla.',
+        'Nessun antivirus è perfetto: una minaccia appena nata può sfuggire.',
+      ] },
+      { t: 'p', text: 'La copia di un PC vecchio si controlla anche in **Trasferimento dati > Ritorno sul PC nuovo**, al passo **Controlla**: i file con una minaccia restano nella copia e sul PC nuovo non arrivano (vedi [[trasferimento-ritorno]]).' },
+      { t: 'list', ordered: true, items: [
+        'Se trova qualcosa, non aprire quel file e non collegare la penna ad altri PC.',
+        'Leggi il nome della minaccia: la prima parola dice di che tipo è (la tabella è qui sotto).',
+        'Se il file non ti serve, cancellalo da Esplora file. Se vuoi che ci pensi Defender: clic destro sul file, poi **Analizza con Microsoft Defender** (in Windows 11 può stare sotto **Mostra altre opzioni**).',
+        'Se ti serve, chiedi un secondo parere a uno scanner della Cassetta degli attrezzi: a volte è un falso allarme.',
+        'Se il file viene da un PC, fai la scansione completa di quel PC.',
+      ] },
       { t: 'h', text: 'Leggere la cronologia delle minacce' },
       { t: 'p', text: 'I nomi seguono lo schema **Tipo:Piattaforma/Famiglia.Variante**: in `Trojan:Win32/Wacatac.B!ml` il tipo è un trojan per Windows, la famiglia Wacatac, e `!ml` indica che l\'ha riconosciuto l\'apprendimento automatico. **PUA** (applicazione potenzialmente indesiderata) indica programmi non dannosi ma invadenti, come barre degli strumenti e installatori con pubblicità.' },
+      { t: 'table', caption: 'I tipi più comuni', head: ['Il nome comincia con', 'Che cosa fa'], rows: THREAT_TYPES.map((x) => [x.nomi.join(', '), x.testo]) },
       { t: 'table', head: ['Stato', 'Significato'], rows: [
         ['In quarantena, rimossa, ripulita, bloccata', 'Defender ha neutralizzato la minaccia: la protezione ha funzionato'],
         ['Consentita', 'qualcuno ha scelto di lasciarla: va bene solo se sei certo che sia un falso allarme'],

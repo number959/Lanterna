@@ -34,7 +34,9 @@ COSA FA
   esegue test di velocita' del processore e dei dischi (profilo di
   CrystalDiskMark), il test della RAM con Windows acceso (come HCI MemTest:
   solo la memoria libera, 3, 10 o 30 minuti, dopo la tua conferma) e
-  scansioni di Microsoft Defender.
+  scansioni di Microsoft Defender. "Controllo virus" fa guardare a Defender
+  una penna, un disco o una cartella a scelta, o la copia di un PC vecchio
+  prima del ritorno: dice che cosa ha trovato e non tocca i file.
   Dalla versione 0.12.0 controlla anche i dispositivi con problemi e i
   driver vecchi o non firmati (come Gestione dispositivi), la durata
   dell'avvio, i programmi che si chiudono da soli e l'indice di stabilita',
@@ -382,7 +384,8 @@ PRIVACY
   2 GB liberi e cancella il file di prova anche se viene interrotto.
   Di Microsoft Defender si leggono stato e minacce (nome, gravita' e stato,
   senza percorsi dei file ne' nomi utente); scansioni e aggiornamento delle
-  firme partono solo su tua richiesta.
+  firme partono solo su tua richiesta. I percorsi trovati da "Controllo
+  virus" si vedono solo nella finestra: non vanno in nessun rapporto.
   I programmi della cassetta si scaricano solo quando li chiedi, dai siti
   dei produttori: la richiesta non porta dati del PC. Il documento
   stampabile non contiene numeri di serie, indirizzi MAC ne' IP pubblico.

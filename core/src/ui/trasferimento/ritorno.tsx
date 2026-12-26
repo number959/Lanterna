@@ -6,7 +6,9 @@ import type { Severity } from '../../engine/types';
 import { Caricamento } from '../anim';
 import { riapriConUtente } from '../api';
 import { SevIcon, Stat } from '../components';
+import { useDefender } from '../defender';
 import { Modale } from '../modale';
+import { ControlloCopia } from '../virus';
 import { Allarme, Attenzione, Barra, Distintivo, Interrompi, Parallelo, Passi, Problemi, quando, quantita, Riapertura, STATI, useApri, useTitolo } from './comuni';
 import { ritornoDi } from './scelte-ritorno';
 import type { IstantaneaRitorno, SceltaRitorno } from './scelte-ritorno';
@@ -218,6 +220,7 @@ const DOMANDE = { onedrive: 'su OneDrive', server: 'sul server' };
 
 function Controlla({ s, snap, agente, errore, dopo }: Passo) {
   const { piano: p, attesa, scelte } = snap;
+  const virus = useDefender().run?.action === 'custom';
   return (
     <>
       <section className="card trasf-lavoro">
@@ -240,6 +243,7 @@ function Controlla({ s, snap, agente, errore, dopo }: Passo) {
           {p && p.server.file > 0 && (
             <Domanda titolo="Alcune cartelle di questo PC stanno su un server: dove rimetto i loro file?" quanti={p.server} valore={scelte.server} onScelta={(server) => s.imposta({ server })} voci={{ server: 'Rimetti nelle cartelle del server', dati: 'Rimetti in Dati dal PC vecchio' }} />
           )}
+          <ControlloCopia copia={snap.copia} agente={agente} />
           <Opzioni s={s} scelte={scelte} />
           <div className="card trasf-avvia">
             {errore && <Allarme>{errore}</Allarme>}
@@ -257,9 +261,10 @@ function Controlla({ s, snap, agente, errore, dopo }: Passo) {
                 </p>
               )
             )}
+            {virus && <p className="muted">Aspetto la fine del controllo virus.</p>}
             <div className="trasf-azioni">
               <Indietro s={s} snap={snap} />
-              <button className="btn primary" onClick={s.avvia} disabled={!agente || !p?.riepiloghi.some(daFare) || !!attesa || p.domande.length > 0}>
+              <button className="btn primary" onClick={s.avvia} disabled={!agente || !p?.riepiloghi.some(daFare) || !!attesa || virus || p.domande.length > 0}>
                 {attesa === 'avvio' && <Caricamento size={16} />} Avvia il ritorno
               </button>
             </div>
