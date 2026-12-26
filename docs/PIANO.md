@@ -20,7 +20,8 @@ Windows, senza driver in kernel; ciò che non si riesce a provare su hardware ve
 | 0.16.0 | **Tecnici e strutture**: riepilogo di più PC, storico e confronto tra analisi, analisi pianificata, verbale di intervento, impostazioni per l'organizzazione, modello per il registro degli asset, condivisioni SMB del PC, controllo versione, modalità utente e tecnico | |
 | 0.17.0 | **Lingua inglese** per interfaccia e guide; **System Informer e WinDirStat** nella cartella `strumenti`, solo dopo la verifica di driver e segnalazioni degli antivirus e nel rispetto delle licenze (WinDirStat è GPL-3) | |
 | 25/12/2026 | **Android** ([ANDROID.md](ANDROID.md)): app costruita, consegnata a Giovanni come versione di prova; da provare su un telefono vero | in prova |
-| poi | **ESP32** secondo [ESP32.md](ESP32.md): compilabile e con test, ma dichiarato non provato su dispositivi veri finché non ce ne sono | |
+| 26/12/2026 | **Schermo Waveshare** da 3,5 pollici ([WAVESHARE.md](WAVESHARE.md)): app costruita e provata con un'aria inventata; la scheda arriva verso il 27/1/2027 | da provare sulla scheda |
+| poi | **ESP32**, sonda fissa secondo [ESP32.md](ESP32.md): compilabile e con test, ma dichiarata non provata su dispositivi veri finché non ce ne sono | |
 
 Trasversali, fatti con la 0.11.0: aggiornamento di Go a 1.27.2 (Go 1.24 non è più supportato dal 10 febbraio 2026) e gli
 avvisi di `go vet` a 32 bit in `pcinfo`. Il bundle dell'interfaccia resta un unico file per scelta (si apre anche come file

@@ -427,11 +427,12 @@ non una consulenza legale.
 | --- | --- |
 | **Windows 10/11** | programma portatile (`Polaris.exe`, nessuna installazione) con finestra nativa WebView2, rapporto da riga di comando e interfaccia nel browser |
 | Android 10 e successivi | app in prova, da installare dal suo file APK: un guscio Java con l'agente Go come processo ([docs/ANDROID.md](docs/ANDROID.md)) |
-| ESP32 | progettato, da realizzare: [docs/ESP32.md](docs/ESP32.md) |
+| Schermo Waveshare da 3,5 pollici (ESP32-C5) | app costruita, mai provata sulla scheda: si tiene in mano, ascolta il Wi-Fi e non trasmette mai ([docs/WAVESHARE.md](docs/WAVESHARE.md)) |
+| ESP32, sonda fissa | progettata, da realizzare: [docs/ESP32.md](docs/ESP32.md) |
 
-Tutte le piattaforme condividono lo **stesso nucleo**: interfaccia e motore di analisi in TypeScript (`core/`). Le sonde di ogni
-piattaforma producono solo dati grezzi in un formato comune; l'interpretazione è sempre la stessa. Dettagli in
-[docs/ARCHITETTURA.md](docs/ARCHITETTURA.md).
+Windows, Android e la sonda ESP32 condividono lo **stesso nucleo**: interfaccia e motore di analisi in TypeScript (`core/`). Le sonde di ogni
+piattaforma producono solo dati grezzi in un formato comune; l'interpretazione è sempre la stessa. L'app per lo schermo Waveshare è scritta in C,
+con le stesse soglie e le stesse regole sui canali, controllate da una prova. Dettagli in [docs/ARCHITETTURA.md](docs/ARCHITETTURA.md).
 
 ## Uso su Windows
 

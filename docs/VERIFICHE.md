@@ -2528,3 +2528,32 @@ che cosa vuol dire una lettera da sola («disco C»), né le sigle che la Guida 
 
 **Non provato**: la pagina su un telefono vero, con un lettore di schermo vero e con i temi a contrasto elevato di un Windows vero. I nomi dei menu nel capitolo nuovo vengono dalla
 documentazione di Microsoft: vanno riletti su un Windows in italiano.
+
+## 30. L'app per lo schermo Waveshare (26/12/2026)
+
+**Che cosa c'è.** Un programma a parte per la scheda ESP32-C5-Touch-LCD-3.5, con le cinque proposte scelte da Giovanni: la stella, l'orbita, la scia del passo, l'arco dei canali e le
+stanze. Si tiene in mano, si cammina e dice come arriva il Wi-Fi e perché. Ascolta soltanto. Com'è fatta e come si carica: `WAVESHARE.md`.
+
+**La scheda non c'è ancora** (arriva verso il 27 gennaio): tutto quello che segue è provato con un'aria inventata, che manda però trame 802.11 vere alle stesse funzioni che sulla scheda
+leggono la radio.
+
+**Provato.**
+- Il nucleo, con gcc e i controlli sulla memoria (AddressSanitizer e UBSan): otto gruppi, circa 201.000 controlli. Fra questi: un dito che tocca a caso per migliaia di immagini senza che un testo ne copra
+  mai un altro, 200.000 trame rovinate apposta, ore e settimane di accensione, e il passaggio da un access point all'altro mentre si cammina.
+- Le soglie, le parole e le regole sui canali confrontate con quelle di Polaris (`core/test/waveshare.test.ts`): 29 prove; in più 160.000 casi presi a caso, nessuna differenza con `wifi.ts`.
+- 146 guasti messi apposta nel codice della radio e del suono: 142 visti dalle prove, uno coperto con una prova nuova, gli altri tre non cambiano niente che si veda o si senta.
+- La pagina da toccare, in Chromium: 60 controlli con dito, mouse e tastiera, a 390, 400, 700 e 1920 punti di larghezza, con il movimento ridotto, con il suono che parte solo dopo un tocco e senza
+  nessuna richiesta di rete. Tiene 20 immagini al secondo anche con un processore sei volte più lento.
+- Il programma per la scheda: compilato con l'ESP-IDF 5.5.4, e due costruzioni da zero danno lo stesso file. Su un processore RISC-V simulato (QEMU, ESP32-C3) disegna gli stessi punti di gcc, anche
+  con 96 access point intorno. Costa da 6,5 a 8,4 milioni di istruzioni per immagine: la stima è di 39-46 millesimi di secondo sul chip vero, dentro i 50 che servono per 20 immagini al secondo.
+- Nel programma non c'è nessuna funzione che trasmette (`solo_ascolto.sh`).
+
+**Revisione indipendente.** Un revisore che non aveva scritto l'app, più la squadra di IA (ChatGPT sulla radio, Gemini sulle frasi, gemma, qwen e il modello libero sulle parole difficili).
+Ha trovato difetti veri, corretti ognuno con una prova che prima falliva. I più gravi: un doppio tocco su «Le stanze» cancellava una stanza misurata; con sei access point della stessa rete si restava
+26 secondi su quello lontano (ora da uno a tre); dopo 2 ore e 20 sulla stessa pagina lo schermo si svuotava. Poi dieci medi e dieci piccoli. Fra i medi: un access point che cambia canale si ritrova in 8
+secondi (erano 21); oltre i 96 access point che stanno in memoria si lascia il più debole e non il più vecchio, se no un canale pieno sembrava libero; un canale coperto da una rete larga non si dice più
+libero; la scia e la stella chiamano sospette le stesse disconnessioni; una stanza dove la rete si sente per meno di metà del tempo non nasce, e la pagina lo dice. Le frasi che dicevano più di quello che
+si misura sono state riscritte. Le altre proposte della squadra (il riassunto delle stanze da portare via, le stanze di due reti insieme) sono idee per dopo.
+
+**Non provato**: tutto quello che dipende dalla scheda. Colori e verso dello schermo, precisione del dito, reti a 5 GHz e canali radar, valore vero del rumore, annunci persi per davvero,
+immagini al secondo, calore, durata della batteria, suono dell'altoparlante. L'elenco delle prime cose da controllare è in `WAVESHARE.md`.

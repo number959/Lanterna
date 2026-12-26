@@ -68,7 +68,9 @@ nome, che non compare più all'utente.
    │   collect/ orchestrazione parallela con avanzamento reale               │
    │   server/  API locale + interfaccia incorporata                         │
    └──────────────────────────────────────────────────────────────────────────┘
-   Android (guscio Java con l'agente Go come processo) produce lo stesso Scan; ESP32 (firmware ESP-IDF) lo produrrà.
+   Android (guscio Java con l'agente Go come processo) produce lo stesso Scan; la sonda fissa ESP32 (firmware ESP-IDF) lo produrrà.
+   Lo schermo Waveshare no: ascolta il Wi-Fi, non fa analisi e non salva niente. Ha un nucleo suo in C (`waveshare/`, WAVESHARE.md),
+   con soglie e regole sui canali uguali a quelle del motore: lo controlla `core/test/waveshare.test.ts`.
 ```
 
 ## Principio: le sonde misurano, il nucleo interpreta
@@ -76,7 +78,7 @@ nome, che non compare più all'utente.
 Ogni piattaforma produce uno `Scan` (`core/src/engine/types.ts`, rispecchiato in `windows/internal/scan/scan.go`) con **soli dati
 grezzi**. Le spiegazioni, le soglie, i punteggi e il piano d'azione stanno solo nel motore TypeScript, così:
 
-- un valore è spiegato allo stesso modo su Windows, Android ed ESP32;
+- un valore è spiegato allo stesso modo su Windows, Android e sulla sonda ESP32;
 - il rapporto da riga di comando dell'exe è identico a quello dell'interfaccia: l'exe esegue lo **stesso** `engine.js` con goja;
 - un rapporto JSON salvato su una piattaforma si apre nell'interfaccia di un'altra (pulsante *Importa*).
 
@@ -440,7 +442,7 @@ estranea o `Sec-Fetch-Site: cross-site` rifiutate (CSRF); i `POST` di inventario
 test di velocità, Defender e l'apertura degli strumenti, e `DELETE` richiede comunque un preflight); `/api/open` riceve solo
 identificativi, mai percorsi o comandi; i download seguono solo https e gli host del programma, anche nei rimandi, e un
 programma scaricato parte solo con la firma dell'editore atteso; CSP restrittiva
-sull'interfaccia; nessuna intestazione CORS. ESP32 ed
+sull'interfaccia; nessuna intestazione CORS. La sonda ESP32 ed
 eventuali altri agenti esporranno la stessa API, quindi l'interfaccia non cambia.
 
 ## Scelte e alternative scartate

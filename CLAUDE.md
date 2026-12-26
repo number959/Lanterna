@@ -53,6 +53,9 @@ il caricamento di una copia su MEGA, che sceglie l'utente.
 Dal 25/12/2026 c'è anche **l'app per Android** (`docs/ANDROID.md`): la stessa pagina e lo stesso agente Go, avviato come processo da un guscio Java. Ha nove pagine su dodici:
 mancano Computer, Inventario e Trasferimento, che leggono Windows.
 
+Dal 26/12/2026 c'è **l'app per lo schermo Waveshare** da 3,5 pollici (`docs/WAVESHARE.md`): un programma a parte, in C, che si tiene in mano e ascolta il Wi-Fi senza
+trasmettere. Mai provata sulla scheda, che arriva verso il 27/1/2027.
+
 Principio (`docs/ARCHITETTURA.md`): **le sonde misurano, il nucleo interpreta.** L'agente Go (`windows/`)
 raccoglie solo dati grezzi in uno **Scan**; il motore TypeScript (`core/src/engine`) li spiega. L'exe esegue con
 goja lo stesso `engine.js`, quindi il rapporto da riga di comando è uguale a quello dell'interfaccia.
@@ -72,6 +75,7 @@ goja lo stesso `engine.js`, quindi il rapporto da riga di comando è uguale a qu
 | `windows/internal/trasferimento/` | «Trasferimento dati»: `formato` (nomi, rapporto e impronte delle copie SalvaDati), `sistema` (chiamate a Windows), `copia` (albero, analisi, motore, rapporti), `ritorno` (lettura di una copia, piano, scrittura sul PC nuovo), `mega` (accesso, rete, caricamento e rapporto) |
 | `windows/third_party/go-mega/` | copia di go-mega con le modifiche di STARNET, segnate `// STARNET` ed elencate in `starnet.go`; `replace` in `go.mod` |
 | `android/` | guscio dell'app Android: Java 11, senza AndroidX, una finestra con la pagina |
+| `waveshare/` | app per lo schermo Waveshare (ESP32-C5): `nucleo/` (tutta l'app in C11, senza ESP-IDF), `main/` (la scheda), `pagina/` (lo stesso nucleo nel browser), `prove/`, `caratteri/` |
 | `windows/winres/` | icona e `winres.json` (manifest e versione) |
 | `core/src/engine/` | motore senza DOM; `global.ts` è l'ingresso per goja |
 | `core/src/ui/` | interfaccia React |
@@ -81,7 +85,7 @@ goja lo stesso `engine.js`, quindi il rapporto da riga di comando è uguale a qu
 | `core/src/ui/audio/` | musica dell'apertura e suoni: quattro `.ogg` e `indice.ts`, scritti da `scripts/musica/genera.py` |
 | `core/src/demo/` | scansioni dimostrative (Casa, Clinica) |
 | `scripts/` | `build-windows.sh`, `build-android.sh` e `android/` (APK senza l'SDK di Google, prove del guscio), `strumenti.sh` (programmi inclusi), `notices.sh` (licenze), `brand.mjs`, `narrazione/`, `musica/` (ricava musica e suoni da «Artemis») |
-| `docs/` | `ARCHITETTURA`, `VERIFICHE`, `PIANO`, `release/` (note), `superpowers/specs/` (inventario), `ANDROID` (l'app), `ESP32` (solo progetto) |
+| `docs/` | `ARCHITETTURA`, `VERIFICHE`, `PIANO`, `release/` (note), `superpowers/specs/` (inventario), `ANDROID` (l'app), `WAVESHARE` (l'app per lo schermo), `ESP32` (la sonda fissa: solo progetto) |
 | `brand/` | master del marchio, copiati senza modifiche dal pacchetto ufficiale |
 
 Tutto quello che la build produce è in `.gitignore`.
@@ -100,7 +104,7 @@ Provati il 23/12/2026 su Linux, tutti riusciti:
 |---|---|
 | `cd core && npm ci` | 113 pacchetti |
 | `npm run typecheck` | ok |
-| `npm test` | 75 file, 1587 test (26/12) |
+| `npm test` | 76 file, 1616 test (26/12) |
 | `npm run build` | `dist/` e `dist-engine/engine.js` (Vite avvisa per il blocco da 2,5 MB) |
 | `cd windows && go mod verify` | all modules verified |
 | `go vet ./...`, poi con `GOOS=windows` e `GOARCH` amd64, arm64 e 386 | ok (le 4 varianti della CI, più `GOOS=android GOARCH=arm64`) |
@@ -109,6 +113,9 @@ Provati il 23/12/2026 su Linux, tutti riusciti:
 | `scripts/notices.sh` | 31 componenti, file identico |
 | `scripts/build-android.sh` (Linux, JDK 17+) | `build/STARNET-Polaris-<versione>-android-prova.apk` e `.sha256` |
 | `scripts/android/prove.sh` (JDK 21) | 119 prove del guscio in Robolectric |
+| `waveshare/prove/prova.sh` (gcc) | otto gruppi di prove del nucleo, con i controlli sulla memoria (26/12) |
+| `waveshare/pagina/monta.sh` (clang) | `build/waveshare-pagina/prova-waveshare.html`, un file solo |
+| `scripts/build-waveshare.sh` (ESP-IDF 5.5.4) | `build/STARNET-Polaris-Waveshare-<versione>.bin`, `.sha256` e licenze |
 
 - `scripts/build-windows.sh`: build di `core/`, risorse con go-winres, `Polaris.exe` (GUI) e `polaris-cli.exe`
   (console), programmi inclusi, zip. Versione: `VERSION`, altrimenti `0.14.0+<commit>`. `STRUMENTI=no` salta i
@@ -122,7 +129,8 @@ Provati il 23/12/2026 su Linux, tutti riusciti:
 `go mod verify`) e carica il pacchetto, con i programmi inclusi, come artefatto. «Collaudo su Windows reale»
 gira su una macchina virtuale di GitHub (Windows Server 2025, senza Wi-Fi), non su un PC: prova
 `polaris-cli.exe`, i test nativi, quelli a 32 bit e la privacy dell'output. Dura 1,5 minuti su Linux, 15 su
-Windows. «APK Android (prova)» costruisce l'APK con una chiave usa e getta e prova il guscio.
+Windows. «APK Android (prova)» costruisce l'APK con una chiave usa e getta e prova il guscio. `waveshare.yml` («App Waveshare (prova)») parte solo se cambia
+`waveshare/`: prove, pagina e programma per la scheda con l'ESP-IDF ufficiale.
 
 ## Regole del codice
 
@@ -158,6 +166,9 @@ Windows. «APK Android (prova)» costruisce l'APK con una chiave usa e getta e p
   `telefono-*.test.ts` cercano le parole sbagliate. Una cosa non letta (permesso, soli dati mobili, VPN) si dice «non misurata», mai «bene». Mai MAC, nomi delle reti o indirizzi nei registri.
   L'SDK di Google chiede di accettare una licenza: la decide Giovanni, intanto non serve. `CHIAVE_PROVA=<file>` tiene la stessa chiave fra una prova e l'altra; la chiave vera nasce una
   volta sola sul PC di Giovanni e non entra mai nel repository.
+- **Schermo Waveshare.** La radio ascolta e basta: `waveshare/prove/solo_ascolto.sh` ferma tutto se compare una funzione che trasmette. Solo trame di gestione, degli ordini di
+  disconnessione solo il conto; mai nomi di reti o indirizzi sulla seriale, niente salvato. Il nucleo non usa virgola mobile né memoria dinamica. Soglie, parole e regole sui canali sono
+  quelle di Polaris: le lega `core/test/waveshare.test.ts`. Un valore non misurato si dice «non misurato», e le frasi dicono solo quello che si è misurato.
 - **Dipendenze e licenze.** Solo versioni pubblicate da almeno 14 giorni, anche per i programmi inclusi.
   `THIRD_PARTY_NOTICES.md` non si scrive a mano: si aggiorna `scripts/notices.sh` e si rigenera (la CI fallisce
   se non è allineato). Per l'inventario `go.mod` e `package.json` restano invariati.
@@ -226,7 +237,7 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   bozze, senza tag.
 - **0.14.0 in bozza dal 25/12/2026** (`docs/release/0.14.0.md`, `docs/VERIFICHE.md` §26): la pubblica Giovanni. Una build fatta dal repository si presenta come
   `0.14.0+<commit>`.
-- **Piano** (`docs/PIANO.md`): 0.15.0 rete, 0.16.0 tecnici e strutture, 0.17.0 inglese, poi ESP32 (l'app Android è arrivata prima, il 25/12/2026).
+- **Piano** (`docs/PIANO.md`): 0.15.0 rete, 0.16.0 tecnici e strutture, 0.17.0 inglese, poi la sonda ESP32 (l'app Android e quella per lo schermo Waveshare sono arrivate prima, il 25 e il 26/12/2026).
   Decisioni aperte di STARNET: privacy e contributo per M-Lab, licenza (se Polaris si vende, BlueScreenView
   esce dal pacchetto), uscita dall'Italia.
 - **Inventario tecnico:** spec e mockup (12-13/12/2026) in `docs/superpowers/specs/`, versione 3.
@@ -260,14 +271,14 @@ le cartelle degli utenti di Windows, anche con BitLocker.
   `docs/VERIFICHE.md` §22). Con la pagina Wi-Fi aperta le quattro stelle seguono la scheda del PC. Motore in `core/src/engine/diretta.ts`, che non deve
   finire in `engine.js`; tipi gemelli `diretta.Lettura` in Go e `LetturaWifi` in TypeScript, da cambiare insieme. Le letture non vanno mai nello Scan, nei
   rapporti, in `storico.json` o in localStorage, e Polaris non trasmette niente di suo. Il progetto non è ancora stato letto da Giovanni; mai provato con una
-  scheda vera collegata e con la posizione accesa. Revisione indipendente fatta: 25 difetti, corretti (punti segnati «[revisione, 23/12]» nel progetto). Seconda consegna: il sensore XIAO
-  ESP32-C5, che ordina lui, con un piano suo.
+  scheda vera collegata e con la posizione accesa. Revisione indipendente fatta: 25 difetti, corretti (punti segnati «[revisione, 23/12]» nel progetto). Seconda consegna: il sensore
+  ESP32-C5 collegato a Polaris, con un piano suo.
 - **La v0.13.1 pubblicata può aprirsi con la finestra vuota, o chiudersi da sola**: a volte, non sempre (`docs/VERIFICHE.md` §23). Corretto il 23/12/2026 nelle
   versioni di sviluppo; una versione corretta da pubblicare la decide Giovanni.
 - **Chiesti da Giovanni il 25/12/2026, in quest'ordine:** inventario più comodo (PC salvati oggi, postazioni con lo stesso nome, avviso prima di chiudere con nomi non salvati), fatto il 25/12
   (`docs/VERIFICHE.md` §27); app Android con scansione degli IP, diagramma di rete, guida, segnale, copertura e velocità del Wi-Fi, consegnata il
   25/12 come versione di prova e mai provata su un telefono (`docs/ANDROID.md`, `docs/VERIFICHE.md` §28; contratti in `docs/superpowers/specs/2026-12-25-app-android-design.md`); guida completa su reti, PC e informatica, sul PC e sul telefono: pagina nuova e capitolo sulle basi fatti il 26/12
-  (`docs/VERIFICHE.md` §29), gli altri capitoli del piano si propongono uno alla volta; programma per la scheda Waveshare ESP32-C5-Touch-LCD-3.5, che ha ordinato; tester dei cavi, comprato o costruito da noi; prova vera del trasferimento con una penna.
+  (`docs/VERIFICHE.md` §29), gli altri capitoli del piano si propongono uno alla volta; programma per la scheda Waveshare ESP32-C5-Touch-LCD-3.5, che ha ordinato: costruito il 26/12 e provato solo con un'aria inventata (`docs/WAVESHARE.md`, `docs/VERIFICHE.md` §30; il disegno è quello delle proposte 1-5, scelte da lui); tester dei cavi, comprato o costruito da noi; prova vera del trasferimento con una penna.
   Le ricerche di fattibilità sono in `docs/superpowers/specs/2026-12-25-ricerche/`: si parte da lì.
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la
   funzione non c'è. In che versione: da decidere con lui (`docs/PIANO.md:18` dà alla 0.14.0 altro).

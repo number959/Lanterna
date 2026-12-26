@@ -1,0 +1,38 @@
+name: Schermo Waveshare
+
+# L'app per la scheda Waveshare ESP32-C5-Touch-LCD-3.5 (docs/WAVESHARE.md). Parte solo quando cambia qualcosa che la riguarda.
+on:
+  push:
+    paths:
+      - waveshare/**
+      - scripts/build-waveshare.sh
+      - .github/workflows/waveshare.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  app-waveshare:
+    name: App Waveshare (prova)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prove del nucleo, e nessuna funzione che trasmette
+        run: |
+          waveshare/prove/prova.sh
+          waveshare/prove/solo_ascolto.sh
+      - name: Pagina da toccare
+        run: waveshare/pagina/monta.sh
+      - name: Programma per la scheda, con l'ESP-IDF 5.5.4 di Espressif
+        run: |
+          (cd core && npm ci --no-audit --no-fund)   # le licenze dei caratteri
+          docker run --rm -v "$PWD":/polaris -w /polaris -e VERSION="0.14.0+${GITHUB_SHA::7}" \
+            espressif/idf:v5.5.4@sha256:116f0526dfc87e764785370e59b88822e02cf4f9e1edd953cad5ed2d02672023 scripts/build-waveshare.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: STARNET-Polaris-Waveshare-prova
+          path: |
+            build/STARNET-Polaris-Waveshare-*
+            build/waveshare-pagina/prova-waveshare.html
+          retention-days: 7

@@ -1,6 +1,7 @@
 # STARNET Polaris per ESP32: progetto
 
-Stato: **progettato, non ancora realizzato**. Un piccolo strumento dedicato, in due usi:
+Stato: la **sonda fissa** è progettata e non ancora realizzata. Lo **strumento portatile** c'è, dal 26/12/2026: è l'app per lo schermo Waveshare,
+fatta in un altro modo (tutto sulla scheda, senza browser) e descritta in [WAVESHARE.md](WAVESHARE.md). Il progetto iniziale, in due usi:
 
 1. **Sonda fissa**: resta accesa giorno e notte vicino al router o in una stanza problematica e registra latenza, perdite e qualità
    del Wi-Fi nel tempo. Serve a dimostrare i problemi intermittenti ("la sera cade la connessione") e a distinguerli tra Wi-Fi, router e linea.
