@@ -1,4 +1,5 @@
 #pragma once
+#include "caratteri.h"
 #include "mate.h"
 
 // La tela: le pagine ci mettono luci, nebbie, raggi e scritte; poi si trasforma in punti a strisce, una dopo l'altra, così sulla
@@ -34,6 +35,15 @@ void luce(Tela *t, Tinta c, fis x, fis y, fis r, int a);
 void nebbia(Tela *t, Tinta c, fis x, fis y, fis r, int a);
 /** Un raggio sottile, orizzontale o verticale. */
 void raggio(Tela *t, Tinta c, fis x, fis y, fis lungo, fis spesso, int a, bool verticale);
+
+/** Quanto è larga una scritta, in punti. */
+int larga(Carattere f, const char *s);
+/** Scrive su una riga; y è la linea di base. Restituisce la x dove finisce. */
+int scrivi(Tela *t, Carattere f, const char *s, int x, int y, Inchiostro ink, Lato lato, int a);
+/** Scrive andando a capo dentro `max` punti; restituisce la y della riga dopo. */
+int scrivi_righe(Tela *t, Carattere f, const char *s, int x, int y, int max, int passo, Inchiostro ink, Lato lato, int a);
+/** Quante righe prende. */
+int conta_righe(Carattere f, const char *s, int max);
 
 /** Quello che manca dopo tela_pulisci: da chiamare quando la pagina ha finito di disegnare, prima delle strisce. */
 void tela_pronta(Tela *t);
