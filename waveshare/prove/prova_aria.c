@@ -204,6 +204,10 @@ static void prova_passi(void) {
   avvia(0); canale(5); f[0] = (Finto){ 1, "Casa", 6, -58, 0, false, 0 }; t = annuncio(f); t.rssi = -76; aria_trama(&s.a, &t, 10); aria_segui(&s.a, "Casa", 2, 10); aria_quadro(&s.a, &q); UGUALE(q.segnale, FIS(-76));
   s.ora = 20; canale(6); t.rssi = -58; aria_trama(&s.a, &t, 30); aria_quadro(&s.a, &q); UGUALE(q.segnale, FIS(-58));
   s.ora = 40; canale(7); t.rssi = -75; aria_trama(&s.a, &t, 50); aria_quadro(&s.a, &q); UGUALE(q.segnale, FIS(-58));
+  // chi si sente solo dal canale accanto resta in elenco finché si sente
+  { static Aria b; aria_avvia(&b, 0); aria_canale(&b, canale_indice(5), 0);
+    for (uint32_t ms = 0; ms <= 200000; ms += 20000) { aria_trama(&b, &t, ms); aria_tempo(&b, ms + 19000); aria_quadro(&b, &q); UGUALE(q.canali[canale_indice(6)].reti, 1); }
+    aria_tempo(&b, 291000); aria_quadro(&b, &q); UGUALE(q.canali[canale_indice(6)].reti, 0); }
   // ...e non conta tra gli annunci arrivati
   aria_tempo(&s.a, 1000); s.ora = 1000; canale(6); aria_tempo(&s.a, 1100); aria_canale(&s.a, canale_indice(7), 1100); aria_trama(&s.a, &t, 1150); aria_tempo(&s.a, 1210); UGUALE(aria_passo(&s.a, 0)->arrivati, 0); VERO(aria_passo(&s.a, 0)->attesi >= 9);
   // le risposte alle ricerche non sono annunci: né misura né conti. Se ne arrivano più del previsto, i persi restano zero
@@ -267,6 +271,11 @@ static void prova_passaggio(void) {
   f[0] = (Finto){ 1, "Casa", 36, -50, 0, false, 0 }; f[1] = (Finto){ 2, "Casa", 44, -86, 0, false, 0 };
   avvia(0); canale(44); vai(f, 2, 300); canale(36); vai(f, 2, 300); aria_segui(&s.a, "Casa", 5, s.ora); vai(f, 2, 6000); UGUALE(q.canale, 36);
   f[0].rssi = -73; f[1].rssi = -55; vai(f, 2, 3000); UGUALE(q.canale, 36); canale(44); vai(f, 2, 320); UGUALE(q.canale, 44); VICINO(q.segnale, FIS(-55), FIS(1));
+  // lo stesso a 2,4 GHz, passando prima dal canale accanto: sentirlo da lì non rende nuova la misura vecchia
+  f[0] = (Finto){ 1, "Casa", 1, -50, 0, false, 0 }; f[1] = (Finto){ 2, "Casa", 6, -86, 0, false, 0 };
+  avvia(0); canale(6); vai(f, 2, 300); canale(1); vai(f, 2, 300); aria_segui(&s.a, "Casa", 2, s.ora); vai(f, 2, 6000); UGUALE(q.canale, 1);
+  f[0].rssi = -73; f[1].rssi = -55; vai(f, 2, 3000); canale(5); { Trama t = annuncio(&f[1]); t.rssi = -72; aria_trama(&s.a, &t, s.ora); } vai(f, 2, 120);
+  canale(6); vai(f, 2, 320); UGUALE(q.canale, 6); VICINO(q.segnale, FIS(-55), FIS(1));
   // l'access point cambia canale: la casa si sposta con lui
   avvia(0); f[0] = (Finto){ 1, "Casa", 36, -70, 0, false, 0 }; f[1].zitto = true; canale(36); vai(f, 2, 300); aria_segui(&s.a, "Casa", 5, s.ora); vai(f, 2, 300); UGUALE(q.canale, 36);
   f[0].canale = 48; canale(48); vai(f, 2, 300); UGUALE(q.canale, 48);
