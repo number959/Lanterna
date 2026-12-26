@@ -1,116 +1,101 @@
-// Quanto costa un'immagine. Lo stesso disegno gira su un ESP32-C3 simulato (RISC-V a 32 bit senza virgola mobile, come il C5 della scheda)
-// e con gcc: sul primo si contano le istruzioni e la pila, e le impronte delle immagini devono essere uguali. Si lancia con misura.sh.
-#include "app.h"
-#include "finta.h"
+// Quanto costa un'immagine. La stessa passeggiata, con l'aria finta, gira su un ESP32-C3 simulato (RISC-V a 32 bit senza virgola mobile,
+// la famiglia del C5) e con gcc: sul primo si contano le istruzioni, e le impronte delle immagini devono essere uguali. Si lancia con misura.sh.
+#include "catena.h"
 #include <stdio.h>
-#include <string.h>
 
 #ifdef ESP_PLATFORM
 #include "esp_cpu.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#define ISTRUZIONI(cicli) ((unsigned long)((uint64_t)(cicli) * 25 / 4)) // QEMU: un'istruzione dura 1 ns e il contatore va a 160 MHz
 static uint32_t conta(void) { return esp_cpu_get_cycle_count(); }
 #else
+#define ISTRUZIONI(cicli) ((unsigned long)(cicli))
 static uint32_t conta(void) { return 0; }
 #endif
 
-typedef struct { uint32_t app, pronta, strisce, impronta; } Costo;
-static Tela tela;
-static Aria aria;
-static App app;
-static Finta finta;
-static Turni turni;
+enum { IMMAGINI = 20 };
+typedef struct { uint32_t app, pronta, strisce, cara, impronta; } Costo; // cara: l'immagine che è costata di più
+static Catena c;
 static uint16_t punti[LARGO * STRISCIA];
-static uint32_t appoggio[LARGO * STRISCIA], ora;
+static uint32_t appoggio[LARGO * STRISCIA];
 
-static uint32_t crc32(uint32_t c, const void *dati, size_t n) {
+static uint32_t crc32(uint32_t crc, const void *dati, size_t n) {
   for (const uint8_t *p = dati; n--; p++) {
-    c ^= *p;
-    for (int i = 0; i < 8; i++) c = c >> 1 ^ (c & 1 ? 0xEDB88320u : 0);
+    crc ^= *p;
+    for (int i = 0; i < 8; i++) crc = crc >> 1 ^ (crc & 1 ? 0xEDB88320u : 0);
   }
-  return c;
+  return crc;
 }
 
-static void riceve(void *chi, const uint8_t *dati, int lungo, int canale, int rssi, int rumore) {
-  Trama t;
-  (void)chi;
-  if (trama_leggi(dati, lungo, canale, rssi, rumore, &t)) aria_trama(&aria, &t, ora);
-}
-
-/** Fa passare il tempo come sulla scheda: i turni della radio, le trame, i passi dell'aria. */
-static void passa(uint32_t ms) {
-  static Turno turno;
-  static uint32_t fine;
-  for (const uint32_t arrivo = ora + ms; ora < arrivo;) {
-    ora += 10;
-    if (ora >= fine) {
-      turno = turni_prossimo(&turni, ASCOLTO_SEGUE, &aria);
-      aria_canale(&aria, turno.indice, ora);
-      fine = ora + turno.ms;
-    }
-    finta_passa(&finta, ora, CANALI[turno.indice], riceve, NULL);
-    aria_tempo(&aria, ora);
-  }
-}
-
-static Costo immagine(void) {
-  static const Scheda scheda = {.batteria = 78, .minuti = 615, .audio = true};
-  Costo c = {.impronta = ~0u};
-  const uint32_t a = conta();
-  app_disegna(&app, &aria, &scheda, &tela, ora);
-  const uint32_t b = conta();
-  tela_pronta(&tela);
-  c.app = b - a;
-  c.pronta = conta() - b;
+static uint32_t strisce(uint32_t *impronta) {
+  uint32_t cicli = 0;
   for (int y = 0; y < ALTO; y += STRISCIA) {
     const uint32_t da = conta();
-    tela_striscia(&tela, y, STRISCIA, punti, appoggio);
-    c.strisce += conta() - da;
-    c.impronta = crc32(c.impronta, punti, sizeof punti);
+    tela_striscia(&c.tela, y, STRISCIA, punti, appoggio);
+    cicli += conta() - da;
+    if (impronta) *impronta = crc32(*impronta, punti, sizeof punti);
   }
-  return c;
+  return cicli;
 }
 
-static void riga(const char *nome, Costo c) {
-  printf("%-9s %08lx  luci %4u grandi %3u scritte %2u perse %u  app %8lu  pronta %7lu  strisce %8lu  tutto %8lu\n", nome, (unsigned long)~c.impronta & 0xFFFFFFFFul,
-         tela.n_luci, tela.n_grandi, tela.n_scritte, tela.perse, (unsigned long)c.app, (unsigned long)c.pronta, (unsigned long)c.strisce, (unsigned long)(c.app + c.pronta + c.strisce));
+/** Le strisce con una lista sola: le altre due si svuotano, e poi tornano come prima. */
+static uint32_t solo(bool grandi, bool luci, bool scritte) {
+  const uint16_t g = c.tela.n_grandi, l = c.tela.n_luci, s = c.tela.n_scritte;
+  if (!grandi) c.tela.n_grandi = 0;
+  if (!luci) c.tela.n_luci = 0;
+  if (!scritte) c.tela.n_scritte = 0;
+  const uint32_t cicli = strisce(NULL);
+  c.tela.n_grandi = g;
+  c.tela.n_luci = l;
+  c.tela.n_scritte = s;
+  return cicli;
+}
+
+static void pagina(Pagina p, const char *nome) {
+  Costo k = {.impronta = ~0u};
+  c.app.pagina = p;
+  c.app.da = c.adesso;
+  for (int i = 0; i < 20; i++) catena_passo(&c, 100); // la stella arriva al suo posto e la pagina finisce di apparire
+  for (int i = 0; i < IMMAGINI; i++) {
+    catena_passo(&c, 450); // si cammina: il segnale cambia
+    c.adesso += 50;
+    const uint32_t a = conta();
+    app_disegna(&c.app, &c.aria, &c.scheda, &c.tela, c.adesso);
+    const uint32_t b = conta();
+    tela_pronta(&c.tela);
+    const uint32_t d = conta(), s = strisce(&k.impronta), tutto = d - a + s;
+    k.app += b - a;
+    k.pronta += d - b;
+    k.strisce += s;
+    if (tutto > k.cara) k.cara = tutto;
+  }
+  const uint32_t cielo = solo(false, false, false);
+  printf("%-7s %08lx  luci %4u  grandi %3u  scritte %2u  perse %u | app %7lu  pronta %6lu  strisce %8lu  tutto %8lu  la piu' cara %8lu | cielo e punti %7lu  grandi %7lu  luci %7lu  scritte %7lu\n",
+         nome, (unsigned long)(~k.impronta & 0xFFFFFFFF), c.tela.n_luci, c.tela.n_grandi, c.tela.n_scritte, c.tela.perse, ISTRUZIONI(k.app / IMMAGINI),
+         ISTRUZIONI(k.pronta / IMMAGINI), ISTRUZIONI(k.strisce / IMMAGINI), ISTRUZIONI((k.app + k.pronta + k.strisce) / IMMAGINI), ISTRUZIONI(k.cara), ISTRUZIONI(cielo),
+         ISTRUZIONI(solo(true, false, false) - cielo), ISTRUZIONI(solo(false, true, false) - cielo), ISTRUZIONI(solo(false, false, true) - cielo));
 }
 
 static void misura(void) {
-  static const struct { Pagina p; const char *nome; } TUTTE[] = {{PAGINA_AVVIO, "avvio"}, {PAGINA_PERMESSO, "permesso"}, {PAGINA_SCELTA, "scelta"}, {PAGINA_STELLA, "stella"},
-    {PAGINA_ORBITA, "orbita"}, {PAGINA_ARCO, "arco"}, {PAGINA_RUMORE, "rumore"}, {PAGINA_SCIA, "scia"}, {PAGINA_STANZE, "stanze"}, {PAGINA_ORA, "ora"}};
 #ifdef ESP_PLATFORM
   const uint32_t da = conta();
   __asm__ volatile("li t0, 1000000\n1: addi t0, t0, -1\nbnez t0, 1b" ::: "t0");
-  printf("taratura: due milioni di istruzioni valgono %lu\n", (unsigned long)(conta() - da));
+  printf("taratura: due milioni di istruzioni, contate %lu\n", ISTRUZIONI(conta() - da));
 #endif
-  finta_avvia(&finta, 1);
-  aria_avvia(&aria, ora);
-  turni_avvia(&turni);
-  app_avvia(&app, ora);
-  passa(6000);
-  aria_segui(&aria, "Casa 5G", 5, ora);
-  passa(50000); // la scia dei 40 secondi è piena
-  app.n_stanze = STANZE_MAX;
-  for (int i = 0; i < STANZE_MAX; i++) {
-    app.stanze[i].nome = (int8_t)i;
-    app.stanze[i].numero = 1;
-    app.stanze[i].segnale = (int16_t)((-48 - 3 * i) * 16);
-    app.stanze[i].dove = (ang)(i * GIRO / STANZE_MAX);
-  }
-  for (unsigned i = 0; i < sizeof TUTTE / sizeof *TUTTE; i++) {
-    app.pagina = TUTTE[i].p;
-    app.da = ora;
-    for (int j = 0; j < 3; j++) { // la stella arriva al suo posto e la pagina finisce di apparire
-      passa(200);
-      immagine();
-    }
-    passa(50);
-    riga(TUTTE[i].nome, immagine());
-  }
-  tela_pulisci(&tela);
-  tela_pronta(&tela);
+  catena_avvia(&c, 1);
+  c.app.pagina = PAGINA_SCELTA;
+  for (int i = 0; i < 30; i++) catena_passo(&c, 200);
+  pagina(PAGINA_SCELTA, "scelta");
+  aria_segui(&c.aria, "Casa 5G", 5, c.adesso);
+  c.app.pagina = PAGINA_STELLA;
+  for (int i = 0; i < 250; i++) catena_passo(&c, 200); // 50 secondi: l'orbita e la scia sono piene
+  pagina(PAGINA_STELLA, "stella");
+  pagina(PAGINA_ORBITA, "orbita");
+  pagina(PAGINA_ARCO, "arco");
+  pagina(PAGINA_RUMORE, "rumore");
+  pagina(PAGINA_SCIA, "scia");
 }
 
 #ifdef ESP_PLATFORM

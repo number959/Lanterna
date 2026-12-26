@@ -28,13 +28,13 @@ void app_main(void) {
   bus_avvia();
   const bool espansore = espansore_avvia(), schermo = schermo_avvia();
   scheda.audio = altoparlante_avvia();
-  if (!scheda.audio) scheda.guasto = "L'altoparlante non risponde";
-  if (!orologio_avvia()) scheda.guasto = "L'orologio non risponde";
-  if (!energia_avvia()) scheda.guasto = "La batteria non si legge";
-  if (!tocco_avvia()) scheda.guasto = "Il vetro non sente il dito";
-  if (!radio_avvia(&aria, lucchetto)) scheda.guasto = "La radio non parte";
-  if (!espansore) scheda.guasto = "Il chip di schermo e luce non risponde";
-  if (!schermo) scheda.guasto = "Lo schermo non parte";
+  if (!scheda.audio) scheda.guasto = "L’altoparlante non risponde.";
+  if (!orologio_avvia()) scheda.guasto = "L’orologio non risponde.";
+  if (!energia_avvia()) scheda.guasto = "La batteria non si legge.";
+  if (!tocco_avvia()) scheda.guasto = "Il vetro non sente il dito.";
+  if (!radio_avvia(&aria, lucchetto)) scheda.guasto = "La radio non parte.";
+  if (!espansore) scheda.guasto = "Il chip di schermo e luce non risponde.";
+  if (!schermo) scheda.guasto = "Lo schermo non parte.";
   if (scheda.guasto) printf("guasto: %s\n", scheda.guasto);
 
   int x = 0, y = 0;

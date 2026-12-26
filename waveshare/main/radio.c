@@ -18,7 +18,8 @@ static void riceve(void *pacchetto, wifi_promiscuous_pkt_type_t tipo) {
   const wifi_promiscuous_pkt_t *p = pacchetto;
   const wifi_pkt_rx_ctrl_t *r = &p->rx_ctrl;
   Trama t;
-  if (tipo != WIFI_PKT_MGMT || r->rx_state) return; // rx_state diverso da zero: trama rovinata
+  (void)tipo; // sull'ESP32-C5 può non corrispondere alla trama (forum Espressif): il genere lo legge trama_leggi dal Frame Control
+  if (r->rx_state) return; // diverso da zero: trama rovinata
   sentite++;
   // Gli ultimi 4 byte sono il controllo (FCS)
   if (trama_leggi(p->payload, (int)r->sig_len - 4, r->channel, r->rssi, r->noise_floor, &t) && xQueueSend(coda, &t, 0) != pdTRUE) perse++;
@@ -71,10 +72,12 @@ bool radio_avvia(Aria *a, SemaphoreHandle_t l) {
   const wifi_init_config_t c = WIFI_INIT_CONFIG_DEFAULT();
   const wifi_promiscuous_filter_t solo_gestione = {.filter_mask = WIFI_PROMIS_FILTER_MASK_MGMT};
   if (nvs_flash_init() != ESP_OK && (nvs_flash_erase() != ESP_OK || nvs_flash_init() != ESP_OK)) return false; // qui c'è solo la calibrazione
-  return coda && esp_event_loop_create_default() == ESP_OK && esp_wifi_init(&c) == ESP_OK && esp_wifi_set_storage(WIFI_STORAGE_RAM) == ESP_OK &&
-         esp_wifi_set_mode(WIFI_MODE_NULL) == ESP_OK && esp_wifi_start() == ESP_OK && esp_wifi_set_country_code("IT", false) == ESP_OK &&
-         esp_wifi_set_band_mode(WIFI_BAND_MODE_AUTO) == ESP_OK && esp_wifi_set_promiscuous_filter(&solo_gestione) == ESP_OK &&
-         esp_wifi_set_promiscuous_rx_cb(riceve) == ESP_OK && xTaskCreate(ascolta, "radio", 4096, NULL, 5, NULL) == pdPASS;
+  if (!coda || esp_event_loop_create_default() != ESP_OK || esp_wifi_init(&c) != ESP_OK || esp_wifi_set_storage(WIFI_STORAGE_RAM) != ESP_OK ||
+      esp_wifi_set_mode(WIFI_MODE_NULL) != ESP_OK || esp_wifi_start() != ESP_OK || esp_wifi_set_country_code("IT", false) != ESP_OK ||
+      esp_wifi_set_band_mode(WIFI_BAND_MODE_AUTO) != ESP_OK || esp_wifi_set_promiscuous_filter(&solo_gestione) != ESP_OK ||
+      esp_wifi_set_promiscuous_rx_cb(riceve) != ESP_OK) return false;
+  esp_wifi_set_max_tx_power(8); // non si trasmette mai, ma se qualcosa partisse da solo sarebbe a 2 dBm, il minimo. Se non riesce si ascolta lo stesso
+  return xTaskCreate(ascolta, "radio", 4096, NULL, 5, NULL) == pdPASS;
 }
 
 void radio_modo(ModoAscolto m) { modo = m; }

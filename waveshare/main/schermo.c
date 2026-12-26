@@ -31,7 +31,7 @@ static const uint8_t AVVIO[] = { // comando, quanti dati, dati
 
 static esp_lcd_panel_io_handle_t io;
 static SemaphoreHandle_t libere;
-DMA_ATTR static uint16_t strisce[2][LARGO * STRISCIA];
+WORD_ALIGNED_ATTR static uint16_t strisce[2][LARGO * STRISCIA];
 
 static IRAM_ATTR bool partita(esp_lcd_panel_io_handle_t chi, esp_lcd_panel_io_event_data_t *che, void *x) {
   BaseType_t sveglia = pdFALSE;
