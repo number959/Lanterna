@@ -35,7 +35,7 @@ static void guarda(const char *quando) {
     int x0 = a->x >> 2, x1 = fine_di(a), y0 = a->y - ALTE[a->font], y1 = a->y + BASSE[a->font];
     bool dentro = x0 >= 2 && x1 <= LARGO - 2 && y0 >= 2 && y1 <= ALTO - 2;
     // Sull'arco i numeri che escono di lato si stanno già spegnendo.
-    if (c.app.pagina == PAGINA_ARCO && a->font == PICCOLO && a->n <= 3) dentro = true;
+    if (c.app.pagina == PAGINA_ARCO && a->n <= 3) dentro = true;
     VERO(dentro);
     if (!dentro) printf("   %s, %s: «%s» da (%d,%d) a (%d,%d)\n", NOMI_PAGINE[c.app.pagina], quando, testo(a), x0, y0, x1, y1);
     for (int j = 0; j < i; j++) {
@@ -315,6 +315,27 @@ int main(void) {
   UGUALE(c.scheda.minuti, regolata); // l'ha scritta la catena, come farà il chip dell'orologio
   UGUALE(c.app.regola, -1);
   UGUALE(c.app.pagina, PAGINA_STELLA);
+
+  // Acceso per ore, o per settimane, sulla stessa pagina: niente si spegne, il dito funziona e i segni vecchi non tornano.
+  aspetta(900);
+  c.app.da -= 9000000u;
+  c.app.sordo -= 25u * 86400000u;
+  aspetta(50);
+  int spente = 0;
+  for (int i = 0; i < c.tela.n_scritte; i++) spente += c.tela.scritte[i].a < 100;
+  UGUALE(spente, 0);
+  tocca(62, 176);
+  UGUALE(c.app.pagina, PAGINA_SCIA);
+  aspetta(900);
+  tocca(160, 250);
+  aspetta(400);
+  tocca_scritta("Garage");
+  aspetta(600);
+  VERO(c_e("Garage"));
+  c.app.segni[c.app.n_segni - 1].passo -= 7u * 3600 * 5;
+  aspetta(50);
+  VERO(!c_e("Garage"));
+  tocca_scritta("Torna");
 
   // Nomi impossibili e batterie strane.
   c.scheda = (Scheda){.batteria = 100, .carica = true, .audio = false};

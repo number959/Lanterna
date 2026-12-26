@@ -21,7 +21,7 @@ typedef struct {
   uint32_t adesso, da, ultimo;      // adesso, da quando si è su questa pagina, l'immagine prima
   int32_t dt;
   struct { bool giu, mosso, tenuto, ignora; int x, y, da_x, da_y; uint32_t quando; } dito;
-  uint32_t sordo;                   // un dito posato prima di questo momento non preme niente: la pagina è cambiata un attimo fa
+  uint32_t sordo;                   // quando è cambiata la pagina: un dito posato subito dopo non preme niente
   struct { int16_t x, y, w, h; uint8_t fai, dato; } zone[ZONE_MAX]; // dove si tocca, com'era nell'ultima immagine
   uint8_t n_zone;
   fis stella[3];                    // dove sta la stella STARNET adesso: x, y, raggio
