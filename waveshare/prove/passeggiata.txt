@@ -1,0 +1,64 @@
+# La passeggiata per il film: un minuto, dall'apertura alle stanze. Uso: waveshare/prove/foto.sh waveshare/prove/passeggiata.txt <cartella nuova>
+ora 10:24
+batteria 82
+film passeggiata
+t 6200                 # l'apertura e il permesso
+tocca 160 440
+t 6500                 # le reti arrivano una alla volta
+tocca 160 140
+t 4000                 # la stella, ferma
+tocca 160 78
+t 1000
+tocca 278 460          # Ascolta
+t 13000                # si cammina
+trascina 262 170 250 235 500
+trascina 250 235 190 285 900
+t 1500
+tocca 40 460
+t 700
+tocca 258 176          # i canali
+t 1800
+trascina 260 200 60 200 1800
+t 900
+trascina 220 320 100 320 1500
+t 1500
+tocca 40 460
+t 700
+tocca 62 176           # la scia
+t 3000
+tocca 160 260          # un segno
+t 1300
+tocca 200 166          # Cucina
+t 3000
+tocca 40 460
+t 700
+fine
+# Due stanze misurate fuori dal film.
+tocca 270 460
+stanza 0
+t 3000
+tieni 160 300 700
+t 8000
+tocca 50 124           # Ingresso
+stanza 2
+t 3000
+tieni 160 300 700
+t 8000
+tocca 50 208           # Studio
+t 300
+tocca 40 460
+stanza 3
+t 3000
+riprendi passeggiata
+t 300
+tocca 270 460          # le stanze: due ci sono, la terza nasce adesso
+t 1800
+tieni 160 300 700
+t 7700
+t 900
+tocca 200 208          # Camera
+t 2800
+tocca 40 460
+stanza -1
+t 3500
+fine
