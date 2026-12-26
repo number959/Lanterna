@@ -1,0 +1,78 @@
+# Il giro di tutte le pagine, dal permesso alle stanze. Uso: waveshare/prove/foto.sh waveshare/prove/giro.txt <cartella>
+ora 10:24
+batteria 82
+t 1200
+foto 01-avvio
+t 3000
+foto 02-permesso
+tocca 160 440
+t 8000
+foto 03-scelta
+tocca 150 136          # la prima rete
+t 25000
+foto 04-stella
+tocca 180 78           # la stella Segnale
+t 20000
+foto 05-orbita
+trascina 250 188 160 280 600
+t 300
+foto 06-orbita-indietro
+tocca 40 460           # Torna
+t 500
+tocca 258 180          # la stella Canale
+t 15000
+foto 07-canali
+trascina 160 200 60 220 500
+t 1500
+foto 08-canali-girati
+tocca 40 460
+t 500
+tocca 190 270          # la stella Rumore
+t 3000
+foto 09-rumore
+disturbo 1
+t 8000
+foto 10-rumore-disturbo
+disturbo 0
+tocca 40 460
+t 500
+tocca 60 180           # la stella Disturbi
+raffica 1
+t 5000
+raffica 0
+t 5000
+foto 11-scia-raffica
+tocca 160 300          # segna la stanza
+t 500
+foto 12-nomi
+tocca 70 164           # Salotto
+t 2000
+foto 13-scia-segnata
+tocca 40 460
+t 500
+tocca 270 460          # Le stanze
+t 500
+foto 14-stanze-vuote
+stanza 0
+t 2000
+tieni 60 300 700
+t 3000
+foto 15-stanze-misura
+t 5500
+tocca 70 122           # Ingresso
+stanza 2
+t 4000
+tieni 60 300 700
+t 8500
+tocca 70 164           # Salotto
+stanza 3
+t 4000
+tieni 60 300 700
+t 8500
+tocca 220 164          # Cucina
+t 800
+foto 16-stanze
+tocca 40 460
+sparita 1
+t 6000
+foto 17-rete-sparita

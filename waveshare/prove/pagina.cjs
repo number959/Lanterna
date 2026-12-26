@@ -1,0 +1,195 @@
+// Prova la pagina di prova in Chromium: telefono (dentro una cornice chiusa, come dove verrà mostrata), PC, dito, tastiera, suono, meno movimento.
+// Uso: waveshare/pagina/monta.sh && NODE_PATH=$(npm root -g) node waveshare/prove/pagina.cjs [cartella delle foto]
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+const MONTATA = path.join(__dirname, '../../build/waveshare-pagina'), FOTO = process.argv[2] || path.join(MONTATA, 'foto');
+const PAGINA = fs.readFileSync(path.join(MONTATA, 'prova-waveshare.html'), 'utf8');
+const CORNICE = '<!DOCTYPE html><meta name="viewport" content="width=device-width"><style>body{margin:0}iframe{display:block;width:100vw;height:100vh;border:0}</style><iframe sandbox="allow-scripts" src="/pagina"></iframe>';
+const CHIUSA = "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'";
+const TELEFONO = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }, PC = { viewport: { width: 1280, height: 900 } };
+const attendi = (ms) => new Promise((f) => setTimeout(f, ms));
+
+let fatte = 0, male = 0;
+const vero = (cosa, si, visto = '') => { fatte++; if (!si) male++; console.log(`${si ? 'ok' : 'NO'}  ${cosa}${visto === '' ? '' : `  [${visto}]`}`); };
+
+/** Dentro la pagina: conta le immagini, segna i movimenti del dito, ascolta i campioni. */
+const SPIA = () => {
+  const spia = (window.spia = { immagini: 0, dita: [], audio: [], forte: 0 });
+  const metti = CanvasRenderingContext2D.prototype.putImageData, monta = WebAssembly.instantiate, Audio = window.AudioContext;
+  CanvasRenderingContext2D.prototype.putImageData = function (...a) { spia.immagini++; return metti.apply(this, a); };
+  WebAssembly.instantiate = async (...a) => {
+    const veri = (await monta(...a)).instance.exports, c = { ...veri };
+    c.dito = (...v) => { spia.dita.push(v); veri.dito(...v); };
+    c.suono = () => { const p = veri.suono(); for (const v of new Int16Array(veri.memory.buffer, p, 1024)) spia.forte = Math.max(spia.forte, Math.abs(v)); return p; };
+    spia.c = c;
+    return { instance: { exports: c } };
+  };
+  window.AudioContext = class extends Audio { constructor(o) { super(o); spia.audio.push(this); } };
+};
+
+/** Apre la pagina con la rete chiusa. Restituisce la pagina, il suo documento e i guai raccolti. */
+async function apri(b, opzioni, cornice = false) {
+  const cx = await b.newContext(opzioni), p = await cx.newPage(), guai = [];
+  p.on('console', (m) => { if (!m.text().startsWith('The ScriptProcessorNode is deprecated')) guai.push(`console: ${m.text()}`); });
+  p.on('pageerror', (e) => guai.push(`errore: ${e.message}`));
+  p.on('request', (r) => { if (!r.isNavigationRequest()) guai.push(`richiesta: ${r.url()}`); });
+  await p.addInitScript(SPIA);
+  await p.route('**/*', (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', ...(r.request().url().endsWith('/pagina') ? { body: PAGINA, headers: { 'content-security-policy': CHIUSA } } : { body: CORNICE }) }));
+  await p.goto(`https://prova.test/${cornice ? '' : 'pagina'}`);
+  const d = cornice ? p.frames()[1] : p.mainFrame();
+  await d.waitForFunction(() => window.spia?.immagini > 2);
+  return { p, d, guai, chiudi: async (nome) => { vero(`${nome}: niente in console, nessuna richiesta di rete`, !guai.length, guai.join(' | ')); await cx.close(); } };
+}
+const alSecondo = (d, ms = 3000) => d.evaluate(async (ms) => { const n = spia.immagini, t = performance.now(); await new Promise((f) => setTimeout(f, ms)); return (spia.immagini - n) * 1000 / (performance.now() - t); }, ms);
+const dita = (d) => d.evaluate(() => spia.dita.splice(0));
+const punti = (d) => d.evaluate(() => { const v = document.getElementById('schermo').getContext('2d').getImageData(0, 0, 320, 480).data; let n = 0; for (let i = 0; i < v.length; i += 4) n = (n * 31 + v[i] + v[i + 1] * 3 + v[i + 2] * 7) >>> 0; return n; });
+
+async function aspetto(d, nome, comandiInVista) {
+  const m = await d.evaluate(() => {
+    const luce = (c) => { const [r, g, b] = c.match(/\d+/g).map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const cielo = luce(getComputedStyle(document.body).backgroundColor), r = document.getElementById('schermo').getBoundingClientRect(), scritte = [...document.querySelectorAll('button, p')];
+    return {
+      schermo: [r.left, r.top, r.right, r.bottom, r.width / r.height], finestra: [innerWidth, innerHeight], largo: document.documentElement.scrollWidth,
+      bersagli: [...document.querySelectorAll('button')].map((b) => b.getBoundingClientRect()).map((q) => [Math.min(q.width, q.height), q.bottom]),
+      caratteri: scritte.map((e) => parseFloat(getComputedStyle(e).fontSize)), contrasti: scritte.map((e) => (luce(getComputedStyle(e).color) + 0.05) / (cielo + 0.05)),
+    };
+  });
+  const [x0, y0, x1, y1, forma] = m.schermo, [l, a] = m.finestra;
+  vero(`${nome}: lo schermo è intero e in proporzione`, x0 >= 0 && y0 >= 0 && x1 <= l && y1 <= a && Math.abs(forma - 2 / 3) < 0.002, `${Math.round(x1 - x0)}x${Math.round(y1 - y0)} in ${l}x${a}`);
+  vero(`${nome}: la pagina non esce di lato`, m.largo <= l, m.largo);
+  vero(`${nome}: bersagli di 44 punti`, m.bersagli.every(([q]) => q >= 44));
+  if (comandiInVista) vero(`${nome}: tutti i comandi si vedono insieme allo schermo`, m.bersagli.every(([, giu]) => giu <= a), Math.max(...m.bersagli.map(([, giu]) => Math.round(giu))));
+  vero(`${nome}: scritte da 16, contrasto almeno 4,5`, m.caratteri.every((c) => c >= 16) && m.contrasti.every((c) => c >= 4.5), Math.min(...m.contrasti).toFixed(1));
+}
+
+async function telefono(b) {
+  const { p, d, chiudi } = await apri(b, TELEFONO, true), vetro = await d.locator('#schermo').boundingBox(), cdp = await p.context().newCDPSession(p);
+  const sul = (x, y) => ({ x: vetro.x + (x * vetro.width) / 320, y: vetro.y + (y * vetro.height) / 480 }), tocco = (type, ...q) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: q });
+  const tocca = async (x, y) => { const q = sul(x, y); await p.touchscreen.tap(q.x, q.y); await attendi(120); };
+  await aspetto(d, 'telefono', true);
+  await p.screenshot({ path: `${FOTO}/telefono-1-aperta.png` });
+  const n = await alSecondo(d);
+  vero('telefono: 20 immagini al secondo', Math.abs(n - 20) < 1.5, n.toFixed(1));
+
+  vero('suono: prima di un tocco non c\'è', (await d.evaluate(() => spia.audio.length)) === 0);
+  await tocca(160, 430);
+  const t = await dita(d);
+  vero('tocco: giù e su, nel punto giusto', t.length === 2 && t[0][0] === true && t[1][0] === false && Math.abs(t[0][1] - 160) <= 1 && Math.abs(t[0][2] - 430) <= 1, JSON.stringify(t));
+
+  await tocco('touchStart', sul(160, 300));
+  for (let i = 1; i <= 20; i++) { await tocco('touchMove', sul(160 + i * 3, 300 - i * 10)); await attendi(16); }
+  await tocco('touchEnd');
+  const s = await dita(d), fine = s[s.length - 1];
+  vero('trascinare: il dito arriva dove deve', s.length > 8 && s[0][0] && !fine[0] && Math.abs(fine[1] - 220) <= 2 && Math.abs(fine[2] - 100) <= 2, `${s.length} letture, fine ${JSON.stringify(fine)}`);
+  await tocco('touchStart', sul(300, 240));
+  for (let i = 1; i <= 10; i++) { await tocco('touchMove', { x: sul(300, 0).x + i * 20, y: sul(0, 240).y }); await attendi(16); }
+  await tocco('touchEnd');
+  const o = await dita(d);
+  vero('trascinare oltre il bordo: resta a 319 e si chiude', o.every((q) => q[1] <= 319) && !o[o.length - 1][0], JSON.stringify(o[o.length - 1]));
+
+  await tocco('touchStart', sul(160, 240));
+  await attendi(900);
+  await p.screenshot({ path: `${FOTO}/telefono-2-tenuto.png` });
+  await tocco('touchEnd');
+  const h = await dita(d);
+  vero('tenere premuto: un solo giù e un solo su', h.length === 2 && h[0][0] && !h[1][0], JSON.stringify(h));
+
+  await p.setViewportSize({ width: 390, height: 560 });
+  await attendi(300);
+  const su = async (x, y) => { await tocco('touchStart', { x, y }); for (let i = 1; i <= 10; i++) { await tocco('touchMove', { x, y: y - i * 15 }); await attendi(16); } await tocco('touchEnd'); await attendi(400); const r = await d.evaluate(() => Math.round(scrollY)); return r; };
+  vero('la pagina non scorre mentre si tocca lo schermo', (await su(195, 400)) === 0);
+  await d.evaluate(() => scrollTo(0, 60));
+  vero('la pagina scorre se si tocca fuori', (await su(195, 540)) > 60);
+  await chiudi('telefono');
+}
+
+async function pc(b) {
+  const { p, d, chiudi } = await apri(b, PC), vetro = await d.locator('#schermo').boundingBox();
+  await aspetto(d, 'PC', true);
+  await p.screenshot({ path: `${FOTO}/pc-1-aperta.png` });
+  await p.keyboard.press('Tab');
+  vero('tastiera: Tab porta allo schermo', await d.evaluate(() => document.activeElement.id === 'schermo' && !document.getElementById('dito').hidden));
+  for (let i = 0; i < 5; i++) await p.keyboard.press('ArrowDown');
+  for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowLeft');
+  await p.keyboard.down('Enter');
+  await attendi(150);
+  await p.screenshot({ path: `${FOTO}/pc-2-tastiera.png` });
+  await p.keyboard.press('ArrowRight');
+  await p.keyboard.up('Enter');
+  const t = await dita(d);
+  vero('tastiera: frecce e Invio muovono il dito', JSON.stringify(t) === '[[true,136,280],[true,144,280],[false,144,280]]', JSON.stringify(t));
+  const segno = await d.locator('#dito').boundingBox();
+  vero('tastiera: il dito si vede dov\'è', Math.abs(segno.x + segno.width / 2 - vetro.x - (144 * vetro.width) / 320) < 1.5 && Math.abs(segno.y + segno.height / 2 - vetro.y - (280 * vetro.height) / 480) < 1.5);
+  await p.keyboard.press('Tab');
+  vero('tastiera: Tab esce dallo schermo', await d.evaluate(() => document.activeElement.tagName === 'BUTTON' && document.getElementById('dito').hidden));
+
+  for (const [nome, caso] of [['Un disturbo', 'disturbo'], ['Ordini a raffica', 'raffica'], ['La rete sparisce', 'sparita']]) {
+    await d.evaluate((caso) => { const f = spia.c[caso]; spia.detto = []; spia.c[caso] = (v) => { spia.detto.push(v); f(v); }; }, caso);
+    const c = d.getByRole('button', { name: nome });
+    await c.click();
+    const acceso = await c.getAttribute('aria-pressed');
+    await c.click();
+    vero(`comando «${nome}»`, acceso === 'true' && (await c.getAttribute('aria-pressed')) === 'false' && (await d.evaluate(() => JSON.stringify(spia.detto))) === '[true,false]');
+  }
+  const premuti = () => d.evaluate(() => [...document.querySelectorAll('[data-stanza][aria-pressed=true]')].map((q) => q.dataset.stanza).join());
+  await d.locator('[data-stanza="1"]').click();
+  const una = await premuti();
+  await d.getByRole('button', { name: 'Cammina' }).click();
+  vero('stanze: una alla volta, poi si torna a camminare', una === '1' && (await premuti()) === '-1');
+  await d.getByRole('button', { name: 'Punti veri' }).click();
+  vero('punti veri', (await d.evaluate(() => getComputedStyle(document.getElementById('schermo')).imageRendering)) === 'pixelated');
+  await p.screenshot({ path: `${FOTO}/pc-3-punti-veri.png` });
+  await chiudi('PC');
+}
+
+async function calma(b) {
+  const { p, d, chiudi } = await apri(b, { ...PC, reducedMotion: 'reduce' }), vetro = await d.locator('#schermo').boundingBox(), n = await alSecondo(d);
+  vero('meno movimento: 4 immagini al secondo', Math.abs(n - 4) < 0.6, n.toFixed(1));
+  await p.mouse.move(vetro.x + 50, vetro.y + 50);
+  await p.mouse.down();
+  const g = await alSecondo(d, 1500);
+  await p.mouse.up();
+  vero('meno movimento: col dito giù l\'immagine lo segue', g > 15, g.toFixed(1));
+  await chiudi('meno movimento');
+}
+
+/** Dal permesso al suono, come farebbe una persona: il permesso, la prima rete, la stella Segnale, «Ascolta». Ogni volta x, y e quanto si aspetta. */
+const STRADA = [[160, 440, 7000], [150, 136, 1500], [180, 78, 1000]], ASCOLTA = [275, 460];
+async function suono(b) {
+  const { p, d, chiudi } = await apri(b, TELEFONO, true), vetro = await d.locator('#schermo').boundingBox();
+  const tocca = async (x, y, poi) => { await p.touchscreen.tap(vetro.x + (x * vetro.width) / 320, vetro.y + (y * vetro.height) / 480); await attendi(poi); };
+  const stato = () => d.evaluate(() => ({ suona: !!spia.c.suona(), audio: spia.audio.map((a) => `${a.state} ${a.sampleRate}`).join(), forte: spia.forte }));
+  await attendi(3500);
+  for (const passo of STRADA) await tocca(...passo);
+  const prima = await stato();
+  vero('suono: finché l\'app non lo chiede l\'altoparlante resta spento', !prima.suona && !prima.audio, JSON.stringify(prima));
+  await tocca(...ASCOLTA, 2000);
+  const si = await stato();
+  vero('suono: l\'app lo chiede e si sente, a 16 kHz', si.suona && si.audio === 'running 16000' && si.forte > 1000, JSON.stringify(si));
+  await p.screenshot({ path: `${FOTO}/telefono-3-suono.png` });
+
+  // Playwright tiene le pagine sempre «visibili»: si nasconde la cornice, che ferma le immagini, e l'avviso lo si manda a mano.
+  const cornice = (come) => p.evaluate((come) => { document.querySelector('iframe').style.display = come; }, come);
+  await cornice('none');
+  await d.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  await attendi(300);
+  const ferme = await alSecondo(d, 1000), zitta = await stato();
+  await d.evaluate(() => { delete document.hidden; });
+  await cornice('');
+  await attendi(500);
+  const ripartite = await alSecondo(d, 1000), risuona = await stato();
+  vero('pagina nascosta: immagini e suono si fermano, poi ripartono', ferme === 0 && zitta.audio === 'suspended 16000' && ripartite > 17 && risuona.audio === 'running 16000', `${ferme} e ${zitta.audio}, poi ${ripartite.toFixed(1)} e ${risuona.audio}`);
+
+  await tocca(...ASCOLTA, 2600);
+  const no = await stato();
+  vero('suono: poi si spegne da solo', !no.suona && no.audio === 'suspended 16000', JSON.stringify(no));
+  await chiudi('suono');
+}
+
+(async () => {
+  fs.mkdirSync(FOTO, { recursive: true });
+  const b = await chromium.launch();
+  for (const prova of [telefono, suono, pc, calma]) await prova(b);
+  await b.close();
+  console.log(`${fatte} controlli, ${male} non tornano`);
+  process.exit(male ? 1 : 0);
+})();
