@@ -52,9 +52,9 @@ int main(void) {
   Quadro q = bene();
   UGUALE(dico(q, "Qui arriva forte.", "Il canale scorre e il rumore è basso."), TONO_OK);
   q.segnale = FIS(-64); q.occupato = 58; q.vicini = 2;
-  UGUALE(dico(q, "Qui arriva bene.", "Il canale però è trafficato: altre due reti usano il 36."), TONO_ATTENZIONE);
+  UGUALE(dico(q, "Qui arriva bene.", "Il canale però è trafficato: altre due reti vicine usano il 36."), TONO_ATTENZIONE);
   q.vicini = 1;
-  dico(q, "Qui arriva bene.", "Il canale però è trafficato: un’altra rete usa il 36.");
+  dico(q, "Qui arriva bene.", "Il canale però è trafficato: un’altra rete vicina usa il 36.");
   q.vicini = 0; q.occupato = 90;
   UGUALE(dico(q, "Qui arriva bene.", "Il canale però è intasato. Nel conto c’è anche il traffico di questa rete."), TONO_PROBLEMA);
   q.occupato = NIENTE;
@@ -62,7 +62,7 @@ int main(void) {
   q.rumore = q.margine = NIENTE; q.vicini = 3;
   UGUALE(dico(q, "Qui arriva bene.", "Il canale è condiviso. Il rumore non si misura."), TONO_OK);
   q.vicini = 9;
-  UGUALE(dico(q, "Qui arriva bene.", "Il canale però è affollato: altre 9 reti usano il 36."), TONO_ATTENZIONE);
+  UGUALE(dico(q, "Qui arriva bene.", "Il canale però è affollato: altre 9 reti vicine usano il 36."), TONO_ATTENZIONE);
   q = bene(); q.persi = 31;
   UGUALE(dico(q, "Qui arriva forte.", "Però 31 annunci su 100 non arrivano: di solito è interferenza."), TONO_ATTENZIONE);
   q = bene(); q.rumore = FIS(-88); q.margine = FIS(33);

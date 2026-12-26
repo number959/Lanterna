@@ -283,9 +283,9 @@ static void p_arco(App *a, Tela *t, const Scheda *s, int f) {
   else componi(&w, "%s, occupazione non detta", r.s);
   scrivi(t, TESTO, w.s, 16, 127, INK_PIANO, SINISTRA, f);
   if (q->sentita && a->arco_banda == (q->banda == 5)) {
-    if (q->consiglio == q->canale) { if (CANALI[i] == q->canale) scrivi(t, PICCOLO, "Il tuo: va già bene", 304, 66, INK_OK, DESTRA, f); }
+    if (q->consiglio == q->canale) { if (CANALI[i] == q->canale) scrivi(t, TESTO, "È già il più libero", 150, 468, INK_OK, CENTRO, f); }
     else if (CANALI[i] != q->consiglio) { componi(&w, "Più libero: %d", q->consiglio); libero = w; }
-    else scrivi(t, PICCOLO, "È il più libero", 304, 66, INK_OK, DESTRA, f);
+    else scrivi(t, TESTO, "È il più libero", 150, 468, INK_OK, CENTRO, f);
   }
   fondo_pagina(a, t, f);
   if (libero.n) tasto(a, t, libero.s, 150, 468, CENTRO, f, FAI_LIBERO, 0);
@@ -342,7 +342,7 @@ static void p_scia(App *a, const Aria *aria, Tela *t, int f) {
   const Quadro *q = &a->q;
   enum { Y0 = 118 };
   Giudizio g = giudizio_segnale(q->sentita ? q->segnale : NIENTE), m = giudizio_margine(q->sentita ? q->margine : NIENTE);
-  int frazione = (int)tra((int32_t)(a->adesso - aria->passo_da), 0, PASSO_MS), densi = 11 * a->densita / 255;
+  int frazione = (int)tra((int32_t)(a->adesso - aria->passo_da), 0, PASSO_MS), densi = 11 * a->densita / 255, della_raffica = -10;
   for (int i = 0; i < 210; i++) {
     const Passo *p = aria_passo(aria, i);
     if (!p) break;
@@ -371,8 +371,12 @@ static void p_scia(App *a, const Aria *aria, Tela *t, int f) {
       if (raffica && ordini_qui(aria, i + 1) < 5) { // una riga sola, dove comincia
         for (fis x = riva; x < FIS(312); x += FIS(5)) luce(t, CORALLO, x, y + (3 * seno((ang)(x * 41)) >> 7), FIS(1.5), k);
         astro(t, FIS(290), y, FIS(4.5), TONO_PROBLEMA, a->adesso, k);
-        if (y > FIS(Y0 + 14)) scrivi(t, FORTE, "disconnessione sospetta", INTERO(riva) + 8, INTERO(y) - 8, INK_PROBLEMA, SINISTRA, k);
-      } else if (!raffica) luce(t, CORALLO, FIS(306), y, FIS(1.7), k);
+        bool segnata = false; // con una stanza segnata proprio lì resta scritto il suo nome
+        for (int j = 0; j < a->n_segni; j++) { int d = (int)(aria->n - 1 - a->segni[j].passo) - i; segnata |= d > -12 && d < 12; }
+        if (y > FIS(Y0 + 14) && !segnata) scrivi(t, FORTE, "disconnessione sospetta", INTERO(riva) + 8, INTERO(y) - 8, INK_PROBLEMA, SINISTRA, k);
+      }
+      if (raffica) della_raffica = i; // i suoi primi ordini, pochi passi prima della riga, non sono ordini singoli
+      else if (i - della_raffica >= 10) luce(t, CORALLO, FIS(306), y, FIS(1.7), k);
     }
   }
   if (q->sentita) astro(t, mappa(q->segnale, FIS(-100), FIS(-40), FIS(8), FIS(300)), FIS(Y0), FIS(5.5), g.tono, a->adesso, f);
@@ -380,6 +384,8 @@ static void p_scia(App *a, const Aria *aria, Tela *t, int f) {
     int32_t eta = (int32_t)(aria->n - 1 - a->segni[i].passo) * PASSO_MS + frazione;
     int y = Y0 + eta * 86 / 10000;
     if (eta < 0 || y > 446) continue;
+    bool coperto = false; // due nomi a meno di due secondi: resta scritto l'ultimo
+    for (int j = i + 1; j < a->n_segni; j++) if (a->segni[j].passo - a->segni[i].passo < 11) coperto = true;
     int k = f * minimo(256, (450 - y) * 10) >> 8;
     char nome[24];
     app_nome(a->segni[i].nome, a->segni[i].numero, nome, sizeof nome);
@@ -390,7 +396,7 @@ static void p_scia(App *a, const Aria *aria, Tela *t, int f) {
       const Passo *p = aria_passo(aria, (int)(aria->n - 1 - a->segni[i].passo) + j);
       if (p && p->segnale != NIENTE && mappa(p->segnale * 16, FIS(-100), FIS(-40), 8, 300) > 290 - larga(FORTE, nome)) occupata = true;
     }
-    scrivi(t, FORTE, nome, occupata ? 84 : 306, y + 18, INK_TESTO, occupata ? SINISTRA : DESTRA, k);
+    if (!coperto) scrivi(t, FORTE, nome, occupata ? 84 : 306, y - 6, INK_TESTO, occupata ? SINISTRA : DESTRA, k);
   }
   Frase n;
   if (g.tono == TONO_NIENTE) componi(&n, "−"); else componi(&n, "%d", INTERO(q->segnale));

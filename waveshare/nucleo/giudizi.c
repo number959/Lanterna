@@ -52,8 +52,9 @@ void componi(Frase *f, const char *m, ...) {
   va_end(v);
 }
 
-static const char *PAROLE[] = {"zero", "un’altra rete", "altre due reti", "altre tre reti", "altre quattro reti", "altre cinque reti", "altre sei reti"};
-static void altre_reti(Frase *f, int n) { if (n <= 6) componi(f, "%s", PAROLE[n]); else componi(f, "altre %d reti", n); }
+// «Vicine» perché sono solo quelle forti (oltre -75 dBm): la pagina dei canali invece conta tutte quelle che si sentono.
+static const char *PAROLE[] = {"zero", "un’altra rete vicina", "altre due reti vicine", "altre tre reti vicine", "altre quattro reti vicine", "altre cinque reti vicine", "altre sei reti vicine"};
+static void altre_reti(Frase *f, int n) { if (n <= 6) componi(f, "%s", PAROLE[n]); else componi(f, "altre %d reti vicine", n); }
 
 Tono stella_dice(const Quadro *q, int quale, Frase *f) {
   if (!q->sentita && quale != STELLA_DISTURBI) {
