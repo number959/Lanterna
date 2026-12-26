@@ -36,9 +36,13 @@ static void prova_trame(void) {
   UGUALE(t.occupato, -1); UGUALE(t.dispositivi, -1);
   // senza canale scritto vale quello che si ascoltava; larghezza 20
   b = testa(0x80, 0); el(&b, 0, 4, "Casa"); VERO(leggi(&b, 11, &t)); UGUALE(t.canale, 11); UGUALE(t.largo, 20); UGUALE(t.centro, 0);
-  // 160 MHz nei tre modi in cui si scrive
-  static const struct { uint8_t v[5]; int largo, centro; } VHT[] = { { { 1, 42, 50 }, 160, 50 }, { { 1, 42, 155 }, 160, 42 }, { { 2, 50, 0 }, 160, 50 }, { { 0, 0, 0 }, 40, 38 } };
-  for (int i = 0; i < 4; i++) {
+  // un secondo canale senza il permesso di usarlo, e il pezzo largo dei 5 GHz scritto a 2,4: restano 20 MHz
+  ht[1] = 0x03; b = testa(0x80, 0); el(&b, 0, 1, "x"); el(&b, 61, 22, ht); el(&b, 192, 5, "\x01\x2a\0\0\0"); VERO(leggi(&b, 6, &t)); UGUALE(t.largo, 20); UGUALE(t.centro, 0);
+  // due nomi: vale il primo. L'occupazione si arrotonda
+  b = testa(0x80, 0); el(&b, 0, 4, "Casa"); el(&b, 0, 2, "xx"); el(&b, 11, 5, "\3\0\x6b\0\0"); VERO(leggi(&b, 1, &t)); SCRITTO(t.ssid, "Casa"); UGUALE(t.occupato, 42); UGUALE(t.dispositivi, 3);
+  // 160 MHz nei modi in cui si scrive
+  static const struct { uint8_t v[5]; int largo, centro; } VHT[] = { { { 1, 42, 50 }, 160, 50 }, { { 1, 42, 155 }, 160, 42 }, { { 2, 50, 0 }, 160, 50 }, { { 0, 0, 0 }, 40, 38 }, { { 1, 58, 50 }, 160, 50 } };
+  for (int i = 0; i < 5; i++) {
     uint8_t h5[22] = { 36, 0x05 };
     b = testa(0x80, 0); el(&b, 0, 1, "x"); el(&b, 192, 5, VHT[i].v); el(&b, 61, 22, h5);
     VERO(leggi(&b, 36, &t)); UGUALE(t.largo, VHT[i].largo); UGUALE(t.centro, VHT[i].centro);
@@ -93,6 +97,10 @@ static void prova_rovinate(void) {
   UGUALE(buone, (int)sizeof VERA - 44); // dal nome intero in poi si usa quello che si legge
   Buf o = testa(0xc0, 0); for (int n = 0; n < 40; n++) UGUALE(stretta(o.d, n, 36, &t), n >= 24);
 
+  // elementi più corti del dovuto, proprio in fondo: non contano e non si legge oltre
+  static const uint8_t CORTI[4][2] = { { 3, 0 }, { 11, 2 }, { 61, 1 }, { 192, 2 } };
+  for (int i = 0; i < 4; i++) { Buf b = testa(0x80, 0); el(&b, 0, 1, "x"); el(&b, CORTI[i][0], CORTI[i][1], "\1\x2a"); VERO(stretta(b.d, b.n, 36, &t)); UGUALE(t.canale, 36); UGUALE(t.largo, 20); UGUALE(t.occupato, -1); }
+
   // 200.000 trame a caso: una su due con un'intestazione buona, poi dentro l'aria
   static Aria a; aria_avvia(&a, 0); srand(7); aria_segui(&a, "Casa 5G", 5, 0); buone = 0;
   uint32_t ora = 0;
@@ -146,9 +154,10 @@ static void segui(Finto *f, int n, int secondi, int casa, int altrove) { while (
 static void prova_conti(void) {
   Finto f[] = { { 1, "Casa", 36, -60, 0, false, 5000 } };
   avvia(1000); canale(36); vai(f, 1, 300); aria_segui(&s.a, "Casa", 5, s.ora); UGUALE(aria_passo(&s.a, 0) == NULL, 1);
-  vai(f, 1, 1000); UGUALE(q.persi, NIENTE); VERO(q.seguo && q.sentita); SCRITTO(q.ssid, "Casa"); UGUALE(q.canale, 36); UGUALE(q.ap, 'A'); UGUALE(q.quanti_ap, 1); UGUALE(q.verso, 0);
+  vai(f, 1, 190); VERO(!aria_passo(&s.a, 0)); vai(f, 1, 810); UGUALE(q.persi, NIENTE); VERO(q.seguo && q.sentita); SCRITTO(q.ssid, "Casa"); UGUALE(q.canale, 36); UGUALE(q.ap, 'A'); UGUALE(q.quanti_ap, 1); UGUALE(q.verso, 0);
   UGUALE(q.segnale, FIS(-60)); UGUALE(q.rumore, FIS(-95)); UGUALE(q.margine, FIS(35)); UGUALE(q.da, 1300);
   VERO(aria_passo(&s.a, 4) && !aria_passo(&s.a, 5) && !aria_passo(&s.a, -1));
+  vai(f, 1, 900); UGUALE(q.persi, NIENTE); vai(f, 1, 300); UGUALE(q.persi, 0); // da venti annunci in poi
   // nessuno perso, anche se la radio va e viene
   int peggio = 0, attesi = 0;
   segui(f, 1, 10, 36, 40);
@@ -195,12 +204,22 @@ static void prova_passi(void) {
   avvia(0); canale(5); f[0] = (Finto){ 1, "Casa", 6, -58, 0, false, 0 }; t = annuncio(f); t.rssi = -76; aria_trama(&s.a, &t, 10); aria_segui(&s.a, "Casa", 2, 10); aria_quadro(&s.a, &q); UGUALE(q.segnale, FIS(-76));
   s.ora = 20; canale(6); t.rssi = -58; aria_trama(&s.a, &t, 30); aria_quadro(&s.a, &q); UGUALE(q.segnale, FIS(-58));
   s.ora = 40; canale(7); t.rssi = -75; aria_trama(&s.a, &t, 50); aria_quadro(&s.a, &q); UGUALE(q.segnale, FIS(-58));
+  // ...e non conta tra gli annunci arrivati
+  aria_tempo(&s.a, 1000); s.ora = 1000; canale(6); aria_tempo(&s.a, 1100); aria_canale(&s.a, canale_indice(7), 1100); aria_trama(&s.a, &t, 1150); aria_tempo(&s.a, 1210); UGUALE(aria_passo(&s.a, 0)->arrivati, 0); VERO(aria_passo(&s.a, 0)->attesi >= 9);
+  // le risposte alle ricerche non sono annunci: né misura né conti. Se ne arrivano più del previsto, i persi restano zero
+  avvia(0); canale(36); f[0] = (Finto){ 1, "Casa", 36, -60, 0, false, 0 }; t = annuncio(f); aria_trama(&s.a, &t, 0); aria_segui(&s.a, "Casa", 5, 0);
+  t.beacon = false; t.rssi = -40; for (int i = 1; i < 10; i++) aria_trama(&s.a, &t, (uint32_t)i * 20); aria_tempo(&s.a, 200); aria_quadro(&s.a, &q); UGUALE(aria_passo(&s.a, 0)->arrivati, 0); UGUALE(q.segnale, FIS(-60));
+  // ...e se non dicono quanto è occupato il canale, vale quello che dice l'annuncio
+  t.beacon = true; t.rssi = -60; t.occupato = 58; t.dispositivi = 14; aria_trama(&s.a, &t, 200); t.beacon = false; t.occupato = t.dispositivi = -1; aria_trama(&s.a, &t, 200); aria_quadro(&s.a, &q); UGUALE(q.occupato, 58); UGUALE(q.dispositivi, 14);
+  t.beacon = true; aria_trama(&s.a, &t, 200); aria_quadro(&s.a, &q); UGUALE(q.occupato, NIENTE);
+  for (uint32_t ms = 200; ms < 3000; ms += 40) aria_trama(&s.a, &t, ms);
+  aria_quadro(&s.a, &q); UGUALE(q.persi, 0);
   // ci si avvicina: 12 dB in tre secondi
   f[0] = (Finto){ 1, "Casa", 36, -70, 0, false, 0 }; avvia(0); canale(36); vai(f, 1, 100); aria_segui(&s.a, "Casa", 5, s.ora); vai(f, 1, 4000); UGUALE(q.verso, 0);
   for (int i = 0; i < 12; i++) { f[0].rssi++; vai(f, 1, 250); }
   VICINO(q.verso, FIS(12), FIS(2)); vai(f, 1, 4000); VICINO(q.verso, 0, 40);
   // annunci radi, uno al secondo: un quinto senza non è un buco. E un intervallo di zero non ferma i conti
-  avvia(0); canale(36); t.canale = 36; t.intervallo = 1000; aria_trama(&s.a, &t, 0); aria_segui(&s.a, "Casa", 5, 0); aria_tempo(&s.a, 600); UGUALE(aria_passo(&s.a, 0)->segnale, -75 * 16); VICINO(aria_passo(&s.a, 0)->attesi, 2, 1);
+  avvia(0); canale(36); t.rssi = -75; t.intervallo = 1000; aria_trama(&s.a, &t, 0); aria_segui(&s.a, "Casa", 5, 0); aria_tempo(&s.a, 600); UGUALE(aria_passo(&s.a, 0)->segnale, -75 * 16); VICINO(aria_passo(&s.a, 0)->attesi, 2, 1);
   t.intervallo = 0; aria_trama(&s.a, &t, 610); aria_tempo(&s.a, 1200); VICINO(aria_passo(&s.a, 0)->attesi, 19, 1);
   // l'ora che torna indietro di poco, o salta avanti di un giorno
   aria_tempo(&s.a, 1100); UGUALE(s.a.adesso, 1200); aria_tempo(&s.a, 86400000); aria_quadro(&s.a, &q); UGUALE(q.canali[canale_indice(36)].reti, 0); VERO(q.seguo && !q.sentita);
@@ -225,6 +244,20 @@ static void prova_passaggio(void) {
   segui(f, 4, 4, 44, 36); f[1].zitto = true; segui(f, 4, 2, 44, 36); UGUALE(q.canale, 44); segui(f, 4, 3, 44, 36); UGUALE(q.canale, 36); UGUALE(q.ap, 'A'); VERO(q.sentita);
   // tacciono tutti: si resta lì, senza rimbalzare da uno all'altro
   f[0].zitto = true; segui(f, 4, 10, 36, 44); UGUALE(q.canale, 36); VERO(!q.sentita);
+  // sette dB in più non bastano, otto sì
+  for (int i = 0; i < 2; i++) {
+    Finto g[] = { { 1, "Casa", 36, -60, 0, false, 0 }, { 2, "Casa", 44, -53 + i, 0, false, 0 } };
+    avvia(0); canale(36); vai(g, 2, 150); aria_segui(&s.a, "Casa", 5, s.ora); canale(44); vai(g, 2, 400); UGUALE(q.canale, i ? 44 : 36);
+  }
+  // si aspettano tre secondi di ascolto muto, poi si passa a chi si è sentito dopo; se tacciono insieme si resta
+  for (int i = 0; i < 2; i++) {
+    Finto g[] = { { 1, "Casa", 36, -60, 0, false, 0 }, { 2, "Casa", 44, -62, 0, false, 0 } };
+    avvia(0); canale(44); vai(g, 2, 300); canale(36); vai(g, 2, 300); aria_segui(&s.a, "Casa", 5, s.ora); g[0].zitto = true;
+    if (!i) { canale(44); vai(g, 2, 200); canale(36); } g[1].zitto = true;
+    vai(g, 2, 2700); UGUALE(q.canale, 36); VERO(q.sentita); vai(g, 2, 700); UGUALE(q.canale, i ? 36 : 44);
+  }
+  // quello che si segue cambia nome: non è più la nostra rete
+  { Finto g = { 1, "Casa", 36, -60, 0, false, 0 }; avvia(0); canale(36); vai(&g, 1, 200); aria_segui(&s.a, "Casa", 5, s.ora); g.ssid = "Nuova"; vai(&g, 1, 500); VERO(q.seguo && !q.sentita); UGUALE(q.canale, 0); }
   // più forte, ma sentito l'ultima volta 50 secondi fa: è la memoria di un altro posto
   f[0] = (Finto){ 1, "Casa", 36, -70, 0, false, 0 }; f[1] = (Finto){ 2, "Casa", 44, -70, 0, false, 0 };
   avvia(0); canale(44); vai(f, 2, 300); s.a.ap[0].rssi = -40 * 16; canale(36); vai(f, 2, 50000); aria_segui(&s.a, "Casa", 5, s.ora); vai(f, 2, 500); UGUALE(q.canale, 36);
@@ -247,6 +280,9 @@ static void prova_reti(void) {
   SCRITTO(v[0].ssid, "Casa"); UGUALE(v[0].banda, 2); UGUALE(v[0].canale, 6); UGUALE(v[0].quante, 1); UGUALE(v[0].segnale, -50);
   SCRITTO(v[1].ssid, "Casa"); UGUALE(v[1].banda, 5); UGUALE(v[1].canale, 48); UGUALE(v[1].quante, 2); UGUALE(v[1].segnale, -58);
   SCRITTO(v[2].ssid, "Faro"); UGUALE(aria_reti(&s.a, v, 1), 1); UGUALE(v[0].segnale, -50); UGUALE(aria_reti(&s.a, v, 0), 0);
+  // lo stesso indirizzo sulle due bande sono due radio; e il segnale si arrotonda
+  { Trama t = annuncio(&f[0]); aria_avvia(&s.a, 0); canale(6); aria_trama(&s.a, &t, 0); t.rssi = -52; aria_trama(&s.a, &t, 0); t.canale = 36; t.rssi = -60; canale(36); aria_trama(&s.a, &t, 0); UGUALE(aria_reti(&s.a, v, 8), 2); UGUALE(v[0].segnale, -50); }
+  avvia(500); for (int i = 0; i < 5; i++) { canale(f[i].canale); Trama t = annuncio(&f[i]); aria_trama(&s.a, &t, s.ora); }
   // stesso nome, due bande: si segue quella scelta
   aria_segui(&s.a, "Casa", 5, s.ora); aria_quadro(&s.a, &q); UGUALE(q.banda, 5); UGUALE(q.canale, 48); UGUALE(q.ap, 'B'); UGUALE(q.quanti_ap, 2);
   aria_segui(&s.a, "Casa", 2, s.ora); aria_quadro(&s.a, &q); UGUALE(q.banda, 2); UGUALE(q.canale, 6); UGUALE(q.ap, 'A'); UGUALE(q.quanti_ap, 1);
@@ -262,6 +298,20 @@ static void prova_reti(void) {
   for (int i = 0; i < 3; i++) { Finto g = { (uint8_t)(10 + i), i == 1 ? "Casa" : "Faro", 36, -60 - i, 0, false, 0 }; t = annuncio(&g); t.occupato = (int16_t)(i ? 40 + i : -1); t.dispositivi = 7; aria_trama(&s.a, &t, 5); }
   aria_quadro(&s.a, &q); UGUALE(q.canali[canale_indice(36)].occupato, 41); UGUALE(q.canali[canale_indice(40)].occupato, NIENTE); UGUALE(q.canali[canale_indice(40)].ascoltato, 0); VERO(q.canali[canale_indice(36)].ascoltato > 0); UGUALE(q.canali[0].ascoltato, 0);
   aria_segui(&s.a, "Casa", 5, 5); aria_quadro(&s.a, &q); UGUALE(q.occupato, 41); UGUALE(q.dispositivi, 7); aria_segui(&s.a, "Faro", 5, 5); aria_quadro(&s.a, &q); UGUALE(q.occupato, 41);
+}
+
+/** Le pagine fanno adesso - ascoltato senza segno: un millisecondo nel futuro sembrerebbe 49 giorni fa. */
+static void prova_ascoltato(void) {
+  for (uint32_t t0 = (uint32_t)-4; t0 != 4; t0++) {
+    avvia(t0); canale(36); aria_quadro(&s.a, &q); int i = canale_indice(36); VERO(q.canali[i].ascoltato != 0); VERO(q.adesso - q.canali[i].ascoltato <= 1);
+    aria_tempo(&s.a, t0 + 50); aria_quadro(&s.a, &q); VERO(q.adesso - q.canali[i].ascoltato <= 1);
+    aria_canale(&s.a, 0, t0 + 60); aria_tempo(&s.a, t0 + 90); aria_quadro(&s.a, &q); VICINO(q.adesso - q.canali[i].ascoltato, 30, 1); VERO(q.adesso - q.canali[0].ascoltato <= 1);
+    Finto f = { 1, "Casa", 1, -50, 0, false, 0 }; Trama t = annuncio(&f); aria_trama(&s.a, &t, t0 + 90); aria_quadro(&s.a, &q); UGUALE(q.canali[0].reti, 1);
+  }
+  // la radio non è più tornata sul canale della rete: dopo un minuto e mezzo il valore vecchio non vale
+  Finto f = { 1, "Casa", 36, -50, 0, false, 0 }; Trama t = annuncio(&f); avvia(10); canale(36); aria_trama(&s.a, &t, 10); aria_segui(&s.a, "Casa", 5, 10);
+  aria_canale(&s.a, 0, 20); aria_tempo(&s.a, 80000); aria_quadro(&s.a, &q); VERO(q.sentita && q.segnale != NIENTE);
+  aria_tempo(&s.a, 95000); aria_quadro(&s.a, &q); VERO(!q.sentita && q.segnale == NIENTE); UGUALE(q.quanti_ap, 1);
 }
 
 static void prova_tanti(void) {
@@ -318,7 +368,7 @@ static void prova_gemelli(const char *dove) {
 
 int main(int n, char **v) {
   char dove[400]; snprintf(dove, sizeof dove, "%s", __FILE__); strcpy(strstr(dove, "prova_aria.c"), "gemelli.txt");
-  prova_trame(); prova_rovinate(); prova_conti(); prova_passi(); prova_ordini(); prova_passaggio(); prova_reti(); prova_tanti(); prova_orologio();
+  prova_trame(); prova_rovinate(); prova_conti(); prova_passi(); prova_ordini(); prova_passaggio(); prova_reti(); prova_ascoltato(); prova_tanti(); prova_orologio();
   prova_gemelli(n > 1 ? v[1] : dove);
   FINE("aria");
 }
