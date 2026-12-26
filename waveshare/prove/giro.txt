@@ -10,7 +10,7 @@ t 1500
 foto 03-scelta-comincia
 t 8000
 foto 04-scelta
-tocca 160 240          # Casa 5G: su questa agiscono raffica e rete sparita
+tocca 160 240          # Casa 5G
 t 25000
 foto 05-stella
 tocca 160 78           # Segnale
