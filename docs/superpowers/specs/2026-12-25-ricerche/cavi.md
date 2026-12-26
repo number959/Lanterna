@@ -1,5 +1,7 @@
 # Analisi dei cavi di rete RJ45 con Polaris: comprare un tester o costruirlo
 
+**Superata in parte il 26/12/2026** da `../2026-12-26-tester-cavi-design.md`: circuito, resistenze, pezzi e prezzi giusti sono là.
+
 Ricerca del 25/12/2026. Pagine, prezzi e datasheet letti quel giorno, salvo dove è scritto altro.
 Nessuna prova su hardware: solo letture, ricerche e una simulazione al calcolatore.
 
