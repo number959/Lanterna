@@ -1,12 +1,13 @@
 #include "app.h"
 #include "giudizi.h"
+#include "musica.h"
 #include "segni.h"
 #include <string.h>
 
-enum { MISURA_MS = 8000, NOME_MS = 12000, TIENI_MS = 450, SORDO_MS = 300, MOSSO = 10 };
+enum { APERTURA_MS = 5000, MISURA_MS = 8000, NOME_MS = 12000, TIENI_MS = 450, SORDO_MS = 300, MOSSO = 10 };
 static const char *const NOMI_STANZE[NOMI] = {"Ingresso", "Corridoio", "Salotto", "Cucina", "Studio", "Camera", "Bagno", "Terrazza", "Garage", "Cantina", "Ufficio", "Reception", "Sala d’attesa", "Ambulatorio", "Magazzino", "Sala server"};
 /** Dove sta la stella STARNET in ogni pagina: x, y e raggio. È ferma mentre si guarda, e cambiando pagina ci scivola. */
-static const int16_t POSTO[PAGINE][3] = {{160, 206, 104}, {160, 104, 58}, {160, 52, 20}, {160, 176, 98}, {160, 128, 25}, {160, 420, 34}, {160, 62, 22}, {160, 56, 30}, {160, 192, 34}, {160, 40, 18}, {160, 72, 34}};
+static const int16_t POSTO[PAGINE][3] = {{160, 206, 104}, {160, 104, 58}, {160, 52, 20}, {160, 176, 98}, {160, 128, 25}, {160, 420, 34}, {160, 62, 22}, {160, 46, 26}, {160, 192, 34}, {160, 40, 18}, {160, 72, 34}, {160, 34, 16}};
 
 static fis px(ang a, fis r) { return (fis)(((int64_t)r * coseno(a)) >> 14); }
 static fis py(ang a, fis r) { return (fis)(((int64_t)r * seno(a)) >> 14); }
@@ -55,6 +56,7 @@ void app_avvia(App *a, uint32_t adesso) {
   memset(a, 0, sizeof *a);
   a->densita = 255;
   a->regola = -1;
+  a->musica = true;
   a->adesso = a->ultimo = adesso;
   a->arco_i[0] = 5;
   vai(a, PAGINA_AVVIO);
@@ -84,9 +86,9 @@ static void barra(App *a, Tela *t, const Scheda *s, const char *titolo) {
 
 // ---- Le pagine ---------------------------------------------------------------------------------------------------------------------
 static void p_avvio(App *a, Tela *t, int forza) {
-  // La polvere gira, si stringe e diventa la stella: la stessa apertura di Polaris, in due secondi.
+  // La polvere gira, si stringe e diventa la stella: la stessa apertura di Polaris, in due secondi, sulla stessa musica. Chi tocca la salta.
   uint32_t ms = a->adesso - a->da;
-  int k = morbida((int)minimo((int32_t)ms, 1900) * 256 / 1900);
+  int k = morbida((int)minimo((int32_t)ms, MUSICA_ACCENDE_MS) * 256 / MUSICA_ACCENDE_MS);
   if (k < 256)
     for (uint32_t i = 0; i < 620; i++) {
       ang an = (ang)(caso(i) + (uint32_t)(256 - k) * (90 + caso(i + 700) / 800));
@@ -97,7 +99,10 @@ static void p_avvio(App *a, Tela *t, int forza) {
   int b = tra(((int32_t)ms - 1300) * 255 / 600, 0, forza);
   scrivi(t, GRANDE, "Polaris", 160, 372, INK_TESTO, CENTRO, b);
   scrivi(t, TESTO, "STARNET", 160, 402, INK_PIANO, CENTRO, b);
-  if (ms > 3000) vai(a, PAGINA_PERMESSO);
+  scrivi(t, PICCOLO, "Musica da «Artemis» di Scott Buckley", 160, 444, INK_PIANO, CENTRO, b);
+  scrivi(t, PICCOLO, "CC BY 4.0, scottbuckley.com.au", 160, 464, INK_PIANO, CENTRO, b);
+  zona(a, 0, 0, LARGO, ALTO, FAI_PAGINA, PAGINA_PERMESSO);
+  if (ms > APERTURA_MS) vai(a, PAGINA_PERMESSO);
 }
 
 static void p_permesso(App *a, Tela *t, const Scheda *s, int f) {
@@ -414,8 +419,8 @@ static void p_scia(App *a, const Aria *aria, Tela *t, int f) {
   componi(&n, "dBm, %s", g.parola);
   scrivi(t, TESTO, g.tono == TONO_NIENTE ? "non si sente" : n.s, 16, 86, COLORE[g.tono], SINISTRA, f);
   if (m.tono == TONO_NIENTE) componi(&n, "−"); else componi(&n, "%d", INTERO(q->margine));
-  scrivi(t, GRANDE, n.s, 306, 62, INK_TESTO, DESTRA, f);
-  scrivi(t, TESTO, "dB di margine", 304, 86, COLORE[m.tono], DESTRA, f);
+  scrivi(t, GRANDE, n.s, 274, 62, INK_TESTO, DESTRA, f); // più a destra c'è il «?»
+  scrivi(t, TESTO, "dB di margine", 272, 86, COLORE[m.tono], DESTRA, f);
   scrivi(t, PICCOLO, "rumore", 16, 112, INK_INFO, SINISTRA, f);
   zona(a, 0, 100, LARGO, 336, FAI_SEGNA, 0);
   fondo_pagina(a, t, f);
@@ -435,8 +440,8 @@ static void p_stanze(App *a, Tela *t, const Scheda *s, int f) {
   const fis CX = FIS(160), CY = FIS(192);
   Frase n;
   barra(a, t, s, "Le stanze");
-  Riquadro presi[STANZE_MAX * 2 + 2] = {{0, 0, LARGO, 56}, {136, 168, 48, 48}};
-  int np = 2, peggio = 0;
+  Riquadro presi[STANZE_MAX * 2 + 3] = {{0, 0, LARGO, 56}, {136, 168, 48, 48}, {280, 36, 40, 38}};
+  int np = 3, peggio = 0;
   fis x[STANZE_MAX], y[STANZE_MAX];
   for (int i = 0; i < a->n_stanze; i++) {
     fis r = mappa(a->stanze[i].segnale * 16, FIS(-86), FIS(-44), FIS(122), FIS(62));
@@ -499,10 +504,8 @@ static void p_stanze(App *a, Tela *t, const Scheda *s, int f) {
   fis v = a->stanze[a->scelta].segnale * 16;
   Giudizio g = giudizio_segnale(v);
   bool debole = a->scelta == peggio && a->n_stanze > 1 && g.tono >= TONO_ATTENZIONE;
-  if (debole) { componi(&n, "%s, il punto debole", nome); if (larga(TITOLO, n.s) > 292) componi(&n, "%s", nome); }
-  else componi(&n, "%s", nome);
-  scrivi(t, TITOLO, n.s, 16, 390, INK_TESTO, SINISTRA, f);
-  componi(&n, "%d dBm, %s", INTERO(v), g.parola);
+  scrivi(t, TITOLO, nome, 16, 390, INK_TESTO, SINISTRA, f);
+  componi(&n, "%d dBm, %s", INTERO(v), debole ? "il punto debole" : g.parola);
   scrivi(t, FORTE_18, n.s, 16, 415, COLORE[g.tono], SINISTRA, f);
   scrivi(t, TESTO, che_si_fa(v), 16, 438, INK_TESTO, SINISTRA, f);
   if (a->n_stanze == STANZE_MAX) scrivi(t, PICCOLO, "Dodici stanze: è il massimo", 160, 50, INK_PIANO, CENTRO, f);
@@ -537,6 +540,71 @@ static void p_ora(App *a, Tela *t, int f) {
   }
   tasto(a, t, "Torna", 16, 468, SINISTRA, f, FAI_PAGINA, PAGINA_STELLA);
   tasto(a, t, "Va bene", 304, 468, DESTRA, f, FAI_REGOLA, 0);
+}
+
+// ---- Le spiegazioni -----------------------------------------------------------------------------------------------------------------
+static const Gradino LEGENDA[] = {{0, "va bene", TONO_OK}, {0, "basta, ma è al limite", TONO_INFO}, {0, "da controllare", TONO_ATTENZIONE}, {0, "c’è un problema", TONO_PROBLEMA}, {999, "non misurato", TONO_NIENTE}};
+_Static_assert(ORDINI_RAFFICA == 20 && MISURA_MS == 8000, "le spiegazioni dicono questi numeri a parole");
+/** Una per pagina: che cos'è, la sua scala (`limite` è come si scrive un gradino), come si legge e che cosa fare. */
+static const struct { const char *titolo, *che; const Gradino *scala; const char *limite, *come[5]; } SPIEGA[PAGINE] = {
+  [PAGINA_SCELTA] = {"Le reti", "Una riga per ogni rete e banda, la più forte in alto. Il numero è il segnale in dBm: più è vicino a zero, meglio è.", NULL, NULL, {
+    "2,4 e 5 GHz sono due bande: la prima arriva più lontano ma è più affollata, la seconda corre di più e passa peggio i muri.",
+    "L’access point è l’apparecchio che fa il Wi-Fi. Se una rete ne ha più d’uno seguo il più forte, e gli do una lettera.",
+    "Ascolto un canale per volta: in basso leggi quale.",
+    "Una rete con il nome nascosto di solito non compare."}},
+  [PAGINA_STELLA] = {"Che cosa vedi", "Al centro la rete scelta, attorno quattro risposte. Colore e forma dicono come va:", LEGENDA, NULL, {
+    "Segnale: quanto forte arriva.", "Canale: dove parla, e se è pieno.", "Rumore: quello che la copre.", "Disturbi: quello che la interrompe.",
+    "In alto, tocca il nome per cambiare rete e l’ora per regolarla. Con il «+» la batteria si carica."}},
+  [PAGINA_ORBITA] = {"Il segnale", "Quanto forte arriva la rete qui, in dBm. Più è vicino a zero, meglio è: 3 in meno sono metà della potenza.", SEGNALE, "da %d dBm", {
+    "La stella al centro è la rete, quella in cima sei tu adesso. Più la scia si allontana, più il segnale è debole: sono gli ultimi 40 secondi.",
+    "«Ascolta» lo fa sentire: più è forte, più le note sono alte e fitte."}},
+  [PAGINA_ARCO] = {"I canali", "Il posto nell’aria in cui parla una rete. Si parla uno alla volta: più siete, più si aspetta.", OCCUPATO, "fino a %d %%", {
+    "È il tempo in cui il canale è occupato: non tutti gli access point lo dicono.",
+    "Arco piccolo 2,4 GHz, grande 5: girali. Più polvere, più affollato: pesa anche sui canali accanto. La stellina è dove ascolto.",
+    "«Più libero» lo mostra soltanto: il canale si cambia sull’access point.",
+    "Canale radar: se arriva un radar, la rete cambia canale e tace un po’."}},
+  [PAGINA_RUMORE] = {"Il rumore", "Il fruscio di fondo, da ciò che non è Wi-Fi: a 2,4 GHz per esempio un microonde. Più è lontano da zero, meglio è. Il margine è di quanto il segnale lo supera: è lui a decidere la velocità.", MARGINE, "da %d dB", {
+    "In alto il Wi-Fi, in basso in lilla il rumore, negli ultimi 40 secondi: più sono lontani, meglio è.",
+    "Se il rumore è alto spegni un apparecchio alla volta: quando scende, hai trovato chi disturba."}},
+  [PAGINA_SCIA] = {"I disturbi", "Il tempo scende: in cima è adesso. La scia è il segnale, la polvere lilla il rumore: più sono vicini, peggio è.", NULL, NULL, {
+    "La rete si annuncia dieci volte al secondo. Dove la scia si dirada mancano annunci: sei lontano, o qualcosa li copre.",
+    "Un puntino corallo sul bordo è un ordine di uscire, anche di reti vicine: uno ogni tanto è normale.",
+    "«Disconnessione sospetta»: più di 20 in dieci secondi, attacco o guasto. La PMF, sull’access point, fa ignorare gli ordini falsi: qui si vedono ancora.",
+    "Tocca la scia per segnare in che stanza sei."}},
+  [PAGINA_STANZE] = {"Le stanze", "Ogni stella è una stanza misurata. Più è lontana dal centro, più lì il segnale è debole: sono dBm, non metri.", NULL, NULL, {
+    "Per misurare tieni premuto il cielo e resta fermo otto secondi: vale la media di quello che arriva.",
+    "Tocca una stella per leggere la sua stanza, «Togli» per cancellarla.",
+    "Il punto debole è la stanza che riceve peggio: si comincia da lì.",
+    "Non salvo niente: se spegni, o cambi rete, le stanze si perdono. Prima fai una foto."}},
+};
+/** Il «?» che la apre: in alto a destra, sotto la batteria se c'è. */
+static void aiuto(App *a, Tela *t, int f) {
+  int y = a->pagina == PAGINA_SCIA ? 36 : 62;
+  scrivi(t, TITOLO, "?", 296, y, INK_TESTO, CENTRO, f);
+  punti(t, CIANO, FIS(288), FIS(y + 7), FIS(304), FIS(y + 7), f * 235 >> 8, FIS(1.5));
+  zona(a, 264, y - 32, 56, 52, FAI_SPIEGA, 0);
+}
+static void p_spiega(App *a, Tela *t, int f) {
+  const Quadro *q = &a->q;
+  // Il giudizio di adesso, per dire a che punto della scala si è.
+  const char *ora = (a->torna == PAGINA_ORBITA ? giudizio_segnale(q->sentita ? q->segnale : NIENTE) : a->torna == PAGINA_RUMORE ? giudizio_margine(q->sentita ? q->margine : NIENTE)
+    : giudizio_occupato(q->canali[nel_giro(a, a->arco_banda)].occupato)).parola;
+  scrivi(t, TITOLO, SPIEGA[a->torna].titolo, 160, 80, INK_TESTO, CENTRO, f);
+  int y = scrivi_righe(t, TESTO, SPIEGA[a->torna].che, 16, 110, 290, 20, INK_TESTO, SINISTRA, f) + 5;
+  const Gradino *g = SPIEGA[a->torna].scala;
+  for (bool ancora = g; ancora; g++, y += 21) {
+    Frase n;
+    const char *limite = SPIEGA[a->torna].limite;
+    ancora = g->limite != 999 && g->limite != -999;
+    astro(t, FIS(22), FIS(y - 5), FIS(2.8), g->tono, a->adesso, f);
+    if (limite && ancora) componi(&n, limite, g->limite); else componi(&n, "%s", !limite ? "" : g->limite < 0 ? "sotto" : "oltre");
+    scrivi(t, TESTO, n.s, 40, y, INK_PIANO, SINISTRA, f);
+    scrivi(t, FORTE, g->parola, limite ? 143 : 40, y, COLORE[g->tono], SINISTRA, f);
+    if (limite && g->parola == ora) scrivi(t, PICCOLO, "adesso", 308, y, INK_TESTO, DESTRA, f);
+  }
+  for (int i = 0; i < 5 && SPIEGA[a->torna].come[i]; i++) y = scrivi_righe(t, TESTO, SPIEGA[a->torna].come[i], 16, y + 5, 290, 20, INK_PIANO, SINISTRA, f);
+  comando(t, "Torna", 16, 468, SINISTRA, f);
+  zona(a, 0, 0, LARGO, ALTO, FAI_SPIEGA, 0); // si chiude dovunque si tocchi
 }
 
 // ---- Il dito -----------------------------------------------------------------------------------------------------------------------
@@ -635,6 +703,7 @@ static void tocca(App *a, Aria *aria, int x, int y) {
         break;
       }
       case FAI_REGOLA: a->regola = a->ora; vai(a, PAGINA_STELLA); break;
+      case FAI_SPIEGA: if (a->pagina == PAGINA_SPIEGA) vai(a, a->torna); else { a->torna = a->pagina; vai(a, PAGINA_SPIEGA); } break;
       default: break;
     }
     return;
@@ -668,6 +737,7 @@ void app_dito(App *a, Aria *aria, bool giu, int x, int y, uint32_t adesso) {
     a->dito.giu = true;
     a->dito.mosso = a->dito.tenuto = false;
     a->dito.ignora = adesso - a->sordo < SORDO_MS;
+    if (!a->dito.ignora) a->musica = false;
     a->dito.x = a->dito.da_x = x;
     a->dito.y = a->dito.da_y = y;
     a->dito.quando = adesso;
@@ -675,7 +745,7 @@ void app_dito(App *a, Aria *aria, bool giu, int x, int y, uint32_t adesso) {
   } else if (giu && !a->dito.ignora) {
     if (!a->dito.mosso && !a->dito.tenuto && (x - a->dito.da_x > MOSSO || a->dito.da_x - x > MOSSO || y - a->dito.da_y > MOSSO || a->dito.da_y - y > MOSSO)) a->dito.mosso = true;
     if (a->dito.mosso) trascina(a, x - a->dito.x, y - a->dito.y, x, y);
-    else if (!a->dito.tenuto && adesso - a->dito.quando > TIENI_MS && (a->pagina == PAGINA_ORA || (a->pagina == PAGINA_STANZE && y < 370))) { // altrove un tocco lungo è un tocco
+    else if (!a->dito.tenuto && adesso - a->dito.quando > TIENI_MS && (a->pagina == PAGINA_ORA || (a->pagina == PAGINA_STANZE && y > 82 && y < 370))) { // altrove, «?» compreso, un tocco lungo è un tocco
       a->dito.tenuto = true;
       if (a->pagina == PAGINA_STANZE && !a->misura_da && a->n_stanze < STANZE_MAX && a->q.sentita) { a->misura_da = adesso ? adesso : 1; a->misura_passo = aria->n; a->vuota_da = 0; }
     }
@@ -697,7 +767,7 @@ void app_disegna(App *a, Aria *aria, const Scheda *s, Tela *t, uint32_t adesso) 
   aria_quadro(aria, &a->q);
   if (a->misura_da && adesso - a->misura_da >= MISURA_MS) misura_fatta(a, aria);
   if (a->pagina == PAGINA_NOME && adesso - a->da > NOME_MS) vai(a, a->torna); // chi cammina non deve per forza scegliere
-  if (a->pagina != PAGINA_ORBITA || !s->audio) a->suona = false;
+  if ((a->pagina != PAGINA_ORBITA && a->pagina != PAGINA_SPIEGA) || !s->audio) a->suona = false;
 
   tela_pulisci(t);
   a->n_zone = 0;
@@ -720,7 +790,10 @@ void app_disegna(App *a, Aria *aria, const Scheda *s, Tela *t, uint32_t adesso) 
     case PAGINA_STANZE: p_stanze(a, t, s, f); break;
     case PAGINA_NOME: p_nome(a, t, f); break;
     case PAGINA_ORA: p_ora(a, t, f); break;
+    case PAGINA_SPIEGA: p_spiega(a, t, f); break;
     default: p_stella(a, t, s, f);
   }
-  a->modo = a->pagina <= PAGINA_PERMESSO ? ASCOLTO_FERMO : a->pagina == PAGINA_SCELTA ? ASCOLTO_CERCA : a->pagina == PAGINA_ARCO ? ASCOLTO_GIRA : ASCOLTO_SEGUE;
+  if (SPIEGA[a->pagina].titolo && !a->misura_da) aiuto(a, t, f);
+  const Pagina p = a->pagina == PAGINA_SPIEGA ? a->torna : a->pagina; // chi legge la spiegazione non perde l'ascolto
+  a->modo = p <= PAGINA_PERMESSO ? ASCOLTO_FERMO : p == PAGINA_SCELTA ? ASCOLTO_CERCA : p == PAGINA_ARCO ? ASCOLTO_GIRA : ASCOLTO_SEGUE;
 }

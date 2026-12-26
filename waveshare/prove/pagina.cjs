@@ -37,13 +37,20 @@ async function apri(b, opzioni, cornice = false) {
   await p.route('**/*', (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', ...(r.request().url().endsWith('/pagina') ? { body: PAGINA, headers: { 'content-security-policy': CHIUSA } } : { body: CORNICE }) }));
   await p.goto(`https://prova.test/${cornice ? '' : 'pagina'}`);
   const d = cornice ? p.frames()[1] : p.mainFrame();
+  // Spenta: lo schermo è nero, non si disegna e non si sente niente. Si accende con un tocco vero, dovunque sullo schermo.
+  await d.locator('#accendi').waitFor();
+  const spenta = await d.evaluate(() => ({ immagini: spia.immagini, audio: spia.audio.length }));
+  if (!spenta.immagini && !spenta.audio) await d.locator('#accendi')[opzioni.hasTouch ? 'tap' : 'click']({ position: { x: 40, y: 60 } });
+  else guai.push(`da spenta: ${JSON.stringify(spenta)}`);
   await d.waitForFunction(() => window.spia?.immagini > 2);
+  await attendi(400); // appena accesa non sente il dito per tre decimi di secondo
   return { p, d, guai, chiudi: async (nome) => { vero(`${nome}: niente in console, nessuna richiesta di rete`, !guai.length, guai.join(' | ')); await cx.close(); } };
 }
 const alSecondo = (d, ms = 3000) => d.evaluate(async (ms) => { const n = spia.immagini, t = performance.now(); await new Promise((f) => setTimeout(f, ms)); return (spia.immagini - n) * 1000 / (performance.now() - t); }, ms);
 const dita = (d) => d.evaluate(() => spia.dita.splice(0));
-/** Quello che farebbe una persona: il permesso, la prima rete, la stella Segnale. Ogni volta x, y e quanto si aspetta. */
-const STRADA = [[160, 440, 6000], [160, 140, 1500], [160, 78, 1000]], ASCOLTA = [278, 460];
+/** Quello che farebbe una persona: salta l'apertura, dà il permesso, sceglie la prima rete, apre la stella Segnale. Ogni volta x, y e quanto si aspetta. */
+const STRADA = [[160, 300, 800], [160, 440, 6000], [160, 140, 1500], [160, 78, 1000]], ASCOLTA = [278, 460];
+const stato = (d) => d.evaluate(() => { const forte = spia.forte; spia.forte = 0; return { suona: !!spia.c.suona(), audio: spia.audio.map((a) => `${a.state} ${a.sampleRate}`).join(), forte }; });
 /** Tocca un punto dello schermo della scheda, col dito o con il mouse. */
 async function tocca(p, d, dito, x, y, poi) {
   const v = await d.locator('#schermo').boundingBox();
@@ -54,10 +61,10 @@ async function tocca(p, d, dito, x, y, poi) {
 async function aspetto(d, nome, comandiInVista) {
   const m = await d.evaluate(() => {
     const luce = (c) => { const [r, g, b] = c.match(/\d+/g).map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-    const cielo = luce(getComputedStyle(document.body).backgroundColor), r = document.getElementById('schermo').getBoundingClientRect(), scritte = [...document.querySelectorAll('button, p')];
+    const cielo = luce(getComputedStyle(document.body).backgroundColor), r = document.getElementById('schermo').getBoundingClientRect(), scritte = [...document.querySelectorAll('button:not([hidden]), p')];
     return {
       schermo: [r.left, r.top, r.right, r.bottom, r.width / r.height], finestra: [innerWidth, innerHeight], largo: document.documentElement.scrollWidth,
-      bersagli: [...document.querySelectorAll('button')].map((b) => b.getBoundingClientRect()).map((q) => [Math.min(q.width, q.height), q.bottom]),
+      bersagli: [...document.querySelectorAll('button:not([hidden])')].map((b) => b.getBoundingClientRect()).map((q) => [Math.min(q.width, q.height), q.bottom]),
       caratteri: scritte.map((e) => parseFloat(getComputedStyle(e).fontSize)), contrasti: scritte.map((e) => (luce(getComputedStyle(e).color) + 0.05) / (cielo + 0.05)),
     };
   });
@@ -77,7 +84,6 @@ async function telefono(b) {
   const n = await alSecondo(d);
   vero('telefono: 20 immagini al secondo', Math.abs(n - 20) < 1.5, n.toFixed(1));
 
-  vero('suono: prima di un tocco non c\'è', (await d.evaluate(() => spia.audio.length)) === 0);
   await tocca(p, d, true, 160, 430, 120);
   const t = await dita(d);
   vero('tocco: giù e su, nel punto giusto', t.length === 2 && t[0][0] === true && t[1][0] === false && Math.abs(t[0][1] - 160) <= 1 && Math.abs(t[0][2] - 430) <= 1, JSON.stringify(t));
@@ -113,6 +119,8 @@ async function pc(b) {
   const { p, d, chiudi } = await apri(b, PC), vetro = await d.locator('#schermo').boundingBox();
   await aspetto(d, 'PC', true);
   await p.screenshot({ path: `${FOTO}/pc-1-aperta.png` });
+  vero('mouse: acceso lo schermo, il segno della tastiera non si vede', await d.evaluate(() => document.activeElement.id === 'schermo' && document.getElementById('dito').hidden));
+  await p.keyboard.press('Shift+Tab'); // prima dello schermo non c'è niente: si esce, e si rientra da tastiera
   await p.keyboard.press('Tab');
   vero('tastiera: Tab porta allo schermo', await d.evaluate(() => document.activeElement.id === 'schermo' && !document.getElementById('dito').hidden));
   for (let i = 0; i < 5; i++) await p.keyboard.press('ArrowDown');
@@ -148,6 +156,24 @@ async function pc(b) {
   await chiudi('PC');
 }
 
+/** Da tastiera, dall'inizio: Tab trova «Accendi», Invio accende, e il segno del dito compare sullo schermo. */
+async function tastiera(b) {
+  const cx = await b.newContext(PC), p = await cx.newPage();
+  await p.addInitScript(SPIA);
+  await p.route('**/*', (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: PAGINA, headers: { 'content-security-policy': CHIUSA } }));
+  await p.goto('https://prova.test/pagina');
+  await p.locator('#accendi').waitFor();
+  await p.keyboard.press('Tab');
+  const primo = await p.evaluate(() => document.activeElement.id);
+  await p.screenshot({ path: `${FOTO}/pc-0-spenta.png` });
+  for (let i = 0; i < 6; i++) { await p.keyboard.down('Enter'); await attendi(i ? 40 : 500); } // Invio tenuto si ripete: non deve valere come un dito
+  await p.keyboard.up('Enter');
+  await attendi(800);
+  const s = await stato(p.mainFrame());
+  vero('tastiera: Tab e Invio accendono, con la musica', primo === 'accendi' && s.suona && s.audio === 'running 16000' && s.forte > 1000 && (await p.evaluate(() => document.activeElement.id === 'schermo' && !document.getElementById('dito').hidden)), `${primo} ${JSON.stringify(s)}`);
+  await cx.close();
+}
+
 async function calma(b) {
   const { p, d, chiudi } = await apri(b, { ...PC, reducedMotion: 'reduce' }), vetro = await d.locator('#schermo').boundingBox(), n = await alSecondo(d);
   vero('meno movimento: 4 immagini al secondo', Math.abs(n - 4) < 0.6, n.toFixed(1));
@@ -161,13 +187,35 @@ async function calma(b) {
 
 async function suono(b) {
   const { p, d, chiudi } = await apri(b, TELEFONO, true);
-  const stato = () => d.evaluate(() => ({ suona: !!spia.c.suona(), audio: spia.audio.map((a) => `${a.state} ${a.sampleRate}`).join(), forte: spia.forte }));
   await attendi(3500);
-  for (const passo of STRADA) await tocca(p, d, true, ...passo);
-  const prima = await stato();
-  vero('suono: finché l\'app non lo chiede l\'altoparlante resta spento', !prima.suona && !prima.audio, JSON.stringify(prima));
+  const musica = await stato(d);
+  vero('musica: suona appena si accende, a 16 kHz', musica.suona && musica.audio === 'running 16000' && musica.forte > 9000, JSON.stringify(musica));
+  await p.screenshot({ path: `${FOTO}/telefono-0-accesa.png` });
+  await attendi(11000); // undici secondi di musica, e due di attesa
+  const finita = await stato(d);
+  vero('musica: finisce da sola, e l\'altoparlante si spegne', !finita.suona && finita.audio === 'suspended 16000', JSON.stringify(finita));
+  // Si riaccende: da capo, con la musica, e i comandi già premuti valgono ancora. Il primo tocco sullo schermo la manda via.
+  await d.locator('[data-stanza="1"]').tap();
+  await d.getByRole('button', { name: 'Ordini a raffica' }).tap();
+  await d.evaluate(() => { spia.detto = []; for (const q of ['stanza', 'raffica']) { const f = spia.c[q]; spia.c[q] = (v) => { spia.detto.push(`${q} ${v}`); f(v); }; } });
+  await d.locator('#riaccendi').tap();
+  await attendi(2500);
+  const ancora = await stato(d);
+  const detto = await d.evaluate(() => spia.detto.join());
+  vero('riaccendi: la musica riparte, la stanza e il caso scelti restano', ancora.suona && ancora.audio === 'running 16000' && ancora.forte > 5000 && detto === 'stanza 1,raffica true', `${detto} ${JSON.stringify(ancora)}`);
+  await tocca(p, d, true, ...STRADA[0]);
+  await attendi(400);
+  await stato(d);
+  await attendi(500);
+  const via = await stato(d);
+  vero('musica: un tocco sullo schermo la manda via in un secondo', !via.suona && via.forte === 0, JSON.stringify(via));
+  await d.getByRole('button', { name: 'Cammina' }).tap();
+  await d.getByRole('button', { name: 'Ordini a raffica' }).tap();
+  for (const passo of STRADA.slice(1)) await tocca(p, d, true, ...passo);
+  const prima = await stato(d);
+  vero('suono: finché l\'app non lo chiede l\'altoparlante resta spento', !prima.suona && prima.audio === 'suspended 16000', JSON.stringify(prima));
   await tocca(p, d, true, ...ASCOLTA, 2000);
-  const si = await stato();
+  const si = await stato(d);
   vero('suono: l\'app lo chiede e si sente, a 16 kHz', si.suona && si.audio === 'running 16000' && si.forte > 1000, JSON.stringify(si));
   await p.screenshot({ path: `${FOTO}/telefono-3-suono.png` });
 
@@ -176,15 +224,15 @@ async function suono(b) {
   await cornice('none');
   await d.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
   await attendi(300);
-  const ferme = await alSecondo(d, 1000), zitta = await stato();
+  const ferme = await alSecondo(d, 1000), zitta = await stato(d);
   await d.evaluate(() => { delete document.hidden; });
   await cornice('');
   await attendi(500);
-  const ripartite = await alSecondo(d, 1000), risuona = await stato();
+  const ripartite = await alSecondo(d, 1000), risuona = await stato(d);
   vero('pagina nascosta: immagini e suono si fermano, poi ripartono', ferme === 0 && zitta.audio === 'suspended 16000' && ripartite > 17 && risuona.audio === 'running 16000', `${ferme} e ${zitta.audio}, poi ${ripartite.toFixed(1)} e ${risuona.audio}`);
 
   await tocca(p, d, true, ...ASCOLTA, 2600);
-  const no = await stato();
+  const no = await stato(d);
   vero('suono: poi si spegne da solo', !no.suona && no.audio === 'suspended 16000', JSON.stringify(no));
   await chiudi('suono');
 }
@@ -194,22 +242,29 @@ async function misure(b) {
   for (const [largo, alto, dito] of [[400, 800, true], [700, 900, false], [1920, 1080, false]]) {
     const nome = `${largo} punti, ${dito ? 'dito' : 'mouse'}`, { p, d, chiudi } = await apri(b, { viewport: { width: largo, height: alto }, isMobile: dito, hasTouch: dito }, true);
     await aspetto(d, nome, true);
-    await attendi(3500); // l'apertura dura tre secondi
-    await tocca(p, d, dito, ...STRADA[0]);
-    await tocca(p, d, dito, ...STRADA[1]);
+    for (const passo of STRADA.slice(0, 3)) await tocca(p, d, dito, ...passo);
     await p.screenshot({ path: `${FOTO}/misura-${largo}.png` });
-    await tocca(p, d, dito, ...STRADA[2]);
+    await tocca(p, d, dito, ...STRADA[3]);
     await tocca(p, d, dito, ...ASCOLTA, 600);
     vero(`${nome}: dal permesso ad «Ascolta»`, await d.evaluate(() => !!spia.c.suona() && spia.audio[0].state === 'running'));
     await chiudi(nome);
   }
 }
 
+/** Una finestra bassa: «Riaccendi» sta sotto lo schermo, e premendolo l'apertura si deve vedere tutta. */
+async function basso(b) {
+  const { d, chiudi } = await apri(b, { ...TELEFONO, viewport: { width: 375, height: 553 } });
+  await d.locator('#riaccendi').tap();
+  await attendi(500);
+  const v = await d.evaluate(() => { const r = document.getElementById('schermo').getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom), innerHeight]; });
+  vero('finestra bassa: riaccesa, si vede tutto lo schermo', v[0] >= 0 && v[1] <= v[2], v.join());
+  await chiudi('finestra bassa');
+}
+
 /** Un telefono lento: il processore sei volte più piano, con la musica accesa. Senza cornice, perché il rallentamento non ci entra. */
 async function lento(b) {
   const { p, d, chiudi } = await apri(b, TELEFONO), cdp = await p.context().newCDPSession(p);
-  await attendi(3500);
-  for (const passo of STRADA.slice(0, 2)) await tocca(p, d, true, ...passo);
+  for (const passo of STRADA.slice(0, 3)) await tocca(p, d, true, ...passo);
   const quanto = () => d.evaluate(() => { const t = performance.now(); for (let i = 0; i < 20; i++) spia.c.passo(1); return (performance.now() - t) / 20; });
   const svelto = await quanto();
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
@@ -221,7 +276,7 @@ async function lento(b) {
 (async () => {
   fs.mkdirSync(FOTO, { recursive: true });
   const b = await chromium.launch();
-  for (const prova of [telefono, suono, misure, pc, calma, lento]) await prova(b);
+  for (const prova of [telefono, suono, misure, basso, pc, tastiera, calma, lento]) await prova(b);
   await b.close();
   console.log(`${fatte} controlli, ${male} non tornano`);
   process.exit(male ? 1 : 0);

@@ -31,7 +31,6 @@ void app_main(void) {
   const SemaphoreHandle_t lucchetto = xSemaphoreCreateMutex();
   fcntl(STDIN_FILENO, F_SETFL, O_NONBLOCK);
   aria_avvia(&aria, adesso());
-  app_avvia(&app, adesso());
 
   // In ordine di importanza al contrario: se ne mancano due, resta la frase del più grave.
   bus_avvia();
@@ -46,6 +45,7 @@ void app_main(void) {
   if (!schermo) scheda.guasto = "Lo schermo non parte.";
   if (scheda.guasto) printf("guasto: %s\n", scheda.guasto);
 
+  app_avvia(&app, adesso()); // solo ora: accendere i pezzi porta via tempo, e l'apertura deve cominciare insieme alla musica
   uint32_t immagini = 0, secondo = 0, conto = adesso(), sentite = 0;
   for (;;) {
     const uint32_t inizio = adesso();
@@ -61,7 +61,7 @@ void app_main(void) {
     app_disegna(&app, &aria, &scheda, &tela, inizio);
     xSemaphoreGive(lucchetto);
     radio_modo(app.modo);
-    altoparlante(app.suona, app.q.segnale);
+    altoparlante(app.suona, app.musica, app.q.segnale);
     if (app.regola >= 0) {
       orologio_regola(app.regola);
       app.regola = -1;

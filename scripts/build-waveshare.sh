@@ -63,6 +63,11 @@ print(f'''STARNET Polaris per Waveshare {sys.argv[5]}: componenti di terze parti
 Il programma contiene i componenti elencati qui sotto. Ciascuno resta soggetto alla propria licenza, riportata per intero.
 Il marchio STARNET appartiene al suo titolare e non è coperto da queste licenze.
 I comandi di avvio dello schermo vengono da espressif/esp_lcd_st7796 1.0.0 (Espressif Systems, licenza Apache 2.0, la stessa dell'ESP-IDF).
+
+Music: «Artemis» by Scott Buckley – released under CC-BY 4.0. www.scottbuckley.com.au
+La musica dell'accensione viene da «Artemis» di Scott Buckley (https://www.scottbuckley.com.au/library/artemis/), con licenza Creative Commons
+Attribuzione 4.0 Internazionale (CC BY 4.0, testo completo su https://creativecommons.org/licenses/by/4.0/legalcode.it): è tagliata, sfumata,
+a un canale e a 16 kHz.
 ''')
 print('\n'.join('- ' + v for v in voci))
 testi = {}  # un testo uguale per più componenti si scrive una volta sola

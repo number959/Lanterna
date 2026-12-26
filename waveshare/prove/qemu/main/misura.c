@@ -105,10 +105,11 @@ static void misura(void) {
   aria_segui(&c.aria, "Casa 5G", 5, c.adesso);
   c.app.pagina = PAGINA_STELLA;
   for (int i = 0; i < 250; i++) catena_passo(&c, 200); // 50 secondi: l'orbita e la scia sono piene
-  static const struct { Pagina p; const char *nome; } ALTRE[] = {{PAGINA_STELLA, "stella"}, {PAGINA_ORBITA, "orbita"}, {PAGINA_ARCO, "arco"}, {PAGINA_RUMORE, "rumore"}, {PAGINA_SCIA, "scia"}};
-  for (int i = 0; i < 5; i++) pagina(ALTRE[i].p, ALTRE[i].nome, false);
+  static const struct { Pagina p; const char *nome; } ALTRE[] = {{PAGINA_STELLA, "stella"}, {PAGINA_ORBITA, "orbita"}, {PAGINA_ARCO, "arco"}, {PAGINA_RUMORE, "rumore"}, {PAGINA_SCIA, "scia"}, {PAGINA_SPIEGA, "spiega"}};
+  c.app.torna = PAGINA_ARCO; // la spiegazione più lunga
+  for (int i = 0; i < 6; i++) pagina(ALTRE[i].p, ALTRE[i].nome, false);
   printf("con 96 access point\n");
-  for (int i = 0; i < 5; i++) pagina(ALTRE[i].p, ALTRE[i].nome, true);
+  for (int i = 0; i < 6; i++) pagina(ALTRE[i].p, ALTRE[i].nome, true);
   pagina(PAGINA_SCELTA, "scelta", true);
 }
 

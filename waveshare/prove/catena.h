@@ -91,5 +91,5 @@ static inline void catena_punti(const Catena *c, uint8_t *dove, int quanti) {
 }
 
 static inline void catena_suono(Catena *c, int16_t *pcm, int n) {
-  suono_riempi(&c->suono, pcm, n, c->app.q.segnale, c->app.suona);
+  suono_riempi(&c->suono, pcm, n, c->app.q.segnale, c->app.suona, c->app.musica);
 }

@@ -9,7 +9,9 @@ typedef struct {
   struct { uint32_t fase, passo; int32_t forza; int32_t attacco; } voci[SUONO_VOCI];
   int32_t attesa;   // campioni che mancano alla prossima nota
   int prossima;
+  int32_t musica, volume; // la musica dell'accensione: il prossimo campione, e quanto è forte (PIENO = com'è; 0 = non suona)
 } Suono;
 void suono_avvia(Suono *s);
-/** Riempie n campioni mono a 16 bit. `segnale` in dBm (virgola fissa), NIENTE se non si sente: allora tace. */
-void suono_riempi(Suono *s, int16_t *pcm, int n, fis segnale, bool acceso);
+/** Riempie n campioni mono a 16 bit. `segnale` in dBm (virgola fissa), NIENTE se non si sente: allora tace. `musica`: quella dell'accensione,
+    una volta sola; quando diventa falso se ne va in un secondo e non torna. */
+void suono_riempi(Suono *s, int16_t *pcm, int n, fis segnale, bool acceso, bool musica);

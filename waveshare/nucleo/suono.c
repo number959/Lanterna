@@ -1,5 +1,6 @@
 #include "suono.h"
 #include "aria.h"
+#include "musica.h"
 #include <string.h>
 
 /** Di quanto gira la fase a ogni campione (un giro = 2^32) per una nota di `volte` 146,83 Hz. Lo calcola il compilatore. */
@@ -11,6 +12,7 @@ enum {
   FORTE = 12000 << 15,  // con le note più fitte il picco sta sotto 26.000
   FONDO = FORTE / 200,  // la coda scende verso -FONDO e si ferma a zero: dopo 23.600 campioni, senza lo scalino di un taglio
   CALO = 4450,
+  PIENO = 1 << 14,      // il volume della musica: scende di uno per campione, quindi sfuma in un secondo
 };
 
 void suono_avvia(Suono *s) { memset(s, 0, sizeof *s); }
@@ -25,11 +27,17 @@ static void nota(Suono *s, fis segnale) {
   s->attesa = mappa(segnale, FIS(-84), FIS(-46), SUONO_HZ * 95 / 100, SUONO_HZ * 32 / 100);
 }
 
-void suono_riempi(Suono *s, int16_t *pcm, int n, fis segnale, bool acceso) {
+void suono_riempi(Suono *s, int16_t *pcm, int n, fis segnale, bool acceso, bool musica) {
+  if (musica && !s->musica) s->volume = PIENO;
   for (int i = 0; i < n; i++) {
     if (s->attesa > 0) s->attesa--;
     if (!s->attesa && acceso && segnale != NIENTE) nota(s, segnale);
     int32_t somma = 0;
+    if (s->volume) {
+      if (!musica) s->volume--;
+      somma = MUSICA[s->musica++] * s->volume;
+      if (s->musica == MUSICA_CAMPIONI) s->volume = 0;
+    }
     for (int k = 0; k < SUONO_VOCI; k++) {
       if (s->voci[k].attacco) { s->voci[k].attacco--; s->voci[k].forza += FORTE / ATTACCO; }
       else if (s->voci[k].forza > 0) s->voci[k].forza -= (s->voci[k].forza + FONDO) / CALO;

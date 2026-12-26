@@ -1,5 +1,6 @@
 // Il ponte tra la pagina di prova e il programma della scheda. Si compila per il browser con monta.sh, senza librerie.
 #include "../prove/catena.h"
+#include "musica.h"
 
 #define FUORI(nome) __attribute__((export_name(#nome))) nome
 
@@ -41,7 +42,8 @@ uint8_t *FUORI(passo)(uint32_t ms) {
   return rgba;
 }
 void FUORI(dito)(bool giu, int x, int y) { catena_dito(&c, giu, x, y); }
-bool FUORI(suona)(void) { return c.app.suona; }
+/** L'altoparlante serve: la musica dell'accensione non è finita, o si ascolta il segnale. */
+bool FUORI(suona)(void) { return c.app.suona || (c.app.musica && c.suono.musica < MUSICA_CAMPIONI); }
 /** 1024 campioni a 16 kHz. */
 int16_t *FUORI(suono)(void) {
   catena_suono(&c, pcm, 1024);

@@ -4,20 +4,21 @@
 #include "turni.h"
 
 // L'app: le pagine, il dito e quello che si chiede alla scheda. La prima pagina è la stella; dentro Segnale c'è l'orbita, dentro
-// Canale l'arco, dentro Rumore il margine, dentro Disturbi la scia del passo. Le stanze hanno la loro pagina.
-typedef enum { PAGINA_AVVIO, PAGINA_PERMESSO, PAGINA_SCELTA, PAGINA_STELLA, PAGINA_ORBITA, PAGINA_ARCO, PAGINA_RUMORE, PAGINA_SCIA, PAGINA_STANZE, PAGINA_NOME, PAGINA_ORA, PAGINE } Pagina;
+// Canale l'arco, dentro Rumore il margine, dentro Disturbi la scia del passo. Le stanze hanno la loro pagina. In ognuna un «?» apre la spiegazione.
+typedef enum { PAGINA_AVVIO, PAGINA_PERMESSO, PAGINA_SCELTA, PAGINA_STELLA, PAGINA_ORBITA, PAGINA_ARCO, PAGINA_RUMORE, PAGINA_SCIA, PAGINA_STANZE, PAGINA_NOME, PAGINA_ORA, PAGINA_SPIEGA, PAGINE } Pagina;
 enum { STANZE_MAX = 12, SEGNI_MAX = 8, ELENCO_MAX = 40, ZONE_MAX = 32, NOMI = 16 };
 
-typedef enum { FAI_NIENTE, FAI_PAGINA, FAI_PERMESSO, FAI_RETE, FAI_SUONO, FAI_ADESSO, FAI_LIBERO, FAI_CANALE, FAI_SEGNA, FAI_STANZA, FAI_TOGLI, FAI_NOME, FAI_ORA, FAI_REGOLA } Azione;
+typedef enum { FAI_NIENTE, FAI_PAGINA, FAI_PERMESSO, FAI_RETE, FAI_SUONO, FAI_ADESSO, FAI_LIBERO, FAI_CANALE, FAI_SEGNA, FAI_STANZA, FAI_TOGLI, FAI_NOME, FAI_ORA, FAI_REGOLA, FAI_SPIEGA } Azione;
 
 typedef struct {
   // Quello che la scheda deve fare: lo legge chi chiama, dopo app_disegna.
   ModoAscolto modo;
   bool suona;
+  bool musica;                      // quella dell'accensione: vero finché nessuno tocca lo schermo
   uint8_t densita;                  // 255 = tutta la polvere; la abbassa chi chiama, se la scheda resta indietro
   int16_t regola;                   // minuti dalla mezzanotte da scrivere nell'orologio, -1 = niente; chi chiama lo rimette a -1
   // Il resto è dell'app. I tempi sono in millisecondi.
-  Pagina pagina, torna;             // torna: dove si va quando si chiude l'elenco dei nomi
+  Pagina pagina, torna;             // torna: dove si va quando si chiude l'elenco dei nomi, o una spiegazione
   uint32_t adesso, da, ultimo;      // adesso, da quando si è su questa pagina, l'immagine prima
   int32_t dt;
   struct { bool giu, mosso, tenuto, ignora; int x, y, da_x, da_y; uint32_t quando; } dito;

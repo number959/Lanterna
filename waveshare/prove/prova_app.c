@@ -5,7 +5,7 @@
 // Le pagine vere con l'aria finta: si tocca come farebbe un dito e si guarda che cosa finisce sulla tela.
 static Catena c;
 static const int ALTE[CARATTERI] = {12, 13, 13, 13, 14, 22, 33, 64}, BASSE[CARATTERI] = {3, 3, 3, 3, 4, 6, 9, 2};
-static const char *NOMI_PAGINE[PAGINE] = {"avvio", "permesso", "scelta", "stella", "orbita", "arco", "rumore", "scia", "stanze", "nome", "ora"};
+static const char *NOMI_PAGINE[PAGINE] = {"avvio", "permesso", "scelta", "stella", "orbita", "arco", "rumore", "scia", "stanze", "nome", "ora", "spiega"};
 static int peggio;
 
 /** Una scritta della tela, di nuovo in lettere (solo ASCII: basta per dire quale). */
@@ -62,6 +62,13 @@ static bool c_e(const char *s) { // questa scritta è sulla tela?
   for (int i = 0; i < c.tela.n_scritte; i++) if (strstr(testo(&c.tela.scritte[i]), s)) return true;
   return false;
 }
+/** La scritta che dice «adesso» accanto a un gradino della scala; quante volte c'è finisce in `quante`. */
+static const Scritta *adesso_qui(int *quante) {
+  const Scritta *trovata = NULL;
+  *quante = 0;
+  for (int i = 0; i < c.tela.n_scritte; i++) if (!strcmp(testo(&c.tela.scritte[i]), "adesso")) { trovata = &c.tela.scritte[i]; ++*quante; }
+  return trovata;
+}
 /** Tocca una scritta, dovunque sia: come fa chi legge e tocca. */
 static void tocca_scritta(const char *s) {
   for (int i = 0; i < c.tela.n_scritte; i++) {
@@ -74,15 +81,91 @@ static void tocca_scritta(const char *s) {
   VERO(false);
 }
 
+/** La scala di una spiegazione con ogni valore possibile: «adesso» c'è una volta sola, sulla riga di quel giudizio, e non copre niente. */
+static void scala(Pagina p) {
+  static Aria vera;
+  const App com_era = c.app;
+  vera = c.aria;
+  c.app.arco_banda = canale_indice(c.app.q.canale) >= CANALI_24; // la pagina dei canali parla di quello scelto: qui il suo
+  c.app.arco_i[c.app.arco_banda] = (uint8_t)(canale_indice(c.app.q.canale) - (c.app.arco_banda ? CANALI_24 : 0));
+  for (int v = 0; v <= 100; v++) {
+    c.aria.ap[c.aria.seguo].rssi = (int16_t)((v / 2 - 95) * 16);
+    c.aria.ap[c.aria.seguo].rumore = -95 * 16;
+    c.aria.ap[c.aria.seguo].occupato = (int16_t)v;
+    app_disegna(&c.app, &c.aria, &c.scheda, &c.tela, c.adesso);
+    const char *atteso = (p == PAGINA_ORBITA ? giudizio_segnale(c.app.q.segnale) : p == PAGINA_RUMORE ? giudizio_margine(c.app.q.margine) : giudizio_occupato(v)).parola;
+    int quante;
+    bool giusta = false;
+    const Scritta *a = adesso_qui(&quante);
+    UGUALE(quante, 1);
+    for (int j = 0; a && j < c.tela.n_scritte; j++) giusta |= c.tela.scritte[j].y == a->y && !strcmp(testo(&c.tela.scritte[j]), atteso);
+    VERO(giusta);
+    guarda(atteso);
+  }
+  c.aria = vera;
+  c.app = com_era;
+  catena_passo(&c, 50);
+}
+/** Il «?» apre la spiegazione della pagina; si richiude dovunque si tocchi, e si torna dov'era. La radio intanto ascolta come prima. */
+static void spiegazione(const char *titolo, const char *parola) {
+  const Pagina p = c.app.pagina;
+  const ModoAscolto modo = c.app.modo;
+  static App prima;
+  static uint32_t dove;
+  bool trovato = false;
+  for (int i = 0; i < c.tela.n_scritte && !trovato; i++) {
+    const Scritta *q = &c.tela.scritte[i];
+    if (strcmp(testo(q), "?")) continue;
+    prima = c.app;
+    tocca(((q->x >> 2) + fine_di(q)) / 2, q->y - 8);
+    trovato = true;
+  }
+  VERO(trovato);
+  UGUALE(c.app.pagina, PAGINA_SPIEGA);
+  UGUALE(c.app.modo, modo);
+  aspetta(900);
+  guarda(titolo);
+  if (!c_e(titolo) || !c_e(parola)) printf("   manca «%s» o «%s» nella spiegazione di %s\n", titolo, parola, NOMI_PAGINE[p]);
+  VERO(c_e(titolo) && c_e(parola));
+  int fine = 0;
+  for (int i = 0; i < c.tela.n_scritte; i++) if (c.tela.scritte[i].y < 460) fine = massimo(fine, c.tela.scritte[i].y);
+  if (fine > 446) printf("   la spiegazione di %s arriva a %d\n", NOMI_PAGINE[p], fine);
+  VERO(fine <= 446); // sotto c'è «Torna»
+  if (p == PAGINA_ORBITA || p == PAGINA_RUMORE || p == PAGINA_ARCO) scala(p);
+  if (dove++ & 1) tocca_scritta("Torna"); else tocca(200, 300);
+  UGUALE(c.app.pagina, p);
+  UGUALE(c.app.modo, modo);
+  UGUALE(c.app.arco_banda, prima.arco_banda);
+  UGUALE(memcmp(c.app.arco_i, prima.arco_i, sizeof prima.arco_i), 0);
+  UGUALE(c.app.elenco_y, prima.elenco_y);
+  UGUALE(c.app.n_segni, prima.n_segni); // il tocco che chiude non segna la stanza
+  UGUALE(c.app.n_stanze, prima.n_stanze);
+  aspetta(900);
+}
+
 int main(void) {
   catena_avvia(&c, 7);
-  // Prima del sì la radio non ascolta niente, qualunque cosa si tocchi.
-  for (int i = 0; i < 40; i++) { catena_passo(&c, 50); UGUALE(c.app.modo, ASCOLTO_FERMO); }
-  UGUALE(c.app.pagina, PAGINA_AVVIO);
-  // Un dito posato durante l'apertura non preme quello che gli compare sotto.
-  catena_dito(&c, true, 160, 440);
-  aspetta(1200);
+  // Prima del sì la radio non ascolta niente, qualunque cosa si tocchi. L'apertura dura cinque secondi, con la musica.
+  for (int i = 0; i < 98; i++) { catena_passo(&c, 50); UGUALE(c.app.modo, ASCOLTO_FERMO); UGUALE(c.app.pagina, PAGINA_AVVIO); }
+  VERO(c_e("Artemis") && c_e("Scott Buckley") && c_e("CC BY 4.0")); // il credito che la licenza chiede
+  guarda("apertura");
+  aspetta(1000);
   UGUALE(c.app.pagina, PAGINA_PERMESSO);
+  aspetta(9000);
+  VERO(c.app.musica); // se nessuno tocca, la musica arriva in fondo
+  tocca(300, 60);
+  VERO(!c.app.musica); // il primo tocco la manda via, anche dove non c'è niente da premere
+  UGUALE(c.app.pagina, PAGINA_PERMESSO);
+  // Un disturbo del vetro appena acceso non conta come un tocco; un dito posato durante l'apertura la salta, e non preme quello che gli compare sotto.
+  catena_avvia(&c, 7);
+  aspetta(100);
+  catena_dito(&c, true, 160, 440); catena_dito(&c, false, 160, 440);
+  VERO(c.app.musica); UGUALE(c.app.pagina, PAGINA_AVVIO);
+  aspetta(1900);
+  catena_dito(&c, true, 160, 440);
+  VERO(!c.app.musica);
+  aspetta(1200);
+  UGUALE(c.app.pagina, PAGINA_AVVIO);
   molla();
   UGUALE(c.app.pagina, PAGINA_PERMESSO);
   aspetta(300);
@@ -112,11 +195,12 @@ int main(void) {
   for (int i = 0; i < 3; i++) memcpy(ferme[i], c.app.elenco[i].ssid, 33);
   aspetta(6000);
   for (int i = 0; i < 3; i++) SCRITTO(c.app.elenco[i].ssid, ferme[i]);
-  VERO(c.app.elenco_y <= 0);
+  VERO(c.app.elenco_y < 0);
   guarda("trascinata");
+  spiegazione("Le reti", "GHz");
   // ...ma non per sempre: dieci secondi dopo l'ultimo tocco si rimettono in ordine, e chi se n'è andato esce dall'elenco.
   c.finta.stanza = 0; // vicino al router di casa
-  aspetta(7000);
+  aspetta(12000);
   VERO(c.app.adesso - c.app.elenco_da <= 2100);
   for (int i = 1; i < c.app.n_elenco; i++) VERO(c.app.elenco[i - 1].segnale >= c.app.elenco[i].segnale - 12);
   trascina(160, 200, 160, 470);
@@ -133,6 +217,7 @@ int main(void) {
   VERO(c.app.q.sentita);
   guarda("seguita");
   VERO(c_e("Segnale") && c_e("Rumore") && c_e("Disturbi") && c_e("Canale"));
+  spiegazione("Che cosa vedi", "va bene");
 
   // Una rete che non si è mai sentita non ha un canale: non si scrive «Canale 0».
   aria_segui(&c.aria, "Mai sentita", 5, c.adesso);
@@ -159,9 +244,18 @@ int main(void) {
   aspetta(900);
   tocca(160, 78);
   aspetta(500);
+  spiegazione("Il segnale", "ottimo");
+  VERO(c_e("Ascolta"));
   tocca_scritta("Ascolta");
   VERO(c.app.suona);
   guarda("suona");
+  tocca_scritta("?"); // chi ascolta e apre la spiegazione, che parla di «Ascolta», continua a sentire
+  UGUALE(c.app.pagina, PAGINA_SPIEGA);
+  aspetta(1000);
+  VERO(c.app.suona);
+  tocca(200, 300);
+  aspetta(500);
+  VERO(c.app.pagina == PAGINA_ORBITA && c.app.suona);
   trascina(280, 188, 160, 312);
   VERO(c.app.indietro > 20 && c.app.indietro < 180);
   VERO(c_e("secondi fa"));
@@ -183,6 +277,8 @@ int main(void) {
   VERO(c.app.arco_i[1] != prima);
   guarda("girato");
   molla();
+  aspetta(300);
+  spiegazione("I canali", "radar");
   for (int i = 0; i < 12; i++) { trascina(300, 320, 20, 320); molla(); VERO(c.app.arco_i[0] < CANALI_24 && c.app.arco_i[1] < ARIA_CANALI - CANALI_24); aspetta(300); guarda("giro"); }
   for (int i = 0; i < 12; i++) { trascina(20, 200, 300, 200); molla(); aspetta(200); }
   VERO(c.app.arco_i[1] < ARIA_CANALI - CANALI_24);
@@ -202,10 +298,17 @@ int main(void) {
   VERO(c_e("il pi~ libero") || c_e("libero"));
   tocca_scritta("Torna");
 
+  aspetta(900);
+  tocca(160, 274);
+  aspetta(900);
+  spiegazione("Il rumore", "margine");
+  tocca_scritta("Torna");
+
   // Scia: un tocco segna, il nome si sceglie; se non si sceglie, si chiama Stanza e la pagina torna da sola.
   aspetta(900);
   tocca(62, 176);
   aspetta(1500);
+  spiegazione("I disturbi", "annunci");
   tocca(160, 250);
   UGUALE(c.app.pagina, PAGINA_NOME);
   aspetta(500);
@@ -266,13 +369,19 @@ int main(void) {
   tocca_scritta("Le stanze");
   aspetta(800);
   guarda("vuota");
+  spiegazione("Le stanze", "otto secondi");
+  tieni(296, 54, 700); // il dito che resta sul «?» apre la spiegazione: non comincia a misurare
+  UGUALE(c.app.pagina, PAGINA_SPIEGA);
+  UGUALE(c.app.misura_da, 0);
+  aspetta(400); tocca(200, 300); aspetta(900);
   for (int i = 0; i < STANZE_MAX; i++) {
     c.finta.stanza = i % 5;
     aspetta(4000);
     tieni(160, 300, 700);
     VERO(c.app.misura_da);
-    aspetta(3800);
-    tocca(30, 16); // durante la misura l'ora non si tocca
+    aspetta(3700);
+    tocca(30, 16); // durante la misura l'ora non si tocca, e nemmeno la spiegazione
+    tocca(296, 54);
     UGUALE(c.app.pagina, PAGINA_STANZE);
     aspetta(80);
     guarda("misura");
@@ -299,6 +408,18 @@ int main(void) {
     UGUALE(c.app.scelta, i);
     guarda("scelta");
   }
+  // La stanza che riceve peggio si chiama «il punto debole», come nella spiegazione, con qualunque nome; le altre no.
+  int debole = 0;
+  for (int i = 1; i < c.app.n_stanze; i++) if (c.app.stanze[i].segnale < c.app.stanze[debole].segnale) debole = i;
+  for (int i = 0; i < NOMI; i++) {
+    c.app.scelta = debole; c.app.stanze[debole].nome = (int8_t)i;
+    aspetta(50);
+    VERO(c_e("il punto debole"));
+    guarda("il punto debole");
+  }
+  c.app.scelta = (debole + 1) % c.app.n_stanze;
+  aspetta(50);
+  VERO(!c_e("il punto debole"));
   // «Le stanze» e «Togli» stanno nello stesso posto: un tocco di troppo, svelto o lento, non cancella una misura.
   tocca_scritta("Torna");
   aspetta(900);
@@ -359,7 +480,18 @@ int main(void) {
   aspetta(500);
   VERO(c_e("Non la sento pi"));
   guarda("rete sparita");
-  for (int i = 0; i < 4; i++) { tocca(STELLE[i].x, STELLE[i].y); aspetta(1200); guarda("rete sparita"); tocca_scritta("Torna"); aspetta(900); }
+  for (int i = 0; i < 4; i++) {
+    tocca(STELLE[i].x, STELLE[i].y); aspetta(1200); guarda("rete sparita");
+    if (i == 0 || i == 2) { // non misurato: nessun gradino è quello di adesso
+      int quante;
+      tocca_scritta("?"); aspetta(900);
+      UGUALE(c.app.pagina, PAGINA_SPIEGA);
+      adesso_qui(&quante); UGUALE(quante, 0);
+      guarda("rete sparita");
+      tocca(200, 300); aspetta(900);
+    }
+    tocca_scritta("Torna"); aspetta(900);
+  }
   c.finta.sparita = false;
   c.finta.disturbo = true;
   aspetta(14000);
@@ -438,7 +570,7 @@ int main(void) {
   // Dove non c'è niente da scegliere non si promettono reti «tra pochi secondi» per sempre. Un doppio tocco sul permesso non ferma l'elenco.
   catena_avvia(&c, 7);
   for (int i = 0; i < 32; i++) c.finta.prossimo[i] += 2000000000u;
-  aspetta(3600);
+  aspetta(5600);
   tocca(160, 440); tocca(160, 300);
   UGUALE(c.app.pagina, PAGINA_SCELTA);
   VERO(!c.app.elenco_fermo);

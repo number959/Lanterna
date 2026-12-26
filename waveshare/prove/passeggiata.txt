@@ -2,7 +2,7 @@
 ora 10:24
 batteria 82
 film passeggiata
-t 5600                 # l'apertura e il permesso
+t 7600                 # l'apertura e il permesso
 tocca 160 440
 t 4800                 # le reti arrivano una alla volta, poi si mettono in ordine
 tocca 160 240          # Casa 5G

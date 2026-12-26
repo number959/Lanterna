@@ -4,6 +4,9 @@
 
 // Le parole. Soglie e nomi sono quelli di core/src/engine/diretta.ts (SCALE): core/test/waveshare.test.ts controlla che restino uguali.
 typedef struct { const char *parola; Tono tono; } Giudizio;
+/** Una scala è una fila di gradini: vale il primo che va bene. L'ultimo ha limite ±999: tutto il resto. */
+typedef struct { int limite; const char *parola; Tono tono; } Gradino;
+extern const Gradino SEGNALE[], RUMORE[], MARGINE[], OCCUPATO[];
 Giudizio giudizio_segnale(fis dbm);
 Giudizio giudizio_rumore(fis dbm);
 Giudizio giudizio_margine(fis db);

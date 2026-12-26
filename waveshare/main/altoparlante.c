@@ -7,12 +7,12 @@
 #include "freertos/task.h"
 
 // ES8311 e altoparlante, solo in uscita: il microfono resta spento. Impostazioni da bsp_audio_init e bsp_audio_codec_init (01_lvgl_demo).
-// L'amplificatore è su EXIO5: si accende solo quando si ascolta il segnale, così la scheda non soffia e la batteria dura.
+// L'amplificatore è su EXIO5: si accende solo per la musica dell'accensione e quando si ascolta il segnale, così la scheda non soffia e la batteria dura.
 enum { PEZZO = SUONO_HZ / 50, CODA_MS = 1600 }; // 20 ms alla volta; l'ultima nota si spegne in un secondo e mezzo
 
 static esp_codec_dev_handle_t voce;
 static TaskHandle_t chi_suona;
-static volatile bool acceso;
+static volatile bool acceso, musica;
 static volatile fis forza = NIENTE;
 
 static void suona(void *x) {
@@ -22,10 +22,11 @@ static void suona(void *x) {
   uint32_t ultimo = 0;
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    if (!acceso && !musica) continue; // un avviso vecchio, arrivato mentre si suonava ancora: niente amplificatore per un attimo
     espansore_amplificatore(true);
     do {
-      if (acceso) ultimo = adesso();
-      suono_riempi(&s, pcm, PEZZO, forza, acceso);
+      suono_riempi(&s, pcm, PEZZO, forza, acceso, musica);
+      if (acceso || s.volume) ultimo = adesso();
       esp_codec_dev_write(voce, pcm, sizeof pcm); // aspetta che ci sia posto: è lei a dare il tempo
     } while (adesso() - ultimo < CODA_MS);
     espansore_amplificatore(false);
@@ -55,8 +56,10 @@ bool altoparlante_avvia(void) {
   return xTaskCreate(suona, "suono", 3072, NULL, 6, &chi_suona) == pdPASS;
 }
 
-void altoparlante(bool ora, fis segnale) {
+void altoparlante(bool ora, bool apertura, fis segnale) {
+  const bool parte = (ora && !acceso) || (apertura && !musica);
   forza = segnale;
-  if (chi_suona && ora && !acceso) xTaskNotifyGive(chi_suona);
   acceso = ora;
+  musica = apertura;
+  if (chi_suona && parte) xTaskNotifyGive(chi_suona);
 }

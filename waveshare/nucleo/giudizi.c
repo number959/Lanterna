@@ -2,12 +2,11 @@
 #include <stdarg.h>
 #include <string.h>
 
-typedef struct { int limite; const char *parola; Tono tono; } Gradino;
-// Il primo gradino che va bene. Si giudica il numero che si legge, quindi già arrotondato.
-static const Gradino SEGNALE[] = {{-60, "ottimo", TONO_OK}, {-67, "buono", TONO_OK}, {-72, "sufficiente", TONO_INFO}, {-80, "debole", TONO_ATTENZIONE}, {-999, "molto debole", TONO_PROBLEMA}};
-static const Gradino RUMORE[] = {{-92, "basso", TONO_OK}, {-85, "un po’ alto", TONO_ATTENZIONE}, {999, "alto", TONO_PROBLEMA}};
-static const Gradino MARGINE[] = {{25, "largo", TONO_OK}, {20, "al limite", TONO_INFO}, {10, "stretto", TONO_ATTENZIONE}, {-999, "quasi nullo", TONO_PROBLEMA}};
-static const Gradino OCCUPATO[] = {{40, "scorrevole", TONO_OK}, {70, "trafficato", TONO_ATTENZIONE}, {999, "intasato", TONO_PROBLEMA}};
+// Si giudica il numero che si legge, quindi già arrotondato.
+const Gradino SEGNALE[] = {{-60, "ottimo", TONO_OK}, {-67, "buono", TONO_OK}, {-72, "sufficiente", TONO_INFO}, {-80, "debole", TONO_ATTENZIONE}, {-999, "molto debole", TONO_PROBLEMA}};
+const Gradino RUMORE[] = {{-92, "basso", TONO_OK}, {-85, "un po’ alto", TONO_ATTENZIONE}, {999, "alto", TONO_PROBLEMA}};
+const Gradino MARGINE[] = {{25, "largo", TONO_OK}, {20, "al limite", TONO_INFO}, {10, "stretto", TONO_ATTENZIONE}, {-999, "quasi nullo", TONO_PROBLEMA}};
+const Gradino OCCUPATO[] = {{40, "scorrevole", TONO_OK}, {70, "trafficato", TONO_ATTENZIONE}, {999, "intasato", TONO_PROBLEMA}};
 
 static Giudizio cerca(const Gradino *g, int v, bool su) {
   while (su ? v < g->limite : v > g->limite) g++;

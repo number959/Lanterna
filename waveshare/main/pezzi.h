@@ -43,8 +43,8 @@ bool orologio_regola(int minuti);
 void orologio_seriale(void);
 
 bool altoparlante_avvia(void);
-/** `segnale` in dBm, virgola fissa. */
-void altoparlante(bool acceso, fis segnale);
+/** `ascolta`: le note del segnale (in dBm, virgola fissa). `musica`: quella dell'accensione, finché nessuno tocca. */
+void altoparlante(bool ascolta, bool musica, fis segnale);
 
 /** `lucchetto` protegge `aria`. */
 bool radio_avvia(Aria *aria, SemaphoreHandle_t lucchetto);

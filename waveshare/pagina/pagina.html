@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Polaris sulla Waveshare</title>
-<meta name="claude:search" content="Prova dell'app STARNET Polaris per la scheda Waveshare ESP32-C5: lo schermo da toccare al centro, su un cielo quasi nero, e sotto i casi da provare. L'aria è inventata, il programma è lo stesso della scheda. Simulatore, emulatore, Wi-Fi.">
+<meta name="claude:search" content="Prova dell'app STARNET Polaris per la scheda Waveshare ESP32-C5: si accende con la musica, lo schermo da toccare sta al centro su un cielo quasi nero, ogni pagina ha la sua spiegazione e sotto ci sono i casi da provare. L'aria è inventata, il programma è lo stesso della scheda. Simulatore, emulatore, Wi-Fi.">
 <style>
 /* Lo schermo prende tutto lo spazio che c'è, restando intero: 16 punti di cornice e un filo di margine. */
 :root { color-scheme: dark; --ciano: #5cc8ff; --largo: min(100vw - 28px, (100dvh - 28px) * 2 / 3); }
@@ -21,9 +21,11 @@ h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; c
 #schermo:focus-visible { outline-offset: 10px; }
 #dito { position: absolute; width: 40px; height: 40px; margin: -20px; border: 3px solid #fff; border-radius: 50%; outline: 2px solid #020714; pointer-events: none; }
 #dito.giu { background: #5cc8ffa0; scale: .8; }
+#accendi { position: absolute; top: 8px; left: 8px; width: calc(100% - 16px); height: calc(100% - 16px); font-size: 24px; }
 .comandi { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: clamp(16px, 2vw, 28px); }
 button { min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: underline 2px var(--ciano); text-underline-offset: 7px; }
 button[aria-pressed=true] { color: var(--ciano); text-decoration-thickness: 5px; }
+a { color: var(--ciano); }
 p { margin: 0; padding: 0 10px; font-size: 14px; text-align: center; text-wrap: balance; }
 #tasti { display: none; }
 @media (hover: hover) and (pointer: fine) { #tasti { display: inline; } }
@@ -34,7 +36,8 @@ p { margin: 0; padding: 0 10px; font-size: 14px; text-align: center; text-wrap: 
 <main>
 <h1>Polaris sulla scheda Waveshare, da provare</h1>
 <div id="scheda">
-  <canvas id="schermo" width="320" height="480" tabindex="0" role="application" aria-label="Lo schermo della scheda" aria-describedby="tasti"></canvas>
+  <button id="accendi" hidden>Accendi</button>
+  <canvas id="schermo" width="320" height="480" role="application" aria-label="Lo schermo della scheda" aria-describedby="tasti"></canvas>
   <span id="dito" hidden></span>
 </div>
 <div class="comandi" role="group" aria-label="Dove sei">
@@ -51,8 +54,10 @@ p { margin: 0; padding: 0 10px; font-size: 14px; text-align: center; text-wrap: 
     <button data-caso="sparita" aria-pressed="false">La rete sparisce</button>
   </div>
   <button id="veri" aria-pressed="false">Punti veri</button>
+  <button id="riaccendi" hidden>Riaccendi</button>
 </div>
 <p id="riga">L'aria è inventata: la scheda arriva a gennaio. <span id="tasti">Con la tastiera: Tab fino allo schermo, le frecce muovono il dito, Invio tocca.</span></p>
+<p>Musica adattata da «Artemis» di Scott Buckley, <a href="https://www.scottbuckley.com.au">scottbuckley.com.au</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.it">CC BY 4.0</a>.</p>
 </main>
 <script id="programma" type="text/plain">@PROGRAMMA@</script>
 <script>
@@ -83,10 +88,10 @@ p { margin: 0; padding: 0 10px; font-size: 14px; text-align: center; text-wrap: 
       immagine();
     };
 
-    // Il suono: parte solo dentro un tocco, e solo se l'app lo chiede. ScriptProcessor e non AudioWorklet: il worklet vuole un file suo, o un
-    // indirizzo blob: che un'anteprima con la rete chiusa può rifiutare.
+    // Il suono: il browser lo lascia partire solo dentro un tocco, e l'app lo chiede quando si accende e con «Ascolta». ScriptProcessor e non
+    // AudioWorklet: il worklet vuole un file suo, o un indirizzo blob: che un'anteprima con la rete chiusa può rifiutare.
     let audio, nodo, tace = 0;
-    const accendi = () => {
+    const altoparlante = () => {
       if (audio || !c.suona()) return;
       audio = new AudioContext({ sampleRate: SUONO_HZ });
       nodo = audio.createScriptProcessor(CAMPIONI, 1, 1);
@@ -103,10 +108,26 @@ p { margin: 0; padding: 0 10px; font-size: 14px; text-align: center; text-wrap: 
     };
     document.addEventListener('visibilitychange', () => { if (document.hidden) audio?.suspend(); });
 
+    // Si accende con un tocco, dovunque sullo schermo nero. L'aria ricomincia da capo: i comandi già premuti valgono ancora.
+    const accendi = () => {
+      c.avvia(1);
+      c.stanza(+document.querySelector('[data-stanza][aria-pressed=true]').dataset.stanza);
+      for (const b of document.querySelectorAll('[data-caso][aria-pressed=true]')) c[b.dataset.caso](true);
+      prima = performance.now();
+      if (trova('riaccendi').hidden) requestAnimationFrame(giro);
+      trova('accendi').hidden = true;
+      trova('riaccendi').hidden = false;
+      schermo.tabIndex = 0;
+      schermo.focus();
+      altoparlante();
+    };
+    for (const id of ['accendi', 'riaccendi']) trova(id).addEventListener('click', accendi);
+    trova('accendi').hidden = false;
+
     // Il dito.
     let puntatore = null, x = LARGO / 2, y = ALTO / 2;
     const muovi = (si, nx, ny) => { giu = si; x = tra(Math.round(nx), 0, LARGO - 1); y = tra(Math.round(ny), 0, ALTO - 1); c.dito(giu, x, y); };
-    const solleva = () => { if (giu) { muovi(false, x, y); immagine(); accendi(); } };
+    const solleva = () => { if (giu) { muovi(false, x, y); immagine(); altoparlante(); } };
     const sulVetro = (e) => { const r = schermo.getBoundingClientRect(); muovi(true, (e.clientX - r.left) * LARGO / r.width, (e.clientY - r.top) * ALTO / r.height); };
     schermo.addEventListener('pointerdown', (e) => { if (giu || e.button) return; segno.hidden = true; puntatore = e.pointerId; schermo.setPointerCapture(puntatore); sulVetro(e); });
     schermo.addEventListener('pointermove', (e) => { if (giu && e.pointerId === puntatore) sulVetro(e); });
@@ -123,7 +144,7 @@ p { margin: 0; padding: 0 10px; font-size: 14px; text-align: center; text-wrap: 
       if (puntatore !== null || (!f && e.key !== 'Enter')) return;
       e.preventDefault();
       if (f) giu ? muovi(true, x + f[0], y + f[1]) : (x = tra(x + f[0], 0, LARGO - 1), y = tra(y + f[1], 0, ALTO - 1));
-      else if (!giu) muovi(true, x, y);
+      else if (!giu && !e.repeat) muovi(true, x, y); // l'Invio che ha acceso, se resta giù, non è un dito
       mostra();
     });
     schermo.addEventListener('keyup', (e) => { if (e.key === 'Enter' && puntatore === null) { solleva(); mostra(); } });
@@ -133,8 +154,6 @@ p { margin: 0; padding: 0 10px; font-size: 14px; text-align: center; text-wrap: 
     for (const b of posti) b.addEventListener('click', () => { for (const p of posti) premi(p, p === b); c.stanza(+b.dataset.stanza); });
     for (const b of document.querySelectorAll('[data-caso]')) b.addEventListener('click', () => { const si = b.getAttribute('aria-pressed') !== 'true'; premi(b, si); c[b.dataset.caso](si); });
     trova('veri').addEventListener('click', (e) => premi(e.currentTarget, schermo.classList.toggle('veri')));
-
-    requestAnimationFrame(giro);
   };
   avvia().catch((e) => { trova('riga').textContent = `Questo browser non riesce a far girare il programma della scheda (${e.message}).`; });
 }

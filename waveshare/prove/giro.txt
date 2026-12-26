@@ -1,21 +1,36 @@
 # Il giro di tutte le pagine. Uso: waveshare/prove/foto.sh waveshare/prove/giro.txt <cartella nuova>
 ora 10:24
 batteria 82
-t 1200
+t 2600
 foto 01-avvio
-t 3000
+t 3400                 # l'apertura dura cinque secondi
 foto 02-permesso
 tocca 160 440
 t 1500
 foto 03-scelta-comincia
 t 8000
 foto 04-scelta
+tocca 296 44           # il «?»: che cos'è, come si legge, che cosa fare
+t 900
+foto 04b-scelta-spiega
+tocca 200 300          # si chiude dovunque si tocchi
+t 700
 tocca 160 240          # Casa 5G
 t 25000
 foto 05-stella
+tocca 296 44
+t 900
+foto 05b-stella-spiega
+tocca 200 300
+t 700
 tocca 160 78           # Segnale
 t 20000
 foto 06-orbita
+tocca 296 44
+t 900
+foto 06b-orbita-spiega
+tocca 200 300
+t 700
 trascina 250 188 160 280 600
 t 300
 foto 07-orbita-indietro
@@ -24,6 +39,11 @@ t 500
 tocca 258 176          # Canale
 t 15000
 foto 08-canali
+tocca 296 44
+t 900
+foto 08b-canali-spiega
+tocca 200 300
+t 700
 trascina 160 200 60 220 500
 t 1500
 foto 09-canali-girati
@@ -40,6 +60,11 @@ t 500
 tocca 160 274          # Rumore
 t 3000
 foto 11-rumore
+tocca 296 44
+t 900
+foto 11b-rumore-spiega
+tocca 200 300
+t 700
 disturbo 1
 t 8000
 foto 12-rumore-disturbo
@@ -59,11 +84,21 @@ foto 15-nomi
 tocca 50 166           # Salotto
 t 2000
 foto 16-scia-segnata
+tocca 296 44
+t 900
+foto 16b-scia-spiega
+tocca 200 300
+t 700
 tocca 40 460
 t 500
 tocca 270 460          # Le stanze
 t 500
 foto 17-stanze-vuote
+tocca 296 44
+t 900
+foto 17b-stanze-spiega
+tocca 200 300
+t 700
 stanza 0
 t 2000
 tieni 160 300 700

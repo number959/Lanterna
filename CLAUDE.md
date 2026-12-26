@@ -84,7 +84,7 @@ goja lo stesso `engine.js`, quindi il rapporto da riga di comando è uguale a qu
 | `core/src/guides/` | guide; `percorsi.ts` le quattro strade di lettura, `cerca.ts` la ricerca con parole proprie; `narrazione/` ha i 147 `.ogg` delle videoguide |
 | `core/src/ui/audio/` | musica dell'apertura e suoni: quattro `.ogg` e `indice.ts`, scritti da `scripts/musica/genera.py` |
 | `core/src/demo/` | scansioni dimostrative (Casa, Clinica) |
-| `scripts/` | `build-windows.sh`, `build-android.sh` e `android/` (APK senza l'SDK di Google, prove del guscio), `strumenti.sh` (programmi inclusi), `notices.sh` (licenze), `brand.mjs`, `narrazione/`, `musica/` (ricava musica e suoni da «Artemis») |
+| `scripts/` | `build-windows.sh`, `build-android.sh` e `android/` (APK senza l'SDK di Google, prove del guscio), `strumenti.sh` (programmi inclusi), `notices.sh` (licenze), `brand.mjs`, `narrazione/`, `musica/` (ricava musica e suoni da «Artemis», anche l'accensione dello schermo Waveshare) |
 | `docs/` | `ARCHITETTURA`, `VERIFICHE`, `PIANO`, `release/` (note), `superpowers/specs/` (inventario), `ANDROID` (l'app), `WAVESHARE` (l'app per lo schermo), `ESP32` (la sonda fissa: solo progetto) |
 | `brand/` | master del marchio, copiati senza modifiche dal pacchetto ufficiale |
 
@@ -168,7 +168,8 @@ Windows. «APK Android (prova)» costruisce l'APK con una chiave usa e getta e p
   volta sola sul PC di Giovanni e non entra mai nel repository.
 - **Schermo Waveshare.** La radio ascolta e basta: `waveshare/prove/solo_ascolto.sh` ferma tutto se compare una funzione che trasmette. Solo trame di gestione, degli ordini di
   disconnessione solo il conto; mai nomi di reti o indirizzi sulla seriale, niente salvato. Il nucleo non usa virgola mobile né memoria dinamica. Soglie, parole e regole sui canali sono
-  quelle di Polaris: le lega `core/test/waveshare.test.ts`. Un valore non misurato si dice «non misurato», e le frasi dicono solo quello che si è misurato.
+  quelle di Polaris: le lega `core/test/waveshare.test.ts`. Un valore non misurato si dice «non misurato», e le frasi dicono solo quello che si è misurato. Ogni pagina che misura ha il suo «?»: se cambia
+  la pagina, cambia la sua spiegazione (`SPIEGA` in `app.c`). All'accensione suona «Artemis»: `musica.c` lo scrive `scripts/musica/scheda.py`, e il credito resta nell'apertura.
 - **Dipendenze e licenze.** Solo versioni pubblicate da almeno 14 giorni, anche per i programmi inclusi.
   `THIRD_PARTY_NOTICES.md` non si scrive a mano: si aggiorna `scripts/notices.sh` e si rigenera (la CI fallisce
   se non è allineato). Per l'inventario `go.mod` e `package.json` restano invariati.
@@ -278,7 +279,7 @@ le cartelle degli utenti di Windows, anche con BitLocker.
 - **Chiesti da Giovanni il 25/12/2026, in quest'ordine:** inventario più comodo (PC salvati oggi, postazioni con lo stesso nome, avviso prima di chiudere con nomi non salvati), fatto il 25/12
   (`docs/VERIFICHE.md` §27); app Android con scansione degli IP, diagramma di rete, guida, segnale, copertura e velocità del Wi-Fi, consegnata il
   25/12 come versione di prova e mai provata su un telefono (`docs/ANDROID.md`, `docs/VERIFICHE.md` §28; contratti in `docs/superpowers/specs/2026-12-25-app-android-design.md`); guida completa su reti, PC e informatica, sul PC e sul telefono: pagina nuova e capitolo sulle basi fatti il 26/12
-  (`docs/VERIFICHE.md` §29), gli altri capitoli del piano si propongono uno alla volta; programma per la scheda Waveshare ESP32-C5-Touch-LCD-3.5, che ha ordinato: costruito il 26/12 e provato solo con un'aria inventata (`docs/WAVESHARE.md`, `docs/VERIFICHE.md` §30; il disegno è quello delle proposte 1-5, scelte da lui); tester dei cavi, comprato o costruito da noi; prova vera del trasferimento con una penna.
+  (`docs/VERIFICHE.md` §29), gli altri capitoli del piano si propongono uno alla volta; programma per la scheda Waveshare ESP32-C5-Touch-LCD-3.5, che ha ordinato: costruito il 26/12 e provato solo con un'aria inventata (`docs/WAVESHARE.md`, `docs/VERIFICHE.md` §30; il disegno è quello delle proposte 1-5, scelte da lui), con le spiegazioni e la musica all'accensione chieste lo stesso giorno (§31); tester dei cavi, comprato o costruito da noi; prova vera del trasferimento con una penna.
   Le ricerche di fattibilità sono in `docs/superpowers/specs/2026-12-25-ricerche/`: si parte da lì.
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la
   funzione non c'è. In che versione: da decidere con lui (`docs/PIANO.md:18` dà alla 0.14.0 altro).
