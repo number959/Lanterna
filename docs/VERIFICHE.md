@@ -2594,11 +2594,11 @@ un errore, con il motivo. E la guida diceva che con un altro antivirus Defender 
 
 **Provato.**
 - Defender vero su GitHub (Windows Server 2025), a ogni invio: il file di prova EICAR, innocuo, si trova sia da solo, con un nome pieno di caratteri speciali, sia dentro uno zip; i nomi sono quelli giusti e i file
-  restano dov'erano. Interrotto dopo sei secondi il controllo della cartella di Windows, Defender smette subito: 2 secondi di lavoro durante, 0 nei cinque secondi dopo. Una cartella che non c'è e una di rete si
+  restano dov'erano. Interrotto dopo sei secondi il controllo della cartella di Windows, Defender smette subito: circa 2 secondi di lavoro durante, quasi zero nei secondi dopo. Una cartella che non c'è e una di rete si
   rifiutano, con il motivo.
 - Defender vero sul PC di Giovanni (Windows 11, senza essere amministratore), nella finestra vera di Polaris: la cartella scelta con la finestra di Windows, pulita; il controllo di `C:\Windows`, che continua
-  mentre si guarda un'altra pagina e si interrompe in poco più di un decimo di secondo; una copia di prova controllata prima del ritorno. Nessun ritorno è partito, e nessun percorso è finito nel browser o nel rapporto.
-- La finestra di Windows per scegliere (`TestScegliCartellaWindows`): si annulla, si scrive una cartella con caratteri speciali e si preme «Controlla».
+  mentre si guarda un'altra pagina; il disco intero, che parte e lavora; tutti e due si interrompono in circa un decimo di secondo; una copia di prova controllata prima del ritorno. Nessun ritorno è partito, e nessun percorso è finito nel browser o nel rapporto.
+- La finestra di Windows per scegliere (`TestScegliCartellaWindows`), con Polaris davanti e con un altro programma davanti: si annulla, si scrive una cartella con caratteri speciali e si preme «Controlla».
 - La pagina in Chromium con un agente finto (`core/prove/cielo.cjs virus`): 34 controlli a 1280×800 e 390×844. Quattordici prove automatiche della scheda, e quelle del server e del piano del ritorno.
 
 **Due difetti trovati provando sul PC.** La scelta della cartella fermava la finestra che aveva davanti, anche di un altro programma: succede quando la pagina è nel browser. Se Polaris si chiudeva a scelta aperta,

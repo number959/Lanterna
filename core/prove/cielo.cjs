@@ -342,6 +342,7 @@ function agente(stato) {
       await p.locator('#guide-results .result').first().click();
       await quando(p, `${w} «Copia» non sta sopra le parole`, () => { const b = [...document.querySelectorAll('.code-block')]; return b.length && b.every((x) => { const c = x.querySelector('.copy').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(x); return [...x.querySelectorAll('figcaption, code')].every((t) => (r.selectNodeContents(t), [...r.getClientRects()].every((q) => q.right <= c.left || q.bottom <= c.top || q.top >= c.bottom))); }); });
       await p.locator('.crumbs button').first().click();
+      await p.waitForFunction(() => document.activeElement?.matches('.result')); // tornando, il segno va sulla risposta letta
       await p.fill('[data-search]', '');
       await p.waitForSelector('.riga.su');
     }
