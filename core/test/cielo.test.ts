@@ -216,8 +216,8 @@ describe('disegni', () => {
     const TITOLO = 'Muoversi in Windows: desktop, finestre e scorciatoie', passi = (letti: number, n = 8) => Array.from({ length: n }, (_, i) => i < letti);
     /** Le stelle si riconoscono dal cuore: 3,4 le lette, 5 la prossima; di mezzo i granelli da leggere. La polvere è più piccola. In fondo alla strada z è più bassa. */
     const strada = (letti: boolean[], S: Partial<Stato> = {}, prossimo: string | undefined = TITOLO) => {
-      const n = new Nuvola(true), scritte: { p: P3; righe: string[] }[] = [];
-      disegna(n, { ...stato(0, []), ...S, scrivi: (p, testo) => void scritte.push({ p, righe: [testo].flat() }) }, { tipo: 'strada', passi: letti, prossimo });
+      const n = new Nuvola(true), scritte: { righe: string[]; a: number }[] = [];
+      disegna(n, { ...stato(0, []), ...S, scrivi: (_p, testo, _t, a) => void scritte.push({ righe: [testo].flat(), a }) }, { tipo: 'strada', passi: letti, prossimo });
       const v = Array.from({ length: n.n }, (_, i) => { const [x, y, z, s, l, t] = n.a.subarray(i * 6, i * 6 + 6); return { x, y, z, s, l, t }; });
       return { v, scritte, lette: v.filter((q) => q.s === Math.fround(3.4)), prossima: v.filter((q) => q.s === 5), altre: v.filter((q) => q.s > 2 && q.s < 3.3), polvere: v.filter((q) => q.s < 1.75) };
     };
@@ -250,36 +250,34 @@ describe('disegni', () => {
       expect(dopo.length).toBeGreaterThan(100);
       expect(prima.length / lungo(prima)).toBeGreaterThan((1.5 * dopo.length) / lungo(dopo));
       expect(luce(prima)).toBeGreaterThan(3 * luce(dopo));
+      // Accesa fino alla prossima e non oltre (0,3 è il suo alone); a strada finita è accesa tutta.
+      expect(polvere.filter((q) => (q.t < 0 ? q.z < z - 0.3 : q.z > z + 0.2))).toEqual([]);
+      expect(strada(passi(8)).polvere.filter((q) => q.t > 0)).toEqual([]);
     });
 
     it('la polvere scorre verso la prossima tappa, piano', () => {
       const a = strada(passi(8), { t: 10 }).v, b = strada(passi(8), { t: 10.2 }).v, passo = a.map((q, i) => b[i].z - q.z).filter(Boolean);
       expect(passo.length).toBeGreaterThan(700);
       expect(passo.filter((d) => d < 0 && d > -0.08).length / passo.length).toBeGreaterThan(0.95);
+      // Chi arriva in fondo riparte da davanti, già spento: non sparisce di colpo.
+      const riparte = a.filter((q, i) => b[i].z - q.z > 1);
+      expect(riparte.length).toBeGreaterThan(0);
+      expect(Math.max(...riparte.map((q) => q.l))).toBeLessThan(0.3);
     });
 
     it('nasce da davanti e si allunga mentre la stella si apre', () => {
       const fin = [0.2, 0.7, 0.85, 0.95, 1].map((k) => { const z = strada(passi(3), { k }).v.filter((q) => q.l > 0.02).map((q) => q.z); return z.length ? Math.min(...z) : 9; });
       expect(fin[0]).toBe(9);
       for (let i = 1; i < fin.length; i++) expect(fin[i], fin.join()).toBeLessThan(fin[i - 1]);
+      expect([0.2, 0.7, 1].map((k) => strada(passi(3), { k }).scritte[0].a)).toEqual([0, 0, 1]);
     });
 
-    it('il titolo della prossima sta accanto alla sua stella, dentro la curva, lontano da tutte le altre', () => {
-      for (const n of [8, 9, 10]) for (let letti = 0; letti < n; letti++) {
-        const { scritte, lette, prossima: [q], altre } = strada(passi(letti, n)), [{ p }] = scritte;
-        expect(scritte, `${letti} di ${n}`).toHaveLength(1);
-        expect((p[0] - q.x) * q.x, `${letti} di ${n}`).toBeLessThan(0);
-        const lontano = (s: { x: number; z: number }) => Math.hypot(p[0] - s.x, p[2] - s.z);
-        expect(lontano(q), `${letti} di ${n}`).toBeLessThan(0.6);
-        expect(Math.min(...[...lette, q, ...altre].map(lontano)), `${letti} di ${n}`).toBeGreaterThan(0.25);
-      }
-    });
-
-    it('il titolo va a capo se è lungo, in righe più o meno uguali', () => {
+    it('il titolo va a capo se è lungo, in due righe più o meno uguali', () => {
       const righe = (t: string) => strada(passi(3), {}, t).scritte[0]?.righe;
       expect(righe('PC lento: il metodo')).toEqual(['PC lento: il metodo']);
+      expect(righe('Dispositivi medicali in rete')).toEqual(['Dispositivi', 'medicali in rete']);
       expect(righe(TITOLO)).toEqual(['Muoversi in Windows: desktop,', 'finestre e scorciatoie']);
-      expect(righe('Il registro eventi: spegnimenti, schermate blu ed errori hardware')).toEqual(['Il registro eventi:', 'spegnimenti, schermate', 'blu ed errori hardware']);
+      expect(righe('Il registro eventi: spegnimenti, schermate blu ed errori hardware')).toEqual(['Il registro eventi: spegnimenti,', 'schermate blu ed errori hardware']);
       expect(righe('')).toBeUndefined();
     });
   });
@@ -388,6 +386,31 @@ describe('cielo', () => {
           const [x, y] = F.dove(...c.punti![i])!;
           expect(x > n.x + 1 && x < n.x1 - 7 && y > n.y - 13 && y < n.y + n.alto - 16, `${w}x${h}, aperta ${aperta}: nome ${fila[k] + 1} sulla stella ${i + 1}`).toBe(false);
         }
+      }
+    }
+  });
+
+  it('strada della Guida: il titolo sta accanto alla sua stella e non ne copre nessuna, nemmeno nel cielo basso del telefono girato', () => {
+    const prossimo = 'Test di velocità di Internet: che cosa misura e che cosa no';
+    for (const [w, h, testo] of [[360, 372, 0], [390, 456, 0], [740, 280, 0], [1000, 640, 560], [1284, 690, 601]]) {
+      const { F, c } = nuovo();
+      F.lato = testo > 0;
+      Object.assign(F.cv, { getBoundingClientRect: () => ({ width: w, height: h }) });
+      F.misura();
+      c.testo = testo;
+      c.vai('guide');
+      c.aperta = 0;
+      for (const n of [8, 9, 10]) for (let ora = 0; ora < n; ora++) {
+        const disegno: Disegno = { tipo: 'strada', passi: Array.from({ length: n }, (_, i) => i < ora), prossimo }, strade = [{ ...stella('Zero'), disegno }, stella('Casa'), stella('Tecnico'), stella('Clinica')], q = new Nuvola(true);
+        c.assesta(() => strade);
+        c.passo(0, () => strade, VIVO);
+        disegna(q, stato(0, []), disegno);
+        const [{ x, x1, y, alto }] = c.detti, stelle = Array.from({ length: q.n }, (_, i) => q.a.subarray(i * 6, i * 6 + 6)).filter((s) => s[3] > 2);
+        const lontano = stelle.map((s) => { const [sx, sy] = F.dove(...c.mondi[0].mondo(s[0], s[1], s[2]))!; return Math.hypot(Math.max(0, x - sx, sx - x1 + 6), Math.max(0, y - 13 - sy, sy - y - alto + 16)); });
+        expect(lontano, `${w}x${h}, ${ora} di ${n}`).toHaveLength(n);
+        expect(Math.min(...lontano), `${w}x${h}, ${ora} di ${n}: ${lontano.map(Math.round)}`).toBeGreaterThan(3);
+        expect(lontano[ora], `${w}x${h}, ${ora} di ${n}`).toBeGreaterThan(9);
+        expect(lontano[ora], `${w}x${h}, ${ora} di ${n}`).toBeLessThan(0.2 * Math.min(w - testo, h));
       }
     }
   });

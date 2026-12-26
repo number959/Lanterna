@@ -149,6 +149,16 @@ describe('ricerca', () => {
     expect(r.some((h) => h.kind === 'term' && h.term.term === 'SNMP')).toBe(true);
   });
 
+  it('chi scrive il nome di una voce del glossario la trova tra le prime tre', () => {
+    const trova = (q: string, nome: string) => search(q).slice(0, 3).some((h) => h.kind === 'term' && h.term.term === nome);
+    const persi = GLOSSARY.filter((t) => !trova(t.term, t.term)).map((t) => t.term);
+    // Una su cento può restare quarta, dietro a tre articoli a pari merito.
+    expect(persi.length, persi.join(', ')).toBeLessThan(GLOSSARY.length / 100);
+    expect(trova('che cos’è un router?', 'Router')).toBe(true);
+    // Se la domanda dice altro, il nome da solo non basta.
+    expect(trova('il router si riavvia da solo', 'Router')).toBe(false);
+  });
+
   it('restituisce un estratto del testo', () => {
     const r = search('kerberos');
     const g = r.find((h) => h.kind === 'guide');

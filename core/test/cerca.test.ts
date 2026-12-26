@@ -64,6 +64,7 @@ const DOMANDE: [string, ...string[]][] = [
   ['perché cade il wifi', 'problemi-tipici', 'wifi-roaming', 'wifi-interferenze'],
   ['connesso ma senza internet', 'problemi-tipici'],
   ['pago per 1000 mega e ne arrivano 100', 'velocita-internet'],
+  ['mi hanno bloccato i file e vogliono bitcoin', 'minacce-comuni'],
 ];
 
 const articoli = (q: string, quanti = 3) => search(q).slice(0, quanti).map((h) => (h.kind === 'guide' ? h.guide.id : `«${h.term.term}»`));
@@ -93,11 +94,25 @@ describe('sigle, numeri e parole tecniche', () => {
     for (const q of ['wi-fi lento', 'wi fi lento', 'Wi‑Fi lento', 'WIFI LENTO']) expect(articoli(q, 10), q).toEqual(uno);
   });
 
-  it('l’unità di misura attaccata al numero vale come staccata', () => {
-    for (const [a, b] of [['5ghz', '5 GHz'], ['2.4ghz o 5ghz', '2,4 GHz o 5 GHz'], ['-67dbm', '-67 dBm'], ['8gb di ram', '8 GB di RAM']]) {
+  it('il numero attaccato all’unità di misura o al nome vale come staccato', () => {
+    for (const [a, b] of [['5ghz', '5 GHz'], ['2.4ghz o 5ghz', '2,4 GHz o 5 GHz'], ['-67dbm', '-67 dBm'], ['8gb di ram', '8 GB di RAM'], ['posso mettere windows11', 'posso mettere Windows 11'], ['win10', 'windows 10'], ['win 11', 'windows 11'], ['wifi6', 'Wi-Fi 6'], ['wi-fi6', 'Wi-Fi 6'], ['usb3', 'USB 3'], ['cat6', 'Cat 6'], ['tpm2.0', 'TPM 2.0']]) {
       expect(articoli(a, 10), a).toEqual(articoli(b, 10));
       expect(articoli(a), a).toHaveLength(3);
     }
+  });
+
+  it('due parole unite da una barra, una virgola o un punto sono due parole', () => {
+    for (const [a, b] of [['acceso/spento', 'acceso spento'], ['pc/telefono', 'pc telefono'], ['il pc è lento,la ventola gira', 'il pc è lento, la ventola gira'], ['windows.old', 'windows old']]) {
+      expect(articoli(a, 10), a).toEqual(articoli(b, 10));
+      expect(articoli(a), a).not.toEqual([]);
+      expect(paroleDi(a), a).toEqual(paroleDi(b));
+    }
+  });
+
+  it('un numero con i punti vale intero, e se la guida non ce l’ha valgono le sue parti', () => {
+    const voci = [voce('Uno', 'apri 192.168.1.1'), voce('Due', 'apri 192.168.0.1'), voce('Tre', 'niente')];
+    expect(titoli('192.168.1.1', voci)).toEqual(['Uno']);
+    for (const q of ['168', '192.168.7.7']) expect(titoli(q, voci), q).toEqual(['Uno', 'Due']);
   });
 
   it('una sigla non è l’inizio di un’altra parola, né la radice di una parola corta', () => {
@@ -112,7 +127,7 @@ describe('la stessa parola con un altro finale', () => {
   it.each([
     ['stampante', 'stampanti'], ['lento', 'lenta', 'lenti', 'lentissimo', 'lentezza', 'lentamente'], ['spegne', 'spegnersi', 'spegnere', 'spegnimento'], ['cavo', 'cavi'], ['rete', 'reti'], ['disco', 'dischi'],
     ['aggiornare', 'aggiornamenti', 'aggiornato', 'aggiorna'], ['cade', 'cadono', 'cadere'], ['telefono', 'telefoni'], ['lontano', 'lontana'], ['collegare', 'collegato', 'collegamento', 'collegarsi', 'collega'],
-    ['schermo', 'schermi'], ['comando', 'comandi'], ['veloce', 'velocità', 'velocemente'], ['vecchio', 'vecchia', 'vecchi'], ['lettera', 'lettere'], ['batteria', 'batterie'], ['spazio', 'spazi'], ['trasferire', 'trasferimento', 'trasferisco'],
+    ['schermo', 'schermi'], ['comando', 'comandi'], ['veloce', 'velocità', 'velocemente'], ['vecchio', 'vecchia', 'vecchi'], ['lettera', 'lettere'], ['batteria', 'batterie'], ['spazio', 'spazi'], ['trasferire', 'trasferimento', 'trasferisco'], ['tastiera', 'tastiere'],
   ])('%s, %s', (...forme) => {
     for (const f of forme) expect(paroleDi(f), f).toEqual(paroleDi(forme[0]));
   });
@@ -150,12 +165,15 @@ describe('come si ordinano i risultati', () => {
   });
 
   it('un errore di battitura si perdona: una lettera sbagliata, in meno, in più o due scambiate', () => {
-    for (const q of ['stampamte', 'stampnte', 'stamppante', 'stapmante']) expect(articoli(q), q).toEqual(articoli('stampante'));
+    for (const q of ['stampamte', 'stampnte', 'stamppante', 'stapmante', 'dtampante']) expect(articoli(q), q).toEqual(articoli('stampante'));
     // Non sulle parole corte, non su quelle che ci sono, non con due errori.
     expect(titoli('reto', [voce('Rete')])).toEqual(['Rete']);
     expect(titoli('dnz', [voce('DNS')])).toEqual([]);
     expect(titoli('porta', [voce('Posta'), voce('Porta')])).toEqual(['Porta']);
     expect(titoli('strmpamte', [voce('Stampante')])).toEqual([]);
+    // In una parola corta la prima lettera è giusta. Tra due che ci somigliano vince la più usata.
+    expect(titoli('conto', [voce('Sconto')])).toEqual([]);
+    expect(titoli('fastello', [voce('Pastello'), voce('Castello'), voce('Castelli')])).toEqual(['Castello', 'Castelli']);
   });
 
   it('mentre si scrive basta l’inizio di una parola', () => {
@@ -179,8 +197,15 @@ describe('estratto e parole da evidenziare', () => {
     const v: Voce<string> = { cosa: 'x', titolo: 'X', testo: ['Qui si parla di stampanti.', 'La stampante è bloccata: svuota la coda di stampa.', 'Una coda.'] };
     expect(cerca('coda stampante bloccata', [v])[0].estratto).toBe('La stampante è bloccata: svuota la coda di stampa.');
     const lungo = cerca('kerberos', [{ ...v, testo: [`${'parola '.repeat(60)}il protocollo Kerberos ${'parola '.repeat(60)}`] }])[0].estratto!;
-    expect(lungo).toMatch(/^….*Kerberos.*…$/);
+    expect(lungo).toMatch(/^…parola .*Kerberos.* parola…$/);
     expect(lungo.length).toBeLessThan(200);
+    expect(cerca('cestino', [{ ...v, testo: [`Sta in C:\\${'cartella\\'.repeat(9)}Cestino, che non si vede.`] }])[0].estratto).toBe('…Cestino, che non si vede.');
+  });
+
+  it('una frase dice più di un titoletto o di una casella di tabella', () => {
+    const testo = ['Il processore', 'Processore', 'Il processore esegue le istruzioni dei programmi, una dopo l’altra.'];
+    expect(cerca('processore', [{ cosa: 'x', titolo: 'X', testo }])[0].estratto).toBe(testo[2]);
+    expect(cerca('processore', [{ cosa: 'x', titolo: 'X', testo: ['Il processore', 'Altro'] }])[0].estratto).toBe('Il processore');
   });
 
   it('se la parola è solo nel titolo non c’è estratto', () => {
@@ -190,11 +215,17 @@ describe('estratto e parole da evidenziare', () => {
   it('le parole della domanda: senza quelle vuote, semplificate e senza doppioni', () => {
     expect(paroleDi('Che cosa sono la stampante, le stampanti e il DNS?')).toEqual([...paroleDi('stampante'), 'dns']);
     expect(paroleDi('come mi')).toEqual([]);
+    expect(paroleDi('ciao, scusate, xke il dns? grazie')).toEqual(['dns']);
   });
 
   it('i modi di dire diventano le parole della guida', () => {
-    expect(paroleDi('la scatoletta di internet')).toEqual(expect.arrayContaining(paroleDi('router')));
-    expect(paroleDi('chiavetta')).toEqual(expect.arrayContaining(['usb']));
+    const detti = [
+      ['il notebook', 'pc'], ['lo smartphone', 'telefono'], ['la scatoletta di internet', 'router'], ['un extender', 'mesh'], ['l’antenna', 'point'], ['la pennetta', 'usb'], ['l’hard disk', 'hdd'], ['il cervello', 'cpu'],
+      ['senza fili', 'wifi'], ['il filo', 'cavo'], ['la tesina', 'documento'], ['la posta', 'mail'], ['in cucina', 'stanza'], ['al piano di sotto', 'stanza'], ['ci mette una vita', 'lento'], ['una lumaca', 'lento'],
+      ['si è piantato', 'bloccato'], ['lo schermo blu', 'minidump'], ['prende male', 'segnale'], ['non trovo', 'sparito'], ['sapere dove mi trovo', 'posizione'], ['portare via', 'trasferimento'], ['si accende', 'avvio'],
+      ['tolgo', 'disinstallare'], ['connesso', 'collegato'], ['non va', 'guasto'],
+    ];
+    for (const [detto, guida] of detti) expect(paroleDi(detto), detto).toEqual(expect.arrayContaining(paroleDi(guida)));
   });
 
   it('«ad» davanti a una vocale non è Active Directory, «AD» sì', () => {
@@ -216,6 +247,13 @@ describe('estratto e parole da evidenziare', () => {
     expect(articoli('il pc non prende l’indirizzo ip', 1)).toEqual(['dhcp']);
     expect(articoli('che vuol dire la stella azzurra', 1)).toEqual(['primi-passi']);
     expect(articoli('attacco informatico')).not.toContain('wifi-roaming');
+    expect(articoli('dove metto l’antenna', 1)).toEqual(['wifi-progettazione']);
+    expect(articoli('ripetitore')).not.toContain('protezione-dati-accessi');
+    expect(articoli('come entro nel modem', 1)).toEqual(['gateway-routing-nat']);
+    expect(articoli('gli accenti si vedono male', 1)).toEqual(['binario-esadecimale']);
+    expect(articoli('come faccio a sapere dove sono salvati i documenti', 1)).toEqual(['cercare-e-ordinare']);
+    expect(articoli('sapere dove sono gli access point')).not.toContain('telefono-posizione');
+    expect(articoli('perché polaris vuole sapere dove sono?', 1)).toEqual(['telefono-posizione']);
   });
 });
 

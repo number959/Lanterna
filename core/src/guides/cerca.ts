@@ -33,11 +33,11 @@ const VUOTE = new Set(
   nel nello nella nei negli nelle nell sul sullo sulla sui sugli sulle sull col ed od ma se che chi cui ne oppure pero perche quindi anche allora mentre
   io tu lui lei noi voi loro mi ti ci vi si me te mio mia miei mie tuo tua tuoi tue suo sua suoi sue nostro nostra nostri nostre
   questo questa questi queste quest quello quella quelli quelle quel quei quell cosa cose cos qualcosa qualcuno come com quando dove dov quanto quanta quanti quante quale quali qual
-  sono sei siamo era erano essere stato stata stati state ho hai ha abbiamo avete hanno avere avuto faccio fai fa fare fanno fatto far va vai vado vanno andare sta sto stanno
-  posso puo puoi possono potrei potrebbe devo devi deve devono bisogna voglio vuole vuoi vorrei so sai sa sapere riesco riesce serve servono serviva servirebbe conviene succede capita
-  mettere metto mette mettono messo messa tenere tengo tiene tieni dire dice dicono dicendo detto vuol significa
+  sono sei siamo era erano essere stato stata sia siano sara ho hai ha abbiamo avete hanno avere avuto avevo aveva abbia faccio fai fa fare fanno facciamo fatto far va vai vado vanno andare sta sto stanno
+  posso puo puoi possono possiamo possa potrei potrebbe devo devi deve devono dobbiamo dovrei bisogna voglio vuole vuoi vogliono vogliamo vorrei so sai sa sanno sapere riesco riesce serve servono serviva servirebbe conviene succede capita
+  mettere metto mette mettono messo messa tenere tengo tiene tieni dare dire dice dicono dicendo detto vuol significa
   non piu gia ancora sempre mai molto bene cosi qui qua ora adesso poi dopo volta volte caso casi modo ogni qualche tutto tutti tutta tutte altro altra altri altre niente nulla
-  proprio davvero magari insomma ciao salve grazie scusa scusate favore aiutami aiutatemi nn xke xche pke perke cmq qnd qlc`.split(/\s+/),
+  proprio davvero magari insomma cioe invece comunque appunto almeno ormai siccome nemmeno neanche ciao salve grazie scusa scusate favore aiutami aiutatemi nn xke xche pke perke cmq qnd qlc`.split(/\s+/),
 );
 
 /** Parole con un finale che sembra di un verbo e non lo è: si toglie solo l'ultima vocale. */
@@ -55,17 +55,20 @@ function radice(p: string): string {
 }
 
 const PAROLA = /[a-z0-9]+(?:[.,/-][a-z0-9]+)*/g;
-/** Numeri e sigle con segni in mezzo (802.1x, 169.254, 3-2-1, tcp/ip): valgono interi. */
-const COMPOSTA = /\/|\d.*[.-]|[.-].*\d/;
+/** Numeri e sigle con segni in mezzo (802.1x, 169.254, 3-2-1, 24/7): valgono interi. */
+const COMPOSTA = /\d.*[./-]|[./-].*\d/;
 
-/** Le parole di un testo, tutte scritte nello stesso modo: Wi-Fi, wi fi e wifi; 2,4 e 2.4; 5GHz e 5 GHz. */
+/** Le parole di un testo, tutte scritte nello stesso modo: Wi-Fi, wi fi e wifi; 2,4 e 2.4; 5GHz e 5 GHz; win11 e Windows 11. Senza numeri, un segno in mezzo separa: modem/router. */
 function parole(testo: string): string[] {
   const t = fold(testo)
     .replace(/[‐-―−]/g, '-')
-    .replace(/\b(wi[ -]?fi|wfi|wify|wiffi)\b/g, 'wifi')
+    .replace(/\b(wi[ -]?fi|wfi|wify|wiffi)(?![a-z])/g, 'wifi ')
+    .replace(/\bwin(dows)?[ -]?(?=(7|8|10|11)\b)/g, 'windows ')
+    .replace(/\b(usb|cat|tpm|office)(?=\d)/g, '$1 ')
     .replace(/\be-?mail\b/g, 'mail')
+    .replace(/\btcp[ /]ip\b/g, 'tcpip')
     .replace(/(\d)([gm]hz|[kmgt]b|[kmg]bps|[kmg]bit|mega|giga|tera|dbm|ms)\b/g, '$1 $2');
-  return (t.match(PAROLA) ?? []).map((p) => p.replace(/,(?=\d)/g, '.'));
+  return (t.match(PAROLA) ?? []).flatMap((p) => (/\d/.test(p) ? p.replace(/,(?=\d)/g, '.') : p.split(/[.,/-]/)));
 }
 
 /** Le parti di una parola composta. Una cifra vale solo se è scritta da sola: il 6 di «wifi 6», non gli 1 di 192.168.1.1. */
@@ -85,9 +88,9 @@ export function radici(testo: string): string[] {
 const MODI: [RegExp, string][] = [
   [/\b(computer|pc|portatile|notebook|laptop)\b/g, '$&|pc|computer'],
   [/\b(cellular\w*|telefonin\w*|smartphone)\b/g, 'telefono|smartphone|cellulare'],
-  [/\b(scatol\w*|aggeggio|apparecchio|coso) (di|del|dell|per) (internet|wifi)\b|\bmodem\b/g, 'router|modem'],
-  [/\b(ripetitor\w*|extender|repeater|amplificator\w*)\b/g, 'ripetitore|mesh|access-point'],
-  [/\bantenn[ae]\b/g, 'antenna|access-point'],
+  [/\b(scatol\w*|aggeggio|apparecchio|coso) (di|del|dell|per) (internet|wifi)\b/g, 'router|modem'],
+  [/\b(ripetitor\w*|extender|repeater|amplificator\w*)\b/g, 'ripetitore|mesh|point'],
+  [/\bantenn[ae]\b/g, 'antenna|point'],
   [/\b(chiavett|pennett|penn)[ae]( usb)?\b|\bpen ?drive\b/g, 'chiavetta|penna|usb'],
   [/\bhard ?disk\b|\bdisco (rigido|fisso)\b|\bhd\b/g, 'disco|hdd'],
   [/\b(cervello|processore|cpu)\b/g, 'processore|cpu'],
@@ -103,10 +106,9 @@ const MODI: [RegExp, string][] = [
   [/\b(scherm\w+( \w+){0,2}|tutt[oa]) (blu|azzurr[oa])\b/g, '$& minidump|bsod|arresto'],
   [/\b(prend|ricev)\w+ (bene|male|meglio|peggio|poco)\b|\bnon (prende|arriva)\b|\btacc(a|he)\b|\bcampo\b/g, '$&|segnale|copertura'],
   [/\b(dov e|dove e|dove sono) (finit|andat)[oaie]\b|\bnon (trov|c e piu)\w*\b/g, 'trovo|sparito'],
-  [/\bsa\w* dove (sono|siamo|sto|mi trovo|vado)\b/g, 'posizione'],
+  [/\bsa\w* dove (sono$|siamo\b|sto\b|mi trovo\b|vado\b)/g, 'posizione'],
   [/\b(port\w+ via|trasfer\w+|spostar\w*|passare)\b/g, '$&|trasferimento|copiare'],
-  [/\b(accen\w+|acces[oaie])\b/g, 'accendere|acceso|avvio'],
-  [/\bspen[gt]\w+\b/g, 'spegnere|spento'],
+  [/\b(accen[ds]\w+|acces[oaie])\b/g, 'accendere|acceso|avvio'],
   [/\b(tolg\w+|togli\w*|tolt[oaie])\b/g, 'togliere|rimuovere|disinstallare'],
   [/\bconness[oaie]\b|\battacc(are|at[oaie]|o (il|lo|la|i|gli|le|un|una))\b/g, 'collegato|connesso|connessione'],
   [/\bnon (mi |ti |ci |gli |le )?(va|vanno|funziona\w*)\b/g, 'problema|guasto'],
@@ -193,7 +195,7 @@ export const inParole = (testo: string) => testo.split(/([\p{L}\p{N}]+(?:[.,/‑
 function ritaglia(testo: string, trovate: Set<string>): string {
   const p = inParole(testo);
   const i = p.slice(0, Math.max(0, p.findIndex((x, k) => k % 2 === 1 && radici(x).some((r) => trovate.has(r))))).join('').length;
-  const da = i > 60 ? testo.indexOf(' ', i - 60) + 1 : 0;
+  const da = i > 60 ? Math.min(i, testo.indexOf(' ', i - 60) + 1) : 0;
   const a = testo.length > i + 110 ? Math.max(testo.lastIndexOf(' ', i + 110), i + 60) : testo.length;
   return (da ? '…' : '') + testo.slice(da, a).trim() + (a < testo.length ? '…' : '');
 }
@@ -238,16 +240,23 @@ export function cerca<T>(domanda: string, voci: readonly Voce<T>[], quanti = 40)
   });
   const tutto = rarita.reduce((a, b) => a + b, 0), trovate = new Set(gruppi.flat());
 
-  /** Il pezzo di testo con più parole della domanda. */
+  /** Il pezzo di testo con più parole della domanda. Un titoletto o la casella di una tabella dicono poco: contano la metà di una frase. */
   const estratto = (i: number) => {
-    const valore = new Map<number, number>();
-    gruppi.forEach((g, k) => g.forEach((r) => dove.get(r)!.get(i)?.pezzi.forEach((j) => valore.set(j, (valore.get(j) ?? 0) + rarita[k]))));
+    const { testo } = voci[i], valore = new Map<number, number>();
+    gruppi.forEach((g, k) => g.forEach((r) => dove.get(r)!.get(i)?.pezzi.forEach((j) => valore.set(j, (valore.get(j) ?? 0) + rarita[k] / (testo[j].length < 40 ? 2 : 1)))));
     const meglio = [...valore].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
-    return meglio && ritaglia(voci[i].testo[meglio[0]], trovate);
+    return meglio && ritaglia(testo[meglio[0]], trovate);
   };
 
   // Chi copre tutta la domanda tiene i suoi punti, chi ne copre una parte ne perde fino a metà.
   const ordine = [...punti].map(([i, p]) => ({ i, punti: (p * (1 + coperto.get(i)! / tutto)) / 2 })).sort((a, b) => b.punti - a.punti);
+  // Chi scrive solo il nome di una voce («router», «che cos'è un driver») la trova subito dopo la prima risposta, non in mezzo a quaranta.
+  const nome = (t: string) => {
+    const r = radici(t);
+    return r.length === gruppi.length && r.every((x) => trovate.has(x));
+  };
+  for (const x of ordine) if (voci[x.i].titolo.split(', ').some(nome)) x.punti = ordine[0].punti;
+  ordine.sort((a, b) => b.punti - a.punti);
   return ordine
     .filter((x) => x.punti >= ordine[0].punti / 5)
     .slice(0, quanti)

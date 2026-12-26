@@ -180,12 +180,6 @@ const CUPOLA = Array.from({ length: 1700 }, (_, i): [number, number, number, num
   return [x, alto(x, z), z, lontano.indexOf(Math.min(...lontano))];
 });
 
-/** Un titolo lungo va a capo, in n righe lunghe più o meno uguali. */
-const aCapo = (t: string, n: number): string[] => {
-  const a = n > 1 ? t.indexOf(' ', t.length / n - 4) : -1;
-  return a < 0 ? [t] : [t.slice(0, a), ...aCapo(t.slice(a + 1), n - 1)];
-};
-
 type Fa<K extends Disegno['tipo']> = (q: Nuvola, S: Stato, d: Extract<Disegno, { tipo: K }>) => void;
 const FA: { [K in Disegno['tipo']]: Fa<K> } = {
   // ---- Computer ----
@@ -664,7 +658,7 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
       const g = 7 * u + 0.9;
       return [mix(0.8, 0.5, u) * Math.sin(g), 0.02 + 0.32 * u, mix(0.96, -0.86, u) + 0.07 * Math.sin(2 * g)];
     };
-    // Mentre la stella si apre la strada si disegna, da davanti fino in fondo: con la radice non corre tutta all’inizio.
+    // Mentre la stella si apre la strada si disegna, da davanti fino in fondo: con la radice non corre tutta all'inizio.
     const nata = (u: number) => cl(9 * (1.12 - 1.5 * Math.sqrt(1 - S.k) - u));
     for (let i = 0; i < 2100; i++) {
       const u = giro(caso(i) + S.t * (0.01 + 0.012 * caso(i + 3000))), fatta = u < qui, l = nata(u) * Math.min(1, 14 * u, 25 - 25 * u);
@@ -683,9 +677,9 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
         corona(q, c, 0.26 + 0.04 * Math.sin(S.t * 1.6), 260, (1.2 + 0.4 * Math.sin(S.t * 1.6)) * nata(u), -0.3, 5, 0.8);
         q.astro(...c, 1.4 * l, 0.3, 0.2);
         if (!prossimo) return;
-        // Il titolo sta dentro la curva più vicina (sono a 0,1, 0,55 e 1 della strada), lontano dalle stelle; solo con il cielo basso (telefono girato) tre righe coprono un pezzetto di strada.
-        const v = c[0] > 0 ? -1 : 1, [, y, z] = via(u < 0.32 ? 0.1 : u < 0.77 ? 0.55 : 1);
-        S.scrivi([c[0] + 0.35 * v, y - 0.3, z], aCapo(prossimo, prossimo.length > 57 ? 3 : prossimo.length > 24 ? 2 : 1), 0.3, nata(u), v > 0 ? 'left' : 'right');
+        // Il titolo sta a destra, dentro la curva grande; a sinistra solo nei primi passi e nell'ultimo. Se è lungo va a capo circa a metà: tre righe, nel cielo basso del telefono girato, coprirebbero una stella.
+        const v = u < 0.32 || u > 0.88 ? -1 : 1, [, y, z] = via(v > 0 ? 0.55 : u < 0.5 ? 0.1 : 1), a = prossimo.length > 24 ? prossimo.indexOf(' ', prossimo.length / 2 - 4) : -1;
+        S.scrivi([c[0] + 0.35 * v, y - 0.3, z], a < 0 ? prossimo : [prossimo.slice(0, a), prossimo.slice(a + 1)], 0.3, nata(u), v > 0 ? 'left' : 'right');
       }
     });
   },
