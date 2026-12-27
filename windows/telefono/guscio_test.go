@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -487,6 +488,59 @@ func TestGuarda(t *testing.T) {
 	}
 	if v := s.righe(); v[len(v)-1] != `{"ogniMs":0,"tipo":"guarda"}` {
 		t.Errorf("dopo l'errore: %v", v)
+	}
+}
+
+// La salute si chiede con un numero, e vale solo la risposta con quel numero.
+func TestSalute(t *testing.T) {
+	g, detto := nuovo(t, `{"tipo":"salute","id":9,"memoria":{"totale":1,"libera":1}}`)
+	type esito struct {
+		d   *scan.PhoneData
+		err error
+	}
+	fatto := make(chan esito, 1)
+	go func() {
+		d, err := g.Telefono(context.Background())
+		fatto <- esito{d, err}
+	}()
+	for len(detto.righe()) == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	if v := detto.righe()[0]; v != `{"id":1,"tipo":"salute"}` {
+		t.Fatalf("chiesto %s", v)
+	}
+	dici(t, g, `{"tipo":"salute","id":1,"spazio":{"totale":128000000000,"libero":23400000000},"batteria":{"percento":87,"stato":2,"presa":2,"salute":2,"decimi":314,`+
+		`"millivolt":4123,"cicli":212,"microampereora":3900000,"mancaMs":1800000},"memoria":{"totale":7969177600,"libera":3221225472,"poca":true},`+
+		`"sistema":{"caldo":3,"risparmio":true,"patch":"2026-11-05","accesoMs":93600000,"blocco":true,"core":8,"chip":"Qualcomm SM8550"}}`)
+	e := <-fatto
+	b, _ := json.Marshal(e.d)
+	voluto := `{"storage":{"totalGB":128,"freeGB":23.4},"battery":{"levelPct":87,"status":"charging","plugged":"usb","health":"good","tempC":31.4,"voltageV":4.12,"cycles":212,` +
+		`"chargeMAh":3900,"fullInMin":30},"memory":{"totalMB":7600,"availableMB":3072,"low":true},"system":{"thermal":3,"powerSave":true,"patch":"2026-11-05","uptimeSec":93600,` +
+		`"screenLock":true,"cores":8,"chip":"Qualcomm SM8550"}}`
+	if e.err != nil || string(b) != voluto {
+		t.Errorf("salute: %v\n %s\n %s", e.err, b, voluto)
+	}
+}
+
+// Quello che Android non sa non diventa un numero: niente zero gradi, niente processore «unknown».
+func TestSaluteAMeta(t *testing.T) {
+	d := saluteDa(&msgSalute{Batteria: &msgBatteria{Percento: 40, Stato: 1, Salute: 1}, Sistema: &msgSistema{Patch: "x", Chip: "unknown"}})
+	if b, _ := json.Marshal(d); string(b) != `{"battery":{"levelPct":40},"system":{"thermal":0,"powerSave":false,"screenLock":false}}` {
+		t.Errorf("salute a metà: %s", b)
+	}
+	g, _ := nuovo(t)
+	g.attesaSalute = 20 * time.Millisecond
+	if d, err := g.Telefono(context.Background()); d != nil || err == nil || !strings.Contains(err.Error(), "come sta il telefono") {
+		t.Errorf("senza risposta: %+v, %v", d, err)
+	}
+	// Una risposta vuota non è una misura riuscita.
+	go func() {
+		time.Sleep(5 * time.Millisecond)
+		_ = g.riga([]byte(`{"tipo":"salute","id":2}`))
+	}()
+	g.attesaSalute = 5 * time.Second
+	if d, err := g.Telefono(context.Background()); d != nil || err == nil {
+		t.Errorf("risposta vuota: %+v, %v", d, err)
 	}
 }
 

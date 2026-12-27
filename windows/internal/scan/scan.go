@@ -21,8 +21,56 @@ type Scan struct {
 	Infra *InfraData `json:"infra,omitempty"`
 	// PC descrive il computer: sistema, memoria, dischi, avvio, eventi. I test
 	// di velocità (Bench) si eseguono su richiesta e li unisce l'interfaccia.
-	PC     *PcData      `json:"pc,omitempty"`
+	PC *PcData `json:"pc,omitempty"`
+	// Phone descrive il telefono da cui parte l'analisi; sul PC non c'è.
+	Phone  *PhoneData   `json:"phone,omitempty"`
 	Errors []ProbeError `json:"errors"`
+}
+
+// PhoneData è quello che Android concede a ogni app, senza permessi: niente numeri di serie, niente elenco delle app.
+// Una parte non letta manca.
+type PhoneData struct {
+	Storage *PhoneStorage `json:"storage,omitempty"`
+	Battery *PhoneBattery `json:"battery,omitempty"`
+	Memory  *PhoneMemory  `json:"memory,omitempty"`
+	System  *PhoneSystem  `json:"system,omitempty"`
+}
+
+// PhoneStorage è la memoria interna in GB da un miliardo di byte, come la scrivono i produttori. Lo spazio libero
+// comprende la cache che Android può svuotare da solo.
+type PhoneStorage struct {
+	TotalGB float64 `json:"totalGB"`
+	FreeGB  float64 `json:"freeGB"`
+}
+
+type PhoneBattery struct {
+	LevelPct int    `json:"levelPct"`
+	Status   string `json:"status,omitempty"`  // charging | discharging | not-charging | full
+	Plugged  string `json:"plugged,omitempty"` // ac | usb | wireless | dock; "" = nessun caricatore
+	Health   string `json:"health,omitempty"`  // good | overheat | dead | overvoltage | failure | cold, come la dà Android
+	// 0 = il telefono non lo dice.
+	TempC     float64 `json:"tempC,omitempty"`
+	VoltageV  float64 `json:"voltageV,omitempty"`
+	Cycles    int     `json:"cycles,omitempty"`    // ricariche complete, da Android 14
+	ChargeMAh int     `json:"chargeMAh,omitempty"` // quanta carica c'è adesso, secondo il telefono
+	FullInMin int     `json:"fullInMin,omitempty"`
+}
+
+type PhoneMemory struct {
+	TotalMB     int64 `json:"totalMB"`
+	AvailableMB int64 `json:"availableMB"`
+	Low         bool  `json:"low,omitempty"` // Android sta già chiudendo le app
+}
+
+type PhoneSystem struct {
+	// Thermal è quanto Android sta frenando il telefono per il calore, da 0 (niente, o il telefono non lo dice) a 6 (si spegne).
+	Thermal    int    `json:"thermal"`
+	PowerSave  bool   `json:"powerSave"`
+	Patch      string `json:"patch,omitempty"` // data delle correzioni di sicurezza, AAAA-MM-GG
+	UptimeSec  int64  `json:"uptimeSec,omitempty"`
+	ScreenLock bool   `json:"screenLock"` // PIN, segno o password
+	Cores      int    `json:"cores,omitempty"`
+	Chip       string `json:"chip,omitempty"` // da Android 12
 }
 
 type AgentInfo struct {

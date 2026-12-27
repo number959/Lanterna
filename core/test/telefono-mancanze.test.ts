@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { analyze, type Inventory, type Scan } from '../src/engine';
 import { quadro } from '../src/ui/cielo/stelle';
-import { cambia, CASI, TELEFONO } from './telefonocasi';
+import { cambia, CASI, STA_BENE, TELEFONO } from './telefonocasi';
 
 // Quello che il telefono non ha potuto leggere non è «a posto»: lo devono dire la Panoramica, le sue stelle e la Rete locale.
 
-/** Una rete dove tutto quello che si misura va bene. */
+/** Una rete e un telefono dove tutto quello che si misura va bene. */
 const sana = (s: Scan) => {
   s.gateway = { ip: '192.168.1.1', ping: { target: '192.168.1.1', sent: 20, received: 20, avgMs: 4, maxMs: 9, jitterMs: 1, method: 'icmp' }, ports: [{ port: 23, service: 'telnet', open: false }], upnp: { found: false, igd: false, devices: [] } };
   s.internet = { targets: [{ target: '1.1.1.1', label: 'Cloudflare', sent: 20, received: 20, avgMs: 12, maxMs: 20, jitterMs: 1, method: 'icmp' }], traceroute: [{ ttl: 1, ip: '192.168.1.1', rttMs: 4 }], traceTarget: '1.1.1.1', mtu: { mtu: 1500, method: 'icmp' }, http: [{ url: 'https://www.google.com/generate_204', ok: true, status: 204, timeMs: 90 }] };
   s.dns = { system: [{ server: '192.168.1.1', ok: true, timeMs: 9 }], public: [{ server: '1.1.1.1', ok: true, timeMs: 12 }] };
   delete s.infra;
+  s.phone = STA_BENE;
   if (s.wifi) delete s.wifi.survey;
 };
 const cerca = (...hosts: Inventory['hosts']) => (s: Scan) => { sana(s); s.infra = { inventory: { subnet: '192.168.1.0/24', startedAt: '2026-12-25T15:03:00+01:00', durationMs: 9000, scanned: 254, hosts: [{ ip: '192.168.1.57', self: true }, ...hosts] } }; };
@@ -18,7 +19,7 @@ const di = (p: 'overview' | 'internet' | 'wifi' | 'lan' | 'router', s: Scan) => 
 
 describe('quello che il telefono non ha misurato', () => {
   it('senza il permesso di posizione la Panoramica e la stella del Wi-Fi non dicono che va tutto bene', () => {
-    const s = cambia(CASI['permesso negato'], sana), q = di('overview', s), wifi = q.stelle[3];
+    const s = cambia(CASI['permesso negato'], sana), q = di('overview', s), wifi = q.stelle[1];
     expect(di('wifi', s).stelle.filter((x) => x.titolo === 'Non misurato').map((x) => x.nome)).toContain('Protezione');
     expect(q.frase).toBe('Quello che ho misurato va bene.');
     expect(q.perche).toContain('Protezione');
@@ -49,7 +50,17 @@ describe('quello che il telefono non ha misurato', () => {
   });
 
   it('con un cavo la stella del Wi-Fi resta spenta, anche se qui attorno ci sono reti', () => {
-    expect(di('overview', cambia(CASI.cavo, sana)).stelle[3]).toMatchObject({ tono: 'niente', titolo: 'Non in uso' });
+    const q = di('overview', cambia(CASI.cavo, (s) => { sana(s); s.adapters[0].linkMbps = 1000; }));
+    expect(q.stelle[1]).toMatchObject({ tono: 'niente', titolo: 'Non in uso' });
+    expect(q.perche).toBe('Internet, rete e telefono sono a posto.');
+  });
+
+  it('se Android non ha detto come sta il telefono, la sua stella è spenta e la Panoramica lo dice', () => {
+    const s = cambia(CASI['permesso negato'], (x) => { sana(x); delete x.phone; x.errors = CASI['telefono non letto'].errors; }), q = di('overview', s);
+    expect(q.stelle[3]).toMatchObject({ tono: 'niente', titolo: 'Non misurato', sotto: 'Android non ha detto come sta il telefono: ripeti l’analisi.' });
+    expect(q.frase).toBe('Quello che ho misurato va bene.');
+    expect(q.perche).toMatch(/^Da misurare: Telefono/);
+
   });
 
   it('la Rete locale parla degli apparecchi solo dopo averli cercati, e mai dei cavi', () => {

@@ -2097,6 +2097,88 @@ const list: Action[] = [
     effort: 'facile',
     impact: 'medio',
   },
+
+  // ---- Il telefono. I nomi dei menu sono quelli delle pagine di aiuto italiane di Google e di Samsung (27/12/2026).
+  {
+    id: 'phone-free-space',
+    title: 'Libera spazio sul telefono',
+    why: 'Con la memoria piena il telefono non si aggiorna e non salva più foto e messaggi.',
+    steps: [
+      'Apri Impostazioni > Spazio di archiviazione (Samsung: Assistenza dispositivo > Spazio di archiviazione): dice che cosa occupa posto.',
+      'Copia da un\'altra parte le foto e i video da tenere, controlla che si aprano, poi toglili dal telefono e svuota il cestino.',
+      'Togli le app che non usi e i file scaricati che non servono più.',
+      'Guarda nelle app di messaggi: i video e gli allegati vecchi sono spesso la parte più grande.',
+    ],
+    check: 'Ripeti l\'analisi: deve restare libero almeno il 10 %, oppure almeno 10 GB.',
+    effort: 'facile',
+    impact: 'alto',
+  },
+  {
+    id: 'phone-cool',
+    title: 'Fai raffreddare il telefono',
+    why: 'Quando scotta, Android lo rallenta per proteggerlo e la batteria si rovina.',
+    steps: [
+      'Chiudi giochi, navigatore e videochiamate, e abbassa la luminosità dello schermo.',
+      'Staccalo dal caricatore e toglilo dalla custodia.',
+      'Lascialo all\'ombra, lontano dal cruscotto e dal sole. Niente frigorifero: la condensa lo rovina.',
+    ],
+    check: 'Dopo dieci minuti ripeti l\'analisi: la batteria deve essere sotto i 45 °C. Se scotta anche da fermo, fallo controllare.',
+    effort: 'facile',
+    impact: 'medio',
+  },
+  {
+    id: 'phone-battery',
+    title: 'Fai controllare la batteria del telefono',
+    why: 'Una batteria guasta spegne il telefono all\'improvviso e, se si gonfia, è pericolosa.',
+    steps: [
+      'Se il telefono è gonfio, si apre su un bordo o scotta da fermo, spegnilo e non caricarlo più.',
+      'Se no, prova con il caricatore e il cavo originali: se l\'avviso sparisce il difetto era lì.',
+      'Se l\'avviso resta, fai sostituire la batteria da un centro di assistenza.',
+    ],
+    check: 'Dopo la sostituzione ripeti l\'analisi: la salute deve essere «buona».',
+    effort: 'media',
+    impact: 'alto',
+  },
+  {
+    id: 'phone-restart',
+    title: 'Riavvia il telefono',
+    why: 'Un riavvio libera la memoria e chiude quello che è rimasto appeso.',
+    steps: [
+      'Salva quello che stai facendo: chiudendo Polaris si perde anche l\'ultima analisi.',
+      'Tieni premuto il tasto di accensione e scegli di riavviare. Su alcuni telefoni si premono insieme accensione e volume su.',
+      'Se la memoria finisce di nuovo dopo poco, togli le app che non usi.',
+    ],
+    check: 'Riapri Polaris e ripeti l\'analisi.',
+    effort: 'facile',
+    impact: 'basso',
+  },
+  {
+    id: 'phone-update',
+    title: 'Aggiorna Android',
+    why: 'Ogni aggiornamento chiude difetti che altri possono usare per entrare nel telefono.',
+    steps: [
+      'Collega il telefono al Wi-Fi e portalo almeno al 75 % di carica.',
+      'Apri Impostazioni > Sistema > Aggiornamenti software (Samsung: Aggiornamenti software > Scarica e installa).',
+      'Installa quello che trova, riavvia e controlla di nuovo: a volte ce n\'è più di uno.',
+      'Se non trova niente e la data resta vecchia, il produttore può aver smesso di seguire questo modello: meglio non tenerci la banca e il lavoro, e pensare a cambiarlo.',
+    ],
+    check: 'Ripeti l\'analisi: la data delle correzioni deve essere recente.',
+    effort: 'facile',
+    impact: 'alto',
+  },
+  {
+    id: 'phone-lock',
+    title: 'Metti un blocco allo schermo',
+    why: 'Senza, chi trova il telefono apre posta, foto e account.',
+    steps: [
+      'Apri Impostazioni > Sicurezza > Blocco schermo. Se la voce non c\'è, cerca «blocco schermo» nelle Impostazioni.',
+      'Scegli un PIN di almeno sei cifre o una password: non una data di nascita.',
+      'Poi, se vuoi, aggiungi l\'impronta: serve a fare prima, il PIN resta.',
+    ],
+    check: 'Ripeti l\'analisi: il blocco deve essere «attivo».',
+    effort: 'facile',
+    impact: 'alto',
+  },
 ];
 
 export const ACTIONS: Record<string, Action> = Object.fromEntries(list.map((a) => [a.id, a]));

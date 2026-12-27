@@ -25,7 +25,7 @@ const props = (scan: Scan, altro: Partial<ViewProps> = {}): ViewProps => ({
 } as ViewProps);
 /** Tutte le schede che il telefono apre, tranne la Guida, che parla anche dei PC. */
 const SCHEDE = {
-  overview: ['giudizi', 'errori'], wifi: ['fermo', 'stanze', 'access-point', 'spettro', 'reti', 'collegamento'], lan: ['mappa', 'traffico', 'tratto', 'in-uso', 'schede', 'vlan', 'inventario', 'vicini'], internet: ['latenza', 'percorso', 'dns', 'velocita'],
+  overview: ['giudizi', 'errori'], telefono: ['spazio', 'batteria', 'prestazioni', 'sistema'], wifi: ['fermo', 'stanze', 'access-point', 'spettro', 'reti', 'collegamento'], lan: ['mappa', 'traffico', 'tratto', 'in-uso', 'schede', 'vlan', 'inventario', 'vicini'], internet: ['latenza', 'percorso', 'dns', 'velocita'],
   router: ['router', 'servizi', 'upnp'], infra: ['regole', 'vlan', 'segmentazione', 'certificati', 'autovalutazione'], plan: ['piano'], monitor: ['monitor'],
 } as const;
 /** Qui le parole sono giuste: il tipo di un apparecchio nella legenda della mappa, i PC della domanda sulla rete ospiti, e perché i MAC mancano. */

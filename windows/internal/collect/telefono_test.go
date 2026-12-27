@@ -19,10 +19,11 @@ import (
 // telefono è una piattaforma senza le misure di un PC: chiamarle è un errore della prova.
 type telefono struct {
 	fakePlatform
-	t       *testing.T
-	errRete error
-	poi     func() ([]scan.Adapter, error) // quello che si legge dalla seconda volta in poi; nil = lo stesso
-	letto   bool
+	t         *testing.T
+	errRete   error
+	errSalute error
+	poi       func() ([]scan.Adapter, error) // quello che si legge dalla seconda volta in poi; nil = lo stesso
+	letto     bool
 }
 
 func (p *telefono) Adapters() ([]scan.Adapter, error) {
@@ -44,6 +45,9 @@ func (p *telefono) Firewall(context.Context) (*scan.FirewallData, error) {
 func (p *telefono) PC(context.Context) (*scan.PcData, error) {
 	p.t.Error("letti i dati del PC")
 	return nil, nil
+}
+func (p *telefono) Telefono(context.Context) (*scan.PhoneData, error) {
+	return &scan.PhoneData{Battery: &scan.PhoneBattery{LevelPct: 87}}, p.errSalute
 }
 func (p *telefono) Elevated() bool { p.t.Error("chiesto dell'amministratore"); return false }
 func (p *telefono) Domain() string { p.t.Error("chiesto il dominio"); return "" }
@@ -74,7 +78,7 @@ func TestAnalisiDelTelefono(t *testing.T) {
 	if len(s.Errors) != 0 {
 		t.Errorf("errori inattesi: %+v", s.Errors)
 	}
-	voluti := []string{"adapters", "wifi", "gateway", "router", "internet", "trace", "dns", "web", "upnp"}
+	voluti := []string{"adapters", "wifi", "gateway", "router", "internet", "trace", "dns", "web", "upnp", "telefono"}
 	if v := passi(*ultimi.Load()); !slices.Equal(v, voluti) {
 		t.Errorf("passi %v, voluti %v", v, voluti)
 	}
@@ -95,6 +99,23 @@ func TestAnalisiDelTelefono(t *testing.T) {
 	if s.Gateway == nil || s.Gateway.Ping == nil || s.Internet == nil || s.DNS == nil || len(s.DNS.System) != 1 {
 		t.Errorf("misure mancanti: %+v", s)
 	}
+	if s.Phone == nil || s.Phone.Battery.LevelPct != 87 {
+		t.Errorf("salute del telefono: %+v", s.Phone)
+	}
+}
+
+// Il passo del telefono non c'è sul PC, e se non riesce lo dice con il suo nome.
+func TestSaluteDelTelefono(t *testing.T) {
+	for _, s := range (&Collector{Platform: &fakePlatform{}}).passi() {
+		if s.ID == "telefono" {
+			t.Error("il PC ha il passo del telefono")
+		}
+	}
+	c := daTelefono(t, &telefono{fakePlatform: fakePlatform{adapters: homeAdapters}, errSalute: errors.New("Android non risponde")})
+	s := c.Run(context.Background(), nil)
+	if len(s.Errors) != 1 || s.Errors[0] != (scan.ProbeError{Probe: "Telefono: spazio, batteria e sistema", Message: "Android non risponde"}) {
+		t.Errorf("errori: %+v", s.Errors)
+	}
 }
 
 // Senza una rete da misurare c'è un errore solo, che dice che cosa fare: le altre misure uscirebbero dai dati mobili e
@@ -107,14 +128,14 @@ func TestTelefonoSenzaWifi(t *testing.T) {
 	if len(s.Errors) != 1 || s.Errors[0].Message != "collega il telefono al Wi-Fi" {
 		t.Errorf("errori: %+v", s.Errors)
 	}
-	if len(s.Adapters) != 1 || s.Wifi == nil {
-		t.Errorf("le schede e il Wi-Fi si leggono lo stesso: %+v", s)
+	if len(s.Adapters) != 1 || s.Wifi == nil || s.Phone == nil {
+		t.Errorf("le schede, il Wi-Fi e il telefono si leggono lo stesso: %+v", s)
 	}
 	if s.Gateway != nil || s.Internet != nil || s.DNS != nil {
 		t.Errorf("misurata una rete che non è il Wi-Fi: %+v %+v %+v", s.Gateway, s.Internet, s.DNS)
 	}
 	for _, p := range *ultimi.Load() {
-		if voluto := map[bool]string{true: "done", false: "error"}[p.ID == "wifi"]; p.State != voluto {
+		if voluto := map[bool]string{true: "done", false: "error"}[p.ID == "wifi" || p.ID == "telefono"]; p.State != voluto {
 			t.Errorf("passo %s: %s", p.ID, p.State)
 		}
 	}

@@ -30,7 +30,7 @@ nome, che non compare più all'utente.
             │    traffic.ts     il traffico passo passo: pacchetti ricostruiti per scena  │
             │    report.ts      rapporto testuale                                         │
             │    document.ts    documento stampabile: HTML A4 autonomo                    │
-            │  guides/  103 guide come dati tipizzati, glossario, ricerca, videoguide     │
+            │  guides/  104 guide come dati tipizzati, glossario, ricerca, videoguide     │
             │  demo/     PC e reti dimostrative Casa e Clinica, simulazioni               │
             │  ui/       interfaccia React (animazioni, suoni, grafici SVG, 10 viste)     │
             └───────────────▲───────────────────────────────▲────────────────────────────┘
@@ -157,7 +157,7 @@ Organizzazione di `core/src/ui/`:
 
 - `cielo/`: la prima schermata di ogni pagina.
   - `luce.ts` disegna puntini di luce con WebGL 2 (senza, la scena non c'è e le righe prendono tutto il posto); `lib.ts` ha i conti sui vettori.
-  - `figure.ts`: le dodici costellazioni, con le quattro stelle grandi al primo posto. Le stesse figure sono le icone del menu.
+  - `figure.ts`: le tredici costellazioni (dodici pagine: «Computer» o «Telefono» secondo chi ha misurato), con le quattro stelle grandi al primo posto. Le stesse figure sono le icone del menu.
   - `cielo.ts`: la scena. Stella polare, costellazione, salute delle stelle, volo dentro una stella, cielo che gira cambiando pagina, raggio della
     nuova analisi. `corpi.ts`: i corpi di luce (una stella sana, una gonfia). `disegni.ts`: che cosa si vede dentro ogni stella, meno di 6.000
     puntini ciascuno.

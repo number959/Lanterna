@@ -61,6 +61,11 @@ type loadByPID interface {
 	SampleLoadByPID(ctx context.Context, d time.Duration) (*float64, []scan.ProcessInfo, map[uint32]float64)
 }
 
+// conSalute è facoltativa: la offre il telefono, che al posto dei dati di un PC dà i suoi.
+type conSalute interface {
+	Telefono(ctx context.Context) (*scan.PhoneData, error)
+}
+
 // readRoutes legge la tabella di instradamento (sostituibile nei test).
 var readRoutes = netdisc.Routes
 
@@ -160,6 +165,7 @@ var stepDefs = []Step{
 	{ID: "dns", Label: "Server DNS"},
 	{ID: "web", Label: "Navigazione web (HTTPS)"},
 	{ID: "upnp", Label: "UPnP"},
+	{ID: "telefono", Label: "Telefono: spazio, batteria e sistema"},
 	{ID: "firewall", Label: "Firewall di Windows"},
 	{ID: "lan", Label: "Dispositivi in rete"},
 	{ID: "pc", Label: "Computer: sistema, dischi ed eventi"},
@@ -244,7 +250,10 @@ func (c *Collector) Agente() (sistema, host string) {
 }
 
 func (c *Collector) passi() []Step {
-	return slices.DeleteFunc(slices.Clone(stepDefs), func(s Step) bool { return !c.sulPC() && slices.Contains(soloPC, s.ID) })
+	_, salute := c.Platform.(conSalute)
+	return slices.DeleteFunc(slices.Clone(stepDefs), func(s Step) bool {
+		return !c.sulPC() && slices.Contains(soloPC, s.ID) || s.ID == "telefono" && (c.sulPC() || !salute)
+	})
 }
 
 type errList struct {
@@ -333,7 +342,7 @@ func (c *Collector) Run(ctx context.Context, progress Progress) *scan.Scan {
 		if !c.sulPC() && slices.Contains(soloPC, id) {
 			return
 		}
-		if senzaRete && id != "wifi" {
+		if senzaRete && id != "wifi" && id != "telefono" {
 			tr.set(id, "error") // il motivo è già nell'errore di «adapters»
 			return
 		}
@@ -377,6 +386,16 @@ func (c *Collector) Run(ctx context.Context, progress Progress) *scan.Scan {
 		}
 		return nil
 	})
+
+	if t, ok := c.Platform.(conSalute); ok && !c.sulPC() {
+		run("telefono", func() error {
+			d, err := t.Telefono(ctx)
+			mu.Lock()
+			s.Phone = d
+			mu.Unlock()
+			return err
+		})
+	}
 
 	run("gateway", func() error {
 		if gw == "" {

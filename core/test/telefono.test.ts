@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Scan } from '../src/engine';
 import type { StatoTelefono } from '../src/ui/telefono';
 
 // La pagina dentro l'app Android: il guscio (window.PolarisTelefono) è finto. I moduli leggono il ponte appena
@@ -45,14 +46,18 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('chi mostra la pagina', () => {
-  it('nell’app sono nove pagine e si dice telefono; sul PC non cambia niente', async () => {
+  it('nell’app sono dieci pagine e si dice telefono; sul PC non cambia niente', async () => {
     const { t } = await sulTelefono();
     expect([t.TELEFONO, t.QUI]).toEqual([true, 'telefono']);
-    expect(t.PAGINE).toEqual(['overview', 'wifi', 'lan', 'internet', 'router', 'infra', 'plan', 'monitor', 'guide']);
+    const dieci = ['overview', 'telefono', 'wifi', 'lan', 'internet', 'router', 'infra', 'plan', 'monitor', 'guide'], daUnPC = { agent: { platform: 'windows/amd64' } } as unknown as Scan, daUnTelefono = { agent: { platform: 'android' } } as unknown as Scan;
+    for (const s of [undefined, null, daUnTelefono, daUnPC]) expect(t.pagineDi(s)).toEqual(dieci);
     vi.resetModules();
     delete finestra.PolarisTelefono;
     const pc = await import('../src/ui/telefono');
-    expect([pc.TELEFONO, pc.QUI, pc.PAGINE.length]).toEqual([false, 'PC', 12]);
+    expect([pc.TELEFONO, pc.QUI]).toEqual([false, 'PC']);
+    for (const s of [undefined, null, daUnPC]) expect(pc.pagineDi(s)).toEqual(['overview', 'pc', ...dieci.slice(2), 'inventario', 'trasferimento']);
+    // Il rapporto di un telefono, aperto sul PC: al posto del computer c'è lui.
+    expect(pc.pagineDi(daUnTelefono)).toEqual([...dieci, 'inventario', 'trasferimento']);
     // Senza guscio le stesse chiamate non fanno niente.
     expect(pc.leggiStato()).toBeUndefined();
     pc.tieniAcceso()();

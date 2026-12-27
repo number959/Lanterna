@@ -221,6 +221,11 @@ public final class Principale extends Activity implements Agente.Ascolto {
                 int id = m.optInt("id");
                 esegui(() -> cerca(id));
                 break;
+            case "salute":
+                int quale = m.optInt("id");
+                // Su un filo suo: lo spazio può farsi aspettare, e intanto il Wi-Fi si deve leggere.
+                new Thread(() -> agente.manda(new Salute(this).messaggio(quale)), "salute").start();
+                break;
             case "guarda":
                 int ogni = m.optInt("ogniMs");
                 esegui(() -> {
@@ -541,8 +546,25 @@ public final class Principale extends Activity implements Agente.Ascolto {
             case "wifi":
                 avvia(new Intent(Settings.ACTION_WIFI_SETTINGS));
                 break;
+            case "spazio":
+                pagina(Settings.ACTION_INTERNAL_STORAGE_SETTINGS);
+                break;
+            case "batteria":
+                pagina(Intent.ACTION_POWER_USAGE_SUMMARY);
+                break;
+            case "sicurezza":
+                pagina(Settings.ACTION_SECURITY_SETTINGS);
+                break;
+            case "sistema":
+                pagina(Settings.ACTION_DEVICE_INFO_SETTINGS);
+                break;
             default:
         }
+    }
+
+    /** Una pagina delle impostazioni; dove il produttore l'ha tolta si aprono tutte. */
+    private void pagina(String quale) {
+        if (!avvia(new Intent(quale))) avvia(new Intent(Settings.ACTION_SETTINGS));
     }
 
     private boolean avvia(Intent i) {

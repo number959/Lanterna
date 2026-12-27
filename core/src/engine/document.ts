@@ -18,6 +18,7 @@ import { WIN11_STATUS_LABEL, win11Cpu, win11Requirements } from './win11';
 import { fileSeverity, folderLabel, lc1, listeners, procGroups, signatureLabel } from './procs';
 import { autorunCounts, autorunIssues, categoryLower, categoryShort, deniedHeading } from './autoruns';
 import { dateIt } from './pc';
+import { cartaTelefono, PARTI_TELEFONO, type ParteTelefono } from './telefono';
 import { attrState, bytesText, diskStatus, isFlashDisk, smartId, smartName, smartRaw } from './smart';
 import { pctText, sizeText, SPACE_CATEGORY_LABEL, SPACE_HINTS, SPACE_RISK_LABEL, unattributedBytes } from './space';
 import { dbmText, gatewayText, radioText, rssiWord, surveyAliases, surveyRooms } from './survey';
@@ -172,12 +173,13 @@ export function documentParts(scan: Scan, a: Analysis, opts: DocOptions = {}): {
   const f = (id: string) => a.findings.find((x) => x.id === id);
   const chi = qui(scan);
   const host = scan.agent.host || (chi === 'PC' ? 'questo computer' : 'questo telefono');
-  const title = `${pc ? 'Stato del computer' : 'Stato della rete'} · ${host} · ${dateIt(scan.agent.startedAt)}`;
+  const stato = pc ? 'Stato del computer' : scan.phone ? 'Stato del telefono e della rete' : 'Stato della rete';
+  const title = `${stato} · ${host} · ${dateIt(scan.agent.startedAt)}`;
   const out: string[] = [];
 
   out.push(
     `<div class="pd-head"><div class="pd-brand">${logo()}<span>Polaris</span></div>` +
-      `<div class="pd-title"><h1>${pc ? 'Stato del computer' : 'Stato della rete'}</h1>` +
+      `<div class="pd-title"><h1>${stato}</h1>` +
       `<p>${esc(host)}${scan.agent.os ? ` · ${esc(scan.agent.os)}` : ''} · analisi del ${esc(when(scan.agent.startedAt))}${scan.agent.elevated ? ' · da amministratore' : ''}</p></div></div>`,
   );
 
@@ -207,6 +209,11 @@ export function documentParts(scan: Scan, a: Analysis, opts: DocOptions = {}): {
         : `<p class="pd-muted">${a.senzaVoto ? 'Prima va misurata la rete: il piano nasce da lì.' : 'Nessuna azione necessaria: tutto è nella norma.'}</p>`
     }</section>`,
   );
+
+  if (scan.phone) {
+    const carta = cartaTelefono(scan);
+    out.push(`<section><h2>Telefono</h2>${(Object.keys(carta) as ParteTelefono[]).filter((p) => carta[p].length).map((p) => `<h3>${PARTI_TELEFONO[p]}</h3><table class="pd-kv"><tbody>${rows(carta[p])}</tbody></table>`).join('')}</section>`);
+  }
 
   if (pc) {
     const os = pc.os;

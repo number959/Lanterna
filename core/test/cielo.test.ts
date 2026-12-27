@@ -14,7 +14,7 @@ const PAGINE = Object.keys(FIGURE) as PaginaId[];
 
 describe('figure', () => {
   it('ogni pagina ha quattro stelle grandi, fili tra stelle che esistono e sta dentro lo schermo', () => {
-    expect(PAGINE).toHaveLength(12);
+    expect(PAGINE).toHaveLength(13);
     for (const id of PAGINE) {
       const { n, f, s } = FIGURE[id];
       expect(n.length, id).toBeGreaterThanOrEqual(4);

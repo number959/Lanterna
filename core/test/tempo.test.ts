@@ -9,6 +9,7 @@ import { STELLE } from '../src/ui/cielo/frasi';
 import { quadro, type Quadro } from '../src/ui/cielo/stelle';
 import { fa, posti, puntini, Tempo, vicino, type Momento } from '../src/ui/cielo/tempo';
 import { allora, finoA, momentiDi, stelleDa } from '../src/ui/storico';
+import { TELEFONO } from './telefonocasi';
 
 const errore = console.error;
 beforeAll(() => void vi.spyOn(console, 'error').mockImplementation((...a) => void (/useLayoutEffect/.test(String(a[0])) || errore(...a))));
@@ -74,7 +75,10 @@ describe('le analisi già fatte', () => {
   const a = analyze(demoScan), oggi = quadro('pc', demoScan, a), da = (v: [Momento['toni'][number], string][]) => allora(v, ORA - 3 * G, oggi, ORA);
   it('di ogni analisi si ricordano le quattro stelle di sette pagine: giudizio e valore breve', () => {
     const v = stelleDa(demoScan, a);
-    expect(Object.keys(v)).toEqual(['overview', ...Object.keys(STELLE)]);
+    const tutte = ['overview', ...Object.keys(STELLE)];
+    expect(Object.keys(v)).toEqual(tutte.filter((p) => p !== 'telefono'));
+    // Chi misura da un telefono ricorda il telefono, non un computer che non c'è.
+    expect(Object.keys(stelleDa(TELEFONO, analyze(TELEFONO)))).toEqual(tutte.filter((p) => p !== 'pc'));
     for (const [p, q] of Object.entries(v)) {
       expect(q, p).toHaveLength(4);
       for (const [tono, breve] of q) expect(['ok', 'attenzione', 'problema', 'niente'].includes(tono) && breve.length <= 16, `${p}: ${tono} ${breve}`).toBe(true);
@@ -82,7 +86,7 @@ describe('le analisi già fatte', () => {
     expect(v.pc).toEqual(oggi.stelle.map((s) => [s.tono, s.breve]));
     // L'agente rifiuta le pagine che non conosce: le sue sono queste.
     const go = readFileSync(fileURLToPath(new URL('../../windows/internal/storico/storico.go', import.meta.url)), 'utf8');
-    expect(/pagine\s+= \[\]string\{(.*?)\}/.exec(go)![1].split(', ').map((p) => p.slice(1, -1))).toEqual(Object.keys(v));
+    expect(/pagine\s+= \[\]string\{(.*?)\}/.exec(go)![1].split(', ').map((p) => p.slice(1, -1))).toEqual(tutte);
   });
   it('la striscia finisce sempre con l’analisi che si sta guardando', () => {
     const v = (g: number) => ({ quando: new Date(ORA - g * G).toISOString(), stelle: {} }), questa = { ...v(0), stelle: { pc: [] } };

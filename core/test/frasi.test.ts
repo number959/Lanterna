@@ -12,7 +12,7 @@ const MOTORE = readdirSync('src/engine')
   .join('\n');
 /** Gli identificativi dei giudizi scritti nel motore; quelli con una parte variabile finiscono col punto. Due passano da una variabile. */
 const DA_VARIABILE = ['wifi.room.', 'infra.cert.'];
-const ids = [...new Set([...MOTORE.matchAll(/\bid: ['`]((?:pc|wifi|lan|net|dns|router|sec|infra|assess)\.[^'`$]*)/g)].map((m) => m[1]).concat(DA_VARIABILE))].sort();
+const ids = [...new Set([...MOTORE.matchAll(/\bid: ['`]((?:pc|phone|wifi|lan|net|dns|router|sec|infra|assess)\.[^'`$]*)/g)].map((m) => m[1]).concat(DA_VARIABILE))].sort();
 const f = (id: string, severity: Finding['severity'], value = '1', numeric?: number): Finding => ({ id, metric: id, category: 'pc', title: 'Titolo del motore', value, severity, verdict: '', actions: [], numeric });
 
 describe('frasi', () => {
@@ -28,8 +28,8 @@ describe('frasi', () => {
 
   it('ogni pagina ha quattro stelle, ognuna con almeno un giudizio', () => {
     const tutte = Object.values(STELLE).flat();
-    expect(Object.values(STELLE).map((q) => q.length)).toEqual([4, 4, 4, 4, 4, 4]);
-    expect(new Set(tutte.map((s) => s.id)).size).toBe(24);
+    expect(Object.values(STELLE).map((q) => q.length)).toEqual([4, 4, 4, 4, 4, 4, 4]);
+    expect(new Set(tutte.map((s) => s.id)).size).toBe(28);
     const usate = new Set(Object.values(FRASI).map((x) => x[0]));
     expect(tutte.filter((s) => !usate.has(s.id))).toEqual([]);
     expect([...usate].filter((id) => !tutte.some((s) => s.id === id))).toEqual([]);

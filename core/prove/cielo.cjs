@@ -61,7 +61,7 @@ const STORIA = [
   [12, { pc: [['attenzione', '1 min 24 s'], ['attenzione', '83 %'], ['attenzione', '9 %'], ['problema', '6 volte']], overview: [['attenzione', '1 avviso'], ['ok', ''], ['ok', ''], ['problema', '1 problema']] }],
   [5, { pc: [['attenzione', '1 min 30 s'], ['attenzione', '84 %'], ['problema', '6 %'], ['problema', '9 volte']], overview: [['ok', ''], ['problema', '1 problema'], ['ok', ''], ['problema', '2 problemi']] }],
   [1, { pc: [['attenzione', '1 min 38 s'], ['attenzione', '86 %'], ['problema', '5 %'], ['problema', '11 volte']], overview: [['ok', ''], ['problema', '1 problema'], ['problema', '1 problema'], ['problema', '2 problemi']] }],
-].map(([giorni, male]) => [giorni, { ...Object.fromEntries(PAGINE.slice(0, 7).map((p) => [p, [0, 1, 2, 3].map(() => ['ok', ''])])), ...male }]);
+].map(([giorni, male]) => [giorni, { ...Object.fromEntries(['telefono', ...PAGINE.slice(0, 7)].map((p) => [p, [0, 1, 2, 3].map(() => ['ok', ''])])), ...male }]);
 
 /** La stessa scansione, fatta adesso. */
 const fresca = (s) => ({ ...s, agent: { ...s.agent, startedAt: new Date().toISOString() } });
@@ -137,7 +137,7 @@ function agente(stato) {
       if (p === 'api/scan') return stato.scan ? json(stato.scan) : (r.writeHead(204), r.end());
       if (p === 'api/progress') {
         if (stato.errore) return json({ running: false, steps: [], error: stato.errore });
-        const passi = stato.telefono ? PASSI.filter(([id]) => id !== 'pc' && id !== 'load') : PASSI, n = stato.fermo ?? Math.min(passi.length, stato.passo++);
+        const passi = stato.telefono ? [...PASSI.filter(([id]) => id !== 'pc' && id !== 'load'), ['telefono', 'Telefono: spazio, batteria e sistema']] : PASSI, n = stato.fermo ?? Math.min(passi.length, stato.passo++);
         if (n >= passi.length) stato.scan = fresca(stato.dopo ?? demo.casa);
         return json({ running: n < passi.length, steps: passi.map(([id, label], i) => ({ id, label, state: i < n ? 'done' : i === n ? 'running' : 'pending' })) });
       }
@@ -222,7 +222,7 @@ function agente(stato) {
     await p.waitForSelector(`.prima[data-pag="${id}"]`);
   };
   /** Tutte le pagine, poi il Wi-Fi un'altra volta con la lettura in diretta già accesa da mezzo minuto. */
-  const TUTTE = [...PAGINE.filter((x) => !TEL || !['pc', 'inventario', 'trasferimento'].includes(x)), 'wifi in diretta'], vaiO = async (p, che) => {
+  const TUTTE = [...PAGINE.map((x) => (TEL && x === 'pc' ? 'telefono' : x)).filter((x) => !TEL || !['inventario', 'trasferimento'].includes(x)), 'wifi in diretta'], vaiO = async (p, che) => {
     const viva = che === 'wifi in diretta';
     Object.assign(stato, { diretta: viva ? 30 : undefined, lettura: null });
     await vai(p, viva ? 'wifi' : che);
@@ -592,6 +592,15 @@ function agente(stato) {
       const muovi = async (da, a) => { await dita('touchStart', ...da); for (let i = 1; i <= 10; i++) { await dita('touchMove', ...da.map(([x, y], j) => [x + ((a[j][0] - x) * i) / 10, y + ((a[j][1] - y) * i) / 10])); await sleep(16); } await dita('touchEnd'); await sleep(350); };
       const tocca = async (x, y) => { await dita('touchStart', [x, y]); await dita('touchEnd'); };
       const mappa = (dove) => p.evaluate((dove) => { const e = document.querySelector(`${dove} .nm-stage`), r = e.getBoundingClientRect(), [x, y, k] = e.querySelector('.nm-canvas > g').getAttribute('transform').match(/-?[\d.]+/g).map(Number); return { x, y, k, cx: r.x + r.width / 2, cy: r.y + r.height / 2, h: r.height, scroll: Math.round(scrollY) }; }, dove);
+      // La pagina Telefono: ogni stella apre la sua scheda, e il pulsante porta alla pagina giusta delle Impostazioni.
+      await vai(p, 'telefono');
+      for (const [i, quale] of ['spazio', 'batteria', 'batteria', 'sistema'].entries()) {
+        await p.evaluate((i) => document.querySelectorAll('.capo')[i].click(), i);
+        await p.locator('#fogli .kv + .muted + .chip-actions .btn').first().click();
+        vero(`${qui} telefono, stella ${i}: il pulsante apre «${quale}»`, (await p.evaluate(() => detto.filter((x) => x[0] === 'impostazioni').pop()?.[1])) === quale, JSON.stringify(await p.evaluate(() => detto)));
+        await p.evaluate((i) => document.querySelectorAll('.capo')[i].click(), i);
+      }
+      await vai(p, 'overview');
       // Dalla Panoramica un tocco porta alla scansione.
       await premi(p, 'Cerca gli apparecchi');
       await quando(p, `${qui} «Cerca gli apparecchi» porta alla scansione`, () => document.querySelector('.prima').dataset.pag === 'lan' && document.querySelector('#foglio-inventario'));
@@ -1319,7 +1328,16 @@ function agente(stato) {
       await quando(p, `${w} il documento si apre`, () => !!document.querySelector('.pdoc-modal'));
       await p.keyboard.press('Escape');
       await quando(p, `${w} e si chiude`, () => !document.querySelector('.pdoc-modal'));
+      // Il rapporto di un telefono: al posto di «Computer» c'è «Telefono», anche se si era già lì.
+      await p.keyboard.press('2');
+      await p.setInputFiles('input[type=file]', { name: 't.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(telefoni.casa)) });
+      await quando(p, `${w} il rapporto di un telefono ha la pagina Telefono`, () => document.querySelector('.voci [data-pag="telefono"]') && !document.querySelector('.voci [data-pag="pc"]') && /Rapporto aperto da file: Prova P1/.test(document.querySelector('.dati').textContent));
+      await p.keyboard.press('2');
+      await quando(p, `${w} la sua pagina si apre`, () => document.querySelector('.prima').dataset.pag === 'telefono' && !document.querySelector('.scena').cielo.inViaggio);
+      await p.click(`${riga}2) .capo`);
+      await quando(p, `${w} la batteria del telefono, senza i pulsanti di Android`, () => /mAh/.test(document.querySelector('#foglio-batteria .kv')?.textContent) && !document.querySelector('#foglio-batteria button'));
       await p.setInputFiles('input[type=file]', { name: 'x.json', mimeType: 'application/json', buffer: fs.readFileSync(file) });
+      await quando(p, `${w} tornando al PC torna anche «Computer»`, () => document.querySelector('.voci [data-pag="pc"]') && !document.querySelector('.voci [data-pag="telefono"]') && document.querySelector('.prima').dataset.pag !== 'telefono');
       await quando(p, `${w} un rapporto aperto da file lo dice`, () => /Rapporto aperto da file: PORTATILE-DEMO/.test(document.querySelector('.dati').textContent));
       // Una nuova analisi, dalla pagina in cui si è.
       await p.keyboard.press('3');

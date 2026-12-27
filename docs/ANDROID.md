@@ -1,6 +1,6 @@
 # STARNET Polaris per Android
 
-**Stato (25/12/2026): costruita e mai provata su un telefono.** Si installa dal file APK, senza Play Store e senza root, su
+**Stato (27/12/2026): costruita e mai provata su un telefono.** Si installa dal file APK, senza Play Store e senza root, su
 Android 10 o successivo a 64 bit (arm64). Contratti e scelte: [progetto](superpowers/specs/2026-12-25-app-android-design.md).
 Fatti, fonti e misure: `superpowers/specs/2026-12-25-ricerche/` (`android-rete.md`, `android-wifi.md`, `riuso.md`; dove
 `verifiche.md` dice altro, vale `verifiche.md`).
@@ -9,12 +9,12 @@ Fatti, fonti e misure: `superpowers/specs/2026-12-25-ricerche/` (`android-rete.m
 
 | Parte | Dove | Che cosa fa |
 |---|---|---|
-| Guscio | `android/` (Java 11, senza AndroidX) | finestra con la pagina, permessi, stato del Wi-Fi e della rete, salvataggio dei file; avvia l'agente |
+| Guscio | `android/` (Java 11, senza AndroidX) | finestra con la pagina, permessi, stato del Wi-Fi e della rete, salute del telefono (`Salute.java`), salvataggio dei file; avvia l'agente |
 | Agente | `windows/telefono/` | lo stesso agente Go del PC, compilato per Android: nell'APK è `lib/arm64-v8a/libpolaris.so` e gira come processo |
 | Rete dal Wi-Fi | `windows/internal/rete/` | ogni connessione dell'agente passa da qui e resta legata al Wi-Fi |
 | Pagina | `core/src/ui/`, ponte in `telefono.ts` | la stessa del PC, adattata allo schermo e al tocco |
-| Motore | `core/src/engine/`: `dispositivo.ts`, `kb/telefono.ts` | gli stessi giudizi; dice «telefono» e propone solo quello che su un telefono si può fare |
-| Guida | `core/src/guides/telefono.ts` | cinque articoli per chi usa l'app |
+| Motore | `core/src/engine/`: `dispositivo.ts`, `kb/telefono.ts`, `telefono.ts` | gli stessi giudizi; dice «telefono» e propone solo quello che su un telefono si può fare. `telefono.ts` giudica il telefono stesso |
+| Guida | `core/src/guides/telefono.ts` | sei articoli per chi usa l'app |
 
 Il guscio e l'agente si parlano con righe JSON (progetto, §4): il guscio manda quello che solo Android sa, cioè schede, Wi-Fi e
 reti vicine; l'agente misura e serve la pagina su `127.0.0.1`, con una chiave nell'indirizzo che diventa un cookie. Senza
@@ -24,6 +24,25 @@ risponde 403, così le altre app del telefono non leggono niente. Lo Scan è que
 un altro modo sul telefono sta in `kb/telefono.ts`, con `@telefono` in fondo al nome. `core/test/telefono-parole.test.ts` e
 `telefono-pagine.test.ts` cercano in tutti i testi le parole che su un telefono sono sbagliate; le eccezioni sono poche e scritte
 con il motivo in `telefonocasi.ts`.
+
+## La pagina «Telefono»
+
+Dal 27/12/2026: spazio, batteria, prestazioni e sistema del telefono che misura. Non chiede permessi nuovi. L'agente fa la domanda (`salute`) al guscio a ogni analisi, anche senza rete, e la risposta
+finisce in `scan.phone`; il motore ne ricava nove giudizi (`phone.*`) e sei azioni. Si vede nella pagina, nella quarta stella della Panoramica, nel rapporto di testo e nel documento da stampare. Il
+rapporto di un telefono aperto sul PC ha «Telefono» al posto di «Computer».
+
+| Stella | Che cosa legge | Quando avvisa |
+|---|---|---|
+| Spazio | memoria interna totale e libera (`StorageStatsManager`) | meno del 10 % e meno di 10 GB; grave sotto il 5 % e 2 GB |
+| Batteria | carica, stato, salute dichiarata, temperatura, tensione, ricariche (da Android 14), carica in mAh | guasto dichiarato; oltre 45 °C, grave da 60 °C |
+| Prestazioni | memoria e segnale di memoria bassa, freno per il calore (`getCurrentThermalStatus`), risparmio energetico, processore | memoria bassa; freno forte, grave da critico in su |
+| Sistema | data delle correzioni di sicurezza, blocco dello schermo, da quanto è acceso | correzioni di più di 183 giorni; nessun blocco |
+
+I 45 e i 60 °C sono quelli che [Xiaomi](https://www.mi.com/ph/support/faq/details/KA-07107/) pubblica per i suoi telefoni; le altre soglie sono di Polaris, e la guida lo dice. I nomi dei menu nelle
+azioni vengono dalle pagine di aiuto italiane di Google e di Samsung.
+
+Che cosa Android non dà a una app normale, e quindi si scrive «non detto» invece di «bene»: quanto è consumata la batteria (la «carica piena stimata» divide i mAh di adesso per la percentuale, solo sopra
+il 20 %), quanto occupa e quanto consuma ogni app. I pulsanti delle schede portano alle pagine delle Impostazioni che lo mostrano.
 
 ## Costruire e provare
 
@@ -55,6 +74,7 @@ scripts/android/prove.sh      # il guscio in Robolectric, senza telefono (JDK 21
 | Wi-Fi senza Internet | misurato lo stesso | Android manderebbe tutto sui dati mobili: le connessioni si legano al Wi-Fi (`SO_BINDTODEVICE`). Se non riesce, l'app chiede di spegnere i dati mobili |
 | Server DHCP | da Android 11 | su Android 10 Polaris non lo legge ancora: lo darebbe `WifiManager.getDhcpInfo()` |
 | Attendibilità dei certificati | non verificata | la dice Windows. Scadenza, nomi, emittente e TLS si leggono |
+| Batteria consumata, spazio e consumo di ogni app | non ci sono | sono per le app di sistema o vogliono permessi che si danno a mano |
 | Computer, Inventario tecnico, Trasferimento dati | non ci sono | leggono Windows |
 
 ## Da provare sul telefono, in quest'ordine
@@ -62,8 +82,9 @@ scripts/android/prove.sh      # il guscio in Robolectric, senza telefono (JDK 21
 1. L'app si apre.
 2. Analisi e scansione degli indirizzi (per una /24 ci aspettiamo 5-10 secondi, mai misurati).
 3. La stessa cosa con il Wi-Fi senza Internet e i dati mobili accesi.
-4. Wi-Fi in diretta camminando: ritmo dei 3 secondi e cambio di access point.
-5. Installazione su un Samsung con il «Blocco automatico».
+4. Pagina «Telefono»: i numeri si confrontano con quelli delle Impostazioni, e ogni pulsante deve aprire la pagina che dice.
+5. Wi-Fi in diretta camminando: ritmo dei 3 secondi e cambio di access point.
+6. Installazione su un Samsung con il «Blocco automatico».
 
 Se qualcosa non riesce, il motivo è nella Panoramica, tra le «Misure non riuscite», o nella schermata d'errore del guscio: basta
 una foto.

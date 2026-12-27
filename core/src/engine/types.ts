@@ -31,6 +31,8 @@ export interface Scan {
    * li unisce l'interfaccia.
    */
   pc?: PcData;
+  /** Il telefono da cui parte l'analisi; sul PC non c'è. */
+  phone?: PhoneData;
   /** Sonde fallite: non bloccano l'analisi, vengono mostrate all'utente. */
   errors: ProbeError[];
 }
@@ -1620,10 +1622,45 @@ export interface DiskBench {
   note?: string;
 }
 
+// ---------- Il telefono ----------
+
+/** Quello che Android concede a ogni app, senza permessi: niente numeri di serie, niente elenco delle app. Una parte non letta manca. */
+export interface PhoneData {
+  /** Memoria interna in GB da un miliardo di byte; il libero comprende la cache che Android può svuotare da solo. */
+  storage?: { totalGB: number; freeGB: number };
+  battery?: {
+    levelPct: number;
+    status?: 'charging' | 'discharging' | 'not-charging' | 'full';
+    /** Assente = nessun caricatore. */
+    plugged?: 'ac' | 'usb' | 'wireless' | 'dock';
+    health?: 'good' | 'overheat' | 'dead' | 'overvoltage' | 'failure' | 'cold';
+    tempC?: number;
+    voltageV?: number;
+    /** Ricariche complete, da Android 14. */
+    cycles?: number;
+    /** Quanta carica c'è adesso, secondo il telefono. */
+    chargeMAh?: number;
+    fullInMin?: number;
+  };
+  memory?: { totalMB: number; availableMB: number; /** Android sta già chiudendo le app. */ low?: boolean };
+  system?: {
+    /** Quanto Android sta frenando il telefono per il calore, da 0 (niente, o il telefono non lo dice) a 6 (si spegne). */
+    thermal: number;
+    powerSave: boolean;
+    /** Data delle correzioni di sicurezza, AAAA-MM-GG. */
+    patch?: string;
+    uptimeSec?: number;
+    /** PIN, segno o password. */
+    screenLock: boolean;
+    cores?: number;
+    chip?: string;
+  };
+}
+
 // ---------- Risultato dell'analisi ----------
 
 export type Severity = 'ok' | 'info' | 'warn' | 'crit' | 'unknown';
-export type Category = 'wifi' | 'lan' | 'internet' | 'dns' | 'router' | 'security' | 'infra' | 'pc';
+export type Category = 'wifi' | 'lan' | 'internet' | 'dns' | 'router' | 'security' | 'infra' | 'pc' | 'phone';
 
 export interface Finding {
   /** Identificativo stabile, es. "wifi.rssi" o "router.port.23". */

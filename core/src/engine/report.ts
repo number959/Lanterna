@@ -5,6 +5,7 @@ import { ACTIONS } from './kb/actions';
 import { scoreAssessment } from './kb/assessment';
 import { METRICS } from './kb/metrics';
 import { dateIt } from './pc';
+import { cartaTelefono, PARTI_TELEFONO, type ParteTelefono } from './telefono';
 import { THREAT_SEVERITY, THREAT_STATUS } from './defender';
 import { cacheText, channelMode, coreLayout, cpuVendor, displaysText, memVendor, moduleText } from './hardware';
 import { num } from './fmt';
@@ -251,6 +252,14 @@ function autorunsDetails(scan: Scan, out: string[], W: number, verbose: boolean)
     out.push(hang(`${deniedHeading(data.elevated)}: ${data.denied.map((c) => categoryLower(c)).join(', ')}`, W, '   ', '     '));
 }
 
+/** Tutto quello che Android ha detto del telefono. */
+function phoneDetails(scan: Scan, out: string[], W: number) {
+  if (!scan.phone) return;
+  out.push('', '-'.repeat(W), ' TELEFONO: DETTAGLI', '-'.repeat(W));
+  const carta = cartaTelefono(scan);
+  for (const p of Object.keys(carta) as ParteTelefono[]) if (carta[p].length) out.push(hang(`${PARTI_TELEFONO[p]}: ${carta[p].map(([k, v]) => `${k.charAt(0).toLowerCase()}${k.slice(1)} ${v}`).join('; ')}`, W, ' ', '   '));
+}
+
 /** Dettagli del computer che non entrano nei giudizi: dischi, volumi, avvio, processi, eventi, test. */
 function pcDetails(scan: Scan, out: string[], W: number, verbose: boolean) {
   const pc = scan.pc;
@@ -447,7 +456,7 @@ export function renderText(scan: Scan, a: Analysis, opts: { verbose?: boolean; w
   const out: string[] = [];
   const hr = '='.repeat(W);
   out.push(hr);
-  out.push(` STARNET Polaris - rapporto di diagnostica ${scan.pc ? 'di PC e rete' : 'di rete'}`);
+  out.push(` STARNET Polaris - rapporto di diagnostica ${scan.pc ? 'di PC e rete' : scan.phone ? 'di telefono e rete' : 'di rete'}`);
   out.push(` ${scan.agent.host ?? ''}  ${scan.agent.os ?? scan.agent.platform}  ${scan.agent.startedAt}  (${Math.round(scan.agent.durationMs / 100) / 10} s)`);
   out.push(hr);
   out.push('');
@@ -501,6 +510,7 @@ export function renderText(scan: Scan, a: Analysis, opts: { verbose?: boolean; w
   }
   infraDetails(scan, out, W, !!opts.verbose);
   pcDetails(scan, out, W, !!opts.verbose);
+  phoneDetails(scan, out, W);
   if (a.plan.length) {
     const win = windowsMajor(scan);
     out.push('');

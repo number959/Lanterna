@@ -12,8 +12,11 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.Application;
+import android.app.KeyguardManager;
+import android.app.usage.StorageStatsManager;
 import android.content.ClipboardManager;
 import android.content.ContentProvider;
 import android.content.ContentValues;
@@ -37,9 +40,12 @@ import android.net.wifi.SupplicantState;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.net.wifi.WifiSsid;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Looper;
+import android.os.PowerManager;
+import android.os.storage.StorageManager;
 import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
@@ -65,6 +71,7 @@ import org.robolectric.android.controller.ContentProviderController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowActivity;
 import org.robolectric.shadows.ShadowAlertDialog;
+import org.robolectric.shadows.ShadowBuild;
 import org.robolectric.shadows.ShadowNetwork;
 import org.robolectric.shadows.ShadowNetworkCapabilities;
 import org.robolectric.shadows.ShadowSystemClock;
@@ -888,6 +895,64 @@ public class GuscioTest {
         attendi("l'evento alla pagina", () -> pagina().getLastEvaluatedJavascript().contains("polaris-telefono"));
     }
 
+    // ---- La salute del telefono
+
+    private Intent batteria() {
+        return new Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(BatteryManager.EXTRA_LEVEL, 174).putExtra(BatteryManager.EXTRA_SCALE, 200)
+                .putExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_CHARGING).putExtra(BatteryManager.EXTRA_PLUGGED, BatteryManager.BATTERY_PLUGGED_USB)
+                .putExtra(BatteryManager.EXTRA_HEALTH, BatteryManager.BATTERY_HEALTH_GOOD).putExtra(BatteryManager.EXTRA_TEMPERATURE, 314)
+                .putExtra(BatteryManager.EXTRA_VOLTAGE, 4123).putExtra("android.os.extra.CYCLE_COUNT", 212);
+    }
+
+    private JSONObject chiediSalute(int id) throws Exception {
+        ordina("{\"tipo\":\"salute\",\"id\":" + id + "}");
+        attendi("la salute", () -> ultima("salute") != null && ultima("salute").getInt("id") == id);
+        return ultima("salute");
+    }
+
+    @Test
+    public void salute() throws Exception {
+        shadowOf(app.getSystemService(StorageStatsManager.class)).setStorageDeviceFreeAndTotalBytes(StorageManager.UUID_DEFAULT, 23_000_000_000L, 128_000_000_000L);
+        app.sendStickyBroadcast(batteria());
+        shadowOf(app.getSystemService(BatteryManager.class)).setIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER, 3_900_000);
+        shadowOf(app.getSystemService(BatteryManager.class)).setChargeTimeRemaining(1_800_000);
+        ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
+        m.totalMem = 8_000_000_000L;
+        m.availMem = 3_000_000_000L;
+        m.lowMemory = true;
+        shadowOf(app.getSystemService(ActivityManager.class)).setMemoryInfo(m);
+        shadowOf(app.getSystemService(PowerManager.class)).setCurrentThermalStatus(PowerManager.THERMAL_STATUS_SEVERE);
+        shadowOf(app.getSystemService(PowerManager.class)).setIsPowerSaveMode(true);
+        shadowOf(app.getSystemService(KeyguardManager.class)).setIsDeviceSecure(true);
+        ShadowBuild.setVersionSecurityPatch("2026-11-05");
+        apri();
+        JSONObject s = chiediSalute(7);
+        assertEquals("{\"totale\":128000000000,\"libero\":23000000000}", s.getJSONObject("spazio").toString());
+        assertEquals("{\"percento\":87,\"stato\":2,\"presa\":2,\"salute\":2,\"decimi\":314,\"millivolt\":4123,\"cicli\":212,\"microampereora\":3900000,\"mancaMs\":1800000}",
+                s.getJSONObject("batteria").toString());
+        assertEquals("{\"totale\":8000000000,\"libera\":3000000000,\"poca\":true}", s.getJSONObject("memoria").toString());
+        JSONObject x = s.getJSONObject("sistema");
+        assertEquals(3, x.getInt("caldo"));
+        assertTrue(x.getBoolean("risparmio") && x.getBoolean("blocco"));
+        assertEquals("2026-11-05", x.getString("patch"));
+        assertTrue(x.getLong("accesoMs") > 0 && x.getInt("core") > 0);
+        assertEquals(Build.VERSION.SDK_INT >= 31, x.has("chip"));
+        // Non si chiede da sola: la prima l'ha voluta l'agente.
+        assertEquals(1, ricevute("salute").size());
+    }
+
+    /** Quello che non si legge manca, e il resto arriva lo stesso. */
+    @Test
+    public void saluteAMeta() throws Exception {
+        app.sendStickyBroadcast(new Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(BatteryManager.EXTRA_PRESENT, false));
+        apri();
+        JSONObject s = chiediSalute(1);
+        assertFalse(s.has("batteria"));
+        assertTrue(s.has("spazio") && s.has("memoria") && s.has("sistema"));
+        app.sendStickyBroadcast(new Intent(Intent.ACTION_BATTERY_CHANGED));
+        assertFalse(chiediSalute(2).has("batteria")); // senza la carica il resto non si legge
+    }
+
     /** Dalle impostazioni si torna senza nessun avviso di Android: si rilegge tutto. */
     @Test
     public void permessoCambiatoNelleImpostazioni() throws Exception {
@@ -929,7 +994,8 @@ public class GuscioTest {
     public void impostazioni() throws Exception {
         apri();
         String[][] casi = {{"posizione", Settings.ACTION_LOCATION_SOURCE_SETTINGS}, {"app", Settings.ACTION_APPLICATION_DETAILS_SETTINGS},
-                {"wifi", Settings.ACTION_WIFI_SETTINGS}};
+                {"wifi", Settings.ACTION_WIFI_SETTINGS}, {"spazio", Settings.ACTION_INTERNAL_STORAGE_SETTINGS}, {"batteria", Intent.ACTION_POWER_USAGE_SUMMARY},
+                {"sicurezza", Settings.ACTION_SECURITY_SETTINGS}, {"sistema", Settings.ACTION_DEVICE_INFO_SETTINGS}};
         for (String[] x : casi) {
             ponte().impostazioni(x[0]);
             shadowOf(Looper.getMainLooper()).idle();

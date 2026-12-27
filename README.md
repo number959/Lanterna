@@ -33,7 +33,7 @@ servizi interni** e, con il tuo consenso ogni volta, misura la **velocità di In
 
 Funziona in casa come in uno studio, in un'azienda o in una **struttura sanitaria**: riconosce le reti con più access point e
 con dominio, censisce la sottorete, verifica la separazione tra le zone e i servizi critici e guida un'autovalutazione delle
-misure organizzative. Una biblioteca di **103 guide** in italiano, con schemi animati e **videoguide narrate in
+misure organizzative. Una biblioteca di **104 guide** in italiano, con schemi animati e **videoguide narrate in
 italiano**, spiega come usare il programma, il computer e la rete, dalle basi alle reti cliniche.
 
 Il nome nasce dal marchio STARNET: Polaris è la stella polare, quella che indica la direzione. Qui indica cosa sistemare per primo.
@@ -405,7 +405,7 @@ La pagina **Inventario tecnico** serve a chi censisce i PC di uno studio, di un'
 
 ![Guide](docs/img/guide.webp)
 
-103 guide in undici capitoli (usare STARNET Polaris, le basi dell'informatica, il computer, trasferimento dati, fondamenti, Wi-Fi, rete cablata,
+104 guide in undici capitoli (usare STARNET Polaris, le basi dell'informatica, il computer, trasferimento dati, fondamenti, Wi-Fi, rete cablata,
 servizi, sicurezza, reti complesse e sanità, diagnosi) e un glossario di 314 voci. In cima alla pagina si cerca **con parole tue** («Perché cade il
 Wi-Fi?») in guide, glossario, misure e azioni. Le quattro stelle sono **quattro strade già in ordine**: parto da zero, la mia rete di casa, tecnico alle
 prime armi, studio o clinica. Dentro ognuna ci sono i suoi articoli, quelli letti e il prossimo. Sotto, tutti i capitoli lungo la Via Lattea, un puntino

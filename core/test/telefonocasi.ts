@@ -1,7 +1,7 @@
 import { clinicScan } from '../src/demo/clinic';
 import { demoScan } from '../src/demo/sample';
 import { ASSESS_QUESTIONS } from '../src/engine';
-import type { Adapter, CertResult, Scan, SurveySample } from '../src/engine';
+import type { Adapter, CertResult, PhoneData, Scan, SurveySample } from '../src/engine';
 import { rete, sicura, volte } from './wififinto';
 
 // Analisi fatte da un telefono Android, inventate, e le parole che su un telefono non devono comparire.
@@ -29,11 +29,27 @@ export const DICE = {
   posizione: 'la posizione del telefono è spenta: oltre al permesso di posizione va accesa, se no Android nasconde il nome della rete e le reti vicine',
   spento: 'il Wi-Fi del telefono è spento: accendilo e ripeti',
   limite: 'Android fa al massimo 4 ricerche delle reti ogni 2 minuti: riprova tra poco',
+  salute: 'Android non ha detto come sta il telefono: ripeti l\'analisi',
 };
 const errore = (message: string) => [{ probe: 'Schede di rete e indirizzi', message }];
 
 /** Fuori da Windows l'agente non verifica se un certificato è attendibile: il campo manca. */
 const senzaFiducia = ({ trust: _t, ...r }: CertResult): CertResult => r;
+
+/** Un telefono che sta bene. */
+export const STA_BENE: PhoneData = {
+  storage: { totalGB: 128, freeGB: 41.2 },
+  battery: { levelPct: 87, status: 'charging', plugged: 'usb', health: 'good', tempC: 31.4, voltageV: 4.12, cycles: 212, chargeMAh: 3900, fullInMin: 30 },
+  memory: { totalMB: 7600, availableMB: 3072 },
+  system: { thermal: 0, powerSave: false, patch: '2026-11-05', uptimeSec: 93600, screenLock: true, cores: 8, chip: 'Google Tensor G4' },
+};
+/** E uno a cui va male tutto. */
+const STA_MALE: PhoneData = {
+  storage: { totalGB: 64, freeGB: 1.1 },
+  battery: { levelPct: 9, status: 'discharging', health: 'dead', tempC: 61 },
+  memory: { totalMB: 2800, availableMB: 210, low: true },
+  system: { thermal: 4, powerSave: true, patch: '2023-04-05', uptimeSec: 41 * 86400, screenLock: false, cores: 8 },
+};
 
 /** Un'analisi intera fatta dal telefono, inventata: niente MAC, niente rumore, niente ripetizioni. */
 export const TELEFONO: Scan = {
@@ -85,6 +101,7 @@ export const TELEFONO: Scan = {
     reach: clona(clinicScan.infra!.reach!),
     certs: { ...clona(clinicScan.infra!.certs!), results: clinicScan.infra!.certs!.results!.map(senzaFiducia) },
   },
+  phone: STA_MALE,
   errors: [],
 } as Scan;
 
@@ -96,6 +113,7 @@ export const SANO: Scan = {
   gateway: { ip: '192.168.1.1', ping: prova('192.168.1.1', 3), ports: [{ port: 23, service: 'telnet', open: false }, { port: 80, service: 'http', open: false }], upnp: { found: false, igd: false, devices: [] } },
   internet: { targets: [prova('1.1.1.1', 12)], traceroute: [{ ttl: 1, ip: '192.168.1.1', rttMs: 3 }, { ttl: 2, ip: '1.1.1.1', rttMs: 12 }], traceTarget: '1.1.1.1', http: [{ url: 'https://www.google.com/generate_204', ok: true, status: 204, timeMs: 60 }] },
   dns: { system: [{ server: '192.168.1.1', label: 'Router', ok: true, timeMs: 8 }], public: [{ server: '1.1.1.1', label: 'Cloudflare', ok: true, timeMs: 12 }] },
+  phone: STA_BENE,
   errors: [],
 } as Scan;
 const inventario = (hosts: NonNullable<NonNullable<Scan['infra']>['inventory']>['hosts']) => cambia(SANO, (s) => { s.infra = { inventory: { subnet: '192.168.1.0/24', startedAt: '2026-12-25T15:03:00+01:00', durationMs: 9000, scanned: 253, hosts } }; });
@@ -139,6 +157,12 @@ export const CASI: Record<string, Scan> = {
     s.infra!.assessment = { answers: Object.fromEntries(ASSESS_QUESTIONS.map((q, i) => [q.id, i % 4 ? 'no' : 'partial'])) };
     s.infra!.certs!.results = [{ ...s.infra!.certs!.results![0], ok: true, daysLeft: -5, nameMatch: false, tlsVersion: 'TLS 1.0' }];
   }),
+  'telefono così così': cambia(SANO, (s) => { s.phone = { storage: { totalGB: 128, freeGB: 8.4 }, battery: { levelPct: 64, status: 'not-charging', plugged: 'wireless', health: 'overheat', tempC: 46.2 }, memory: { totalMB: 5600, availableMB: 1500 }, system: { thermal: 3, powerSave: false, patch: '2026-08-05', uptimeSec: 300, screenLock: true } }; }),
+  'telefono al freddo': cambia(SANO, (s) => { s.phone = { battery: { levelPct: 100, status: 'full', plugged: 'ac', health: 'cold', tempC: -4 }, system: { thermal: 2, powerSave: false, screenLock: true } }; }),
+  'telefono con il caricatore sbagliato': cambia(SANO, (s) => { s.phone = { battery: { levelPct: 40, health: 'overvoltage' } }; }),
+  'telefono con la batteria guasta': cambia(SANO, (s) => { s.phone = { battery: { levelPct: 40, status: 'charging', plugged: 'dock', health: 'failure', tempC: 20 } }; }),
+  'telefono che non dice niente': cambia(SANO, (s) => { s.phone = { battery: { levelPct: 40 } }; }),
+  'telefono non letto': cambia(SANO, (s) => { delete s.phone; s.errors = [{ probe: 'Telefono: spazio, batteria e sistema', message: DICE.salute }]; }),
   'cavo': cambia(TELEFONO, (s) => { s.adapters = [{ ...wlan(), name: 'eth0', kind: 'ethernet', linkMbps: 100 }]; delete s.wifi!.connected; }),
 };
 // Le due dimostrazioni come se le avesse misurate un telefono: portano dentro tutti gli altri giudizi della rete.

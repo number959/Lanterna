@@ -51,7 +51,7 @@ export function DocumentPreview({
     window.addEventListener('afterprint', () => root.classList.remove('pdoc-printing'), { once: true });
     window.print();
   };
-  const file = `stato-${scan.pc ? 'pc' : 'rete'}-${(scan.agent.host || 'polaris').replace(/[^\w.-]+/g, '_')}-${scan.agent.startedAt.slice(0, 10)}.html`;
+  const file = `stato-${scan.pc ? 'pc' : scan.phone ? 'telefono' : 'rete'}-${(scan.agent.host || 'polaris').replace(/[^\w.-]+/g, '_')}-${scan.agent.startedAt.slice(0, 10)}.html`;
 
   return createPortal(
     <div className="pdoc-portal">

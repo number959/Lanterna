@@ -43,11 +43,11 @@ var (
 
 	mu sync.Mutex // una scrittura alla volta: la pagina può essere aperta due volte
 
-	pagine   = []string{"overview", "pc", "wifi", "lan", "internet", "router", "infra"} // le altre non si ricordano mai
+	pagine   = []string{"overview", "pc", "telefono", "wifi", "lan", "internet", "router", "infra"} // le altre non si ricordano mai
 	giudizi  = []string{"ok", "attenzione", "problema", "niente"}
 	soloDati = regexp.MustCompile(`^(porta \d{1,5}|Wi-Fi \dE?|\d\dH\d|bene|acceso|spento|attivo|disattivato|assente|libero|nessuno|oggi|scaduto|` +
-		`in sospeso|non apre|cifrato|non cifrato|non protetto|[−<]?\d{1,6}([.,]\d{1,2})?` +
-		`( (\d{1,6}([.,]\d{1,2})?|%|dBm|dB|ms|s|min|h|GB|TB|MB|Mbit/s|byte|su|fa|con|reti|rete|salti|salto|giorni|giorno|volte|` +
+		`in sospeso|non apre|cifrato|non cifrato|non protetto|buona|guasta|esaurita|surriscaldata|troppo fredda|freno (?:leggero|moderato|forte|critico|emergenza)|[−<]?\d{1,6}([.,]\d{1,2})?` +
+		`( (\d{1,6}([.,]\d{1,2})?|%|°C|dBm|dB|ms|s|min|h|GB|TB|MB|Mbit/s|byte|su|fa|con|reti|rete|salti|salto|giorni|giorno|volte|` +
 		`volta|eventi|evento|problemi|problema|avvisi|avviso|dispositivi|dispositivo|programmi|programma)){0,4})?$`)
 )
 

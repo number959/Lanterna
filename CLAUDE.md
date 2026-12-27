@@ -50,8 +50,8 @@ programma fa da finestra (`Polaris.exe`, con WebView2) e da riga di comando (`po
 usa la 8737 se manca `--port`. I dati restano sul PC, salvo il test di velocità con M-Lab e
 il caricamento di una copia su MEGA, che sceglie l'utente.
 
-Dal 25/12/2026 c'è anche **l'app per Android** (`docs/ANDROID.md`): la stessa pagina e lo stesso agente Go, avviato come processo da un guscio Java. Ha nove pagine su dodici:
-mancano Computer, Inventario e Trasferimento, che leggono Windows.
+Dal 25/12/2026 c'è anche **l'app per Android** (`docs/ANDROID.md`): la stessa pagina e lo stesso agente Go, avviato come processo da un guscio Java. Ha dieci pagine: al posto
+di Computer c'è «Telefono» (spazio, batteria, prestazioni, sistema; 27/12/2026), e mancano Inventario e Trasferimento, che leggono Windows.
 
 Dal 26/12/2026 c'è **l'app per lo schermo Waveshare** da 3,5 pollici (`docs/WAVESHARE.md`): un programma a parte, in C, che si tiene in mano e ascolta il Wi-Fi senza
 trasmettere. Mai provata sulla scheda, che arriva verso il 27/1/2027.
@@ -77,7 +77,7 @@ goja lo stesso `engine.js`, quindi il rapporto da riga di comando è uguale a qu
 | `android/` | guscio dell'app Android: Java 11, senza AndroidX, una finestra con la pagina |
 | `waveshare/` | app per lo schermo Waveshare (ESP32-C5): `nucleo/` (tutta l'app in C11, senza ESP-IDF), `main/` (la scheda), `pagina/` (lo stesso nucleo nel browser), `prove/`, `caratteri/` |
 | `windows/winres/` | icona e `winres.json` (manifest e versione) |
-| `core/src/engine/` | motore senza DOM; `global.ts` è l'ingresso per goja |
+| `core/src/engine/` | motore senza DOM; `global.ts` è l'ingresso per goja; `telefono.ts` giudica il telefono (`scan.phone`), `pc.ts` il computer (`scan.pc`) |
 | `core/src/ui/` | interfaccia React |
 | `core/src/ui/cielo/` | la prima schermata di ogni pagina: costellazioni, stelle, disegni dentro le stelle, parole semplici, quali schede stanno in quale stella |
 | `core/prove/cielo.cjs` | prove e foto della pagina vera in Chromium, con un agente finto (servono `npm run build` e Playwright) |

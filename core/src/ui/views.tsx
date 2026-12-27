@@ -28,7 +28,7 @@ import { DI, Forma, Segno } from './cielo/segno';
 import { bello, corto } from './cielo/stelle';
 import { fattiDi, type Spunte } from './cielo/stelle-altre';
 
-export type View = 'overview' | 'pc' | 'wifi' | 'lan' | 'internet' | 'router' | 'infra' | 'plan' | 'monitor' | 'guide' | 'inventario' | 'trasferimento';
+export type View = 'overview' | 'pc' | 'telefono' | 'wifi' | 'lan' | 'internet' | 'router' | 'infra' | 'plan' | 'monitor' | 'guide' | 'inventario' | 'trasferimento';
 
 /** Risposte dell'autovalutazione: restano sul PC, l'App le unisce al rapporto. */
 export interface AssessmentState {

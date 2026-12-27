@@ -5,6 +5,7 @@ import { analyze, type Scan } from '../src/engine';
 import { clinicScan } from '../src/demo/clinic';
 import { demoScan } from '../src/demo/sample';
 import { NOMI, type PaginaId } from '../src/ui/cielo/figure';
+import { pagineDi } from '../src/ui/telefono';
 import { via } from '../src/ui/cielo/fogli';
 import { STELLE, type PaginaAnalisi } from '../src/ui/cielo/frasi';
 import { Menu } from '../src/ui/cielo/menu';
@@ -113,13 +114,13 @@ describe('durante l’analisi', () => {
 });
 
 describe('il menu', () => {
-  const menu = (s: Scan, pagina: PaginaId = 'wifi', live = false) => testo(renderToStaticMarkup(createElement(Menu, { pagina, quadri: quadri(s), vai: niente, inCorso: live ? ['monitor', 'trasferimento'] : [], aperto: false, onAperto: niente, children: 'leve' })));
+  const menu = (s: Scan, pagina: PaginaId = 'wifi', live = false) => testo(renderToStaticMarkup(createElement(Menu, { pagine: pagineDi(s), pagina, quadri: quadri(s), vai: niente, inCorso: live ? ['monitor', 'trasferimento'] : [], aperto: false, onAperto: niente, children: 'leve' })));
   it('dodici costellazioni con il loro tasto; quelle con un guasto si riconoscono dalla figura e dal nome letto', () => {
     const html = menu(demoScan), q = quadri(demoScan), voci = html.split('<button').slice(1).filter((x) => x.includes('data-pag='));
     expect(voci.length).toBe(12);
     expect(voci.filter((x) => x.includes('aria-current="page"')).length).toBe(1);
     voci.forEach((x, i) => {
-      const id = Object.keys(NOMI)[i] as PaginaId, toni = q[id].stelle.map((y) => y.tono), tasto = i < 9 ? i + 1 : i === 9 ? 0 : '';
+      const id = pagineDi(demoScan)[i], toni = q[id].stelle.map((y) => y.tono), tasto = i < 9 ? i + 1 : i === 9 ? 0 : '';
       expect(x).toContain(NOMI[id]);
       if (tasto !== '') expect(x).toContain(`tasto ${tasto}`);
       // Panoramica e Piano ripetono i guasti delle altre pagine: le loro figure restano intere.

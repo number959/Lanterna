@@ -585,7 +585,8 @@ func TestPorta(t *testing.T) {
 // L'eseguibile vero con i soli dati mobili: non tocca nessuna rete, quindi gira dappertutto.
 func TestAgente(t *testing.T) {
 	a := avvia(t)
-	a.dici("{rotta", strings.Repeat("x", rigaMassima+10), `{"tipo":"telefono","modello":"Samsung SM-S918B","android":"16","api":36}`, soloMobile, senzaPermesso)
+	a.dici("{rotta", strings.Repeat("x", rigaMassima+10), `{"tipo":"telefono","modello":"Samsung SM-S918B","android":"16","api":36}`, soloMobile, senzaPermesso,
+		`{"tipo":"salute","id":1,"batteria":{"percento":87,"stato":3}}`)
 	a.entra()
 	var info map[string]any
 	if n := a.chiedi("GET", "/api/info", "", &info); n != 200 || info["platform"] != "android" || info["host"] != "Samsung SM-S918B" || info["elevated"] == true {
@@ -603,6 +604,9 @@ func TestAgente(t *testing.T) {
 	if len(s.Errors) != 1 || !strings.Contains(s.Errors[0].Message, "collega il telefono al Wi-Fi") {
 		t.Errorf("errori: %+v", s.Errors)
 	}
+	if s.Phone == nil || s.Phone.Battery == nil || s.Phone.Battery.LevelPct != 87 { // anche senza una rete da misurare
+		t.Errorf("salute del telefono: %+v", s.Phone)
+	}
 	a.chiudi()
 	if e := a.errori.String(); !strings.Contains(e, "non valida") || !strings.Contains(e, "troppo lunga") {
 		t.Errorf("stderr: %s", e)
@@ -619,7 +623,7 @@ func TestAgenteInRete(t *testing.T) {
 	reti := esempio(t)
 	a.dici(reti[0], suLan0, reti[2])
 	a.entra()
-	go func() { // il guscio: risponde a «guarda» e a «cerca»
+	go func() { // il guscio: risponde a «guarda», a «cerca» e a «salute»
 		var ogni <-chan time.Time
 		for {
 			select {
@@ -630,6 +634,8 @@ func TestAgenteInRete(t *testing.T) {
 				switch v["tipo"] {
 				case "cerca":
 					a.dici(fmt.Sprintf(`{"tipo":"cercata","id":%v,"partita":true}`, v["id"]), reti[3])
+				case "salute":
+					a.dici(fmt.Sprintf(`{"tipo":"salute","id":%v,"memoria":{"totale":8000000000,"libera":3000000000}}`, v["id"]))
 				case "guarda":
 					if ogni = nil; v["ogniMs"].(float64) > 0 {
 						ogni = time.Tick(time.Duration(v["ogniMs"].(float64)) * time.Millisecond)

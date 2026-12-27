@@ -19,6 +19,7 @@ import { azioneTelefono, soloPC, SUL_TELEFONO } from './kb/telefono';
 import { dietroPortale, FUORI, fuoriRete, qui } from './dispositivo';
 import { scoreAssessment } from './kb/assessment';
 import { analyzePc } from './pc';
+import { analyzePhone } from './telefono';
 import type {
   Adapter,
   Analysis,
@@ -59,6 +60,7 @@ const SEV_POINTS: Record<Severity, number | null> = { ok: 100, info: 95, warn: 5
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   pc: 'Computer',
+  phone: 'Telefono',
   wifi: 'Wi-Fi',
   lan: 'Rete locale',
   internet: 'Internet',
@@ -81,6 +83,7 @@ const CATEGORY_WEIGHT: Record<Category, number> = {
   security: 0.1,
   infra: 0.15,
   pc: 0.25,
+  phone: 0.25,
 };
 
 export function worse(a: Severity, b: Severity): Severity {
@@ -1581,7 +1584,7 @@ function buildPlan(findings: Finding[], tel: boolean): PlanItem[] {
   return [...map.values()].sort((a, b) => b.priority - a.priority);
 }
 
-function headline(score: number, findings: Finding[], cats: CategoryScore[], failed: number, withPc: boolean): string {
+function headline(score: number, findings: Finding[], cats: CategoryScore[], failed: number, insieme: string): string {
   const crit = findings.filter((f) => f.severity === 'crit');
   const warn = findings.filter((f) => f.severity === 'warn');
   const note = failed ? ` ${failed === 1 ? 'Una misura non è riuscita' : `${failed} misure non sono riuscite`}: quelle aree non sono valutate.` : '';
@@ -1593,10 +1596,10 @@ function headline(score: number, findings: Finding[], cats: CategoryScore[], fai
   if (warn.length) parts.push(`${warn.length} ${warn.length === 1 ? 'avviso' : 'avvisi'}`);
   const lead = crit.length
     ? 'Attenzione'
-    : withPc
+    : insieme
       ? score >= 70
-        ? 'PC e rete in buona salute, ma migliorabili'
-        : 'PC e rete migliorabili'
+        ? `${insieme} in buona salute, ma migliorabili`
+        : `${insieme} migliorabili`
       : score >= 70
         ? 'Rete in buona salute, ma migliorabile'
         : 'Rete migliorabile';
@@ -1624,6 +1627,7 @@ export function analyze(intero: Scan): Analysis {
   analyzeInfra(scan, c);
   analyzeDiscovery(scan, (f) => c.add(f), primary);
   analyzePc(scan, (f) => c.add(f));
+  analyzePhone(scan, (f) => c.add(f));
   // Dispositivi e driver, come Gestione dispositivi.
   analyzeDevices(scan, (f) => c.add(f));
   // Processi con firma e connessioni (Process Explorer), avvio automatico esteso (Autoruns).
@@ -1643,8 +1647,8 @@ export function analyze(intero: Scan): Analysis {
   analyzeCrashes(scan, (f) => c.add(f));
 
   const findings = c.findings.sort((a, b) => SEV_RANK[b.severity] - SEV_RANK[a.severity]);
-  // Il computer non c'è: né voto, né «non valutato».
-  const categories = scoreCategories(findings).filter((x) => !tel || x.category !== 'pc');
+  // Un telefono non ha un computer, e un PC non ha un telefono: né voto, né «non valutato».
+  const categories = scoreCategories(findings).filter((x) => x.category !== (tel ? 'pc' : 'phone'));
   let wsum = 0;
   let total = 0;
   for (const cat of categories) {
@@ -1665,7 +1669,7 @@ export function analyze(intero: Scan): Analysis {
       ? FUORI[fuori].sintesi
       : portale
       ? 'Rete misurata solo in parte: c\'è una pagina di accesso da completare. Apri un sito nel browser del telefono, entra e ripeti l\'analisi.'
-      : headline(score, findings, categories, scan.errors.length, !!scan.pc),
+      : headline(score, findings, categories, scan.errors.length, scan.pc ? 'PC e rete' : scan.phone ? 'Telefono e rete' : ''),
     categories,
     findings,
     plan: buildPlan(findings, tel),

@@ -17,6 +17,7 @@ import { BenchCard, DefenderCard, DisksGrid, EventsCard, HardwareCard, NotePc, P
 import { ProcsCard } from '../procs';
 import { PrintersCard, ProtectionCard } from '../protect';
 import { RamTestCard } from '../ramtest';
+import { schedaTelefono } from '../salute';
 import { SensorsCard } from '../sensors';
 import { SpaceCard } from '../space';
 import { SpeedCard } from '../speedtest';
@@ -90,6 +91,12 @@ export const FOGLI: Record<PaginaFogli, Foglio[]> = {
     { id: 'scheda', titolo: 'Scheda tecnica', se: pc((d) => d.hardware), C: ({ scan, live, source }) => <HardwareCard pc={scan.pc!} live={live} source={source} /> },
     { id: 'dettagli', titolo: 'Dettagli del sistema', se: pc(() => true), C: ({ scan }) => <SystemDetails pc={scan.pc!} /> },
     { id: 'attrezzi', titolo: 'Cassetta degli attrezzi', C: Toolbox },
+  ],
+  telefono: [
+    { id: 'spazio', stelle: ['spazio'], titolo: 'La memoria interna', se: ({ scan }) => scan.phone?.storage, C: schedaTelefono('spazio') },
+    { id: 'batteria', stelle: ['batteria'], titolo: 'La batteria', se: ({ scan }) => scan.phone?.battery, C: schedaTelefono('batteria') },
+    { id: 'prestazioni', stelle: ['prestazioni'], titolo: 'Memoria, calore e processore', se: ({ scan }) => scan.phone?.memory || scan.phone?.system, C: schedaTelefono('prestazioni') },
+    { id: 'sistema', stelle: ['sistema'], titolo: 'Modello e versione di Android', se: ({ scan }) => scan.phone, C: schedaTelefono('sistema') },
   ],
   wifi: [
     { id: 'fermo', titolo: 'Perché non ci sono misure', se: ({ scan }) => !scan.wifi?.connected, C: WifiFermo },

@@ -24,10 +24,10 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('schede e collegamenti', () => {
   it('nessun titolo parla del PC, e i collegamenti valgono con tutt’e due i nomi', async () => {
-    const { PAGINE } = await import('../src/ui/telefono');
+    const { pagineDi } = await import('../src/ui/telefono');
     for (const s of [demoScan, clinicScan]) {
       const scan = scanTelefono(s), p = { scan, analysis: analyze(scan), live: true } as unknown as ViewProps;
-      for (const pagina of PAGINE.filter((x): x is keyof typeof FOGLI => x in FOGLI)) for (const f of fogliDi(p, pagina)) expect(titoloDi(f, p), pagina).not.toMatch(/\bPC\b|Windows/);
+      for (const pagina of pagineDi(scan).filter((x): x is keyof typeof FOGLI => x in FOGLI)) for (const f of fogliDi(p, pagina)) expect(titoloDi(f, p), pagina).not.toMatch(/\bPC\b|Windows/);
     }
     expect(via('Rete locale > Risposta > Tratto telefono → router: 3 ms')).toEqual(via('Rete locale > Risposta > Tratto PC → router: 3 ms'));
     expect(via('Rete locale > Risposta > Tratto telefono → router')).toBeDefined();

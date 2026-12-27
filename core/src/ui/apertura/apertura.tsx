@@ -156,7 +156,7 @@ export function Apertura({ stato, passi, cielo, onFase }: { stato: StatoApertura
     <div className={`apertura ${via}`}>
       <canvas ref={tela} aria-hidden="true" />
       <p className="sr-only" role="status">
-        {stato === 'attesa' ? `Analisi ${TELEFONO ? 'della rete' : 'di PC e rete'} in corso${misura ? `: ${misura}` : ''}` : 'Analisi completata'}
+        {stato === 'attesa' ? `Analisi ${TELEFONO ? 'di telefono e rete' : 'di PC e rete'} in corso${misura ? `: ${misura}` : ''}` : 'Analisi completata'}
       </p>
       <p className="apertura-testo" aria-hidden="true">
         {didascalia(stato, passi)}

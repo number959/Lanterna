@@ -51,7 +51,7 @@ import { sameSpeedTarget } from './speedtest';
 import type { SpeedTargetRef } from './speedtest';
 import type { SpaceTarget } from './space';
 import { allora, momentiDi, useMisure, useStorico } from './storico';
-import { avvisi, chiudiSopra, guasto, PAGINE, seguiSalvataggi, TELEFONO, useIndietro, useTelefono } from './telefono';
+import { avvisi, chiudiSopra, guasto, pagineDi, seguiSalvataggi, TELEFONO, useIndietro, useTelefono } from './telefono';
 import { apply, effective as temaVero, useTheme } from './theme';
 import type { ThemePref } from './theme';
 import { LOCATION_MARK } from '../tools';
@@ -191,7 +191,9 @@ function Shell() {
   const sipario = apertura === 'film' || apertura === 'largo';
   // Le schede stanno sotto la prima schermata: si montano a film finito e a pezzetti, così la stella che arriva non si inceppa.
   const schede = !useDeferredValue(coperta);
-  const [view, setView] = useState<View>(diretta ? 'trasferimento' : 'overview');
+  const [vista, setView] = useState<View>(diretta ? 'trasferimento' : 'overview');
+  // Aperto il rapporto di un altro, la pagina di chi ha misurato cambia: «Computer» o «Telefono».
+  const pagine = pagineDi(scan), view: View = pagine.indexOf(vista) >= 0 ? vista : vista === 'pc' ? 'telefono' : vista === 'telefono' ? 'pc' : 'overview';
   const [focus, setFocus] = useState<string | undefined>();
   // La stella aperta, la punta da cui si è entrati nella pagina, la scheda a cui saltare e il menu delle finestre strette.
   const [aperta, setAperta] = useState(-1);
@@ -214,6 +216,7 @@ function Shell() {
   const fermo = !!reduce || fx.lite || luceLenta();
   const fileRef = useRef<HTMLInputElement>(null);
   const viewRef = useRef(view);
+  viewRef.current = view;
   const quadriRef = useRef({} as Record<PaginaId, Quadro>);
   // Inventario tecnico e trasferimento sul telefono non ci sono: non si interrogano nemmeno.
   const inv = useInventario(!!agent && !TELEFONO);
@@ -534,7 +537,8 @@ function Shell() {
       if (!q) return;
       [v, f] = q;
     }
-    if (PAGINE.indexOf(v) < 0) return toast('Questa parte c’è solo in Polaris per Windows', 'warn');
+    const sue = pagineDi(scanRef.current);
+    if (sue.indexOf(v) < 0) return toast(TELEFONO ? 'Questa parte c’è solo in Polaris per Windows' : v === 'pc' ? 'Questo rapporto viene da un telefono: la pagina Computer non c’è' : 'Questo rapporto viene da un PC: la pagina Telefono non c’è', 'warn');
     let i = -1, foglio = '';
     if (f?.startsWith('s:')) {
       const [s, g = ''] = f.slice(2).split('/');
@@ -551,7 +555,7 @@ function Shell() {
       const p = da ?? (v === 'overview' ? puntaDi(prima, scanRef.current) : -1);
       if (da !== undefined) play('stella', { i: da, male: stonata(quadriRef.current.overview.stelle[da]?.tono) });
       else if (v === 'overview') play('casa');
-      else play('gira', { verso: PAGINE.indexOf(v) > PAGINE.indexOf(prima) ? 1 : -1 });
+      else play('gira', { verso: sue.indexOf(v) > sue.indexOf(prima) ? 1 : -1 });
       setPunta(p < 0 ? undefined : p);
       // Entrando in una stella della Panoramica si resta nel giorno che si guarda; ogni altra strada porta ad adesso.
       if (da === undefined) setMomento(null);
@@ -618,7 +622,7 @@ function Shell() {
     if (copertaRef.current || document.documentElement.classList.contains('pdoc-open') || document.querySelector('.modal-portal')) return;
     if (e.key >= '0' && e.key <= '9') {
       e.preventDefault();
-      const p = PAGINE[e.key === '0' ? 9 : Number(e.key) - 1];
+      const p = pagine[e.key === '0' ? 9 : Number(e.key) - 1];
       if (p) go(p);
     } else if (e.key === '/') {
       e.preventDefault();
@@ -730,12 +734,12 @@ function Shell() {
 
   // Le quattro risposte di ogni pagina: durante l'analisi aspettano le loro sonde.
   const quadriAnalisi = useMemo(() => {
-    const q = Object.fromEntries(PAGINE.map((p) => [p, quadroVuoto()])) as Record<PaginaId, Quadro>;
+    const q = Object.fromEntries(pagineDi(scan).map((p) => [p, quadroVuoto()])) as Record<PaginaId, Quadro>;
     q.plan = quadroPiano(scanning ? null : analysis, fatti, gruppo, scanning);
     q.guide = quadroGuida(giaLetti);
     for (const p of ANALISI) q[p] = scanning ? quadroAttesa(p, busy ? progress?.steps ?? [] : null) : effective && analysis ? quadro(p, effective, analysis) : quadroVuoto(p, error);
     return q;
-  }, [scanning, busy, progress, effective, analysis, error, fatti, gruppo, giaLetti]);
+  }, [scan, scanning, busy, progress, effective, analysis, error, fatti, gruppo, giaLetti]);
   const stelleMonitor = useMemo(() => quadroMonitor({ live: monitor.live, running: monitor.running, samples: monitor.samples, riepilogo: monitor.riepilogo }), [monitor.live, monitor.running, monitor.samples, monitor.riepilogo]);
   const scansioneInv = useScansione(), [aggiorno, aggiornaFoglio] = useExcel(inv);
   const stelleInventario = useMemo(
@@ -890,7 +894,7 @@ function Shell() {
       case 'plan':
         return [...rifai, TELEFONO ? documento : { ...documento, nome: 'Stampa il piano' }];
       default:
-        return view === 'router' ? rifai : [];
+        return view === 'router' || view === 'telefono' ? rifai : [];
     }
   })();
   const dati =
@@ -927,7 +931,7 @@ function Shell() {
         </filter>
       </svg>
       <div className={`app${conMenu ? ' col-menu' : ''}`} {...(coperta ? { inert: '' } : {})}>
-        <Menu pagina={view} quadri={visti} vai={dalMenu} inCorso={[...(monitor.running ? ['monitor' as const] : []), ...(infoTrasf?.lavoro?.inCorso ? ['trasferimento' as const] : [])]} aperto={conMenu} onAperto={setConMenu}>
+        <Menu pagine={pagine} pagina={view} quadri={visti} vai={dalMenu} inCorso={[...(monitor.running ? ['monitor' as const] : []), ...(infoTrasf?.lavoro?.inCorso ? ['trasferimento' as const] : [])]} aperto={conMenu} onAperto={setConMenu}>
           <Leva su={soundOn} onSu={setSoundOn}>Suoni</Leva>
           <Leva
             su={rossa}

@@ -51,7 +51,7 @@ export const basi: Guide[] = [
       ] },
       { t: 'h', text: 'Per il tecnico' },
       { t: 'p', text: 'Per sapere che cosa hai davanti apri **Impostazioni > Sistema** e scegli **Informazioni sul sistema** (in alcune versioni **Informazioni su**). Lì leggi processore, RAM, tipo di sistema ed edizione di Windows. Sui telefoni Android la voce è **Informazioni sullo smartphone**, o un nome simile, sempre nelle Impostazioni.' },
-      { t: 'p', text: 'Con Polaris sul PC la pagina Computer legge anche dischi e driver: vedi [[scheda-tecnica]]. Sul telefono Polaris controlla la rete, non i pezzi: vedi [[telefono-cosa-fa]].' },
+      { t: 'p', text: 'Con Polaris sul PC la pagina Computer legge anche dischi e driver: vedi [[scheda-tecnica]]. Sul telefono la pagina Telefono dice come stanno spazio, batteria e memoria: vedi [[telefono-salute]].' },
     ],
   },
   {

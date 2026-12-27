@@ -6,7 +6,7 @@ import type { View } from '../views';
 // Ogni giudizio del motore ha una stella e una risposta in poche parole. La gravità la decide il motore: qui si sceglie solo come
 // dirla. Il perché, la misura e che cosa fare restano i suoi. Una prova legge i sorgenti del motore e fallisce se ne manca uno.
 
-export type PaginaAnalisi = Extract<View, 'pc' | 'wifi' | 'lan' | 'internet' | 'router' | 'infra'>;
+export type PaginaAnalisi = Extract<View, 'pc' | 'telefono' | 'wifi' | 'lan' | 'internet' | 'router' | 'infra'>;
 
 /** Le quattro stelle di ogni pagina. `chi` è il soggetto delle risposte che cominciano con la minuscola: «Il disco» + «è quasi pieno». */
 export const STELLE = {
@@ -15,6 +15,12 @@ export const STELLE = {
     { id: 'memoria', nome: 'Memoria', chi: 'La memoria' },
     { id: 'disco', nome: 'Disco', chi: 'Il disco' },
     { id: 'stabilita', nome: 'Stabilità', chi: 'Windows' },
+  ],
+  telefono: [
+    { id: 'spazio', nome: 'Spazio', chi: 'Il telefono' },
+    { id: 'batteria', nome: 'Batteria', chi: 'La batteria' },
+    { id: 'prestazioni', nome: 'Prestazioni', chi: 'Il telefono' },
+    { id: 'sistema', nome: 'Sistema', chi: 'Android' },
   ],
   wifi: [
     { id: 'segnale', nome: 'Segnale', chi: 'Il Wi-Fi' },
@@ -103,6 +109,17 @@ export const FRASI: Record<string, Frase> = {
   'pc.printers': ['stabilita', 'La stampa ha un problema'],
   'pc.usb.ports': ['stabilita', 'Una porta USB dà errore', 'Una porta USB dà errore'],
   'pc.usb.speed': ['stabilita', 'Un disco USB va più piano del possibile'],
+
+  // Telefono
+  'phone.space': ['spazio', 'si sta riempiendo', 'è quasi pieno'],
+  'phone.battery': ['batteria', 'ha un problema', 'non tiene più la carica'],
+  'phone.batterytemp': ['batteria', 'scotta', 'è troppo calda'],
+  'phone.memory': ['prestazioni', 'La memoria sta finendo'],
+  'phone.thermal': ['prestazioni', 'rallenta perché scotta', 'è troppo caldo'],
+  'phone.saver': ['prestazioni'],
+  'phone.patch': ['sistema', 'non riceve correzioni da mesi'],
+  'phone.lock': ['sistema', 'Il telefono si apre senza PIN'],
+  'phone.uptime': ['sistema'],
 
   // Wi-Fi
   'wifi.rssi': ['segnale', 'arriva debole', 'arriva molto debole'],
@@ -240,6 +257,11 @@ const BREVI: Record<string, (f: Finding) => string> = {
   'pc.space.*': cento,
   'pc.ramuse': cento,
   'pc.battery': cento,
+  'phone.space': cento,
+  'phone.memory': (f) => f.value.split(' liberi')[0],
+  // «Prestazioni: forte» direbbe il contrario.
+  'phone.thermal': (f) => (f.severity === 'ok' ? '' : `freno ${f.value}`),
+  'phone.patch': (f) => (f.numeric ? num(f.numeric, 'giorno fa', 'giorni fa') : 'oggi'),
   // «Attenzione 100 %» direbbe la vita che resta: di un disco troppo caldo si scrivono i gradi.
   'pc.disk.*'(f) {
     const [, stato, vita] = /: (\S+)(?: (\d+ %))?/.exec(f.value) ?? ['', ''], perche = parole(f);

@@ -134,12 +134,12 @@ func TestFileRovinato(t *testing.T) {
 
 // Nel file finiscono solo giudizi e numeri con la loro unità: qualunque altra parola si perde.
 func TestSoloNumeri(t *testing.T) {
-	for _, buono := range []string{"", "38 s", "−79 dBm", "<1 ms", "5,0 %", "1 min 42 s", "3 su 5", "12 dispositivi", "172 Mbit/s", "4 avvisi", "1 volta", "1 evento", "1 giorno fa", "porta 443", "non cifrato", "spento", "Wi-Fi 4", "22H2"} {
+	for _, buono := range []string{"", "38 s", "−79 dBm", "<1 ms", "5,0 %", "1 min 42 s", "3 su 5", "12 dispositivi", "172 Mbit/s", "4 avvisi", "1 volta", "1 evento", "1 giorno fa", "porta 443", "non cifrato", "spento", "Wi-Fi 4", "22H2", "31,4 °C", "3,0 GB", "buona", "troppo fredda", "freno moderato", "42 giorni fa"} {
 		if got := pulisci(buono); got != buono {
 			t.Errorf("%q è diventato %q", buono, got)
 		}
 	}
-	for _, no := range []string{"MARIO-PC", "192.168.1.1", "aa:bb:cc:dd:ee:ff", "C:\\Users", "mario", "tizio@esempio.it", "5CG1234XYZ", "12345678901", "acceso mario", "1 mario", "fe80::1", "Wi-Fi Mario"} {
+	for _, no := range []string{"MARIO-PC", "192.168.1.1", "aa:bb:cc:dd:ee:ff", "C:\\Users", "mario", "tizio@esempio.it", "5CG1234XYZ", "12345678901", "acceso mario", "1 mario", "fe80::1", "Wi-Fi Mario", "freno mario", "buona mario"} {
 		if got := pulisci(no); got != "" {
 			t.Errorf("%q resta scritto: %q", no, got)
 		}

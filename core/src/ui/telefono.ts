@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { qui } from '../engine/dispositivo';
+import type { Scan } from '../engine/types';
 import { NOMI, type PaginaId } from './cielo/figure';
 
 // L'app Android mostra questa stessa pagina: quello che sa solo Android arriva dal guscio
@@ -26,7 +28,7 @@ export interface StatoTelefono {
 export interface Ponte {
   stato(): string;
   chiediPosizione(): void;
-  impostazioni(quale: 'posizione' | 'app' | 'wifi'): void;
+  impostazioni(quale: 'posizione' | 'app' | 'wifi' | 'spazio' | 'batteria' | 'sicurezza' | 'sistema'): void;
   /** Il contenuto in base64; l'esito arriva con l'evento «polaris-salvato». */
   salva(nome: string, tipo: string, base64: string): boolean;
   schermoAcceso(si: boolean): void;
@@ -45,8 +47,11 @@ export const ponte = typeof window === 'undefined' ? undefined : window.PolarisT
 export const TELEFONO = !!ponte;
 /** Chi misura, nelle frasi: «PC» e «telefono» vogliono gli stessi articoli. */
 export const QUI = TELEFONO ? 'telefono' : 'PC';
-/** Sul telefono non si aprono le pagine che descrivono o copiano un PC Windows. */
-export const PAGINE = (Object.keys(NOMI) as PaginaId[]).filter((p) => !TELEFONO || ['pc', 'inventario', 'trasferimento'].indexOf(p) < 0);
+/** Le pagine per il rapporto aperto: se l'ha fatto un telefono, al posto di «Computer» c'è «Telefono». L'app di Android non apre quelle che leggono Windows. */
+export function pagineDi(s?: Pick<Scan, 'agent'> | null): PaginaId[] {
+  const no: PaginaId[] = TELEFONO ? ['pc', 'inventario', 'trasferimento'] : [s && qui(s) === 'telefono' ? 'pc' : 'telefono'];
+  return (Object.keys(NOMI) as PaginaId[]).filter((p) => no.indexOf(p) < 0);
+}
 
 // ---- Le chiamate al guscio: se una non riesce la pagina va avanti, e l'ultimo guasto si legge in «Altro».
 

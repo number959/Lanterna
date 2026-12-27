@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Analysis, Scan } from '../engine';
+import { qui } from '../engine/dispositivo';
 import { ricordaAnalisi, type VoceStorico } from './api';
 import type { Tono } from './cielo/figure';
 import { STELLE, type PaginaAnalisi } from './cielo/frasi';
 import { elenco, quadro, type Quadro, type Stella } from './cielo/stelle';
 import { fa, type Momento } from './cielo/tempo';
 import { MAX_SAMPLES, type MonitorSample } from './monitor';
+import { TELEFONO } from './telefono';
 
 // Le analisi già fatte su questo PC e su questa rete. Le ricorda l'agente (storico.json): di ogni stella solo il giudizio e il
 // valore breve, quindi quando si torna indietro il resto non si inventa.
@@ -14,7 +16,7 @@ type Pagina = PaginaAnalisi | 'overview';
 const PAGINE = ['overview', ...Object.keys(STELLE)] as Pagina[];
 
 /** Quello che si ricorda di un'analisi. */
-export const stelleDa = (s: Scan, a: Analysis): VoceStorico['stelle'] => Object.fromEntries(PAGINE.map((p) => [p, quadro(p, s, a).stelle.map((x) => [x.tono, x.breve])]));
+export const stelleDa = (s: Scan, a: Analysis): VoceStorico['stelle'] => Object.fromEntries(PAGINE.filter((p) => p !== (qui(s) === 'telefono' ? 'pc' : 'telefono')).map((p) => [p, quadro(p, s, a).stelle.map((x) => [x.tono, x.breve])]));
 
 /** Le analisi già fatte, dalla più vecchia. Con `s` nullo (dimostrazione, rapporto aperto da file) non si ricorda e non si mostra niente. */
 export function useStorico(s: Scan | null, a: Analysis | null): VoceStorico[] {
@@ -36,8 +38,9 @@ const NESSUNA: VoceStorico[] = [];
     ha scritte un orologio sbagliato. */
 export const finoA = (voci: VoceStorico[], questa: VoceStorico): VoceStorico[] => [...voci.filter((x) => Date.parse(x.quando) < Date.parse(questa.quando)), questa];
 
+// Sul telefono, prima che ci fosse la pagina «Telefono», le quattro punte della Panoramica erano altre.
 export const momentiDi = (voci: readonly VoceStorico[], p: string): Momento[] =>
-  voci.filter((v) => v.stelle[p]).map((v) => ({ quando: Date.parse(v.quando), toni: v.stelle[p].map(([tono]) => tono) }));
+  voci.filter((v) => v.stelle[p] && (p !== 'overview' || !TELEFONO || v.stelle.telefono)).map((v) => ({ quando: Date.parse(v.quando), toni: v.stelle[p].map(([tono]) => tono) }));
 
 /** Come stavano le quattro linee del Monitor a ogni misura della sessione. */
 export function useMisure(misure: readonly MonitorSample[], q: Quadro): Momento[] {

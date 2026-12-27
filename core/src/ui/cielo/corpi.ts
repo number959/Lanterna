@@ -3,7 +3,7 @@ import { FIGURE, type PaginaId } from './figure';
 import { cl, dadi, giro, hash, mix, mix3, onda, sm, TAU, type P3 } from './lib';
 import type { Nuvola } from './luce';
 
-// Il corpo di luce delle undici costellazioni: la stessa polvere della stella STARNET. La accendono le quattro stelle della pagina, quindi
+// Il corpo di luce delle dodici costellazioni: la stessa polvere della stella STARNET. La accendono le quattro stelle della pagina, quindi
 // attorno a una stella malata la nebulosa prende il suo colore. Le misure sono quelle di figure.ts.
 
 /** Un granello: posto, caso, grandezza, luce sua, e quanta ne prende da ognuna delle quattro stelle. */
@@ -148,6 +148,15 @@ const CORPI: Partial<Record<PaginaId, (b: Bozza) => void>> = {
         const v = 0.1 + i * 0.145, u = (j + 0.5 + (i % 2) * 0.25) / 15.4, p = mix3(mix3(q[5], q[4], u), mix3(q[3], q[2], u), v);
         b.g(p[0] * 0.93, p[1], p[2], 0.8, 1.9);
       }
+  },
+  // Lo schermo del telefono è acceso: in mezzo la stella STARNET, sotto le file delle app.
+  telefono(b) {
+    b.parte();
+    b.telo([-0.5, 0.8, 0], [0.5, 0.8, 0], [0.5, -0.8, 0], [-0.5, -0.8, 0], 2600, (_, y) => 0.12 + 0.12 * gauss(y - 0.22, 0.5));
+    b.marchio([0, 0.24, 0.04], 0.4, 1);
+    b.nube([0, 0.78, 0.1], 0.05, 60, 1.6);
+    b.parte((g, t) => 0.6 + 0.4 * Math.sin(t * (0.5 + g.r) + g.r * 50));
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) b.nube([-0.3 + j * 0.2, -0.34 - i * 0.22, 0.06], 0.075, 80, 1.1);
   },
   // Le onde partono dalla stella in basso e si allargano.
   wifi(b) {

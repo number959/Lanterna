@@ -1,7 +1,7 @@
 import type { View } from '../views';
 import type { P3 } from './lib';
 
-// Le dodici costellazioni, una per pagina. Le prime quattro stelle sono le risposte della pagina, nell'ordine delle righe.
+// Le tredici costellazioni, una per pagina. Le prime quattro stelle sono le risposte della pagina, nell'ordine delle righe.
 
 export type PaginaId = View;
 /** Quello che dice una stella: come sta, o perché non lo sa. */
@@ -9,7 +9,7 @@ export type Tono = 'ok' | 'niente' | 'attesa' | 'attenzione' | 'problema';
 
 /** Le pagine, nell'ordine del menu e dei tasti: 1-9, poi 0. */
 export const NOMI: Record<PaginaId, string> = {
-  overview: 'Panoramica', pc: 'Computer', wifi: 'Wi-Fi', lan: 'Rete locale', internet: 'Internet e DNS', router: 'Router e sicurezza', infra: 'Infrastruttura', plan: 'Piano d’azione', monitor: 'Monitor', guide: 'Guida', inventario: 'Inventario tecnico',
+  overview: 'Panoramica', pc: 'Computer', telefono: 'Telefono', wifi: 'Wi-Fi', lan: 'Rete locale', internet: 'Internet e DNS', router: 'Router e sicurezza', infra: 'Infrastruttura', plan: 'Piano d’azione', monitor: 'Monitor', guide: 'Guida', inventario: 'Inventario tecnico',
   trasferimento: 'Trasferimento dati',
 };
 
@@ -39,6 +39,11 @@ export const FIGURE: Record<PaginaId, Figura> = {
   pc: {
     n: [[-0.66, 0.8, -0.1], [0.66, 0.8, -0.1], [1, -0.62, 0.3], [-1, -0.62, 0.3], [0.66, -0.14, 0], [-0.66, -0.14, 0], [0.2, -0.46, 0.2], [-0.2, -0.46, 0.2]],
     f: [...fila(0, 1, 4, 5, 0), [4, 2], [2, 3], [3, 5], [6, 7]], s: ['l', 'r', 'b', 'b'],
+  },
+  // Il telefono: lo schermo, la fotocamera in alto e la barra in basso.
+  telefono: {
+    n: [[-0.5, 0.8, 0], [0.5, 0.8, 0], [0.5, -0.8, 0], [-0.5, -0.8, 0], [-0.36, 0.94, 0], [0.36, 0.94, 0], [0.36, -0.94, 0], [-0.36, -0.94, 0], [0, 0.78, 0.1], [-0.16, -0.8, 0.1], [0.16, -0.8, 0.1]],
+    f: [...fila(0, 4, 5, 1, 2, 6, 7, 3, 0), [9, 10]], s: ['l', 'r', 'r', 'l'],
   },
   // L'antenna.
   wifi: {

@@ -524,7 +524,7 @@ const FA: { [K in Disegno['tipo']]: Fa<K> } = {
     corona(q, [0, 0.03, 0], 0.26, 260, 1, 0.1);
     q.astro(0, 0.04, 0, 1.1, 0.3, 0.14);
     v.forEach(({ nome, ok }, j) => {
-      const r = mix(0.3, 0.9, v.length > 1 ? j / (v.length - 1) : 0.5), y = 0.03 + j * 0.02, n = 14 + j * 6, a = 1.2 + (ok ? 0 : (j % 2 ? 0.7 : -0.5) * S.t + j), t = ok ? -0.5 : ok === null ? 0.3 : 0.75;
+      const r = mix(v.length === 2 ? 0.5 : 0.3, 0.9, v.length > 1 ? j / (v.length - 1) : 0.5), y = 0.03 + j * 0.02, n = 14 + j * 6, a = 1.2 + (ok ? 0 : (j % 2 ? 0.7 : -0.5) * S.t + j), t = ok ? -0.5 : ok === null ? 0.3 : 0.75;
       filo(q, (k) => [r * Math.cos(k * TAU + a), y, r * Math.sin(k * TAU + a)], Math.round(r * 520), ok === null ? 0.5 : 1.1, t, j + 1, 0.035);
       for (let i = 1; i < n; i++) {
         const g = a + (i / n) * TAU, da = r - 0.05;

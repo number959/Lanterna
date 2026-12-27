@@ -38,9 +38,13 @@ type guscio struct {
 	guardano   int
 	ricerche   int // l'ultimo identificativo dato
 	risposte   map[int]msgCercata
+	domande    int // quante volte si è chiesta la salute
+	salute     *msgSalute
 	nonSiLega  bool // Android ha rifiutato di legare un socket alla scheda
 	dnsInUso   int
 	lettiPrima time.Duration // quanto si aspetta la prima lettura; le prove lo accorciano
+
+	attesaSalute time.Duration
 }
 
 type (
@@ -96,7 +100,7 @@ type (
 )
 
 func nuovoGuscio(out io.Writer) *guscio {
-	return &guscio{out: out, nuova: make(chan struct{}), risposte: map[int]msgCercata{}, lettiPrima: 3 * time.Second}
+	return &guscio{out: out, nuova: make(chan struct{}), risposte: map[int]msgCercata{}, lettiPrima: 3 * time.Second, attesaSalute: 10 * time.Second}
 }
 
 const rigaMassima = 4 << 20 // cento reti con i loro elementi stanno in 200 KB
@@ -184,6 +188,12 @@ func (g *guscio) riga(b []byte) (err error) {
 			return err
 		}
 		g.risposte[m.ID] = *m
+	case "salute":
+		m, err := leggi[msgSalute](b)
+		if err != nil {
+			return err
+		}
+		g.salute = m
 	case "sfondo":
 		m, err := leggi[struct {
 			Si bool `json:"si"`

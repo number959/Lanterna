@@ -33,7 +33,9 @@ Le ricerche sono in `2026-12-25-ricerche/` (dove `verifiche.md` dice altro, vale
 
 ## 3. Che cosa si vede sul telefono
 
-Nove pagine su dodici: Panoramica, Wi-Fi, Rete locale, Internet, Router e difese, Infrastruttura, Piano, Monitor, Guida. Non ci sono Computer, Inventario tecnico e Trasferimento dati.
+Dieci pagine: Panoramica, Telefono (dal 27/12), Wi-Fi, Rete locale, Internet, Router e difese, Infrastruttura, Piano, Monitor, Guida. Non ci sono Computer, Inventario tecnico e Trasferimento dati.
+
+- **Telefono** (27/12): spazio, batteria, prestazioni e sistema, con quello che Android dà a ogni app senza permessi. Che cosa legge e con che soglie: `docs/ANDROID.md`.
 
 - **Scansione degli IP**: con la casella di autorizzazione, solo reti private da /22 a /30. Dà indirizzo, nome, tipo, tempo di risposta e servizi annunciati. Il MAC no: Android lo vieta.
 - **Diagramma di rete**: la stessa mappa, anche **a tutto schermo**, con due dita per ingrandire. Nella pagina il dito fa scorrere la pagina, non la mappa.
@@ -60,6 +62,10 @@ Il guscio lo avvia così: `libpolaris.so --dati <filesDir>` con le variabili `TZ
 {"tipo":"reti","fresche":true,"reti":[{"ssid":"Casa","bssid":"aa:bb:cc:dd:ee:ff","rssi":-54,"freq":5180,"larghezza":80,"centro0":5210,"centro1":0,"standard":6,"capacita":"[WPA2-PSK-CCMP][ESS]","etaMs":900,"ie":"<base64>"}]}
 {"tipo":"cercata","id":3,"partita":false,"perche":"limite"}
 {"tipo":"sfondo","si":true}
+{"tipo":"salute","id":1,"spazio":{"totale":128000000000,"libero":41500000000},
+ "batteria":{"percento":87,"stato":2,"presa":2,"salute":2,"decimi":314,"millivolt":4120,"cicli":212,"microampereora":3900000,"mancaMs":1800000},
+ "memoria":{"totale":7969177600,"libera":3221225472,"poca":false},
+ "sistema":{"caldo":0,"risparmio":false,"patch":"2026-11-05","accesoMs":93600000,"blocco":true,"core":8,"chip":"Google Tensor G4"}}
 ```
 
 - `schede`: gli stessi nomi JSON di `scan.Adapter`; `kind` è `wifi`, `ethernet`, `mobile` (nuovo) o `virtual` (VPN). `mtu` 0 = Android non lo dice: si omette.
@@ -71,6 +77,8 @@ Il guscio lo avvia così: `libpolaris.so --dati <filesDir>` con le variabili `TZ
   (id 255) è il primo byte del contenuto: è il formato che legge `windows/internal/ie`. `fresche` false = la ricerca non è riuscita e l'elenco è quello di prima.
 - `cercata`: risposta a `cerca`. `perche`: `limite`, `permesso`, `posizione`, `spento`.
 - `sfondo`: l'app è passata in secondo piano (true) o è tornata davanti (false).
+- `salute`: risposta a `salute`, con lo stesso `id`. I numeri sono quelli di Android (`BatteryManager`, `PowerManager`), i nomi li dà l'agente. Una parte che non si legge manca. Entro 10 secondi, se no
+  l'analisi va avanti e lo scrive tra le misure non riuscite. Mai numeri di serie, né il nome dato al telefono.
 
 **Dall'agente al guscio**
 
@@ -78,6 +86,7 @@ Il guscio lo avvia così: `libpolaris.so --dati <filesDir>` con le variabili `TZ
 {"tipo":"pronto","indirizzo":"http://127.0.0.1:28737/?k=3f…"}
 {"tipo":"cerca","id":3}
 {"tipo":"guarda","ogniMs":1000}
+{"tipo":"salute","id":1}
 ```
 
 - `pronto`: la pagina da aprire. La chiave vale una volta sola e diventa un cookie: **senza cookie ogni `/api/` risponde 403**, perché su Android la porta la vedono tutte le app.
@@ -92,7 +101,7 @@ Il guscio lo avvia così: `libpolaris.so --dati <filesDir>` con le variabili `TZ
 |---|---|
 | `stato(): string` | JSON `{"modello","android","api","versione","posizione":"precisa\|approssimativa\|no","chiedibile":bool,"posizioneAccesa":bool,"rete":"wifi\|cavo\|mobile\|nessuna","predefinita":"wifi\|cavo\|mobile\|nessuna","misurata":bool}`; `chiedibile` false = Android non mostra più la richiesta, si passa dalle impostazioni |
 | `chiediPosizione()` | la finestra di Android per il permesso |
-| `impostazioni(quale)` | `posizione`, `app`, `wifi` |
+| `impostazioni(quale)` | `posizione`, `app`, `wifi`, `spazio`, `batteria`, `sicurezza`, `sistema`; se il telefono non ha quella pagina si apre la prima delle Impostazioni |
 | `salva(nome, tipo, base64): boolean` | la finestra di Android «Salva in…», poi scrive il file |
 | `schermoAcceso(si)` | tiene acceso lo schermo durante una misura |
 | `tema(scuro)` | colore delle barre di sistema |

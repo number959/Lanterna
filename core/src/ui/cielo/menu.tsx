@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { PAGINE, TELEFONO } from '../telefono';
+import { TELEFONO } from '../telefono';
 import { icona, NOMI, type PaginaId, type Tono } from './figure';
 import { PAROLA, Segno } from './segno';
 import { male, type Quadro } from './stelle';
@@ -9,12 +9,12 @@ const toni = (id: PaginaId, q: Quadro): (Tono | undefined)[] => (id === 'overvie
 const peggiore = (v: (Tono | undefined)[]): Tono | undefined => (v.indexOf('problema') >= 0 ? 'problema' : v.find((t) => t));
 
 /** Le pagine, ognuna con la sua costellazione. Nelle finestre strette si apre dalla barra in basso. */
-export function Menu({ pagina, quadri, vai, inCorso, aperto, onAperto, children }: { pagina: PaginaId; quadri: Record<PaginaId, Quadro>; vai: (p: PaginaId) => void; inCorso: readonly PaginaId[]; aperto: boolean; onAperto: (si: boolean) => void; children: ReactNode }) {
+export function Menu({ pagine, pagina, quadri, vai, inCorso, aperto, onAperto, children }: { pagine: PaginaId[]; pagina: PaginaId; quadri: Record<PaginaId, Quadro>; vai: (p: PaginaId) => void; inCorso: readonly PaginaId[]; aperto: boolean; onAperto: (si: boolean) => void; children: ReactNode }) {
   return (
     <>
       <button type="button" className="barra" aria-expanded={aperto} aria-controls="menu" onClick={() => onAperto(!aperto)}>
         <span className="linee" aria-hidden="true">
-          {PAGINE.map((id) => (
+          {pagine.map((id) => (
             <i key={id} className={id === pagina ? 'qui' : undefined}>
               <Segno tono={peggiore(toni(id, quadri[id])) ?? 'ok'} />
             </i>
@@ -30,7 +30,7 @@ export function Menu({ pagina, quadri, vai, inCorso, aperto, onAperto, children 
       </button>
       <nav className="menu" id="menu" aria-label="Pagine">
         <div className="voci">
-          {PAGINE.map((id, i) => {
+          {pagine.map((id, i) => {
             const t = toni(id, quadri[id]), p = peggiore(t), tasto = i < 9 ? i + 1 : i === 9 ? 0 : undefined, vive = inCorso.indexOf(id) >= 0, poi = [p && PAROLA[p], vive && 'in corso'].filter(Boolean).join(', ');
             return (
               <button key={id} type="button" data-pag={id} aria-current={id === pagina ? 'page' : undefined} aria-label={poi ? `${NOMI[id]}, ${poi}` : undefined} title={tasto === undefined || TELEFONO ? NOMI[id] : `${NOMI[id]} (tasto ${tasto})`} onClick={() => vai(id)}>

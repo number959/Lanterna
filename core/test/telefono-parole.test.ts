@@ -116,7 +116,7 @@ describe('i casi che ha solo un telefono', () => {
     expect(a.headline).toMatch(/^Rete non misurata/);
     // Il router dell'operatore non risponde ai ping: non si giudica, e non finisce nel piano.
     expect(a.findings.filter((f) => /^(lan\.gw|net\.|dns\.|router\.|sec\.)/.test(f.id) && !f.id.startsWith('net.speed') && f.id !== 'net.bufferbloat').map((f) => f.id)).toEqual([]);
-    expect(a.plan.map((p) => p.action.id).filter((x) => x !== 'speed-compare-contract' && x !== 'enable-sqm')).toEqual([]);
+    expect(a.plan.map((p) => p.action.id).filter((x) => x !== 'speed-compare-contract' && x !== 'enable-sqm' && !x.startsWith('phone-'))).toEqual([]);
   });
 
   it('collegato al Wi-Fi ma misurato dai dati mobili: si spengono e si ripete', () => {
@@ -127,7 +127,7 @@ describe('i casi che ha solo un telefono', () => {
   });
 
   it('le parole che il motore riconosce sono ancora quelle dell’agente', () => {
-    const go = ['telefono/guscio.go', 'telefono/wifi.go', 'internal/collect/collect.go'].map((f) => readFileSync(new URL(`../../windows/${f}`, import.meta.url), 'utf8')).join('');
+    const go = ['telefono/guscio.go', 'telefono/salute.go', 'telefono/wifi.go', 'internal/collect/collect.go'].map((f) => readFileSync(new URL(`../../windows/${f}`, import.meta.url), 'utf8')).join('');
     for (const t of Object.values(DICE)) expect(go).toContain(`"${t}"`);
   });
 

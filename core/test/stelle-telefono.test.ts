@@ -11,16 +11,15 @@ import { rete, sicura } from './wififinto';
 // Una scansione fatta dal telefono, vista qui o sul PC: le quattro stelle parlano del telefono e di quello che sa misurare.
 
 const casa = scanTelefono({ ...demoScan, infra: { inventory: simulatedInventory(demoScan) } });
-const PAGINE = ['overview', 'wifi', 'lan', 'internet', 'router', 'infra'] as const;
+const PAGINE = ['overview', 'telefono', 'wifi', 'lan', 'internet', 'router', 'infra'] as const;
 const parole = (q: Quadro) => [q.frase, q.perche, ...q.stelle.flatMap((s) => [s.nome, s.titolo, s.che, ...(s.disegno?.tipo === 'orbite' ? s.disegno.altri.map((x) => x.nome) : [])])].join('\n');
 
 describe('una scansione del telefono', () => {
   const a = analyze(casa), q = Object.fromEntries(PAGINE.map((p) => [p, quadro(p, casa, a)])) as Record<(typeof PAGINE)[number], Quadro>;
 
-  it('nella Panoramica la quarta stella è il Wi-Fi, e porta alla sua pagina', () => {
-    expect(q.overview.stelle.map((s) => s.nome)).toEqual(['Internet', 'Sicurezza', 'Rete', 'Wi-Fi']);
-    expect(q.overview.stelle[3].va).toBe('wifi');
-    expect(['internet', 'router', 'lan', 'infra', 'wifi', 'pc'].map((p) => puntaDi(p as 'pc', casa))).toEqual([0, 1, 2, 2, 3, -1]);
+  it('nella Panoramica il Wi-Fi ha la sua stella e la quarta è il telefono: portano alle loro pagine', () => {
+    expect(q.overview.stelle.map((s) => [s.nome, s.va])).toEqual([['Internet', 'internet'], ['Wi-Fi', 'wifi'], ['Rete', 'lan'], ['Telefono', 'telefono']]);
+    expect(['internet', 'wifi', 'lan', 'router', 'infra', 'telefono', 'pc'].map((p) => puntaDi(p as 'pc', casa))).toEqual([0, 1, 2, 2, 2, 3, -1]);
     // Sul PC restano le sue.
     expect(quadro('overview', demoScan, analyze(demoScan)).stelle.map((s) => s.nome)).toEqual(['Internet', 'Sicurezza', 'Rete', 'Computer']);
     expect(puntaDi('pc', demoScan)).toBe(3);
@@ -54,18 +53,18 @@ describe('la Panoramica del telefono non dice di più di quello che ha misurato'
   it('su una rete aperta, senza il permesso, il problema è la protezione', () => {
     const q = vista(CASI['rete aperta senza permesso']);
     expect(q.frase).toBe('Il Wi-Fi non ha protezione.');
-    expect([q.stelle[3].tono, q.stelle[3].sotto]).toEqual(['problema', '1 problema']);
+    expect([q.stelle[1].tono, q.stelle[1].sotto]).toEqual(['problema', '1 problema']);
   });
 
   it('senza il permesso il resto va bene, e dice che cosa manca', () => {
-    const q = vista(SANO), wifi = q.stelle[3];
+    const q = vista(SANO), wifi = q.stelle[1];
     expect([q.frase, q.perche]).toEqual(['Quello che ho misurato va bene.', 'Da misurare: Canale.']);
     expect([wifi.tono, wifi.titolo, wifi.sotto]).toEqual(['ok', 'Quello che ho misurato va bene', 'Da misurare: Canale.']);
     const senza = vista(cambia(SANO, (s) => { delete s.wifi!.connected!.auth; }));
     expect(senza.perche).toBe('Da misurare: Canale, Protezione.');
     // Con tutto misurato resta quello di sempre.
     const bene = vista(cambia(SANO, (s) => { delete s.wifi!.error; s.wifi!.connected!.ssid = 'Casa'; s.wifi!.connected!.bssid = 'aa:bb:cc:00:00:01'; s.wifi!.networks = [rete('Casa', 36, -54, { bssid: 'aa:bb:cc:00:00:01', connected: true, widthMhz: 80, centerChannel: 42, phy: '802.11ax', security: { ...sicura('wpa3'), pmf: 'required' } })]; }));
-    expect([bene.frase, bene.perche, bene.stelle[3].titolo]).toEqual(['Va tutto bene.', 'Internet, router, rete e Wi-Fi sono a posto.', 'Tutto bene']);
+    expect([bene.frase, bene.perche, bene.stelle[1].titolo]).toEqual(['Va tutto bene.', 'Internet, Wi-Fi, rete e telefono sono a posto.', 'Tutto bene']);
   });
 
   it('il motivo della protezione che manca è il permesso, non la scheda', () => {
@@ -81,7 +80,7 @@ describe('la Panoramica del telefono non dice di più di quello che ha misurato'
     }
     for (const caso of ['solo dati mobili', 'niente rete', 'Wi-Fi spento']) {
       const q = vista(CASI[caso]);
-      expect([q.stelle[3].tono, q.stelle[3].titolo], caso).toEqual(['niente', 'Non in uso']);
+      expect([q.stelle[1].tono, q.stelle[1].titolo], caso).toEqual(['niente', 'Non in uso']);
       expect(q.frase, caso).toBe('Rete non misurata.');
       expect(q.perche.length, caso).toBeGreaterThan(30);
     }
@@ -115,7 +114,7 @@ describe('durante l’analisi, nell’app', () => {
     const { quadroAttesa, quadroVuoto } = await import('../src/ui/cielo/stelle');
     const q = quadroAttesa('router', [{ id: 'router', label: 'Router', state: 'running' }]);
     expect(q.stelle.map((s) => s.titolo)).toEqual(['Sto misurando', 'Sto misurando', 'Solo sul PC', 'Solo sul PC']);
-    expect(q.frase).toBe('Sto analizzando la rete.');
-    expect(quadroVuoto('overview').stelle.map((s) => s.nome)[3]).toBe('Wi-Fi');
+    expect(q.frase).toBe('Sto analizzando telefono e rete.');
+    expect(quadroVuoto('overview').stelle.map((s) => s.nome)[3]).toBe('Telefono');
   });
 });

@@ -126,6 +126,13 @@ const SCALE: Record<string, Scala | ((f: Finding, s: Scan) => Scala)> = {
   'pc.reliability': su(0, 10, 'su 10', [5, 'stabile'], [3, 'instabile'], 'molto instabile'),
   'pc.battery': su(0, 100, '%', [50, 'tiene'], [-Infinity, 'consumata']),
   'pc.updates': giu(120, 'giorni', [60, 'recente'], [Infinity, 'vecchio']),
+  // Servono insieme la percentuale e i GB: su un telefono grande le percentuali si spostano.
+  'phone.space': (_, s) => {
+    const pct = (gb: number, max: number) => Math.min(max, (100 * gb) / (s.phone?.storage?.totalGB ?? 100));
+    return su(0, 100, '% libero', [pct(10, 10), 'largo'], [pct(2, 5), 'poco'], 'quasi pieno');
+  },
+  'phone.batterytemp': giu(70, '°C', [45, 'normale'], [59.99, 'scotta'], 'troppo calda'),
+  'phone.patch': giu(365, 'giorni', [183, 'recenti'], [Infinity, 'vecchie']),
   'wifi.rssi': su(-95, -35, 'dBm', [-67, 'buono'], [-75, 'debole'], 'molto debole'),
   'wifi.room.*': su(-95, -35, 'dBm', [-72, 'buono'], [-80, 'debole'], 'molto debole'),
   'wifi.linkrate': su(0, 600, 'Mbit/s', [144, 'alta'], [54, 'bassa'], 'minima'),
@@ -168,6 +175,10 @@ const BENE: Record<StellaId, [id: string, ok: Detto, info?: Detto][]> = {
   memoria: [['pc.ramuse', 'Ce n’è abbastanza', 'Ne resta poca, ma basta'], ['pc.ram', 'Ce n’è abbastanza'], ['pc.cpuload', 'Il processore è tranquillo', 'Il processore sta lavorando']],
   disco: [['pc.space.*', 'Ha spazio', 'Ha ancora un po’ di spazio'], ['pc.disk.*', 'Sta bene'], ['pc.systemdisk', 'Windows sta su un disco veloce']],
   stabilita: [['pc.reliability', 'Regge bene', 'Qualche errore, niente di serio'], ['pc.events.bsod', 'Nessuna schermata blu'], ['pc.events.shutdown', 'Nessuno spegnimento improvviso', 'Qualche spegnimento improvviso'], ['pc.apps', 'I programmi non si bloccano', 'Qualche programma si è chiuso da solo'], ['pc.devices', 'I dispositivi funzionano', 'I dispositivi funzionano']],
+  spazio: [['phone.space', 'Ha spazio']],
+  batteria: [['phone.battery', 'Sta bene', 'È troppo fredda'], ['phone.batterytemp', 'Non è calda', 'È troppo fredda']],
+  prestazioni: [['phone.memory', 'Ha memoria libera'], ['phone.thermal', 'Non è rallentato', 'È caldo, ma va bene']],
+  sistema: [['phone.patch', 'Le correzioni sono recenti', 'Le correzioni hanno qualche mese'], ['phone.lock', 'Si apre solo col PIN']],
   segnale: [['wifi.rssi', 'Arriva bene'], ['wifi.room.*', 'Arriva bene nelle stanze', 'Nelle stanze arriva abbastanza bene']],
   canale: [['wifi.cochannel', 'È libero'], ['wifi.bssload', 'È poco occupato'], ['wifi.width', 'È della larghezza giusta', 'Va bene così']],
   velocita: [['wifi.linkrate', 'Corre'], ['wifi.phy', 'Usa uno standard recente']],
@@ -194,11 +205,12 @@ const numero = (v: number) => (v < 10 ? String(Math.round(v * 10) / 10).replace(
 /** I passi dell'analisi, come li chiama l'agente (`collect.go`): gli errori portano il nome, l'avanzamento anche la sigla. */
 export const PASSI: Record<string, string> = {
   adapters: 'Schede di rete e indirizzi', wifi: 'Reti Wi-Fi e segnale', gateway: 'Router: risposta e stabilità', router: 'Router: servizi e pannello', internet: 'Latenza verso Internet', trace: 'Percorso e MTU', dns: 'Server DNS', web: 'Navigazione web (HTTPS)', upnp: 'UPnP', firewall: 'Firewall di Windows', lan: 'Dispositivi in rete',
-  pc: 'Computer: sistema, dischi ed eventi', autoruns: 'Computer: avvio automatico', load: 'Computer: carico e processi', procs: 'Computer: processi, firme e connessioni',
+  pc: 'Computer: sistema, dischi ed eventi', autoruns: 'Computer: avvio automatico', load: 'Computer: carico e processi', procs: 'Computer: processi, firme e connessioni', telefono: 'Telefono: spazio, batteria e sistema',
 };
 /** Quali passi riempiono una stella; nessuno se si misura solo su richiesta. */
 export const SONDE: Record<StellaId, string[]> = {
   avvio: ['pc', 'autoruns'], memoria: ['load', 'pc', 'procs'], disco: ['pc'], stabilita: ['pc'],
+  spazio: ['telefono'], batteria: ['telefono'], prestazioni: ['telefono'], sistema: ['telefono'],
   segnale: ['wifi'], canale: ['wifi'], velocita: ['wifi'], protezione: ['wifi'],
   risposta: ['gateway', 'adapters'], cavi: ['adapters'], switch: [], apparecchi: ['lan', 'adapters'],
   sito: ['internet', 'web'], percorso: ['trace'], nomi: ['dns'], linea: [],
@@ -237,6 +249,7 @@ function manca(id: StellaId, s: Scan): [titolo: string, perche: string] {
   if (id === 'porte' || id === 'upnp' || id === 'risposta') return [NM, s.gateway ? 'Il router non ha dato questo dato.' : 'Il router non è stato trovato.'];
   if (id === 'sito' || id === 'percorso' || id === 'nomi') return [NM, 'In questo rapporto la misura verso Internet non c’è.'];
   if (id === 'apparecchi') return [NM, 'In questo rapporto non ci sono i dispositivi della rete.'];
+  if (SONDE[id][0] === 'telefono') return [NM, s.phone ? 'Android non ha dato questo dato.' : 'In questo rapporto non ci sono i dati del telefono.'];
   return [NM, s.pc ? 'Windows non ha dato questo dato.' : 'In questo rapporto non ci sono i dati del computer.'];
 }
 
@@ -245,6 +258,10 @@ export const CHE: Record<StellaId, string> = {
   memoria: 'Ogni stella è un pezzo di memoria, accesa se è occupata. Quando la memoria finisce, Windows si appoggia al disco e tutto rallenta.',
   disco: 'La galassia che gira sono i tuoi file. Lo spicchio buio è lo spazio libero.',
   stabilita: 'Un giro della spirale è un giorno. I getti di luce sono le volte in cui Windows si è fermato: se succede sempre alla stessa ora si mettono in fila da soli.',
+  spazio: 'La galassia che gira è quello che c’è sul telefono. Lo spicchio buio è lo spazio libero.',
+  batteria: 'La prima candela è alta quanto la carica che resta. L’altra è il calore: più è alta, più la batteria scotta.',
+  prestazioni: 'Ogni stella è un pezzo di memoria, accesa se è occupata.',
+  sistema: 'Ogni anello è una serratura del telefono: se è chiusa la sua stella sta in fila con le altre, se no gira a vuoto.',
   segnale: 'L’antenna è al centro. Il PC e le stanze misurate sono stelle, lontane quanto è debole il segnale che ci arriva.',
   canale: 'Ogni nebulosa è una rete, alta quanto arriva forte. Quelle davanti occupano la stessa aria della tua, e si parla uno alla volta.',
   velocita: 'Un fiume di stelle: più corsie ha, più roba passa insieme tra il PC e l’access point. Azzurra quella che arriva, bianca quella che parte. Un file vero va circa alla metà.',
@@ -284,6 +301,16 @@ const DISEGNI: Record<StellaId, (s: Scan, q: Finding, g: Finding[]) => Disegno |
       ...(pc?.events ?? []).filter((e) => e.kind === 'unexpected-shutdown' || (e.kind === 'bugcheck' && !pc?.crashes?.dumps.length)).map((e) => ({ x: x(e.last), nome: e.kind === 'bugcheck' ? 'schermata blu' : 'spento male' })),
     ];
     return { tipo: 'giorni', giorni: G, adesso, fatti: fatti.filter((f) => f.x >= 0 && f.x <= adesso) };
+  },
+  spazio: ({ phone }) => (phone?.storage ? { tipo: 'disco', libero: cl(phone.storage.freeGB / phone.storage.totalGB) } : null),
+  batteria({ phone }, _q, g) {
+    const b = phone?.battery, peso = (id: string) => ({ crit: 1, warn: 0.6 })[g.find((f) => f.id === id)?.severity as string] ?? 0;
+    return b ? { tipo: 'candele', voci: [{ nome: 'carica', testo: `${b.levelPct} %`, alta: cl(b.levelPct / 100), male: peso('phone.battery') }, ...(b.tempC === undefined ? [] : [{ nome: 'calore', testo: `${numero(b.tempC)} °C`, alta: cl(b.tempC / 60), male: peso('phone.batterytemp') }])] } : null;
+  },
+  prestazioni: ({ phone }) => (phone?.memory ? { tipo: 'cristallo', usata: cl(1 - phone.memory.availableMB / phone.memory.totalMB) } : null),
+  sistema({ phone }, _q, g) {
+    const y = phone?.system;
+    return y ? { tipo: 'combinazione', anelli: [...(y.patch ? [{ nome: 'correzioni', ok: !g.some((f) => f.id === 'phone.patch' && f.severity === 'warn') }] : []), { nome: 'blocco dello schermo', ok: y.screenLock }] } : null;
   },
   segnale: ({ wifi }, q) => ({
     tipo: 'segnale',
@@ -447,6 +474,7 @@ function stella(id: StellaId, nome: string, s: Scan, a: Analysis): Stella {
 const BENE_TUTTE: Record<PaginaAnalisi | 'overview', [frase: string, perche: string, vuoto: string]> = {
   overview: ['Va tutto bene.', 'Internet, router, rete e computer sono a posto.', 'Non c’è ancora nessuna misura.'],
   pc: ['Il PC sta bene.', 'Parte in fretta, ha memoria e spazio, non si blocca.', 'Il computer non è stato misurato.'],
+  telefono: ['Il telefono sta bene.', 'Ha spazio e memoria, la batteria non dà avvisi ed è aggiornato.', 'Il telefono non è stato misurato.'],
   wifi: ['Il Wi-Fi va bene.', 'Arriva bene, corre, ed è protetto.', 'Questo PC non è collegato al Wi-Fi.'],
   lan: ['La rete locale va bene.', 'Router, cavi e apparecchi rispondono.', 'La rete locale non è stata misurata.'],
   internet: ['Internet va bene.', 'I siti rispondono subito, e i nomi arrivano in fretta.', 'Internet non è stata misurata.'],
@@ -455,7 +483,7 @@ const BENE_TUTTE: Record<PaginaAnalisi | 'overview', [frase: string, perche: str
 };
 /** Le stesse frasi, dove sul telefono si misura altro. */
 const BENE_TELEFONO: Partial<typeof BENE_TUTTE> = {
-  overview: ['Va tutto bene.', 'Internet, router, rete e Wi-Fi sono a posto.', BENE_TUTTE.overview[2]],
+  overview: ['Va tutto bene.', 'Internet, Wi-Fi, rete e telefono sono a posto.', BENE_TUTTE.overview[2]],
   // Dal telefono si prova solo il router: i cavi e lo switch no, e gli apparecchi solo quando li si cerca.
   lan: ['La rete locale va bene.', 'Il router risponde subito.', BENE_TUTTE.lan[2]],
   router: ['Il router è chiuso bene.', 'Nessuna porta di troppo.', BENE_TUTTE.router[2]],
@@ -468,12 +496,12 @@ const PUNTE: Punta[] = [
   ['rete', 'Rete', ['wifi', 'lan', 'infra'], 'Wi-Fi, cavi, apparecchi e servizi.'],
   ['computer', 'Computer', ['pc'], 'Il PC su cui gira Polaris.'],
 ];
-/** Con un telefono il computer non c'è: il suo posto è del Wi-Fi. */
+/** Da un telefono si misura soprattutto il Wi-Fi: ha la sua punta, il router sta con la rete, e al posto del computer c'è il telefono. */
 const PUNTE_TELEFONO: Punta[] = [
   PUNTE[0],
-  ['router', 'Sicurezza', ['router'], 'Le porte del router e UPnP.'],
-  ['rete', 'Rete', ['lan', 'infra'], 'Il router, e gli apparecchi quando li cerchi.'],
   ['wifi', 'Wi-Fi', ['wifi'], 'Segnale, canale, velocità e protezione.'],
+  ['rete', 'Rete', ['lan', 'router', 'infra'], 'Il router e le sue porte, e gli apparecchi quando li cerchi.'],
+  ['telefono', 'Telefono', ['telefono'], 'Spazio, batteria, prestazioni e sistema.'],
 ];
 const punteDi = (telefono: boolean) => (telefono ? PUNTE_TELEFONO : PUNTE);
 const quanti = (g: Finding[]) => {
@@ -529,7 +557,7 @@ export function quadro(p: PaginaAnalisi | 'overview', s: Scan, a: Analysis): Qua
   const nascoste = telefono && p === 'overview' ? PUNTE_TELEFONO.flatMap(([, , pagine], i) => (stelle[i].tono === 'ok' ? mancanti(pagine, s, a) : [])) : [];
   const parte = nascoste.length > 0 || spente.some((x) => p === 'infra' || x.titolo === NM), da = spente.filter((x) => x.titolo !== SOLO_PC && !/in uso$/.test(x.titolo)).concat(nascoste);
   // Con il telefono attaccato a un cavo il Wi-Fi non è in uso: non si può dire che è a posto.
-  const tutto = telefono && p === 'overview' && spente.length ? bene.replace('rete e Wi-Fi', 'rete') : telefono && p === 'lan' && !s.infra?.inventory ? `${bene} Per gli apparecchi tocca «Cerca gli apparecchi».` : bene;
+  const tutto = telefono && p === 'overview' && spente.length ? bene.replace('Wi-Fi, ', '') : telefono && p === 'lan' && !s.infra?.inventory ? `${bene} Per gli apparecchi tocca «Cerca gli apparecchi».` : bene;
   return { stelle, frase: parte ? `${BENE_IN_PARTE}.` : frase, perche: da.length ? daMisurare(da) : tutto, misura: punteggio || (valori && `${valori}.`), fare: '' };
 }
 
@@ -551,7 +579,7 @@ export function quadroAttesa(p: PaginaAnalisi | 'overview', passi: ProgressStep[
     return { ...spenta(id, nome, 'Sto misurando', bello(suoi.find((x) => x.state === 'running')?.label ?? 'In attesa del suo turno')), tono: 'attesa' };
   });
   if (!passi) return { stelle, frase: 'Mi collego a Polaris.', perche: 'Un momento.', misura: '', fare: '' };
-  return { stelle, frase: TELEFONO ? 'Sto analizzando la rete.' : 'Sto analizzando PC e rete.', perche: v.length ? `${ora ? bello(ora.label) : 'Ultimi controlli'}. ${conta(n, 'misura', 'misure')} su ${v.length}.` : 'Preparo le misure.', misura: '', fare: '' };
+  return { stelle, frase: TELEFONO ? 'Sto analizzando telefono e rete.' : 'Sto analizzando PC e rete.', perche: v.length ? `${ora ? bello(ora.label) : 'Ultimi controlli'}. ${conta(n, 'misura', 'misure')} su ${v.length}.` : 'Preparo le misure.', misura: '', fare: '' };
 }
 
 /** Nessun rapporto: analisi non riuscita, o mai fatta. Senza pagina, quattro posti vuoti. */
