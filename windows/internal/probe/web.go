@@ -79,6 +79,9 @@ func RouterWeb(ctx context.Context, host string, httpsOpen bool) (*scan.RouterWe
 	return w, nil
 }
 
+// HTTPTargets sono i siti con cui si prova la navigazione: rispondono 204, senza contenuto.
+var HTTPTargets = []string{"https://www.google.com/generate_204", "https://cp.cloudflare.com/generate_204"}
+
 // HTTPCheck verifica la navigazione con una richiesta HTTPS reale,
 // passando dal proxy come farebbe il browser (vedi HTTPProxy).
 func HTTPCheck(ctx context.Context, url string) scan.HTTPCheck {

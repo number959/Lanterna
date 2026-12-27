@@ -6,6 +6,7 @@ import (
 	"archive/zip"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -25,6 +26,13 @@ func scrivi(t *testing.T, p string, contenuto []byte) {
 	}
 }
 
+func valore[T any](v *T) string {
+	if v == nil {
+		return "non misurata"
+	}
+	return fmt.Sprint(*v)
+}
+
 // Il controllo vero: una cartella pulita, poi una con il file di prova EICAR, da solo e dentro uno zip. EICAR non è un virus,
 // è un testo che gli antivirus riconoscono apposta: si usa solo sulle macchine della CI, perché su un PC vero farebbe scattare
 // l'avviso di Windows, e qui è scritto a pezzi, se no lo farebbe scattare questo file.
@@ -36,18 +44,32 @@ func TestControlloWindows(t *testing.T) {
 	scrivi(t, filepath.Join(dir, "pulito.txt"), []byte("niente"))
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
-	r, err := Run(ctx, Custom, dir)
+	// Prima del controllo le firme si aggiornano davvero, e si legge il resto.
+	var prep *Prep
+	inizio := time.Now()
+	r, err := Run(ctx, Custom, dir, func(p *Prep) {
+		prep = p
+		t.Logf("preparazione in %v: firme aggiornate %v %s, età %s, protezione cloud %s, servizio cloud %s",
+			time.Since(inizio).Round(100*time.Millisecond), p.Updated, p.UpdateError, valore(p.SignatureAgeDays), valore(p.Cloud), p.Network)
+	})
 	if err != nil {
 		t.Fatalf("cartella pulita: %v", err)
+	}
+	if prep == nil || r.Prep != prep {
+		t.Fatal("la preparazione non è arrivata prima del controllo e nell'esito")
+	}
+	if prep.Updated == (prep.UpdateError != "") || prep.Cloud == nil || !prep.Updated && prep.SignatureAgeDays == nil {
+		t.Errorf("preparazione: %+v", prep)
 	}
 	t.Logf("cartella pulita: %q in %d ms", r.Message, r.DurationMs)
 	if len(r.Found) != 0 || r.Message != "Nessuna minaccia trovata." || r.Path != dir {
 		t.Fatalf("cartella pulita: %d minacce", len(r.Found))
 	}
-	if _, err := Run(ctx, Custom, dir+"-manca"); err == nil {
+	nonParte := func(*Prep) { t.Error("un percorso che non si può controllare ha aggiornato le firme per niente") }
+	if _, err := Run(ctx, Custom, dir+"-manca", nonParte); err == nil {
 		t.Error("una cartella che non c'è risulta controllata")
 	}
-	if _, err := Run(ctx, Custom, `\\server\condivisa`); err == nil {
+	if _, err := Run(ctx, Custom, `\\server\condivisa`, nonParte); err == nil {
 		t.Error("una cartella di rete risulta controllata")
 	}
 	if os.Getenv("GITHUB_ACTIONS") != "true" {
@@ -67,7 +89,7 @@ func TestControlloWindows(t *testing.T) {
 	if err := errors.Join(z.Close(), f.Close()); err != nil {
 		t.Fatal(err)
 	}
-	if r, err = Run(ctx, Custom, dir); err != nil {
+	if r, err = Run(ctx, Custom, dir, func(*Prep) {}); err != nil {
 		t.Fatalf("cartella con EICAR: %v", err)
 	}
 	trovati := map[string]bool{}
@@ -108,9 +130,11 @@ func TestInterrompiWindows(t *testing.T) {
 		t.Skip(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	time.AfterFunc(6*time.Second, cancel)
-	inizio := lavoroDefender(t)
-	if _, err := Run(ctx, Custom, os.Getenv("SystemRoot")); err == nil {
+	var inizio time.Duration
+	if _, err := Run(ctx, Custom, os.Getenv("SystemRoot"), func(*Prep) {
+		inizio = lavoroDefender(t)
+		time.AfterFunc(6*time.Second, cancel)
+	}); err == nil {
 		t.Skip("il controllo è finito prima dell'interruzione")
 	} else if !errors.Is(err, context.Canceled) {
 		t.Fatalf("interrotto: %v", err)
@@ -123,5 +147,19 @@ func TestInterrompiWindows(t *testing.T) {
 	t.Logf("lavoro di Defender: %v durante il controllo, %v nei %v dopo l'interruzione", durante, dopo, time.Since(ora).Round(time.Second))
 	if durante > time.Second && dopo > durante/4 {
 		t.Error("Defender continua a lavorare dopo l'interruzione")
+	}
+}
+
+// Vale anche mentre le firme si aggiornano: il controllo non comincia.
+func TestInterrompiAggiornamentoWindows(t *testing.T) {
+	if err := Available(); err != nil {
+		t.Skip(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(300*time.Millisecond, cancel)
+	inizio := time.Now()
+	_, err := Run(ctx, Custom, t.TempDir(), func(*Prep) { t.Error("il controllo è cominciato lo stesso") })
+	if d := time.Since(inizio); !errors.Is(err, context.Canceled) || d > 10*time.Second {
+		t.Errorf("dopo %v: %v", d, err)
 	}
 }

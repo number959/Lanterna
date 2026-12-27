@@ -5,9 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { demoScan } from '../src/demo/sample';
 import { threatType } from '../src/engine';
 import { agenteDemo } from '../src/demo/trasferimento';
-import type { DefenderResult, DefenderState } from '../src/ui/api';
+import type { DefenderResult, DefenderState, Preparazione } from '../src/ui/api';
 import { defender, startDefender } from '../src/ui/defender';
-import { controllabili, VirusCard } from '../src/ui/virus';
+import { controllabili, limiti, VirusCard } from '../src/ui/virus';
 import { FOGLI, fogliDi } from '../src/ui/cielo/fogli';
 import { SchedaRitorno } from '../src/ui/trasferimento/ritorno';
 import { ritornoDi } from '../src/ui/trasferimento/scelte-ritorno';
@@ -78,7 +78,7 @@ describe('la scheda', () => {
     await vi.advanceTimersByTimeAsync(10);
     expect(richieste[0]).toEqual(['POST api/defender', { action: 'custom', path: PENNA }]);
     const h = vede(scheda());
-    expect(testo(h)).toMatch(/Controllo E:\\ da 0:0\d/);
+    expect(testo(h)).toMatch(/Aggiorno Microsoft Defender da 0:0\d, poi controllo E:\\/);
     expect(pulsante(h, 'Interrompi')).toBeDefined();
     expect(pulsante(h, 'Scegli una cartella…')).toMatch(/disabled/);
     stati = [{ running: false, action: 'custom', error: 'operazione interrotta' }];
@@ -140,6 +140,65 @@ describe('la scheda', () => {
     vede(scheda());
     expect(JSON.stringify(demoScan)).toBe(prima);
     expect(scritti.join()).not.toContain('attivatore');
+  });
+});
+
+describe('con che cosa guarda Defender', () => {
+  const tutto: Preparazione = { updated: true, signatureAgeDays: 0, cloud: true, network: 'ok' };
+  const dice = (p: Partial<Preparazione>) => limiti({ ...tutto, ...p });
+  const con = (prep: Preparazione, found = [] as typeof minaccia): DefenderState => ({ running: false, action: 'custom', result: { ...esito(PENNA, found), prep } });
+
+  it('prima si aggiorna, poi guarda: i due tempi si contano da capo', async () => {
+    stati = [{ running: true, action: 'custom', path: PENNA }];
+    startDefender(true, 'custom', { path: PENNA });
+    await vi.advanceTimersByTimeAsync(125_000);
+    expect(testo(vede(scheda()))).toMatch(/Aggiorno Microsoft Defender da 2:0\d, poi controllo E:\\/);
+    stati = [{ running: true, action: 'custom', path: PENNA, prep: tutto, startedAt: new Date().toISOString() }];
+    await vi.advanceTimersByTimeAsync(3000);
+    const t = testo(vede(scheda()));
+    expect(t).toMatch(/Controllo E:\\ da 0:0\d/);
+    expect(t).toContain('Firme aggiornate, protezione cloud accesa.');
+    stati = [con(tutto)];
+    await vi.advanceTimersByTimeAsync(1100);
+    const h = vede(scheda());
+    expect(testo(h)).toMatch(/Nessuna minaccia trovata in E:\\.*Firme aggiornate, protezione cloud accesa\./);
+    expect(h).toContain('c-ok');
+  });
+
+  it('se riconosce meno lo dice già mentre guarda, e poi nell\'esito, dove la stella non è più quella buona', async () => {
+    const prep: Preparazione = { updated: false, updateError: 'non è finito in tempo', signatureAgeDays: 12, cloud: true, network: 'offline' };
+    stati = [{ running: true, action: 'custom', path: PENNA, prep }];
+    startDefender(true, 'custom', { path: PENNA });
+    await vi.advanceTimersByTimeAsync(1100);
+    const avviso = /Manca Internet: .*Defender riconosce meno minacce.*12 giorni fa.*ripeti il controllo/;
+    expect(testo(vede(scheda()))).toMatch(avviso);
+    stati = [con(prep)];
+    await vi.advanceTimersByTimeAsync(1100);
+    const h = vede(scheda());
+    expect(testo(h)).toMatch(avviso);
+    expect(h).not.toContain('c-ok');
+    expect(h).toContain('c-warn');
+    // Una minaccia trovata resta la cosa più grave.
+    await controlla(PENNA, [con(prep, minaccia)]);
+    expect(vede(scheda())).toMatch(/c-crit(?:(?!<\/h3>).)*Trovata 1 minaccia/);
+  });
+
+  it('dice perché, in parole semplici, e che cosa fare', () => {
+    expect(dice({})).toEqual([]);
+    expect(dice({ signatureAgeDays: undefined })).toEqual([]); // firme appena arrivate
+    expect(dice({ cloud: false })).toEqual([['warn', expect.stringMatching(/protezione cloud di Defender è spenta.*Sicurezza di Windows > .*Protezione fornita dal cloud/)]]);
+    expect(dice({ network: 'blocked' })).toEqual([['warn', expect.stringMatching(/^Internet c'è, ma il servizio cloud.*firewall/)]]);
+    expect(dice({ updated: false, updateError: 'il servizio Windows Update è disattivato', signatureAgeDays: 1 })).toEqual([['warn', expect.stringMatching(/non si sono aggiornate: il servizio Windows Update è disattivato\..* di ieri/)]]);
+    expect(dice({ updated: false, updateError: 'x', signatureAgeDays: undefined })).toEqual([['warn', 'Le firme di Defender non si sono aggiornate: x.']]);
+    // Aggiornate, ma vecchie: di solito decide un server dell'azienda.
+    expect(dice({ signatureAgeDays: 8 })).toEqual([['warn', expect.stringMatching(/8 giorni fa.*server dell'azienda/)]]);
+    expect(dice({ signatureAgeDays: 7 })).toEqual([]);
+    // Firme di oggi: non è un allarme.
+    expect(dice({ updated: false, updateError: 'x', signatureAgeDays: 0 })).toEqual([['info', expect.stringMatching(/meno di un giorno/)]]);
+    // Quello che non si è letto non è «acceso».
+    expect(dice({ cloud: undefined })).toEqual([['unknown', expect.stringMatching(/non misurata/)]]);
+    // Due motivi insieme si leggono tutti e due.
+    expect(dice({ cloud: false, network: 'offline', updated: false }).map(([s]) => s)).toEqual(['warn', 'warn']);
   });
 });
 
@@ -208,6 +267,7 @@ describe('i dati dimostrativi', () => {
     await vi.advanceTimersByTimeAsync(20_000);
     const r = defender().controllo!.result!;
     expect(r.found!.flatMap((f) => f.files)).toEqual([INFETTO]);
+    expect(limiti(r.prep!)).toEqual([]);
     const { esclusi } = await agenteDemo.anteprima({ copia: COPIA, scelte: { assegnate: {}, inOriginale: [], profilo: 'mario', oneDrive: 'dati', server: '', vecchiaOneDrive: false, appData: false, nascostiSistema: false, rileggi: false, zona: true, parallelo: 0 } });
     expect(esclusi[0]).toMatchObject({ regola: 'minaccia trovata da Microsoft Defender', file: 1 });
     expect(richieste.filter(([via]) => via.includes('defender'))).toEqual([]);

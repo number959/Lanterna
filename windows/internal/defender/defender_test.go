@@ -1,11 +1,16 @@
 package defender
 
 import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"lanterna/internal/scan"
@@ -133,5 +138,89 @@ func TestNewSinceAndMessage(t *testing.T) {
 	}
 	if m := Message(Update, 0, &scan.DefenderInfo{SignatureVersion: "1.419.123.0"}); m != "Firme aggiornate: versione 1.419.123.0." {
 		t.Errorf("messaggio: %s", m)
+	}
+}
+
+// Prima di un controllo le firme si aggiornano, e intanto si guarda che cosa può far riconoscere meno minacce a Defender.
+func TestPrepara(t *testing.T) {
+	const nuove, giaUltime = "Signature update started . . .\r\nSignature update finished.\r\n", "Signature update finished. No updates needed\r\n"
+	si, no, venti := true, false, 20
+	guasto := errors.New("il servizio Windows Update è disattivato (0x80070422)")
+	for nome, c := range map[string]struct {
+		uscita string
+		err    error
+		cloud  *bool
+		giorni *int
+		rete   string
+		want   Prep
+	}{
+		"firme nuove: l'età letta prima non vale più": {nuove, nil, &si, &venti, Online, Prep{Updated: true, Cloud: &si, Network: Online}},
+		"già le ultime: l'età resta quella":           {giaUltime, nil, &si, &venti, Online, Prep{Updated: true, SignatureAgeDays: &venti, Cloud: &si, Network: Online}},
+		"non aggiornate: perché, e di quando sono":    {"", guasto, &no, &venti, Blocked, Prep{UpdateError: guasto.Error(), SignatureAgeDays: &venti, Cloud: &no, Network: Blocked}},
+		"quello che non si legge manca":               {nuove, nil, nil, nil, Online, Prep{Updated: true, Network: Online}},
+	} {
+		got := prepara(t.Context(), func(context.Context) (string, error) { return c.uscita, c.err },
+			func(context.Context) (*bool, *int) { return c.cloud, c.giorni }, func(context.Context) string { return c.rete })
+		if !reflect.DeepEqual(*got, c.want) {
+			t.Errorf("%s: %+v", nome, *got)
+		}
+	}
+}
+
+// Un aggiornamento che non finisce non tiene fermo il controllo: senza Internet si aspetta poco, e «Interrompi» vale subito.
+func TestPreparaNonAspettaSempre(t *testing.T) {
+	infinito := func(ctx context.Context) (string, error) { <-ctx.Done(); return "", ctx.Err() }
+	niente := func(context.Context) (*bool, *int) { return nil, nil }
+	for _, c := range []struct {
+		rete     string
+		fermato  time.Duration // quando si preme «Interrompi»; 0 = mai
+		min, max time.Duration
+	}{{Online, 0, attesaFirme, attesaFirme}, {Offline, 0, attesaOffline, attesaOffline + time.Second}, {Online, 3 * time.Second, 3 * time.Second, 3 * time.Second}} {
+		synctest.Test(t, func(t *testing.T) {
+			ctx, ferma := context.WithCancel(t.Context())
+			defer ferma()
+			if c.fermato > 0 {
+				time.AfterFunc(c.fermato, ferma)
+			}
+			inizio := time.Now()
+			p := prepara(ctx, infinito, niente, func(context.Context) string { return c.rete })
+			if d := time.Since(inizio); d < c.min || d > c.max {
+				t.Errorf("%s: %v", c.rete, d)
+			}
+			if p.Updated || p.UpdateError != "non è finito in tempo" {
+				t.Errorf("%s: %+v", c.rete, p)
+			}
+		})
+	}
+}
+
+// Basta una risposta qualsiasi del servizio cloud. Se non c'è, un altro sito dice se manca Internet o se lo ferma un firewall.
+func TestRaggiunge(t *testing.T) {
+	su := httptest.NewServer(http.NotFoundHandler())
+	defer su.Close()
+	giu := httptest.NewServer(http.NotFoundHandler())
+	giu.Close()
+	for _, c := range []struct {
+		cloud, altri []string
+		want         string
+	}{{[]string{giu.URL, su.URL}, []string{giu.URL}, Online}, {[]string{giu.URL}, []string{su.URL}, Blocked}, {[]string{giu.URL}, []string{giu.URL}, Offline}} {
+		if got := raggiunge(t.Context(), c.cloud, c.altri); got != c.want {
+			t.Errorf("%q invece di %q", got, c.want)
+		}
+	}
+}
+
+// La protezione cloud: 0 è spenta, 1 e 2 accesa. Un valore che manca non è «spenta», e un'età impossibile non è un'età.
+func TestStato(t *testing.T) {
+	si, no, tre := true, false, 3
+	for uscita, want := range map[string]struct {
+		cloud  *bool
+		giorni *int
+	}{
+		`{"maps":2,"giorni":3}`: {&si, &tre}, `{"giorni":3,"maps":1}`: {&si, &tre}, `{"maps":0}`: {&no, nil}, `{"giorni":4294967295}`: {}, `{}`: {}, ``: {}, `Get-MpPreference : errore`: {},
+	} {
+		if cloud, giorni := stato([]byte(uscita)); !reflect.DeepEqual(cloud, want.cloud) || !reflect.DeepEqual(giorni, want.giorni) {
+			t.Errorf("%s: %v %v", uscita, cloud, giorni)
+		}
 	}
 }

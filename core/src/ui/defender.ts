@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { agenteDemo } from '../demo/trasferimento';
 import type { Scan } from '../engine';
 import { runDefender, stopDefender } from './api';
-import type { DefenderAction, DefenderResult } from './api';
+import type { DefenderAction, DefenderResult, Preparazione } from './api';
 import { readError } from './errors';
 
 // Le operazioni di Microsoft Defender: una alla volta per tutte le schede. Come i test di velocità, continuano anche cambiando
@@ -13,6 +13,8 @@ export interface DefenderRun {
   startedAt: number;
   /** Che cosa guarda il controllo virus; "" per le altre operazioni. */
   path: string;
+  /** Con che cosa guarda il controllo virus: manca finché si prepara. */
+  prep?: Preparazione;
 }
 
 /** L'ultimo controllo virus finito: com'è andato, o perché non c'è un esito. */
@@ -51,16 +53,17 @@ export const staIn = (dir: string, path: string) => {
 };
 
 /** Esito simulato per le demo: nessuna nuova minaccia, firme di una versione più avanti; un file infetto nella copia sulla penna. */
-function simula(action: DefenderAction, path: string, scan?: Scan): Promise<DefenderResult> {
-  const d = scan?.pc?.defender;
+function simula(action: DefenderAction, path: string, pronto: (prep: Preparazione) => void, scan?: Scan): Promise<DefenderResult> {
+  const d = scan?.pc?.defender, prep: Preparazione = { updated: true, cloud: true, network: 'ok' };
   const ms = { full: 9000, quick: 5000, update: 2500, custom: 4000 }[action];
   return new Promise((resolve, reject) => {
+    const prima = action === 'custom' ? setTimeout(() => pronto(prep), 1500) : undefined;
     const timer = setTimeout(() => {
       const now = new Date().toISOString();
       const fatto = { action, startedAt: now, durationMs: ms, newThreats: 0 };
       if (action === 'custom') {
         const found = agenteDemo.controlla(path);
-        return resolve({ ...fatto, newThreats: found.length, threats: null, path, found, message: found.length ? 'Trovata 1 minaccia.' : 'Nessuna minaccia trovata.' });
+        return resolve({ ...fatto, newThreats: found.length, threats: null, path, found, prep, message: found.length ? 'Trovata 1 minaccia.' : 'Nessuna minaccia trovata.' });
       }
       const next = d?.signatureVersion?.replace(/\.(\d+)\.0$/, (_, n) => `.${Number(n) + 1}.0`);
       const defender = d
@@ -78,6 +81,7 @@ function simula(action: DefenderAction, path: string, scan?: Scan): Promise<Defe
       });
     }, ms);
     annulla = () => {
+      clearTimeout(prima);
       clearTimeout(timer);
       reject(new Error('operazione interrotta'));
     };
@@ -92,15 +96,18 @@ interface Opzioni {
   /** Segue un'operazione già partita, cominciata allora. */
   resume?: boolean;
   startedAt?: string;
+  prep?: Preparazione;
   done?: (r: DefenderResult) => void;
   fail?: (e: Error) => void;
 }
 
-export function startDefender(live: boolean, action: DefenderAction, { scan, path = '', resume, startedAt, done, fail }: Opzioni) {
+export function startDefender(live: boolean, action: DefenderAction, { scan, path = '', resume, startedAt, prep, done, fail }: Opzioni) {
   if (snap.run) return;
   const virus = action === 'custom';
-  metti({ run: { action, path, startedAt: (startedAt && Date.parse(startedAt)) || Date.now() }, ...(virus && { controllo: null }) });
-  (live ? runDefender(action, { resume, path }) : simula(action, path, scan)).then(
+  const run = (con?: Preparazione, da?: string): DefenderRun => ({ action, path, prep: con, startedAt: (da && Date.parse(da)) || Date.now() });
+  metti({ run: run(prep, startedAt), ...(virus && { controllo: null }) });
+  const pronto = (con: Preparazione, da?: string) => snap.run?.prep || metti({ run: run(con, da) });
+  (live ? runDefender(action, { resume, path, pronto }) : simula(action, path, pronto, scan)).then(
     (result) => {
       metti({ run: null, ...(virus && { controllo: { path: result.path || path, result } }) }); // il percorso è quello guardato davvero
       done?.(result);

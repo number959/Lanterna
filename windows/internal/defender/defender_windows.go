@@ -14,6 +14,8 @@ import (
 	"golang.org/x/sys/windows"
 
 	"lanterna/internal/pcinfo"
+	"lanterna/internal/probe"
+	"lanterna/internal/winps"
 )
 
 const createNoWindow = 0x08000000
@@ -63,25 +65,19 @@ func controllabile(path string) error {
 	return nil
 }
 
-// Run esegue l'azione e attende la fine. Se ctx viene annullato durante una
+// esegui lancia MpCmdRun e ne aspetta la fine. Se ctx viene annullato durante una
 // scansione, la scansione viene fermata con l'apposito comando di Defender
 // (terminare il programma non basterebbe: la scansione la esegue il servizio).
-// path serve solo a Custom, che finisce quando finisce il programma.
-func Run(ctx context.Context, action, path string) (*Result, error) {
+// Custom finisce quando finisce il programma.
+func esegui(ctx context.Context, action, path string) (out []byte, code int, err error) {
 	args, err := Args(action, path)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	exe, err := tool()
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	if action == Custom {
-		if err := controllabile(path); err != nil {
-			return nil, err
-		}
-	}
-	start := time.Now()
 	cmd := command(ctx, exe, args...)
 	cmd.Cancel = func() error {
 		if action == Quick || action == Full {
@@ -91,22 +87,48 @@ func Run(ctx context.Context, action, path string) (*Result, error) {
 		}
 		return cmd.Process.Kill()
 	}
-	out, err := cmd.CombinedOutput()
+	out, err = cmd.CombinedOutput()
 	if ctx.Err() != nil {
-		return nil, ctx.Err()
+		return nil, 0, ctx.Err()
 	}
-	code := 0
 	if err != nil {
 		var ee *exec.ExitError
 		if !errors.As(err, &ee) {
-			return nil, err
+			return nil, 0, err
 		}
 		code = ee.ExitCode()
 	}
-	if err := CheckExit(action, code, string(out)); err != nil {
+	return out, code, CheckExit(action, code, string(out))
+}
+
+// Run esegue l'azione e attende la fine. path e pronto servono solo a Custom:
+// pronto riceve la preparazione quando è finita, e poi comincia il controllo.
+func Run(ctx context.Context, action, path string, pronto func(*Prep)) (*Result, error) {
+	var prep *Prep
+	if action == Custom {
+		if err := controllabile(path); err != nil {
+			return nil, err
+		}
+		prep = prepara(ctx, func(ctx context.Context) (string, error) {
+			out, _, err := esegui(ctx, Update, "")
+			return string(out), err
+		}, func(ctx context.Context) (*bool, *int) {
+			ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
+			defer cancel()
+			out, _ := winps.Command(ctx, statoPS).Output()
+			return stato(out)
+		}, func(ctx context.Context) string { return raggiunge(ctx, serviziCloud, probe.HTTPTargets) })
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		pronto(prep)
+	}
+	start := time.Now()
+	out, code, err := esegui(ctx, action, path)
+	if err != nil {
 		return nil, err
 	}
-	res := &Result{Action: action, StartedAt: start.UTC().Format(time.RFC3339), DurationMs: time.Since(start).Milliseconds()}
+	res := &Result{Action: action, StartedAt: start.UTC().Format(time.RFC3339), DurationMs: time.Since(start).Milliseconds(), Prep: prep}
 	if action == Custom {
 		if res.Path, res.Found = path, ParseFound(out); code != 0 && len(res.Found) == 0 {
 			return nil, errors.New("Microsoft Defender non è riuscito a controllare tutto")

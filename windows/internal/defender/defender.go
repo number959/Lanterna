@@ -8,10 +8,13 @@
 // Le scansioni non cancellano nulla da sole: eventuali minacce le gestisce
 // Defender secondo le sue impostazioni (di norma la quarantena), come quando
 // la scansione parte da Sicurezza di Windows. Il controllo non fa nemmeno
-// quello: dice che cosa ha trovato e lascia i file come sono.
+// quello: dice che cosa ha trovato e lascia i file come sono. Prima aggiorna le
+// firme e guarda che cosa può far riconoscere meno minacce a Defender.
 package defender
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -19,9 +22,11 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf16"
 
+	"lanterna/internal/probe"
 	"lanterna/internal/scan"
 )
 
@@ -51,7 +56,25 @@ type Result struct {
 	// Solo per Custom. Sono percorsi: li vede solo la pagina con la chiave, mai i rapporti.
 	Path  string  `json:"path,omitempty"`
 	Found []Found `json:"found,omitempty"`
+	Prep  *Prep   `json:"prep,omitempty"`
 }
+
+// Prep dice con che cosa ha guardato un controllo: con le firme vecchie, senza Internet o con la protezione cloud spenta
+// Defender riconosce meno minacce. Quello che non si è potuto leggere manca.
+type Prep struct {
+	Updated          bool   `json:"updated"` // le firme si sono aggiornate adesso, o erano già le ultime
+	UpdateError      string `json:"updateError,omitempty"`
+	SignatureAgeDays *int   `json:"signatureAgeDays,omitempty"` // manca se le firme sono appena arrivate
+	Cloud            *bool  `json:"cloud,omitempty"`
+	Network          string `json:"network"`
+}
+
+// Se il servizio cloud di Defender risponde.
+const (
+	Online  = "ok"
+	Blocked = "blocked" // Internet c'è, lui non risponde
+	Offline = "offline"
+)
 
 // Found è una minaccia trovata da un controllo, con i file che la contengono.
 type Found struct {
@@ -74,6 +97,84 @@ func Args(action, path string) ([]string, error) {
 		}
 	}
 	return nil, fmt.Errorf("azione non valida: %q (quick, full o update)", action)
+}
+
+// Quanto si aspettano le firme prima di un controllo. Senza Internet possono arrivare solo da un server della rete locale.
+const (
+	attesaFirme   = 5 * time.Minute
+	attesaOffline = 30 * time.Second
+)
+
+// prepara aggiorna le firme prima di un controllo e intanto guarda il resto: leggi dà la protezione cloud e l'età delle firme
+// di prima, rete se il servizio cloud risponde. Un aggiornamento che non riesce non ferma il controllo.
+func prepara(ctx context.Context, aggiorna func(context.Context) (string, error), leggi func(context.Context) (cloud *bool, giorni *int), rete func(context.Context) string) *Prep {
+	var p Prep
+	firme, basta := context.WithTimeout(ctx, attesaFirme)
+	defer basta()
+	var insieme sync.WaitGroup
+	insieme.Go(func() { p.Cloud, p.SignatureAgeDays = leggi(ctx) })
+	insieme.Go(func() {
+		if p.Network = rete(ctx); p.Network == Offline {
+			time.AfterFunc(attesaOffline, basta)
+		}
+	})
+	out, err := aggiorna(firme)
+	insieme.Wait()
+	switch {
+	case firme.Err() != nil:
+		p.UpdateError = "non è finito in tempo"
+	case err != nil:
+		p.UpdateError = err.Error()
+	default:
+		p.Updated = true
+		if !strings.Contains(out, "No updates needed") {
+			p.SignatureAgeDays = nil
+		}
+	}
+	return &p
+}
+
+// serviziCloud sono i nomi del servizio cloud di Defender (documentazione Microsoft).
+var serviziCloud = []string{"https://wdcp.microsoft.com/", "https://wdcpalt.microsoft.com/"}
+
+// raggiunge dice se si arriva al servizio cloud, e se no se Internet c'è. Vale una risposta qualsiasi, anche un rifiuto.
+func raggiunge(ctx context.Context, cloud, altri []string) string {
+	risponde := func(urls []string) bool {
+		risposte := make([]int, len(urls))
+		var insieme sync.WaitGroup
+		for i, u := range urls {
+			insieme.Go(func() { risposte[i] = probe.HTTPCheck(ctx, u).Status })
+		}
+		insieme.Wait()
+		return slices.Max(risposte) > 0
+	}
+	switch {
+	case risponde(cloud):
+		return Online
+	case risponde(altri):
+		return Blocked
+	}
+	return Offline
+}
+
+// statoPS legge la protezione cloud e l'età delle firme, senza bisogno di privilegi. Un valore che manca non si scrive: per
+// PowerShell varrebbe 0, cioè «spenta» o «di oggi».
+const statoPS = `$ErrorActionPreference='Stop';$r=@{};` +
+	`try{$m=(Get-MpPreference).MAPSReporting;if($m -ne $null){$r.maps=[int]$m}}catch{};` +
+	`try{$g=(Get-MpComputerStatus).AntivirusSignatureAge;if($g -ne $null){$r.giorni=[long]$g}}catch{};` +
+	`ConvertTo-Json -Compress -InputObject $r`
+
+// stato legge l'uscita di statoPS. MAPSReporting: 0 è spenta, 1 e 2 accesa. Da 65535 giorni in su l'età non si sa.
+func stato(out []byte) (cloud *bool, giorni *int) {
+	var r struct{ Maps, Giorni *int64 }
+	_ = json.Unmarshal(out, &r)
+	if r.Maps != nil {
+		cloud = scan.Ptr(*r.Maps != 0)
+	}
+	if r.Giorni != nil && *r.Giorni >= 0 && *r.Giorni < 65535 {
+		giorni = scan.Ptr(int(*r.Giorni))
+	}
+	return cloud, giorni
 }
 
 // CancelArgs interrompe la scansione in corso.

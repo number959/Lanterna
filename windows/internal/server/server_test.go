@@ -542,7 +542,7 @@ func TestDefenderEndpoint(t *testing.T) {
 	release := make(chan struct{})
 	var got []string
 	var mu sync.Mutex
-	s.DefenderRun = func(ctx context.Context, action, _ string) (*defender.Result, error) {
+	s.DefenderRun = func(ctx context.Context, action, _ string, _ func(*defender.Prep)) (*defender.Result, error) {
 		mu.Lock()
 		got = append(got, action)
 		mu.Unlock()

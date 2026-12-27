@@ -6,7 +6,7 @@ import type { Severity } from '../engine';
 import { thousands } from '../engine/fmt';
 import { Caricamento } from './anim';
 import { defenderStatus, scegliCartella, trasferimentoUnita } from './api';
-import type { DefenderResult, Minaccia } from './api';
+import type { DefenderResult, Minaccia, Preparazione } from './api';
 import { SevIcon, useOpenGuide, useToast } from './components';
 import { defender, fermaDefender, interrotta, mmss, ritrova, staIn, startDefender, useDefender } from './defender';
 import type { Controllo } from './defender';
@@ -17,8 +17,8 @@ import type { Unita } from './trasferimento/tipi';
 import { duration } from './views';
 import type { ViewProps } from './views';
 
-// Controllo virus: Microsoft Defender guarda una penna, un disco o una cartella, o una copia prima del ritorno, e dice che cosa
-// ha trovato. Polaris non cancella e non sposta niente.
+// Controllo virus: Microsoft Defender si aggiorna, poi guarda una penna, un disco o una cartella, o una copia prima del ritorno,
+// e dice che cosa ha trovato. Polaris non cancella e non sposta niente, e dice quando Defender riconosce meno minacce.
 
 /** Le minacce si elencano fino a qui. */
 const RIGHE = 100, FILE = 10;
@@ -28,11 +28,15 @@ const quante = (n: number) => (n === 1 ? 'Trovata 1 minaccia' : `Trovate ${thous
 /** Avvia un controllo e, finito, lo dice anche se intanto si è cambiata pagina. */
 function useAvvia(live: boolean) {
   const toast = useToast();
-  return (path: string, riprende?: { startedAt?: string }) =>
+  return (path: string, riprende?: { startedAt?: string; prep?: Preparazione }) =>
     startDefender(live, 'custom', {
       path,
       ...(riprende && { resume: true, ...riprende }),
-      done: (r) => (r.found?.length ? toast(`Controllo virus: ${quante(r.found.length).toLowerCase()}`, 'error', 'alert') : toast('Controllo virus: nessuna minaccia trovata', 'ok', 'complete')),
+      done: (r) => {
+        if (r.found?.length) toast(`Controllo virus: ${quante(r.found.length).toLowerCase()}`, 'error', 'alert');
+        else if (riconosceMeno(r)) toast('Controllo virus: nessuna minaccia trovata, ma Defender ne riconosceva meno', 'warn');
+        else toast('Controllo virus: nessuna minaccia trovata', 'ok', 'complete');
+      },
       fail: (e) => interrotta(e.message) || toast(`Controllo virus: ${e.message}`, 'error'),
     });
 }
@@ -64,6 +68,42 @@ export const controllabili = (unita: Unita[]) => unita.filter((u) => u.tipo !== 
 
 // ---------------------------------------------------------------- Pezzi
 
+const Icona = ({ sev, size }: { sev: Severity; size: number }) => <SevIcon sev={sev} size={size} className={`c-${sev}`} />;
+
+/** Oltre questi giorni le firme sono vecchie, come per la scheda Antivirus. */
+const FIRME_VECCHIE = 7;
+
+/** Perché Defender può riconoscere meno minacce, e che cosa fare. Vuoto se guarda con tutto quello che ha. */
+export function limiti({ updated, updateError, signatureAgeDays: giorni, cloud, network }: Preparazione): [Severity, string][] {
+  const fa = giorni === 1 ? 'di ieri' : `di ${giorni} giorni fa`, meno = 'Defender riconosce meno minacce, soprattutto quelle nate da poco';
+  const righe: [Severity, string][] = [];
+  if (network === 'offline') righe.push(['warn', `Manca Internet: così ${meno}.${giorni ? ` Le sue firme sono ${fa}.` : ''} Collega il PC a Internet e ripeti il controllo.`]);
+  if (network === 'blocked') righe.push(['warn', `Internet c'è, ma il servizio cloud di Defender non risponde: forse lo ferma un firewall o un proxy. Così ${meno}.`]);
+  if (network !== 'offline' && !updated)
+    righe.push(giorni === 0 ? ['info', `Le firme di Defender non si sono aggiornate (${updateError}), ma hanno meno di un giorno.`] : ['warn', `Le firme di Defender non si sono aggiornate: ${updateError}.${giorni ? ` Sono ${fa}.` : ''}`]);
+  if (updated && giorni! > FIRME_VECCHIE) righe.push(['warn', `Le firme di Defender sono ${fa} e non ce ne sono di più nuove: di solito gli aggiornamenti li decide un server dell'azienda.`]);
+  if (cloud === false) righe.push(['warn', `La protezione cloud di Defender è spenta: così ${meno}. Si accende in Sicurezza di Windows > Protezione da virus e minacce > Gestisci impostazioni > Protezione fornita dal cloud.`]);
+  if (cloud === undefined) righe.push(['unknown', 'Protezione cloud di Defender non misurata: Windows non ha detto se è accesa.']);
+  return righe;
+}
+
+const riconosceMeno = ({ prep }: DefenderResult) => !!prep && limiti(prep).some(([sev]) => sev === 'warn');
+
+const Limiti = ({ prep }: { prep: Preparazione }) => {
+  const righe = limiti(prep);
+  return righe.length ? (
+    <ul className="hw-list defender-limiti">
+      {righe.map(([sev, testo]) => (
+        <li key={testo}>
+          <Icona sev={sev} size={14} /> <span>{testo}</span>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <p className="faint defender-note">Firme aggiornate, protezione cloud accesa.</p>
+  );
+};
+
 function InCorso({ live, children }: { live: boolean; children: ReactNode }) {
   const { run } = useDefender();
   const toast = useToast();
@@ -83,17 +123,24 @@ function InCorso({ live, children }: { live: boolean; children: ReactNode }) {
       </div>
       <div className="bench-live-row">
         <span className="faint">
-          Controllo {children} da {da}
+          {run.prep ? (
+            <>
+              Controllo {children} da {da}
+            </>
+          ) : (
+            <>
+              Aggiorno Microsoft Defender da {da}, poi controllo {children}
+            </>
+          )}
         </span>
         <button className="btn small" onClick={() => void fermaDefender(live).catch((e) => toast(`Interruzione non riuscita: ${readError(e)}`, 'error'))}>
           Interrompi
         </button>
       </div>
+      <div role="status">{run.prep && <Limiti prep={run.prep} />}</div>
     </div>
   );
 }
-
-const Icona = ({ sev, size }: { sev: Severity; size: number }) => <SevIcon sev={sev} size={size} className={`c-${sev}`} />;
 
 const Minacce = ({ found }: { found: Minaccia[] }) => (
   <ul className="threat-list">
@@ -123,10 +170,11 @@ function Esito({ c, r, found, dove, children }: { c: Controllo; r?: DefenderResu
   return (
     <div className="hw-block" role="status">
       <h3>
-        <Icona sev={found.length ? 'crit' : 'ok'} size={18} /> {found.length ? quante(found.length) : 'Nessuna minaccia trovata'} {dove}
+        <Icona sev={found.length ? 'crit' : riconosceMeno(r) ? 'warn' : 'ok'} size={18} /> {found.length ? quante(found.length) : 'Nessuna minaccia trovata'} {dove}
       </h3>
       {found.length > 0 && <Minacce found={found} />}
       {found.length > 0 && <p>{children(uno)}</p>}
+      {r.prep && <Limiti prep={r.prep} />}
       <p className="faint defender-note">
         Controllo delle {ora(r.startedAt)}, durato {r.durationMs < 1000 ? 'meno di un secondo' : duration(r.durationMs / 1000)}. Nessun antivirus è perfetto: una minaccia appena nata può sfuggire.
       </p>
@@ -150,7 +198,7 @@ export function VirusCard({ live }: ViewProps) {
     defenderStatus().then(
       (st) => {
         if (!vivo) return;
-        if (st.running && st.action === 'custom') avvia(st.path ?? '', { startedAt: st.startedAt });
+        if (st.running && st.action === 'custom') avvia(st.path ?? '', { startedAt: st.startedAt, prep: st.prep });
         else if (st.result?.action === 'custom') ritrova(st.result.path ?? '', st.result);
       },
       () => undefined,
@@ -177,8 +225,8 @@ export function VirusCard({ live }: ViewProps) {
   return (
     <section className="card">
       <p className="muted bench-desc">
-        Microsoft Defender guarda i file che scegli, anche dentro gli archivi senza password, e dice che cosa ha trovato. Polaris non cancella e non sposta niente. Un disco
-        intero può richiedere ore: si interrompe quando vuoi.
+        Polaris aggiorna Microsoft Defender, poi Defender guarda i file che scegli, anche dentro gli archivi senza password, e dice che cosa ha trovato: non cancella e non sposta niente.
+        Un disco intero può richiedere ore: si interrompe quando vuoi.
         {guida && (
           <>
             {' '}
@@ -226,7 +274,7 @@ export function ControlloCopia({ copia, agente }: { copia: string; agente: boole
   return (
     <section className="card">
       <h3>Controllo virus</h3>
-      <p className="muted">Microsoft Defender può guardare la copia prima di rimettere i file sul PC nuovo: quelli con una minaccia restano nella copia.</p>
+      <p className="muted">Microsoft Defender può guardare la copia prima di rimettere i file sul PC nuovo: quelli con una minaccia restano nella copia. Polaris prima lo aggiorna.</p>
       <div className="chip-actions">
         <button className="btn" disabled={!!run} onClick={() => avvia(copia)}>
           Controlla la copia

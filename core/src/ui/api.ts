@@ -540,6 +540,19 @@ export interface Minaccia {
   files: string[];
 }
 
+/** Con che cosa ha guardato un controllo virus. Quello che non si è potuto leggere manca. */
+export interface Preparazione {
+  /** Le firme si sono aggiornate adesso, o erano già le ultime. */
+  updated: boolean;
+  updateError?: string;
+  /** Manca anche se le firme sono appena arrivate. */
+  signatureAgeDays?: number;
+  /** La protezione cloud è accesa. */
+  cloud?: boolean;
+  /** Se il servizio cloud risponde: «blocked» se Internet c'è e lui no. */
+  network: 'ok' | 'blocked' | 'offline';
+}
+
 export interface DefenderResult {
   action: DefenderAction;
   startedAt: string;
@@ -551,6 +564,7 @@ export interface DefenderResult {
   /** Solo del controllo virus ("custom"): che cosa ha guardato e che cosa ha trovato. */
   path?: string;
   found?: Minaccia[];
+  prep?: Preparazione;
 }
 
 export interface DefenderState {
@@ -559,6 +573,8 @@ export interface DefenderState {
   /** Che cosa guarda il controllo virus. */
   path?: string;
   startedAt?: string;
+  /** Con che cosa guarda: manca finché si prepara. */
+  prep?: Preparazione;
   error?: string;
   result?: DefenderResult;
 }
@@ -574,9 +590,10 @@ export async function stopDefender(): Promise<void> {
 /**
  * Avvia un'operazione di Defender e ne attende la fine (una scansione
  * completa può durare ore: lo stato si controlla ogni secondo); `resume`
- * segue un'operazione già avviata. `path` serve solo a "custom".
+ * segue un'operazione già avviata. `path` e `pronto` servono solo a "custom":
+ * `pronto` riceve lo stato quando la preparazione è finita.
  */
-export async function runDefender(action: DefenderAction, opts: { resume?: boolean; path?: string } = {}): Promise<DefenderResult> {
+export async function runDefender(action: DefenderAction, opts: { resume?: boolean; path?: string; pronto?: (prep: Preparazione, startedAt?: string) => void } = {}): Promise<DefenderResult> {
   if (!opts.resume) await postJson<{ started: boolean }>('api/defender', { action, path: opts.path || undefined });
   for (;;) {
     await new Promise((r) => setTimeout(r, 1000));
@@ -586,6 +603,7 @@ export async function runDefender(action: DefenderAction, opts: { resume?: boole
       if (!st.result) throw new Error('Operazione terminata senza esito');
       return st.result;
     }
+    if (st.prep) opts.pronto?.(st.prep, st.startedAt);
   }
 }
 

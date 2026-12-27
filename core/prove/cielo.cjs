@@ -111,17 +111,18 @@ async function wifi(q, u, stato) {
   return stato.lettura.avvia().then(() => ({}));
 }
 
-/** Il controllo virus finto: `stato.controllo` è quello in corso o finito, e dura `stato.dura` millisecondi. */
+/** Il controllo virus finto: `stato.controllo` è quello in corso o finito. Prima si prepara, poi dura `stato.dura` millisecondi e guarda con `stato.prep`. */
 async function virus(q, u, stato) {
   if (u.pathname.endsWith('/cartella')) return { path: stato.scelta ?? 'C:\\Users\\mario\\Downloads' };
   const c = stato.controllo;
   if (q.method === 'DELETE') return (c.ferma = true), {};
   if (q.method === 'POST') return (stato.controllo = { ...(await corpo(q)), da: Date.now() }), { started: true };
   if (!c) return { running: false };
-  const inCorso = !c.ferma && Date.now() - c.da < (stato.dura ?? 1500), base = { running: inCorso, action: c.action, path: c.path, startedAt: new Date(c.da).toISOString() };
+  const guarda = c.da + 1200, pronto = Date.now() >= guarda, prep = stato.prep ?? { updated: true, signatureAgeDays: 0, cloud: true, network: 'ok' };
+  const inCorso = !c.ferma && Date.now() < guarda + (stato.dura ?? 1500), base = { running: inCorso, action: c.action, path: c.path, startedAt: new Date(pronto ? guarda : c.da).toISOString(), ...(pronto && { prep }) };
   if (inCorso || c.ferma) return { ...base, error: c.ferma ? 'operazione interrotta' : undefined };
   const found = TRASF.agenteDemo.controlla(c.path);
-  return { ...base, result: { action: c.action, path: c.path, startedAt: base.startedAt, durationMs: 194000, newThreats: found.length, threats: null, found, message: '' } };
+  return { ...base, result: { action: c.action, path: c.path, startedAt: base.startedAt, durationMs: 194000, newThreats: found.length, threats: null, found, prep, message: '' } };
 }
 
 /** L'agente finto: `stato` si cambia dalla prova. Senza scansione risponde come un agente appena aperto. */
@@ -1026,7 +1027,7 @@ function agente(stato) {
     const cartella = resto[0], foto = async (p, nome) => cartella && (fs.mkdirSync(cartella, { recursive: true }), await sleep(700), await p.screenshot({ path: path.join(cartella, `${nome}.png`) }));
     const scheda = '#foglio-controllo-virus', testo = (p, q) => p.locator(q).innerText();
     for (const [w, h] of [[1280, 800], [390, 844]]) {
-      Object.assign(stato, { agente: true, scan: demo.casa, controllo: null, dura: 2500, chiamate: [] });
+      Object.assign(stato, { agente: true, scan: demo.casa, controllo: null, dura: 2500, prep: undefined, chiamate: [] });
       const p = await apri(w, h, { deviceScaleFactor: 2 });
       await vai(p, 'router');
       await p.evaluate(() => document.querySelectorAll('.capo')[2].click());
@@ -1036,6 +1037,8 @@ function agente(stato) {
       await inCima();
       await foto(p, `${w}-scelta`);
       await premi(p, 'KINGSTON', scheda);
+      await quando(p, `${w} prima si aggiorna Defender`, (q) => /Aggiorno Microsoft Defender da 0:0\d, poi controllo E:\\/.test(document.querySelector(q).innerText), scheda);
+      await foto(p, `${w}-aggiorna`);
       await quando(p, `${w} parte, e intanto si può solo interrompere`, (q) => /Controllo E:\\ da 0:0\d/.test(document.querySelector(q).innerText) && [...document.querySelectorAll(`${q} .chip-actions button`)].every((b) => b.disabled), scheda);
       await foto(p, `${w}-in-corso`);
       await quando(p, `${w} dice che cosa ha trovato, che cosa vuol dire e dove`, (q) => /Trovata 1 minaccia in E:\\/.test(document.querySelector(q).innerText) && /HackTool:Win32\/AutoKMS[^]*aggirare una licenza[^]*attivatore\.zip/.test(document.querySelector(q).innerText), scheda);
@@ -1059,8 +1062,27 @@ function agente(stato) {
       await quando(p, `${w} cambiata pagina, continua, e i pulsanti ci sono ancora`, (q) => /Controllo C:\\Users/.test(document.querySelector(q)?.innerText) && document.querySelectorAll(`${q} .chip-actions button`).length === 4, scheda);
       await premi(p, 'Interrompi', scheda);
       await quando(p, `${w} si interrompe`, (q) => /Controllo di C:\\Users\\mario\\Downloads interrotto/.test(document.querySelector(q).innerText) && !document.querySelector(`${q} .chip-actions button`).disabled, scheda);
-      // La copia, prima del ritorno.
+      // Con che cosa ha guardato: tutto a posto, oppure perché riconosce meno, già mentre guarda.
       stato.dura = 2500;
+      const stella = () => p.evaluate((q) => document.querySelector(`${q} .hw-block h3 svg`).getAttribute('class'), scheda);
+      await premi(p, 'Disco esterno', scheda);
+      await quando(p, `${w} niente trovato, con tutto quello che Defender ha`, (q) => /Nessuna minaccia trovata in F:\\[^]*Firme aggiornate, protezione cloud accesa\./.test(document.querySelector(q).innerText), scheda);
+      vero(`${w} con la stella buona`, /c-ok/.test(await stella()));
+      await inCima();
+      await foto(p, `${w}-pulita`);
+      Object.assign(stato, { dura: 4000, prep: { updated: false, updateError: 'non è finito in tempo', signatureAgeDays: 12, cloud: false, network: 'offline' } });
+      await premi(p, 'Disco esterno', scheda);
+      const avvisi = /Manca Internet: [^]*sono di 12 giorni fa[^]*La protezione cloud di Defender è spenta[^]*Protezione fornita dal cloud\./.source;
+      await quando(p, `${w} senza Internet e senza cloud lo dice mentre guarda`, ([q, a]) => new RegExp(a).test(document.querySelector(q).innerText) && [...document.querySelectorAll(`${q} button`)].some((b) => b.textContent === 'Interrompi'), [scheda, avvisi]);
+      vero(`${w} gli avvisi non sbordano`, await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+      await foto(p, `${w}-avviso-mentre-guarda`);
+      await quando(p, `${w} e lo ripete nell'esito`, ([q, a]) => /Nessuna minaccia trovata in F:\\/.test(document.querySelector(q).innerText) && new RegExp(a).test(document.querySelector(q).innerText), [scheda, avvisi]);
+      vero(`${w} dove la stella non è quella buona`, /c-warn/.test(await stella()));
+      vero(`${w} nemmeno nell'avviso in basso`, /ne riconosceva meno/.test(await testo(p, '.toast.warn')));
+      await inCima();
+      await foto(p, `${w}-avviso`);
+      // La copia, prima del ritorno.
+      Object.assign(stato, { dura: 2500, prep: undefined });
       await vai(p, 'trasferimento');
       await p.evaluate(() => [...document.querySelectorAll('.capo')].find((b) => /Ritorno/.test(b.textContent)).click());
       await p.locator('label', { hasText: 'PORTATILE-DEMO' }).click();

@@ -649,7 +649,7 @@ func runDefender(args []string) error {
 	fmt.Fprintf(os.Stderr, "%s con Microsoft Defender in corso (Ctrl+C per interrompere)...\n", label)
 	ctx, stop := context.WithTimeout(ctx, defender.Timeouts[action])
 	defer stop()
-	res, err := defender.Run(ctx, action, "")
+	res, err := defender.Run(ctx, action, "", nil)
 	if err != nil {
 		return err
 	}

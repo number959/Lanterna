@@ -257,7 +257,7 @@ type Server struct {
 
 	// Microsoft Defender (nil = non disponibile): scansioni e aggiornamento
 	// delle firme su richiesta. Non si sovrappongono ai test di velocità.
-	DefenderRun func(ctx context.Context, action, path string) (*defender.Result, error)
+	DefenderRun func(ctx context.Context, action, path string, pronto func(*defender.Prep)) (*defender.Result, error)
 	// DefenderReady verifica subito che Defender sia presente (nil = nessun controllo).
 	DefenderReady func() error
 	// ScegliCartella apre la finestra di Windows per scegliere una cartella o
@@ -301,6 +301,7 @@ type Server struct {
 	defAction  string
 	defPath    string // che cosa guarda il controllo virus
 	defStarted string
+	defPrep    *defender.Prep // con che cosa guarda; nil finché si prepara
 	defErr     string
 	defResult  *defender.Result
 	defCancel  context.CancelFunc
@@ -757,6 +758,7 @@ type defenderState struct {
 	Action    string           `json:"action,omitempty"`
 	Path      string           `json:"path,omitempty"` // solo per il controllo virus
 	StartedAt string           `json:"startedAt,omitempty"`
+	Prep      *defender.Prep   `json:"prep,omitempty"` // manca finché il controllo virus prepara Defender
 	Error     string           `json:"error,omitempty"`
 	Result    *defender.Result `json:"result,omitempty"`
 }
@@ -776,7 +778,7 @@ func (s *Server) startDefender(action, path string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), defender.Timeouts[action])
 	s.defRunning, s.defAction, s.defPath, s.defStarted, s.defErr, s.defCancel = true, action, path, time.Now().UTC().Format(time.RFC3339), "", cancel
-	s.defFinish = make(chan struct{})
+	s.defPrep, s.defFinish = nil, make(chan struct{})
 	finish := s.defFinish
 	go func() {
 		defer close(finish)
@@ -789,7 +791,11 @@ func (s *Server) startDefender(action, path string) error {
 					err = errors.New("errore interno durante l'operazione")
 				}
 			}()
-			res, err = s.DefenderRun(ctx, action, path)
+			res, err = s.DefenderRun(ctx, action, path, func(p *defender.Prep) {
+				s.defMu.Lock()
+				defer s.defMu.Unlock()
+				s.defPrep, s.defStarted = p, time.Now().UTC().Format(time.RFC3339)
+			})
 		}()
 		s.defMu.Lock()
 		defer s.defMu.Unlock()
@@ -1351,7 +1357,7 @@ func (s *Server) comuni(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET /api/defender", func(w http.ResponseWriter, r *http.Request) {
 		s.defMu.Lock()
-		st := defenderState{Running: s.defRunning, Action: s.defAction, Path: s.defPath, StartedAt: s.defStarted, Error: s.defErr, Result: s.defResult}
+		st := defenderState{Running: s.defRunning, Action: s.defAction, Path: s.defPath, StartedAt: s.defStarted, Prep: s.defPrep, Error: s.defErr, Result: s.defResult}
 		s.defMu.Unlock()
 		// I percorsi del controllo virus li vede solo la pagina con la chiave, come quelli del trasferimento.
 		if !s.trasf.dentro(r) {

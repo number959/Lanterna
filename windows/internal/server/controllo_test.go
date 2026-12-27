@@ -26,7 +26,7 @@ func TestControlloVirus(t *testing.T) {
 	var fatti []string
 	var errore error
 	var aspetta chan struct{}
-	s.DefenderRun = func(_ context.Context, action, path string) (*defender.Result, error) {
+	s.DefenderRun = func(_ context.Context, action, path string, _ func(*defender.Prep)) (*defender.Result, error) {
 		fatti = append(fatti, action+" "+path)
 		if aspetta != nil {
 			<-aspetta
@@ -125,5 +125,45 @@ func TestControlloVirus(t *testing.T) {
 	var r ritorno.RichiestaRitorno
 	if err := json.Unmarshal([]byte(`{"copia":"x","scelte":{"infetti":["y"],"Infetti":["y"]}}`), &r); err != nil || len(r.Scelte.Infetti) != 0 {
 		t.Fatalf("infetti dalla pagina: %q %v", r.Scelte.Infetti, err)
+	}
+}
+
+// Prima si prepara Defender, poi si guarda: la pagina sa a che punto è, e con che cosa guarda già mentre guarda.
+func TestControlloVirusSiPrepara(t *testing.T) {
+	s := newServer()
+	h := s.Handler()
+	stato := func() (st defenderState) {
+		t.Helper()
+		if err := json.Unmarshal(do(t, h, "GET", "/api/defender", nil).Body.Bytes(), &st); err != nil {
+			t.Fatal(err)
+		}
+		return st
+	}
+	prep := defender.Prep{UpdateError: "non è finito in tempo", Network: defender.Offline}
+	preparato, guardato := make(chan struct{}), make(chan struct{})
+	s.DefenderRun = func(_ context.Context, action, path string, pronto func(*defender.Prep)) (*defender.Result, error) {
+		<-preparato
+		pronto(&prep)
+		preparato <- struct{}{}
+		<-guardato
+		return &defender.Result{Action: action, Path: path, Prep: &prep}, nil
+	}
+	for giro := range 2 { // al secondo giro la preparazione del primo non vale più
+		if err := s.startDefender(defender.Custom, `E:\`); err != nil {
+			t.Fatal(err)
+		}
+		if st := stato(); !st.Running || st.Prep != nil {
+			t.Fatalf("giro %d, si prepara: %+v", giro, st)
+		}
+		preparato <- struct{}{}
+		<-preparato
+		if st := stato(); !st.Running || st.Prep == nil || *st.Prep != prep || st.StartedAt == "" {
+			t.Fatalf("giro %d, guarda: %+v", giro, st)
+		}
+		guardato <- struct{}{}
+		s.WaitDefender()
+		if st := stato(); st.Running || st.Error != "" {
+			t.Fatalf("giro %d, finito: %+v", giro, st)
+		}
 	}
 }

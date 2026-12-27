@@ -146,8 +146,6 @@ var DefaultOptions = Options{PingCount: 20, PingInterval: 250 * time.Millisecond
 // Destinazioni pubbliche: resolver anycast, vicini a quasi tutti gli utenti.
 var InternetTargets = []struct{ IP, Label string }{{"1.1.1.1", "Cloudflare"}, {"8.8.8.8", "Google"}, {"9.9.9.9", "Quad9"}}
 
-var HTTPTargets = []string{"https://www.google.com/generate_204", "https://cp.cloudflare.com/generate_204"}
-
 // Step è una fase dell'analisi, mostrata all'utente durante l'attesa.
 type Step struct {
 	ID    string `json:"id"`
@@ -468,9 +466,9 @@ func (c *Collector) Run(ctx context.Context, progress Progress) *scan.Scan {
 	})
 
 	run("web", func() error {
-		res := make([]scan.HTTPCheck, len(HTTPTargets))
+		res := make([]scan.HTTPCheck, len(probe.HTTPTargets))
 		var hwg sync.WaitGroup
-		for i, u := range HTTPTargets {
+		for i, u := range probe.HTTPTargets {
 			hwg.Add(1)
 			go func(i int, u string) {
 				defer hwg.Done()
