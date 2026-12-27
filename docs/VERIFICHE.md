@@ -2634,6 +2634,8 @@ giuste. Che cosa legge e con che soglie: `docs/ANDROID.md`.
 - I giudizi: sano, malato in tutto, così così, al freddo, con il caricatore sbagliato, con la batteria guasta, che non dice niente. Le scale disegnate nella pagina coincidono con le soglie del motore.
 - La pagina in Chromium con un guscio finto, a 360×740, 390×844, 412×915 e 740×360, nei due temi (`core/prove/cielo.cjs telefono`): niente esce dallo schermo, contrasti WCAG 2.1 AA, bersagli da 44 pixel, i
   quattro pulsanti chiamano la pagina giusta. E il rapporto di un telefono aperto sul PC, con le dita e con i tasti (`cielo.cjs gesti`).
+- Da un capo all'altro: l'agente vero, compilato per Linux, con un guscio finto che gli risponde e la pagina vera sopra. Dalla risposta del guscio alle quattro stelle i dati combaciano, anche con il telefono
+  senza nessuna rete: la rete risulta non misurata, il telefono sì.
 
 **Fonti.** Le costanti e i limiti vengono dalla documentazione di Android; i 45 e i 60 °C della batteria da [Xiaomi](https://www.mi.com/ph/support/faq/details/KA-07107/); i nomi dei menu dalle pagine di aiuto
 italiane di Google ([spazio](https://support.google.com/android/answer/7431795?hl=it), [aggiornamenti](https://support.google.com/android/answer/7680439?hl=it),

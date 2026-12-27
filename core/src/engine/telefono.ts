@@ -30,7 +30,7 @@ export function analyzePhone(scan: Scan, add: (f: Finding) => void) {
     // Servono tutte e due: il 10 % di un telefono grande è tanto spazio, 10 GB di uno piccolo sono quasi tutto.
     const pct = (100 * s.freeGB) / s.totalGB, sev: Severity = pct < 5 && s.freeGB < 2 ? 'crit' : pct < 10 && s.freeGB < 10 ? 'warn' : 'ok';
     dai({
-      id: 'phone.space', title: 'Spazio libero', value: `${gb(s.freeGB)} su ${gb(s.totalGB)} (${fmt(pct)} %)`, numeric: pct, severity: sev,
+      id: 'phone.space', title: 'Spazio libero', value: `${gb(s.freeGB)} liberi su ${gb(s.totalGB)} (${fmt(pct)} %)`, numeric: pct, severity: sev,
       verdict:
         sev === 'ok' ? 'C\'è spazio per foto, app e aggiornamenti.'
         : sev === 'warn' ? 'Lo spazio sta finendo: foto, app e aggiornamenti nuovi potrebbero non entrare.'

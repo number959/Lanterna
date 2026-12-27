@@ -474,7 +474,7 @@ function stella(id: StellaId, nome: string, s: Scan, a: Analysis): Stella {
 const BENE_TUTTE: Record<PaginaAnalisi | 'overview', [frase: string, perche: string, vuoto: string]> = {
   overview: ['Va tutto bene.', 'Internet, router, rete e computer sono a posto.', 'Non c’è ancora nessuna misura.'],
   pc: ['Il PC sta bene.', 'Parte in fretta, ha memoria e spazio, non si blocca.', 'Il computer non è stato misurato.'],
-  telefono: ['Il telefono sta bene.', 'Ha spazio e memoria, la batteria non dà avvisi ed è aggiornato.', 'Il telefono non è stato misurato.'],
+  telefono: ['Il telefono sta bene.', 'Ha spazio e memoria, e la batteria non dà avvisi.', 'Il telefono non è stato misurato.'],
   wifi: ['Il Wi-Fi va bene.', 'Arriva bene, corre, ed è protetto.', 'Questo PC non è collegato al Wi-Fi.'],
   lan: ['La rete locale va bene.', 'Router, cavi e apparecchi rispondono.', 'La rete locale non è stata misurata.'],
   internet: ['Internet va bene.', 'I siti rispondono subito, e i nomi arrivano in fretta.', 'Internet non è stata misurata.'],

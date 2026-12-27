@@ -15,7 +15,7 @@ describe('la salute del telefono', () => {
   it('un telefono sano: un giudizio per cosa, tutti buoni e tutti spiegati', () => {
     const v = di();
     expect(Object.fromEntries(Object.entries(v).map(([k, f]) => [k, [f.severity, f.value]]))).toEqual({
-      space: ['ok', '41 GB su 128 GB (32 %)'], battery: ['ok', 'buona, carica 87 %'], batterytemp: ['ok', '31,4 °C'], memory: ['ok', '3,0 GB disponibili su 7,4 GB'], thermal: ['ok', 'nessuno'],
+      space: ['ok', '41 GB liberi su 128 GB (32 %)'], battery: ['ok', 'buona, carica 87 %'], batterytemp: ['ok', '31,4 °C'], memory: ['ok', '3,0 GB disponibili su 7,4 GB'], thermal: ['ok', 'nessuno'],
       patch: ['ok', '05/11/2026'], lock: ['ok', 'attivo'],
     });
     for (const f of Object.values(v)) expect(METRICS[f.metric]?.category, f.metric).toBe('phone');
