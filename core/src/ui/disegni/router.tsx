@@ -96,14 +96,15 @@ const MESTIERI: [RegExp, string][] = [[/MediaRenderer|:dial:/i, 'riceve video e 
 export function quadroUpnp(p: Con): Quadro | undefined {
   const g = p.scan.gateway, u = g?.upnp;
   if (!g || !u?.devices.length) return;
-  const router = routerUpnp(g), visti = new Map<string, { nome: string; fa: string }>();
+  const router = routerUpnp(g), visti = new Map<string, { nome?: string; fa?: string; da?: string }>();
   for (const d of u.devices) {
     if (d === router || ospiteUpnp(d) === g.ip) continue;
-    const nome = d.friendlyName ?? d.modelName ?? d.manufacturer ?? 'Senza nome', chi = ospiteUpnp(d) ?? nome;
-    // Lo stesso apparecchio può annunciarsi più volte, una per mestiere.
-    visti.set(chi, { nome, fa: MESTIERI.find(([r]) => r.test(d.deviceType ?? ''))?.[1] ?? (visti.get(chi)?.fa || d.manufacturer || '') });
+    const nome = d.friendlyName ?? d.modelName ?? d.manufacturer, da = ospiteUpnp(d), chi = da ?? nome ?? '', prima = visti.get(chi);
+    // Lo stesso apparecchio può annunciarsi più volte, una per mestiere, e non sempre dice il nome.
+    visti.set(chi, { nome: nome ?? prima?.nome, fa: MESTIERI.find(([r]) => r.test(d.deviceType ?? ''))?.[1] ?? prima?.fa ?? d.manufacturer, da });
   }
-  const tutti = [...visti.values()], altri = tutti.slice(0, 4), resto = tutti.length - altri.length, s: Segno = u.igd ? segnoDi(giudizio(p, 'router.upnp') ?? 'warn') : 'ok', nome = router?.friendlyName ?? 'Router', apre = u.igd ? 'apre porte a chi le chiede' : 'non apre porte da solo';
+  // Di chi non dice il nome si legge almeno da dove risponde.
+  const tutti = [...visti.values()].map(({ nome, fa, da }) => (nome ? { nome, fa: fa ?? '' } : { nome: 'Senza nome', fa: da ?? '' })), altri = tutti.slice(0, 4), resto = tutti.length - altri.length, s: Segno = u.igd ? segnoDi(giudizio(p, 'router.upnp') ?? 'warn') : 'ok', nome = router?.friendlyName ?? 'Router', apre = u.igd ? 'apre porte a chi le chiede' : 'non apre porte da solo';
   return {
     alto: 226,
     frase: 'Chi si annuncia da solo in rete. Se risponde anche il router, i programmi possono fargli aprire porte verso Internet.',

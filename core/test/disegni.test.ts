@@ -95,6 +95,9 @@ describe('che cosa dicono i disegni di «Router e sicurezza»', () => {
   it('gli apparecchi UPnP: chi si annuncia due volte conta una, e il router dice se apre le porte', () => {
     expect(quadro('upnp', demoScan)!.detto).toBe('Si annunciano: TV Soggiorno (riceve video e audio). Router Casa: apre porte a chi le chiede.');
     expect(quadro('upnp', TECNICO)!.detto).toBe('Si annunciano: Chromecast (riceve video e audio) e ET-8550 (stampante). Router: non apre porte da solo.');
+    // Chi non dice il nome: se lo dice un altro suo annuncio vale quello, se no resta l'indirizzo.
+    const muti = con(TECNICO, (s) => s.gateway!.upnp!.devices.push({ location: 'http://192.168.1.129:9080' }, { location: 'http://192.168.5.61:9080' }));
+    expect(quadro('upnp', muti)!.detto).toBe('Si annunciano: Chromecast (riceve video e audio), ET-8550 (stampante) e Senza nome (192.168.5.61). Router: non apre porte da solo.');
     expect(scritte(quadro('upnp', STRANO)!).map((x) => x.s)).toContain('e altri 2');
   });
   it('il firewall: in grande la rete in uso, e tra due quella spenta', () => {
