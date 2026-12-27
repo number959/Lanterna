@@ -122,7 +122,8 @@ async function virus(q, u, stato) {
   const inCorso = !c.ferma && Date.now() < guarda + (stato.dura ?? 1500), base = { running: inCorso, action: c.action, path: c.path, startedAt: new Date(pronto ? guarda : c.da).toISOString(), ...(pronto && { prep }) };
   if (inCorso || c.ferma) return { ...base, error: c.ferma ? 'operazione interrotta' : undefined };
   const found = TRASF.agenteDemo.controlla(c.path);
-  return { ...base, result: { action: c.action, path: c.path, startedAt: base.startedAt, durationMs: 194000, newThreats: found.length, threats: null, found, prep, message: '' } };
+  const defender = { ...stato.scan.pc.defender, signatureVersion: '1.500.1.0', signatureAgeDays: prep.signatureAgeDays, signatureUpdated: new Date().toISOString() };
+  return { ...base, result: { action: c.action, path: c.path, startedAt: base.startedAt, durationMs: 194000, newThreats: found.length, defender, threats: null, found, prep, message: '' } };
 }
 
 /** L'agente finto: `stato` si cambia dalla prova. Senza scansione risponde come un agente appena aperto. */
@@ -1068,6 +1069,7 @@ function agente(stato) {
       await premi(p, 'Disco esterno', scheda);
       await quando(p, `${w} niente trovato, con tutto quello che Defender ha`, (q) => /Nessuna minaccia trovata in F:\\[^]*Firme aggiornate, protezione cloud accesa\./.test(document.querySelector(q).innerText), scheda);
       vero(`${w} con la stella buona`, /c-ok/.test(await stella()));
+      vero(`${w} e la scheda Antivirus ha le firme nuove`, /1\.500\.1\.0[^]*oggi/.test(await testo(p, '#foglio-antivirus')));
       await inCima();
       await foto(p, `${w}-pulita`);
       Object.assign(stato, { dura: 4000, prep: { updated: false, updateError: "l'aggiornamento non è finito in tempo", signatureAgeDays: 12, cloud: false, network: 'offline' } });
@@ -1098,6 +1100,14 @@ function agente(stato) {
       await p.evaluate(() => [...document.querySelectorAll('h3')].find((e) => e.textContent === 'Controllo virus').scrollIntoView({ block: 'center' }));
       await foto(p, `${w}-copia`);
       vero(`${w} la copia non sborda`, await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+      // Nella dimostrazione Clinica c'è un altro antivirus.
+      Object.assign(stato, { agente: false, controllo: null });
+      const c = await apri(w, h, { deviceScaleFactor: 2, preferenze: { 'polaris.demo': 'clinic' } });
+      await vai(c, 'router');
+      await c.evaluate(() => document.querySelectorAll('.capo')[2].click());
+      await premi(c, 'Disco esterno', scheda);
+      await quando(c, `${w} nella Clinica avvisa che c'è un altro antivirus`, (q) => /Nessuna minaccia trovata in F:\\[^]*C'è un altro antivirus/.test(document.querySelector(q).innerText), scheda);
+      await c.close();
       await p.context().close();
     }
   }

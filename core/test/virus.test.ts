@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { clinicScan } from '../src/demo/clinic';
 import { demoScan } from '../src/demo/sample';
 import { threatType } from '../src/engine';
 import { agenteDemo } from '../src/demo/trasferimento';
@@ -205,8 +206,11 @@ describe('con che cosa guarda Defender', () => {
     // Aggiornate, ma vecchie: di solito decide un server dell'azienda.
     expect(dice({ signatureAgeDays: 8 })).toEqual([['warn', expect.stringMatching(/8 giorni fa.*server dell'azienda/)]]);
     expect(dice({ signatureAgeDays: 7 })).toEqual([]);
-    // Senza Internet e con un server dell'azienda fermo l'età si dice una volta sola.
-    expect(dice({ network: 'offline', signatureAgeDays: 12 }).map(([, t]) => t)).toEqual([expect.stringMatching(/^Manca Internet: .*Le sue firme sono di 12 giorni fa\./)]);
+    // Senza Internet e con un server dell'azienda fermo l'età si dice una volta sola, con la causa giusta: collegarsi non basta.
+    expect(dice({ network: 'offline', signatureAgeDays: 12 }).map(([, t]) => t)).toEqual([
+      expect.stringMatching(/^Manca Internet: (?!.*12 giorni)/),
+      expect.stringMatching(/12 giorni fa.*server dell'azienda/),
+    ]);
     // Un'età che non si legge non è «di oggi».
     expect(dice({ signatureAgeDays: undefined })).toEqual([['unknown', expect.stringMatching(/quanto sono vecchie/)]]);
     // Firme di oggi: non è un allarme.
@@ -288,5 +292,11 @@ describe('i dati dimostrativi', () => {
     const { esclusi } = await agenteDemo.anteprima({ copia: COPIA, scelte: { assegnate: {}, inOriginale: [], profilo: 'mario', oneDrive: 'dati', server: '', vecchiaOneDrive: false, appData: false, nascostiSistema: false, rileggi: false, zona: true, parallelo: 0 } });
     expect(esclusi[0]).toMatchObject({ regola: 'minaccia trovata da Microsoft Defender', file: 1 });
     expect(richieste.filter(([via]) => via.includes('defender'))).toEqual([]);
+  });
+
+  it('nella Clinica c\'è un altro antivirus: Defender è passivo, e il controllo lo dice', async () => {
+    startDefender(false, 'custom', { path: PENNA, scan: clinicScan });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(limiti(defender().controllo!.result!.prep!)).toEqual([['warn', expect.stringMatching(/altro antivirus/)]]);
   });
 });

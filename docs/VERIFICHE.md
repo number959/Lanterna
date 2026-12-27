@@ -2676,10 +2676,10 @@ sono vecchie o non si aggiornano, c'è un altro antivirus. Lo dice già mentre c
   lo stesso, in 2 secondi; con la rete **chiusa dal firewall** Polaris dice che manca Internet, controlla con le firme che ci sono e trova il file di prova, in 5 secondi.
 - Defender vero su un PC con Windows 11, senza essere amministratore, anche nella finestra vera di Polaris: preparazione in 3-5 secondi, protezione cloud accesa letta giusta, una cartella, `C:\Windows`, il disco intero e una copia;
   «Interrompi» risponde in un decimo di secondo, e ferma anche l'aggiornamento.
-- La pagina in Chromium con un agente finto (`core/prove/cielo.cjs virus`): 50 controlli a 1280×800 e 390×844. Le prove automatiche dell'agente coprono i tempi, un aggiornamento già in corso, il firewall che risponde con
+- La pagina in Chromium con un agente finto (`core/prove/cielo.cjs virus`): 54 controlli a 1280×800 e 390×844. Le prove automatiche dell'agente coprono i tempi, un aggiornamento già in corso, il firewall che risponde con
   un certificato suo, il proxy che non fa passare, gli errori di Defender scritti in minuscolo.
 
-**Tre revisori indipendenti e la squadra di IA.** I revisori (agente, pagina, verità delle frasi) hanno riletto il primo e il secondo invio, ChatGPT il primo. Quello che hanno trovato è corretto:
+**Tre revisori indipendenti e la squadra di IA.** I revisori (agente, pagina, verità delle frasi) hanno riletto il primo e il secondo invio, ChatGPT il primo; altri tre hanno provato a smentirli. Quello che hanno trovato è stato corretto:
 - «Manca Internet» compariva anche dietro un proxy con la password o con la data del PC sbagliata, e fermava l'aggiornamento dopo 30 secondi;
 - con un altro antivirus la pagina diceva «protezione cloud accesa», anche se in modalità passiva Defender non la usa;
 - un firewall che risponde al posto di Microsoft contava come servizio raggiunto;
