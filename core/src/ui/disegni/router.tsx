@@ -1,8 +1,8 @@
-import { dateIt, failedUpdates, lastQualityUpdate, threatType, win11Requirements, type FirewallProfile, type PcData, type Severity, type Win11Req } from '../../engine';
+import { dateIt, failedUpdates, lastQualityUpdate, ospiteUpnp, routerUpnp, threatType, win11Requirements, type FirewallProfile, type PcData, type Severity, type Win11Req } from '../../engine';
 import { cl, giro, hash, mix, sm } from '../cielo/lib';
 import { bello, conta } from '../cielo/stelle';
 import { interrotta, useDefender, type Controllo, type DefenderRun } from '../defender';
-import { ospiteUpnp, routerUpnp, type ViewProps } from '../views';
+import type { ViewProps } from '../views';
 import { limiti } from '../virus';
 import { Disegno, type Quadro } from './disegno';
 import { arco, curva, peggiore, retta, segnoDi, type P, type Segno, type Tinta } from './tela';
@@ -24,10 +24,10 @@ export function quadroRouter(p: Con): Quadro | undefined {
   const d = routerUpnp(g), nome = bello([d?.modelName, d?.modelNumber !== d?.modelName && d?.modelNumber].filter(Boolean).join(' ') || g.web?.title || 'Router');
   const aperta = (...q: number[]) => !!g.ports?.some((x) => x.open && q.includes(x.port));
   // Il pannello: come ha risposto; se no, quali delle sue porte sono aperte.
-  const cifrato = g.web ? !!g.web.https : aperta(443, 8443) ? true : aperta(80, 8080) ? false : undefined;
+  const cifrato = g.web ? !!g.web.https : aperta(443, 8443) ? true : aperta(80) ? false : undefined;
   const s: Segno = cifrato === undefined ? 'no' : cifrato ? 'ok' : segnoDi(giudizio(p, 'router.web') ?? giudizio(p, 'router.port.80') ?? 'info');
   const pannello = cifrato ? 'cifrato (HTTPS)' : cifrato === false ? 'non cifrato: la password viaggia in chiaro' : g.ports ? 'da qui non risponde' : 'non misurato';
-  const rete = p.scan.adapters?.find((a) => a.gateways.includes(g.ip))?.ipv4.find((i) => /\/24$/.test(i))?.replace(/\d+\/24$/, 'x') ?? '';
+  const tre = g.ip.replace(/\d+$/, ''), rete = p.scan.adapters?.some((a) => a.ipv4.some((i) => i.startsWith(tre) && i.endsWith('/24'))) ? `${tre}x` : '';
   return {
     alto: 232,
     frase: 'Il router sta fra Internet e la tua rete. Il lucchetto dice se il suo pannello di gestione è cifrato.',
@@ -146,14 +146,16 @@ export function quadroFirewall({ scan }: Con): Quadro | undefined {
   const s = segno(grande), su = grande.enabled !== false, piccoli = profili.filter((x) => x !== grande), nome = `${RETI[grande.name][1]}${grande.active ? ', in uso' : ''}`;
   return {
     alto: 260,
-    frase: usa.length ? 'In grande c’è il firewall della rete che usi adesso. Se è spento, quello che arriva dalla rete passa fino al PC.' : 'Adesso nessuna rete è in uso: in grande c’è il firewall di una delle tre. Se è spento, quello che arriva dalla rete passa fino al PC.',
+    // Dal registro si legge acceso o spento, non quale rete è in uso.
+    frase: `${usa.length ? 'In grande c’è il firewall della rete che usi adesso' : `${scan.firewall?.source === 'registry' ? 'Quale rete è in uso non è stato letto' : 'Adesso nessuna rete è in uso'}: in grande c’è il firewall di una delle tre`}. Se è spento, quello che arriva dalla rete passa fino al PC.`,
     detto: `${nome}: ${stato(grande)}. ${piccoli.map((x) => `${RETI[x.name][1]}: ${stato(x)}.`).join(' ')}`,
     dipingi(t) {
       const cx = 270, cy = 86, R = 84, col = s === 'no' ? 't2' : s;
       for (let i = 0; i < 70; i++) {
         const k = giro(t.t * 0.13 + hash(i)), y0 = mix(24, 148, hash(i * 3 + 1)), g0 = Math.PI - Math.asin(cl((y0 - cy) / R, -0.95, 0.95)), muro = cx + R * Math.cos(g0) - 5;
         let x = mix(4, cx - 12, k), y = mix(y0, cy, sm((k - 0.35) * 1.5)), a = 0.85 * sm((1 - k) * 8);
-        if (su) {
+        if (s === 'no') [x, y, a] = [mix(4, muro - 10, k), y0, 0.85 * (1 - sm(k * 2 - 0.9))]; // non si sa se passa: la polvere si perde prima
+        else if (su) {
           const z = Math.max(0, k - 0.55) / 0.45, v = g0 + (y0 < cy ? 1 : -1) * z * 0.55;
           x = z ? cx + (R + 5 + 26 * z) * Math.cos(v) : mix(4, muro, k / 0.55);
           y = z ? cy + (R + 5 + 26 * z) * Math.sin(v) : y0;
@@ -183,27 +185,31 @@ export function quadroFirewall({ scan }: Con): Quadro | undefined {
 
 const giorniFa = (n: number) => (n <= 0 ? 'di oggi' : n === 1 ? 'di ieri' : `${n} giorni fa`);
 
-export function quadroAntivirus({ scan: { pc } }: Con): Quadro | undefined {
-  const d = pc?.defender, altri = (pc?.antivirus ?? []).filter((a) => !/defender/i.test(a.name));
-  const altro = (a: (typeof altri)[number]): [string, string, Segno] => [a.name, !a.enabled ? 'spento' : a.upToDate === false ? 'da aggiornare' : 'attivo', !a.enabled ? 'no' : a.upToDate === false ? 'warn' : 'ok'];
-  const primo = altri.find((a) => a.enabled);
+export function quadroAntivirus(p: Con): Quadro | undefined {
+  const { pc } = p.scan, d = pc?.defender, altri = (pc?.antivirus ?? []).filter((a) => !/defender/i.test(a.name)), primo = altri.find((a) => a.enabled);
+  // Spento e nessun altro di guardia: quanto è grave lo dice il motore.
+  const spento = peggiore(['warn', segnoDi(giudizio(p, 'pc.av'))]);
+  const altro = (a: (typeof altri)[number]): [string, string, Segno] => [a.name, !a.enabled ? 'spento' : a.upToDate === false ? 'da aggiornare' : 'attivo', !a.enabled ? spento : a.upToDate === false ? 'warn' : 'ok'];
   if (!d && !altri.length) return;
-  const luci: [nome: string, come: string, s: Segno][] = !d ? altri.slice(0, 2).map(altro) : [
-    d.realTime || !primo ? ['Tempo reale', d.realTime ? 'attiva' : 'spenta', d.realTime ? 'ok' : 'warn'] : altro(primo),
+  const luci: [nome: string, come: string, s: Segno][] = !d ? (primo ? altri.filter((a) => a.enabled) : altri).slice(0, 2).map(altro) : [
+    d.realTime ? ['Tempo reale', 'attiva', 'ok'] : primo ? altro(primo) : d.mode === 'passive' ? ['Modalità passiva', 'c’è un altro antivirus', 'info'] : ['Tempo reale', 'spenta', spento],
     ['Manomissioni', d.tamperProtected === undefined ? 'non misurato' : d.tamperProtected ? 'bloccate' : 'non bloccate', d.tamperProtected === undefined ? 'no' : d.tamperProtected ? 'ok' : 'info'],
   ];
-  // Le firme invecchiano prima delle scansioni: sono le soglie della scheda e del motore.
-  const file = !d ? [] : ([['Firme', d.signatureAgeDays, 7, 'warn', 'non misurato'], ['Scansione rapida', d.quickScanAgeDays, 14, 'info', 'mai fatta'], ['Scansione completa', d.fullScanAgeDays, 14, 'info', 'mai fatta']] as const).map(([nome, giorni, limite, oltre, manca]) => ({ nome, giorni, manca, s: (giorni === undefined ? 'no' : giorni <= limite ? 'ok' : oltre) as Segno }));
+  // Le soglie sono quelle della scheda e del motore: delle due scansioni conta la più recente.
+  const scansioni: Segno = Math.min(d?.quickScanAgeDays ?? Infinity, d?.fullScanAgeDays ?? Infinity) <= 14 ? 'ok' : 'info';
+  const file = !d ? [] : ([['Firme', d.signatureAgeDays, (d.signatureAgeDays ?? 0) > 7 ? 'warn' : 'ok', 'non misurato'], ['Scansione rapida', d.quickScanAgeDays, scansioni, 'mai fatta'], ['Scansione completa', d.fullScanAgeDays, scansioni, 'mai fatta']] as const).map(([nome, giorni, s, manca]) => ({ nome, giorni, manca, s: (giorni === undefined ? 'no' : s) as Segno }));
+  const minacce = p.analysis.findings.find((f) => f.id === 'pc.threats' && (f.severity === 'crit' || f.severity === 'warn')), allarme = minacce && `Minacce: ${minacce.value}`;
   return {
-    alto: file.length ? 246 : 84,
-    frase: file.length ? 'Le due luci sono le protezioni sempre accese. Sotto, da quanto tempo aspetta ogni controllo: più il filo è corto, meglio è.' : 'L’antivirus di questo PC: una stella accesa vuol dire che è attivo e aggiornato.',
-    detto: [...luci.map(([a, b]) => `${a}: ${b}`), ...file.map((x) => `${x.nome}: ${x.giorni === undefined ? x.manca : giorniFa(x.giorni)}`)].join('. ') + '.',
+    alto: (file.length ? 246 : 84) + (allarme ? 26 : 0),
+    frase: file.length ? 'Le due luci sono le protezioni che devono restare accese. Sotto, da quanto tempo aspetta ogni controllo: più il filo è corto, meglio è.' : 'L’antivirus di questo PC: una stella accesa vuol dire che è attivo e aggiornato.',
+    detto: [...luci.map(([a, b]) => `${a}: ${b}`), ...file.map((x) => `${x.nome}: ${x.giorni === undefined ? x.manca : giorniFa(x.giorni)}`), ...(allarme ? [allarme] : [])].join('. ') + '.',
     dipingi(t) {
       luci.forEach(([nome, come, s], i) => {
         const x = luci.length > 1 ? 98 + i * 164 : 180;
         t.stella(x, 28, 17, s);
         t.nome(nome, come, x, 58, { col: tinta(s), max: 158 });
       });
+      if (allarme) t.testo(allarme, 180, file.length ? 260 : 98, { p: 600, col: segnoDi(minacce.severity) });
       if (!file.length) return;
       const X = (g: number) => 338 - 298 * cl(g / 30);
       file.forEach(({ nome, giorni, manca, s }, i) => {
@@ -262,8 +268,9 @@ export function quadroVirus({ scan }: Pick<ViewProps, 'scan'>, run: DefenderRun 
 // ---------------------------------------------------------------- 7. Windows Update
 
 const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
-const data = (d: string) => new Date(d.length === 10 ? `${d}T12:00:00` : d);
-const mese = (d: Date) => d.getFullYear() * 12 + d.getMonth();
+// I giorni come li scrive il resto di Polaris: l'ora di Greenwich.
+const data = (d: string) => new Date(d.length === 10 ? `${d}T12:00:00Z` : d);
+const mese = (d: Date) => d.getUTCFullYear() * 12 + d.getUTCMonth();
 /** Un mese: con un aggiornamento, senza, appena cominciato, o di cui Windows non tiene memoria. */
 export type Mese = 'si' | 'no' | 'corso' | 'ignoto';
 
@@ -277,19 +284,24 @@ export function mesiAggiornati(u: PcData['updates'], ora: number): { mesi: Mese[
   return { ultimo, mesi: Array.from({ length: 12 }, (_, i) => qui - 11 + i).map((m) => (su.has(m) ? 'si' : m < da || !isFinite(da) ? 'ignoto' : m === qui ? 'corso' : 'no')) };
 }
 
-export function quadroAggiornamenti({ scan, analysis }: Con): Quadro | undefined {
-  const u = scan.pc?.updates, ora = Date.parse(scan.agent.startedAt) || Date.now(), { mesi, ultimo } = mesiAggiornati(u, ora);
+export function quadroAggiornamenti(p: Con): Quadro | undefined {
+  const { pc, agent } = p.scan, u = pc?.updates, ora = Date.parse(agent.startedAt) || Date.now(), { mesi, ultimo } = mesiAggiornati(u, ora);
   if (!u || mesi.every((m) => m === 'ignoto')) return;
-  const oggi = new Date(ora), nomi = mesi.map((_, i) => MESI[(oggi.getMonth() + 1 + i) % 12]), noti = mesi.filter((m) => m !== 'ignoto' && m !== 'corso').length;
-  const falliti = failedUpdates(u.history, ora, 365, u.lastKB).filter((f) => !f.resolved).map((f) => data(f.entry.date)).map((d) => ({ i: 11 - (mese(oggi) - mese(d)), g: d.getDate() })).filter((f) => f.i >= 0).slice(0, 8);
-  // I mesi interi passati senza niente di nuovo, dopo l'ultimo aggiornamento.
-  const fermo = mesi.slice(mesi.lastIndexOf('si') + 1).filter((m) => m === 'no').length, s: Segno = fermo ? segnoDi(giudizio({ scan, analysis }, 'pc.updates') ?? 'info') : 'ok';
-  const titolo = fermo ? `${conta(fermo, 'mese', 'mesi')} fermo` : noti > 2 ? `${mesi.filter((m) => m === 'si').length} mesi su ${noti + (mesi[11] === 'corso' ? 1 : 0)}` : 'Aggiornato', guai = falliti.length ? conta(falliti.length, 'fallito', 'falliti') : '';
-  const poi = [ultimo && `ultimo riuscito: ${dateIt(ultimo.date)}`, guai && `poi ${guai}`].filter(Boolean).join(', '), riavvio = u.pendingReboot ? 'riavvio in attesa' : 'nessun riavvio in attesa', nato = scan.pc?.os?.installDate;
+  const oggi = new Date(ora), nomi = mesi.map((_, i) => MESI[(oggi.getUTCMonth() + 1 + i) % 12]), noti = mesi.filter((m) => m !== 'ignoto' && m !== 'corso').length;
+  const falliti = failedUpdates(u.history, ora, 365, u.lastKB).filter((f) => !f.resolved).map((f) => data(f.entry.date)).filter((d) => mese(oggi) - mese(d) < 12);
+  // Il giudizio è del motore; i mesi interi senza niente di nuovo, dopo l'ultimo riuscito, dicono da quanto.
+  const voce = (id: string) => p.analysis.findings.find((f) => f.id === id), v = voce('pc.updates'), servizio = voce('pc.updates.service'), spento = servizio?.severity === 'crit';
+  const s: Segno = spento ? 'crit' : v ? segnoDi(v.severity) : falliti.length ? 'warn' : 'no', fermo = mesi.slice(mesi.lastIndexOf('si') + 1).filter((m) => m === 'no').length;
+  const titolo = spento ? 'Windows Update è spento' : !ultimo ? 'Ultimo non trovato' : s !== 'ok' ? (fermo ? `${conta(fermo, 'mese', 'mesi')} fermo` : `Fermo da ${conta(v?.numeric ?? 0, 'giorno', 'giorni')}`)
+    : noti > 2 ? `${mesi.filter((m) => m === 'si').length} mesi su ${noti + (mesi[11] === 'corso' ? 1 : 0)}` : 'Aggiornato';
+  const dopo = falliti.filter((d) => ultimo && d > data(ultimo.date)).length, quanti = (n: number) => conta(n, 'fallito', 'falliti'), guai = dopo ? `poi ${quanti(dopo)}` : falliti.length ? quanti(falliti.length) + (ultimo ? ' prima' : '') : '';
+  const sotto = [ultimo && `ultimo riuscito: ${dateIt(ultimo.date)}`, guai].filter(Boolean).join(', '), manuali = !!servizio && !spento;
+  const coda = [u.pendingReboot ? 'riavvio in attesa' : 'nessun riavvio in attesa', manuali && 'aggiornamenti automatici spenti'].filter(Boolean).join(', '), sc = peggiore([u.pendingReboot ? segnoDi(giudizio(p, 'pc.reboot') ?? 'info') : 'ok', manuali ? segnoDi(servizio.severity) : 'ok']);
+  const nato = pc?.os?.installDate, memoria = mesi[0] !== 'ignoto' ? '' : !u.history ? ' La cronologia non è stata letta: si sa solo dell’ultimo.' : ` Dei mesi sbiaditi Windows non tiene memoria${nato && mese(data(nato)) > mese(oggi) - 11 ? `: questo Windows c’è dal ${dateIt(nato)}` : ''}.`;
   return {
     alto: 238,
-    frase: `Un anno di aggiornamenti: sulla linea quelli installati, sotto i tentativi falliti. Ogni anello vuoto è un mese senza protezioni nuove.${mesi[0] === 'ignoto' ? ` Dei mesi sbiaditi Windows non tiene memoria${nato && mese(data(nato)) > mese(oggi) - 11 ? `: questo Windows c’è dal ${dateIt(nato)}` : ''}.` : ''}`,
-    detto: `${titolo}. ${poi ? `${maiuscola(poi)}. ` : ''}${maiuscola(riavvio)}.`,
+    frase: `Un anno di aggiornamenti: sulla linea quelli installati, sotto i tentativi falliti. Ogni anello vuoto è un mese senza protezioni nuove.${memoria}`,
+    detto: `${titolo}. ${sotto ? `${maiuscola(sotto)}. ` : ''}${maiuscola(coda)}.`,
     dipingi(t) {
       const X = (m: number) => 26 + m * 27.4, y = falliti.length ? 96 : 118;
       nomi.forEach((m, i) => t.testo(m, X(i), falliti.length ? 196 : 152, { d: 12.5, col: 't3' }));
@@ -299,14 +311,14 @@ export function quadroAggiornamenti({ scan, analysis }: Con): Quadro | undefined
         else if (m === 'no') t.stella(X(i), y, 10, 'no');
         else t.punti(arco(X(i), y, 3), 5, 'no', m === 'corso' ? 0.7 : 0.35, 0.8);
       });
-      falliti.forEach(({ i, g }, n) => {
-        const x = cl(X(i) + (g / 31 - 0.5) * 22, 12, 348), giu = y + (n % 2 ? 62 : 40);
+      falliti.slice(0, 8).forEach((d, n) => {
+        const x = cl(X(11 - (mese(oggi) - mese(d))) + (d.getUTCDate() / 31 - 0.5) * 22, 12, 348), giu = y + (n % 2 ? 62 : 40);
         t.filo(retta([x, y + 10], [x, giu]), 9, { col: 'warn', a: 0.8, trema: 3, seme: n });
         t.stella(x, giu, 11, 'warn');
       });
-      t.numero(titolo, 180, 30, s === 'ok' ? 'ok' : s);
-      t.testo(poi, 180, 56, { col: 't2', max: 350 });
-      t.testo(riavvio, 180, falliti.length ? 222 : 200, { col: u.pendingReboot ? 'info' : 't2', p: 600 });
+      t.numero(titolo, 180, 30, tinta(s));
+      t.testo(sotto, 180, 56, { col: 't2', max: 350 });
+      t.testo(coda, 180, falliti.length ? 222 : 200, { col: sc === 'ok' ? 't2' : tinta(sc), p: 600, max: 350 });
     },
   };
 }
@@ -318,21 +330,23 @@ const GRUPPI: [nome: string, voci: [Win11Req['id'], string][]][] = [
   ['Sicurezza', [['uefi', 'UEFI'], ['secureboot', 'Secure Boot'], ['tpm', 'TPM 2.0']]],
   ['Memoria e disco', [['ram', 'memoria'], ['disk', 'disco']]],
   ['Video e schermo', [['gpu', 'scheda video'], ['display', 'schermo']]],
-  ['Windows', [['os', 'versione'], ['appraiser', 'verdetto']]],
+  ['Windows', [['os', 'versione'], ['appraiser', '']]],
 ];
 
 export function quadroWindows11({ scan }: Con): Quadro | undefined {
   const req = win11Requirements(scan);
   const gruppi = GRUPPI.map(([nome, voci]) => {
-    const stelle = voci.flatMap(([id, corto]) => req.filter((r) => r.id === id && r.status !== 'na').map((r) => ({ corto, s: (r.status === 'ok' ? 'ok' : r.status === 'fail' ? 'warn' : 'no') as Segno })));
-    const manca = stelle.filter((x) => x.s === 'warn').map((x) => x.corto), dubbi = stelle.filter((x) => x.s === 'no').map((x) => x.corto);
-    return { nome, stelle, s: (manca.length ? 'warn' : dubbi.length ? 'no' : 'ok') as Segno, detto: manca.length ? `manca: ${elenco(manca)}` : dubbi.length ? `da verificare: ${elenco(dubbi)}` : `${stelle.length} su ${stelle.length}` };
+    const stelle = voci.flatMap(([id, corto]) => req.filter((r) => r.id === id && r.status !== 'na').map((r) => ({ corto, suo: corto ? '' : r.value.replace(/\s*[(:].*$/, ''), s: (r.status === 'ok' ? 'ok' : r.status === 'fail' ? 'warn' : 'no') as Segno })));
+    // Il verdetto di Windows Update ha parole sue: «bloccato alla 24H2», «con avvertenze».
+    const manca = stelle.filter((x) => x.s === 'warn'), dubbi = stelle.filter((x) => x.s === 'no');
+    const dice = (v: typeof stelle, uno: string, tanti = uno) => { const nomi = v.map((x) => x.corto).filter(Boolean); return [nomi.length ? `${nomi.length > 1 ? tanti : uno}: ${elenco(nomi)}` : '', ...v.map((x) => x.suo)].filter(Boolean).join(', '); };
+    return { nome, stelle, s: (manca.length ? 'warn' : dubbi.length ? 'no' : 'ok') as Segno, detto: manca.length ? dice(manca, 'non passa', 'non passano') : dubbi.length ? dice(dubbi, 'da verificare') : `${stelle.length} su ${stelle.length}` };
   }).filter((g) => g.stelle.length);
   if (!gruppi.length) return;
   const righe = Math.ceil(gruppi.length / 2);
   return {
-    alto: righe * 114 - 4,
-    frase: `${{ 4: 'Quattro', 5: 'Cinque' }[gruppi.length] ?? gruppi.length} costellazioni, una stella per requisito. Se ne manca uno, la sua stella è ambra e sotto c’è scritto quale; l’anello vuoto è da verificare.`,
+    alto: righe * 114 + (gruppi.slice(-2).some((g) => g.detto.length > 26) ? 8 : -4),
+    frase: `${{ 4: 'Quattro', 5: 'Cinque' }[gruppi.length] ?? gruppi.length} costellazioni, una stella per requisito. Se uno non passa, la sua stella è ambra e sotto c’è scritto quale; l’anello vuoto è da verificare.`,
     detto: gruppi.map((g) => `${g.nome}: ${g.detto}`).join('. ') + '.',
     dipingi(t) {
       gruppi.forEach(({ nome, stelle, s, detto }, i) => {
@@ -341,7 +355,7 @@ export function quadroWindows11({ scan }: Con): Quadro | undefined {
         p.slice(1).forEach((q, j) => t.punti(retta(p[j], q), 10, 'info', 0.65, 0.9));
         p.forEach((q, j) => t.stella(...q, 15, stelle[j].s));
         t.testo(nome, x, y + 40, { p: 600 });
-        t.testo(detto, x, y + 57, { d: 12.5, col: tinta(s), p: s === 'warn' ? 600 : 500, max: gruppi.length > 1 ? 168 : 340 });
+        t.righe(detto.replace('Secure Boot', 'Secure\u00a0Boot').replace('TPM 2.0', 'TPM\u00a02.0'), x, y + 57, { d: 12.5, col: tinta(s), p: s === 'warn' ? 600 : 500, max: 168 });
       });
     },
   };
@@ -358,7 +372,7 @@ export function quadroProtezione({ scan: { pc }, analysis }: Con): Quadro | unde
     if (f) voci.push([nome, bello(f.value.replace(/ \([^)]*\)/g, '')), segnoDi(f.severity)]);
     else if (manca) voci.push([nome, manca, s]);
   };
-  metti('Cifratura del disco', 'encryption', pc.encryption && 'non letta');
+  metti('Cifratura del disco', 'encryption', pc.encryption && (pc.encryption.read === 'absent' ? 'BitLocker non presente' : 'non letta'));
   metti('Punti di ripristino', 'restore', pc.backup?.restorePoints?.read === 'denied' && 'si leggono da amministratore');
   metti('Backup', 'backup');
   metti('Account locali', 'accounts');
@@ -370,7 +384,7 @@ export function quadroProtezione({ scan: { pc }, analysis }: Con): Quadro | unde
   const ignote = voci.some((x) => x[2] === 'no'), col = voci.every((x) => x[2] === 'ok') ? 'ok' : 'info', fondo = 84 + voci.length * 36;
   return {
     alto: fondo - 6,
-    frase: `La tua chiave: ogni dente è una protezione. I denti corti sono quelli da guardare${ignote ? ', quelli punteggiati non sono stati letti' : ''}.`,
+    frase: `La tua chiave: ogni dente è una protezione. I denti corti sono quelli da guardare${ignote ? ', i punteggiati quelli senza giudizio' : ''}.`,
     detto: voci.map(([a, b]) => `${a}: ${b}`).join('. ') + '.',
     dipingi(t) {
       const x = 52;

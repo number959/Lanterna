@@ -78,6 +78,7 @@ func TestUpdateHistory(t *testing.T) {
 	for title, want := range map[string]string{
 		"Windows Malicious Software Removal Tool x64 - v5.131 (KB890830)":                                                  "other",
 		"Strumento di rimozione malware di Windows x64 - v5.131 (KB890830)":                                                "other",
+		"Aggiornamento per Windows Security platform - KB5007651 (versione 10.0.29510.1001)":                               "other",
 		"2024-01 Cumulative Update for .NET Framework 3.5 and 4.8.1 for Windows 11, version 23H2 for x64 (KB5034467)":      "other",
 		"Aggiornamento cumulativo 2024-01 per .NET Framework 3.5 e 4.8.1 per Windows 11, version 23H2 per x64 (KB5034467)": "other",
 		"Microsoft Office: aggiornamento della sicurezza (KB5002700)":                                                      "other",

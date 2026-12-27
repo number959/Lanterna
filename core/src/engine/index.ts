@@ -1,5 +1,5 @@
 export * from './types';
-export { analyze, ENGINE_VERSION, CATEGORY_LABELS, corporateDomain, primaryAdapter } from './analyze';
+export { analyze, ENGINE_VERSION, CATEGORY_LABELS, corporateDomain, ospiteUpnp, primaryAdapter, routerUpnp } from './analyze';
 export type { CorporateDomain } from './analyze';
 export { METRICS, METRIC_LIST } from './kb/metrics';
 export { ACTIONS } from './kb/actions';

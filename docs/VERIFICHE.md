@@ -2697,3 +2697,27 @@ Gemma non ha risposto in dieci minuti. Gemini, qwen e il modello libero non sono
 - Un proxy scritto solo nelle impostazioni dell'utente, o trovato da solo in rete: Polaris può vedere una cosa e Defender un'altra.
 - Windows 10, e una linea lenta con molti aggiornamenti da scaricare.
 - Quante minacce in più si riconoscono: i laboratori indipendenti misurano una differenza fra Defender con e senza Internet, Polaris no.
+
+## 35. Disegni di «Router e sicurezza» (27/12/2026)
+
+**Che cosa c'è.** In cima a ognuna delle nove sezioni della pagina c'è un disegno animato, fatto con i dati dell'analisi: il router tra Internet e la rete, le porte che rispondono, gli apparecchi UPnP, il firewall, l'antivirus,
+il controllo virus, un anno di Windows Update, i requisiti di Windows 11, la chiave delle protezioni. Sono i primi nove dei 44 disegni mostrati a Giovanni il 27/12/2026. Sotto ogni disegno una riga dice come si legge; chi usa
+un lettore di schermo sente le stesse cose a parole.
+- I colori e le stelle sono i giudizi del motore, gli stessi della scheda sotto. Una cosa non letta è un anello punteggiato, mai una stella buona.
+- Rispetto alle anteprime: «la tua rete» al posto di «casa tua»; il pannello del router non cifrato è «da sapere», come lo giudica il motore; con più apparecchi UPnP c'è un elenco, e chi si annuncia due volte conta una; i mesi di
+  cui Windows non tiene memoria sono sbiaditi.
+- Il codice è in `core/src/ui/disegni/`: `tela.ts` gli attrezzi, `disegno.tsx` il componente, `router.tsx` i nove disegni di questa pagina.
+
+**Quattro dati sbagliati, visti grazie ai disegni e corretti.**
+- La cronologia di Windows Update si riempiva delle firme di Defender, che arrivano più volte al giorno: sul PC di prova cento voci coprivano tre settimane. Ora si leggono cento voci senza contarle.
+- Un tentativo fallito che Windows dà per installato risultava «ancora da installare».
+- L'aggiornamento mensile dell'app Sicurezza di Windows (KB5007651) contava come un aggiornamento di Windows.
+- Il router prendeva marca e modello dal primo apparecchio che si annunciava con UPnP, anche se era una TV: nella sua scheda quando lui non si annunciava, e nel giudizio sulle porte aperte da soli. Adesso conta solo chi apre le
+  porte o risponde dal suo indirizzo.
+
+**Un revisore indipendente** ha confrontato i disegni con il motore. Quello che ha trovato è stato corretto, ognuno con la sua prova in `core/test/disegni.test.ts`:
+- Windows Update diceva «Aggiornato» anche senza nessun aggiornamento riuscito, e non diceva se il servizio era spento;
+- l'antivirus spento era ambra dove il motore dice grave, una minaccia ancora aperta non si vedeva, e delle due scansioni non contava la più recente;
+- nei requisiti di Windows 11 il verdetto di Windows Update usciva come «manca: verdetto», e un elenco lungo era tagliato;
+- con il firewall letto dal registro la riga diceva «nessuna rete è in uso», che non si sapeva;
+- «BitLocker non presente» usciva come «non letta»; con due indirizzi sulla stessa scheda di rete «la tua rete» poteva essere quella sbagliata; la sola porta 8080 bastava per dire che il pannello del router non è cifrato.

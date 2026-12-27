@@ -174,6 +174,15 @@ export class Tela {
     this.testo(a, x, y, { p: 600, al, max });
     if (b) this.testo(b, x, y + 16, { d: 12.5, col, al, max });
   }
+  /** Come `testo`, ma quello che non ci sta va a capo, una volta sola. */
+  righe(s: string, x: number, y: number, o: Testo & { d: number; max: number }) {
+    this.c.font = `${o.p ?? 500} ${o.d}px 'Inter Variable', system-ui, sans-serif`;
+    const sta = (r: string) => this.c.measureText(r).width <= o.max, v = s.split(' ');
+    let prima = v.shift()!;
+    while (v.length && sta(`${prima} ${v[0]}`)) prima += ` ${v.shift()}`;
+    this.testo(prima, x, y, o);
+    if (v.length) this.testo(v.join(' '), x, y + o.d + 2.5, o);
+  }
   numero(s: string, x: number, y: number, col: Tinta = 't1') {
     this.testo(s, x, y, { d: 30, p: 300, col, grande: true });
   }

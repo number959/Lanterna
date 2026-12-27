@@ -101,7 +101,8 @@ export const uso: Guide[] = [
         'toccando una stella, o la sua riga, ci si vola dentro: il valore diventa una scritta di luce, sotto c\'è il disegno di quello che misura e di fianco la scala con le soglie, la spiegazione, gli altri giudizi e il passo del piano che risolve;',
         'la piccola stella STARNET, sempre nello stesso posto, riporta alla Panoramica;',
         '**Cliente** e **Tecnico**, in alto, scelgono quanto si legge: con Tecnico ci sono anche le misure;',
-        '**Tabelle** porta in fondo alla pagina, dove ci sono le tabelle e gli strumenti; con una stella aperta si vedono solo i suoi.',
+        '**Tabelle** porta in fondo alla pagina, dove ci sono le tabelle e gli strumenti; con una stella aperta si vedono solo i suoi;',
+        'in **Router e sicurezza** ogni sezione ha in cima il suo disegno, fatto con le misure di questa analisi, e una riga che dice come si legge. Un anello punteggiato è una cosa che non è stata letta, non una cosa a posto.',
       ] },
       { t: 'h', text: 'I comandi e il menu' },
       { t: 'list', items: [

@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { analyze, failedUpdates, lastQualityUpdate, type Scan, type UpdateEntry } from '../src/engine';
+import { analyze, failedUpdates, lastQualityUpdate, routerUpnp, type Scan, type UpdateEntry } from '../src/engine';
 import { clinicScan } from '../src/demo/clinic';
 import { demoScan } from '../src/demo/sample';
 import type { DefenderResult, Preparazione } from '../src/ui/api';
@@ -9,7 +9,7 @@ import { FOGLI, fogliDi } from '../src/ui/cielo/fogli';
 import type { Quadro } from '../src/ui/disegni/disegno';
 import * as D from '../src/ui/disegni/router';
 import { LARGA, Tela, type Colori } from '../src/ui/disegni/tela';
-import { routerUpnp, type ViewProps } from '../src/ui/views';
+import type { ViewProps } from '../src/ui/views';
 import { scanTelefono } from './telefonofinto';
 
 const errore = console.error;
@@ -58,18 +58,19 @@ const QUADRI = { router: D.quadroRouter, servizi: D.quadroServizi, upnp: D.quadr
 const quadro = (q: keyof typeof QUADRI, scan: Scan) => QUADRI[q]({ scan, analysis: analyze(scan) });
 
 /** Una tela che ricorda le parole scritte, con la loro larghezza a occhio (Inter è un po' più stretto). */
-interface Parola { s: string; x: number; x1: number; y: number; d: number }
+interface Parola { s: string; x: number; x1: number; y: number; d: number; col: string }
+const TINTE = ['ok', 'info', 'warn', 'crit', 'no', 't1', 't2', 't3', 'acc', 'fondo'];
 function finta(parole: Parola[] = []) {
   const v: Record<string, unknown> = {}, corpo = () => Number(/([\d.]+)px/.exec(String(v.font))?.[1] ?? 0), larga = (s: string) => s.length * corpo() * 0.55;
   return new Proxy(v, {
     get: (_, k: string) => k === 'measureText' ? (s: string) => ({ width: larga(s) }) : k === 'createRadialGradient' ? () => ({ addColorStop() {} })
-      : k === 'fillText' ? (s: string, x: number, y: number) => { const w = larga(s), da = v.textAlign === 'left' ? x : v.textAlign === 'right' ? x - w : x - w / 2; parole.push({ s, x: da, x1: da + w, y, d: corpo() }); } : v[k] ?? (() => undefined),
+      : k === 'fillText' ? (s: string, x: number, y: number) => { const w = larga(s), da = v.textAlign === 'left' ? x : v.textAlign === 'right' ? x - w : x - w / 2; parole.push({ s, x: da, x1: da + w, y, d: corpo(), col: TINTE[+String(v.fillStyle).slice(1)] }); } : v[k] ?? (() => undefined),
     set: (_, k: string, x) => ((v[k] = x), true),
   }) as unknown as CanvasRenderingContext2D;
 }
 function scritte(q: Quadro, t = 5.6) {
   const parole: Parola[] = [], g = new Tela(finta(parole));
-  g.K = new Proxy({}, { get: () => '#123456' }) as Colori;
+  g.K = Object.fromEntries(TINTE.map((k, i) => [k, `#${String(i).padStart(6, '0')}`])) as unknown as Colori;
   g.t = t;
   q.dipingi(g);
   return parole;
@@ -99,7 +100,7 @@ describe('che cosa dicono i disegni di «Router e sicurezza»', () => {
   it('il firewall: in grande la rete in uso, e tra due quella spenta', () => {
     expect(quadro('firewall', demoScan)!.detto).toBe('Rete privata, in uso: spento, si passa. Rete di dominio: acceso. Rete pubblica: acceso.');
     expect(quadro('firewall', STRANO)!.detto).toMatch(/^Rete pubblica, in uso: spento, si passa\./);
-    expect(quadro('firewall', MUTO)!).toMatchObject({ detto: expect.stringMatching(/^Rete pubblica: non letto\./), frase: expect.stringContaining('nessuna rete è in uso') });
+    expect(quadro('firewall', con(MUTO, (s) => (s.firewall!.source = 'powershell')))!).toMatchObject({ detto: expect.stringMatching(/^Rete pubblica: non letto\./), frase: expect.stringContaining('nessuna rete è in uso') });
   });
   it('l’antivirus: chi fa la guardia e da quanto aspettano i controlli', () => {
     expect(quadro('antivirus', demoScan)!.detto).toBe('Tempo reale: attiva. Manomissioni: bloccate. Firme: di oggi. Scansione rapida: 9 giorni fa. Scansione completa: mai fatta.');
@@ -142,9 +143,67 @@ describe('che cosa dicono i disegni di «Router e sicurezza»', () => {
   });
   it('Windows 11 e protezione: quello che manca e quello che non si sa', () => {
     expect(quadro('windows11', clinicScan)!.detto).toContain('Sicurezza: da verificare: Secure Boot.');
-    expect(quadro('windows11', con(demoScan, (s) => ((s.pc!.win11 = { tpmVersion: '1.2' }), (s.pc!.hardware!.secureBoot = undefined), (s.pc!.hardware!.firmware = 'bios'))))!.detto).toContain('Sicurezza: manca: UEFI, Secure Boot e TPM 2.0.');
-    expect(quadro('protezione', TECNICO)!).toMatchObject({ detto: expect.stringMatching(/^Cifratura del disco: non letta senza amministratore\. Punti di ripristino: si leggono da amministratore\./), frase: expect.stringContaining('punteggiati non sono stati letti') });
+    expect(quadro('windows11', con(demoScan, (s) => ((s.pc!.win11 = { tpmVersion: '1.2' }), (s.pc!.hardware!.secureBoot = undefined), (s.pc!.hardware!.firmware = 'bios'))))!.detto).toContain('Sicurezza: non passano: UEFI, Secure Boot e TPM 2.0.');
+    expect(quadro('protezione', TECNICO)!).toMatchObject({ detto: expect.stringMatching(/^Cifratura del disco: non letta senza amministratore\. Punti di ripristino: si leggono da amministratore\./), frase: expect.stringContaining('i punteggiati quelli senza giudizio') });
     expect(quadro('protezione', clinicScan)!).toMatchObject({ detto: expect.stringMatching(/^Cifratura del disco: C: cifrato, protezione attiva\. Punti di ripristino: 4, l’ultimo il /), frase: expect.not.stringContaining('punteggiati') });
+  });
+});
+
+/** Il colore di una parola scritta nel disegno. */
+const colore = (q: Quadro | undefined, parola: RegExp) => scritte(q!).find((x) => parola.test(x.s))?.col;
+
+describe('i disegni non dicono mai più del motore', () => {
+  const agg = (f: (u: NonNullable<NonNullable<Scan['pc']>['updates']>) => void) => con(demoScan, (s) => ((s.agent.startedAt = '2026-12-27T14:00:00Z'), (s.pc!.updates = { pendingReboot: false, history: [] }), f(s.pc!.updates!)));
+  it('Windows Update: senza un aggiornamento riuscito, spento, letto a metà, vecchio di poco', () => {
+    const falliti = quadro('aggiornamenti', agg((u) => (u.history = Array.from({ length: 12 }, (_, i) => voce(`KB50${10 + i}`, 'failed', `2026-12-${26 - i}T10:00:00Z`, `Cosa ${'abcdefghilmn'[i]}`)))));
+    expect(falliti!.detto).toBe('Ultimo non trovato. 12 falliti. Nessun riavvio in attesa.');
+    expect(colore(falliti, /Ultimo/)).toBe('warn');
+    const driver = quadro('aggiornamenti', agg((u) => (u.history = [voce('', 'succeeded', '2026-12-20T10:00:00Z', 'Intel - net - 1.2', 'driver')])));
+    expect(driver!.detto).toMatch(/^Ultimo non trovato\./);
+    expect(colore(driver, /Ultimo/)).toBe('t2');
+    const spento = quadro('aggiornamenti', agg((u) => Object.assign(u, { lastInstalled: '2026-12-15', lastKB: 'KB1', history: null, service: { wu: { start: 'disabled', running: false } } })));
+    expect(spento).toMatchObject({ detto: 'Windows Update è spento. Ultimo riuscito: 15/12/2026. Nessun riavvio in attesa.', frase: expect.stringMatching(/La cronologia non è stata letta: si sa solo dell’ultimo\.$/) });
+    expect(colore(spento, /spento/)).toBe('crit');
+    const vecchio = (d: string) => quadro('aggiornamenti', agg((u) => (u.history = [voce('KB2', 'succeeded', d), voce('KB1', 'succeeded', '2026-07-10T10:00:00Z')])));
+    expect([colore(vecchio('2026-11-25T10:00:00Z'), /Aggiornato|su/), vecchio('2026-11-20T10:00:00Z')!.detto]).toEqual(['ok', expect.stringMatching(/^Fermo da 37 giorni\./)]);
+    expect([vecchio('2026-10-30T10:00:00Z')!.detto, colore(vecchio('2026-10-30T10:00:00Z'), /fermo/)]).toEqual([expect.stringMatching(/^1 mese fermo\./), 'info']);
+    const prima = quadro('aggiornamenti', agg((u) => (u.history = [voce('KB9', 'succeeded', '2026-12-09T10:00:00Z'), voce('KB7', 'failed', '2026-03-09T10:00:00Z', 'Intel - Display - 31.0', 'driver')])));
+    expect(prima!.detto).toContain('Ultimo riuscito: 09/12/2026, 1 fallito prima.');
+    expect(D.mesiAggiornati({ pendingReboot: false, history: [voce('KB1', 'succeeded', '2026-11-30T23:30:00Z')] }, Date.parse('2026-12-27T14:00:00Z')).mesi.slice(10)).toEqual(['si', 'corso']);
+    const auto = quadro('aggiornamenti', con(TECNICO, (s) => ((s.pc!.updates!.policy = { noAutoUpdate: true }), (s.pc!.updates!.rebootReasons = ['Windows Update']))));
+    expect([auto!.detto, colore(auto, /riavvio/)]).toEqual([expect.stringMatching(/Riavvio in attesa, aggiornamenti automatici spenti\.$/), 'warn']);
+  });
+  it('l’antivirus spento è grave quanto dice il motore, e una minaccia aperta si vede', () => {
+    const av = (f: (p: NonNullable<Scan['pc']>) => void) => quadro('antivirus', con(demoScan, (s) => ((s.pc!.threats = undefined), f(s.pc!))));
+    const spento = av((p) => ((p.defender = { ...p.defender!, realTime: false, mode: 'normal' }), (p.antivirus = [{ name: 'Windows Defender', enabled: false, upToDate: true }])));
+    expect([spento!.detto, colore(spento, /spenta/)]).toEqual([expect.stringMatching(/^Tempo reale: spenta\./), 'crit']);
+    const avast = av((p) => ((p.defender = undefined), (p.antivirus = [{ name: 'Avast', enabled: false, upToDate: true }])));
+    expect([avast!.detto, colore(avast, /spento/)]).toEqual(['Avast: spento.', 'crit']);
+    const passivo = av((p) => ((p.defender = { ...p.defender!, realTime: false, mode: 'passive' }), (p.antivirus = undefined)));
+    expect([passivo!.detto, colore(passivo, /c’è un altro/)]).toEqual([expect.stringMatching(/^Modalità passiva: c’è un altro antivirus\./), 'info']);
+    const scansioni = av((p) => (p.defender = { ...p.defender!, quickScanAgeDays: 2, fullScanAgeDays: 40 }));
+    expect([colore(scansioni, /^2 giorni/), colore(scansioni, /^40 giorni/)]).toEqual(['ok', 'ok']);
+    const minaccia = av((p) => (p.threats = [{ name: 'Trojan:Win32/Segreto', severity: 'severe', status: 'active', active: true, detected: '2026-10-10T10:00:00Z' }] as unknown as typeof p.threats));
+    expect([minaccia!.detto, colore(minaccia, /^Minacce/)]).toEqual([expect.stringMatching(/Minacce: 1 da risolvere\.$/), 'crit']);
+    expect(JSON.stringify([minaccia!.detto, scritte(minaccia!)])).not.toContain('Segreto');
+  });
+  it('Windows 11: che cosa non passa, con le parole della scheda', () => {
+    const w = (f: (p: NonNullable<Scan['pc']>) => void) => quadro('windows11', con(demoScan, (s) => f(s.pc!)))!;
+    const bios = w((p) => ((p.win11 = { tpmVersion: '1.2' }), (p.hardware!.secureBoot = undefined), (p.hardware!.firmware = 'bios')));
+    expect(scritte(bios).map((x) => x.s)).toEqual(expect.arrayContaining(['non passano: UEFI,', 'Secure\u00a0Boot e TPM\u00a02.0']));
+    expect(w((p) => (p.win11 = { ...p.win11, appraiser: { verdict: 'red', target: '24H2', reasons: ['driver'] } as never })).detto).toContain('Windows: bloccato alla 24H2.');
+  });
+  it('quello che non è stato letto non diventa un’altra cosa', () => {
+    expect(quadro('firewall', con(MUTO, (s) => (s.firewall!.source = 'registry')))!.frase).toMatch(/^Quale rete è in uso non è stato letto:/);
+    expect(quadro('protezione', con(TECNICO, (s) => (s.pc!.encryption = { read: 'absent' })))!.detto).toMatch(/^Cifratura del disco: BitLocker non presente\./);
+    expect(quadro('router', con(MUTO, (s) => (s.gateway!.ports = [{ port: 80, service: 'http', open: false }, { port: 8080, service: 'http-alt', open: true }])))!.detto).toContain('Pannello di gestione da qui non risponde.');
+    const due = con(demoScan, (s) => (s.adapters!.find((a) => a.gateways.includes(s.gateway!.ip))!.ipv4 = ['10.9.9.2/24', '192.168.1.23/24']));
+    expect(scritte(quadro('router', due)!).map((x) => x.s)).toContain('192.168.1.x');
+  });
+  it('il motore non chiama «router» la TV che si annuncia per prima', () => {
+    const tv = con(demoScan, (s) => s.gateway!.upnp!.devices.unshift({ ...disp('TV', '192.168.1.9', 'urn:schemas-upnp-org:device:MediaRenderer:1'), modelName: 'BRAVIA 4K' }));
+    const { verdict } = analyze(tv).findings.find((f) => f.id === 'router.upnp')!;
+    expect(verdict).toMatch(/^Il router DN-2400 accetta richieste/);
   });
 });
 

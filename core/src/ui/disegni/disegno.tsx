@@ -68,7 +68,7 @@ export function Disegno({ alto, frase, detto, dipingi }: Quadro) {
       }
     };
     const via = () => segui.current();
-    const occhio = new IntersectionObserver(([e]) => ((vede = e.isIntersecting), via()), { rootMargin: '120px' });
+    const occhio = new IntersectionObserver((v) => ((vede = v[v.length - 1].isIntersecting), via()), { rootMargin: '120px' });
     const misura = new ResizeObserver(via), veste = new MutationObserver(via);
     occhio.observe(el);
     misura.observe(el);

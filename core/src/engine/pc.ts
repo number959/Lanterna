@@ -759,8 +759,9 @@ function analyzeEvents(pc: PcData, now: number, add: Add) {
  * Aggiornamenti che passano da Windows Update ma non sono di Windows: lo
  * strumento di rimozione del software dannoso (KB890830, che si installa ogni
  * mese anche quando gli aggiornamenti cumulativi falliscono), l'app Sicurezza
- * di Windows (KB5007651, lo stesso), .NET, Office e simili. L'agente dalla 0.12.0 li classifica già come "other"; il filtro
- * serve per i rapporti delle versioni precedenti.
+ * di Windows (KB5007651, lo stesso), .NET, Office e simili. L'agente li
+ * classifica già come "other"; il filtro serve per i rapporti delle versioni
+ * precedenti.
  */
 const NOT_WINDOWS = /\.net|\boffice\b|microsoft 365|visual c\+\+|silverlight|sql server|malicious software removal|rimozione (di )?(malware|software dannoso)/i;
 

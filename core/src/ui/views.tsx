@@ -2,10 +2,10 @@ import { ChevronDown, ExternalLink } from 'lucide-react';
 import { m, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { apCount, ownRadios, phyLabel, primaryAdapter, secFamily, stepOpens, windowsMajor } from '../engine';
+import { apCount, ownRadios, phyLabel, primaryAdapter, routerUpnp, secFamily, stepOpens, windowsMajor } from '../engine';
 import { qui } from '../engine/dispositivo';
 import { TELEFONO } from './telefono';
-import type { Action, Analysis, AnswerValue, Band, Bss, CertData, CpuBench, DiskBench, GatewayData, InfraData, PlanItem, RamTest, PcData, Scan, Severity, SpaceReport, SpeedTest, SurveySample, UpnpDevice, WifiSurvey } from '../engine';
+import type { Action, Analysis, AnswerValue, Band, Bss, CertData, CpuBench, DiskBench, InfraData, PlanItem, RamTest, PcData, Scan, Severity, SpaceReport, SpeedTest, SurveySample, WifiSurvey } from '../engine';
 import { openTool } from './api';
 import { ACTION_TOOLS, LOCATION_MARK } from '../tools';
 import { ChannelLoad, HBars, LatencyChart, LiveChart, SpectrumChart } from './charts';
@@ -631,11 +631,6 @@ export function TempiDns({ scan }: ViewProps) {
 // ---------------------------------------------------------------- Router e sicurezza
 
 const FW_NOMI = { domain: 'Dominio', private: 'Privata', public: 'Pubblica' };
-
-/** L'indirizzo di chi si annuncia con UPnP. */
-export const ospiteUpnp = (d: UpnpDevice) => /^https?:\/\/([^/:]+)/i.exec(d.location ?? '')?.[1];
-/** Il router tra chi si annuncia con UPnP: quello che apre le porte, o quello che risponde dal suo indirizzo. Mai la TV di turno. */
-export const routerUpnp = ({ ip, upnp }: GatewayData) => upnp?.devices.find((d) => /InternetGatewayDevice/i.test(d.deviceType ?? '')) ?? upnp?.devices.find((d) => ospiteUpnp(d) === ip);
 
 export function IlRouter({ scan }: ViewProps) {
   const g = scan.gateway;

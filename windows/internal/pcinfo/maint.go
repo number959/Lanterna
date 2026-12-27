@@ -94,12 +94,13 @@ var driverTitle = regexp.MustCompile(`^[^-]+ - [^-]+ - `)
 // piattaforma): arrivano più volte al giorno e hanno una voce a parte.
 var definitionKBs = map[string]bool{"KB2267602": true, "KB4052623": true, "KB915597": true, "KB2461484": true}
 
-// otherKBs e otherTitle: lo Strumento di rimozione malware (KB890830), che
-// si installa ogni mese anche quando gli aggiornamenti cumulativi di Windows
-// falliscono, e gli aggiornamenti di altri prodotti (.NET, Office...). Non
+// otherKBs e otherTitle: lo Strumento di rimozione malware (KB890830) e l'app
+// Sicurezza di Windows (KB5007651), che si installano anche quando gli
+// aggiornamenti cumulativi di Windows falliscono, e gli aggiornamenti di altri
+// prodotti (.NET, Office...). Non
 // sono aggiornamenti di qualità di Windows: altrimenti "ultimo aggiornamento
 // installato" risulterebbe recente anche con Windows Update guasto.
-var otherKBs = map[string]bool{"KB890830": true}
+var otherKBs = map[string]bool{"KB890830": true, "KB5007651": true}
 var otherTitle = regexp.MustCompile(`(?i)\.net|\boffice\b|microsoft 365|visual c\+\+|silverlight|sql server|malicious software removal|rimozione (di )?(malware|software dannoso)`)
 
 // UpdateKind classifica una voce della cronologia (euristica di Polaris sui

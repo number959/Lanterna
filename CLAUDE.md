@@ -80,6 +80,7 @@ goja lo stesso `engine.js`, quindi il rapporto da riga di comando è uguale a qu
 | `core/src/engine/` | motore senza DOM; `global.ts` è l'ingresso per goja; `telefono.ts` giudica il telefono (`scan.phone`), `pc.ts` il computer (`scan.pc`) |
 | `core/src/ui/` | interfaccia React |
 | `core/src/ui/cielo/` | la prima schermata di ogni pagina: costellazioni, stelle, disegni dentro le stelle, parole semplici, quali schede stanno in quale stella |
+| `core/src/ui/disegni/` | i disegni in cima alle sezioni: `tela.ts` gli attrezzi, `disegno.tsx` il componente, `router.tsx` i nove di «Router e sicurezza» |
 | `core/prove/cielo.cjs` | prove e foto della pagina vera in Chromium, con un agente finto (servono `npm run build` e Playwright) |
 | `core/src/guides/` | guide; `percorsi.ts` le quattro strade di lettura, `cerca.ts` la ricerca con parole proprie; `narrazione/` ha i 147 `.ogg` delle videoguide |
 | `core/src/ui/audio/` | musica dell'apertura e suoni: quattro `.ogg` e `indice.ts`, scritti da `scripts/musica/genera.py` |
@@ -104,7 +105,7 @@ Provati il 23/12/2026 su Linux, tutti riusciti:
 |---|---|
 | `cd core && npm ci` | 113 pacchetti |
 | `npm run typecheck` | ok |
-| `npm test` | 78 file, 1644 test (27/12) |
+| `npm test` | 79 file, 1660 test (27/12) |
 | `npm run build` | `dist/` e `dist-engine/engine.js` (Vite avvisa per il blocco da 2,5 MB) |
 | `cd windows && go mod verify` | all modules verified |
 | `go vet ./...`, poi con `GOOS=windows` e `GOARCH` amd64, arm64 e 386 | ok (le 4 varianti della CI, più `GOOS=android GOARCH=arm64`) |
@@ -168,6 +169,8 @@ Windows. «APK Android (prova)» costruisce l'APK con una chiave usa e getta e p
   `telefono-*.test.ts` cercano le parole sbagliate. Una cosa non letta (permesso, soli dati mobili, VPN) si dice «non misurata», mai «bene». Mai MAC, nomi delle reti o indirizzi nei registri.
   L'SDK di Google chiede di accettare una licenza: la decide Giovanni, intanto non serve. `CHIAVE_PROVA=<file>` tiene la stessa chiave fra una prova e l'altra; la chiave vera nasce una
   volta sola sul PC di Giovanni e non entra mai nel repository.
+- **Disegni delle sezioni.** Un disegno per sezione, una funzione pura `quadro…` che dà `frase` (come si legge), `detto` (le stesse cose a parole, per chi ascolta) e `dipingi`. I colori sono i giudizi del motore, gli
+  stessi della scheda; una cosa non letta è un anello punteggiato, mai una stella buona; niente nomi di file, percorsi o minacce. `core/test/disegni.test.ts` controlla parole, sovrapposizioni e casi strani.
 - **Schermo Waveshare.** La radio ascolta e basta: `waveshare/prove/solo_ascolto.sh` ferma tutto se compare una funzione che trasmette. Solo trame di gestione, degli ordini di
   disconnessione solo il conto; mai nomi di reti o indirizzi sulla seriale, niente salvato. Il nucleo non usa virgola mobile né memoria dinamica. Soglie, parole e regole sui canali sono
   quelle di Polaris: le lega `core/test/waveshare.test.ts`. Un valore non misurato si dice «non misurato», e le frasi dicono solo quello che si è misurato. Ogni pagina che misura ha il suo «?»: se cambia
@@ -281,7 +284,7 @@ le cartelle degli utenti di Windows, anche con BitLocker.
 - **Chiesti da Giovanni il 25/12/2026, in quest'ordine:** inventario più comodo (PC salvati oggi, postazioni con lo stesso nome, avviso prima di chiudere con nomi non salvati), fatto il 25/12
   (`docs/VERIFICHE.md` §27); app Android con scansione degli IP, diagramma di rete, guida, segnale, copertura e velocità del Wi-Fi, consegnata il
   25/12 come versione di prova e mai provata su un telefono (`docs/ANDROID.md`, `docs/VERIFICHE.md` §28; contratti in `docs/superpowers/specs/2026-12-25-app-android-design.md`); guida completa su reti, PC e informatica, sul PC e sul telefono: pagina nuova e capitolo sulle basi fatti il 26/12
-  (`docs/VERIFICHE.md` §29), gli altri capitoli del piano si propongono uno alla volta; programma per la scheda Waveshare ESP32-C5-Touch-LCD-3.5, che ha ordinato: costruito il 26/12 e provato solo con un'aria inventata (`docs/WAVESHARE.md`, `docs/VERIFICHE.md` §30; il disegno è quello delle proposte 1-5, scelte da lui), con le spiegazioni e la musica all'accensione chieste lo stesso giorno (§31); tester dei cavi: progetto fatto il 26/12 (`docs/superpowers/specs/2026-12-26-tester-cavi-design.md`), niente costruito, che cosa comprare lo decide lui; «Controllo virus» sul PC con Microsoft Defender, fatto il 26/12 (`docs/VERIFICHE.md` §32), che dal 27/12 prima aggiorna Defender e dice quando riconosce meno minacce (§34); pagina «Telefono» su Android, fatta il 27/12 e mai provata su un telefono (`docs/VERIFICHE.md` §33); prova vera del trasferimento con una penna.
+  (`docs/VERIFICHE.md` §29), gli altri capitoli del piano si propongono uno alla volta; programma per la scheda Waveshare ESP32-C5-Touch-LCD-3.5, che ha ordinato: costruito il 26/12 e provato solo con un'aria inventata (`docs/WAVESHARE.md`, `docs/VERIFICHE.md` §30; il disegno è quello delle proposte 1-5, scelte da lui), con le spiegazioni e la musica all'accensione chieste lo stesso giorno (§31); tester dei cavi: progetto fatto il 26/12 (`docs/superpowers/specs/2026-12-26-tester-cavi-design.md`), niente costruito, che cosa comprare lo decide lui; «Controllo virus» sul PC con Microsoft Defender, fatto il 26/12 (`docs/VERIFICHE.md` §32), che dal 27/12 prima aggiorna Defender e dice quando riconosce meno minacce (§34); pagina «Telefono» su Android, fatta il 27/12 e mai provata su un telefono (`docs/VERIFICHE.md` §33); un disegno per ognuna delle 44 sezioni: anteprime viste il 27/12, dentro Polaris i nove di «Router e sicurezza» (§35), le altre pagine una alla volta con il suo sì; prova vera del trasferimento con una penna.
   Le ricerche di fattibilità sono in `docs/superpowers/specs/2026-12-25-ricerche/`: si parte da lì.
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la
   funzione non c'è. In che versione: da decidere con lui (`docs/PIANO.md:18` dà alla 0.14.0 altro).

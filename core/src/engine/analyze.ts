@@ -38,6 +38,8 @@ import type {
   Severity,
   WifiData,
   WifiSecurity,
+  GatewayData,
+  UpnpDevice,
 } from './types';
 import {
   adviseChannels,
@@ -1282,6 +1284,11 @@ const PORTS: Record<number, { sev: Severity; name: string; note: string; action?
   49152: { sev: 'info', name: 'UPnP', note: 'Descrittore UPnP del router.' },
 };
 
+/** L'indirizzo di chi si annuncia con UPnP. */
+export const ospiteUpnp = (d: UpnpDevice) => (/^https?:\/\/([^/:]+)/i.exec(d.location || '') || [])[1];
+/** Il router tra chi si annuncia con UPnP: quello che apre le porte, o quello che risponde dal suo indirizzo. Mai la TV di turno. */
+export const routerUpnp = ({ ip, upnp }: GatewayData) => upnp?.devices.find((d) => /InternetGatewayDevice/i.test(d.deviceType || '')) ?? upnp?.devices.find((d) => ospiteUpnp(d) === ip);
+
 function analyzeRouter(scan: Scan, c: Collector) {
   const g = scan.gateway;
   if (!g) return;
@@ -1315,7 +1322,7 @@ function analyzeRouter(scan: Scan, c: Collector) {
   }
   if (g.upnp) {
     const u = g.upnp;
-    const dev = u.devices.find((d) => d.modelName || d.friendlyName);
+    const dev = routerUpnp(g);
     c.add({
       id: 'router.upnp',
       metric: 'router.upnp',
