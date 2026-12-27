@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -26,16 +27,25 @@ func scrivi(t *testing.T, p string, contenuto []byte) {
 	}
 }
 
-func valore[T any](v *T) string {
-	if v == nil {
+func racconta(p *Prep) string {
+	valore := func(v any) string {
+		if r := reflect.ValueOf(v); !r.IsNil() {
+			return fmt.Sprint(r.Elem())
+		}
 		return "non misurata"
 	}
-	return fmt.Sprint(*v)
+	return fmt.Sprintf("firme aggiornate %v %s, età %s, protezione cloud %s, passivo %v, servizio cloud %q",
+		p.Updated, p.UpdateError, valore(p.SignatureAgeDays), valore(p.Cloud), p.Passive, p.Network)
+}
+
+// eicar è il file di prova che gli antivirus riconoscono apposta, scritto a pezzi se no lo farebbe scattare questo file.
+func eicar() []byte {
+	return []byte(strings.Replace(`X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-#-TEST-FILE!$H+H*`, "#", "ANTIVIRUS", 1))
 }
 
 // Il controllo vero: una cartella pulita, poi una con il file di prova EICAR, da solo e dentro uno zip. EICAR non è un virus,
 // è un testo che gli antivirus riconoscono apposta: si usa solo sulle macchine della CI, perché su un PC vero farebbe scattare
-// l'avviso di Windows, e qui è scritto a pezzi, se no lo farebbe scattare questo file.
+// l'avviso di Windows.
 func TestControlloWindows(t *testing.T) {
 	if err := Available(); err != nil {
 		t.Skip(err)
@@ -49,8 +59,7 @@ func TestControlloWindows(t *testing.T) {
 	inizio := time.Now()
 	r, err := Run(ctx, Custom, dir, func(p *Prep) {
 		prep = p
-		t.Logf("preparazione in %v: firme aggiornate %v %s, età %s, protezione cloud %s, servizio cloud %s",
-			time.Since(inizio).Round(100*time.Millisecond), p.Updated, p.UpdateError, valore(p.SignatureAgeDays), valore(p.Cloud), p.Network)
+		t.Logf("preparazione in %v: %s", time.Since(inizio).Round(100*time.Millisecond), racconta(p))
 	})
 	if err != nil {
 		t.Fatalf("cartella pulita: %v", err)
@@ -76,16 +85,15 @@ func TestControlloWindows(t *testing.T) {
 		return
 	}
 
-	eicar := []byte(strings.Replace(`X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-#-TEST-FILE!$H+H*`, "#", "ANTIVIRUS", 1))
 	solo, archivio := filepath.Join(dir, "sotto", "prova ✓.com"), filepath.Join(dir, "archivio.zip")
-	scrivi(t, solo, eicar)
+	scrivi(t, solo, eicar())
 	f, err := os.Create(archivio)
 	if err != nil {
 		t.Fatal(err)
 	}
 	z := zip.NewWriter(f)
 	w, _ := z.Create("dentro/prova.com")
-	_, _ = w.Write(eicar)
+	_, _ = w.Write(eicar())
 	if err := errors.Join(z.Close(), f.Close()); err != nil {
 		t.Fatal(err)
 	}

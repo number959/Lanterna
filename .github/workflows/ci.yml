@@ -1542,3 +1542,11 @@ jobs:
             STARNET-Polaris/stato-pc.html
             STARNET-Polaris/finestra*.png
           if-no-files-found: ignore
+      # Per ultimo, perché alla fine chiude la rete della macchina.
+      - name: Microsoft Defender con le firme tolte, già occupato e senza Internet (prova non bloccante)
+        continue-on-error: true
+        timeout-minutes: 10
+        working-directory: sorgenti/windows
+        env:
+          POLARIS_PROVA_DEFENDER: 'si'
+        run: go test ./internal/defender -run 'Dura.*Windows$' -count=1 -v

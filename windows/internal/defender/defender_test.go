@@ -2,7 +2,15 @@ package defender
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"errors"
+	"math/big"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -141,26 +149,30 @@ func TestNewSinceAndMessage(t *testing.T) {
 	}
 }
 
-// Prima di un controllo le firme si aggiornano, e intanto si guarda che cosa può far riconoscere meno minacce a Defender.
+// Prima di un controllo le firme si aggiornano. L'età si legge dopo: un aggiornamento riuscito può lasciarle vecchie, se le
+// decide un server dell'azienda.
 func TestPrepara(t *testing.T) {
-	const nuove, giaUltime = "Signature update started . . .\r\nSignature update finished.\r\n", "Signature update finished. No updates needed\r\n"
-	si, no, venti := true, false, 20
+	const venti = 20
 	guasto := errors.New("il servizio Windows Update è disattivato (0x80070422)")
 	for nome, c := range map[string]struct {
-		uscita string
-		err    error
-		cloud  *bool
-		giorni *int
-		rete   string
-		want   Prep
+		err  error
+		rete string
+		want Prep
 	}{
-		"firme nuove: l'età letta prima non vale più": {nuove, nil, &si, &venti, Online, Prep{Updated: true, Cloud: &si, Network: Online}},
-		"già le ultime: l'età resta quella":           {giaUltime, nil, &si, &venti, Online, Prep{Updated: true, SignatureAgeDays: &venti, Cloud: &si, Network: Online}},
-		"non aggiornate: perché, e di quando sono":    {"", guasto, &no, &venti, Blocked, Prep{UpdateError: guasto.Error(), SignatureAgeDays: &venti, Cloud: &no, Network: Blocked}},
-		"quello che non si legge manca":               {nuove, nil, nil, nil, Online, Prep{Updated: true, Network: Online}},
+		"aggiornate":     {nil, Online, Prep{Updated: true, Network: Online}},
+		"non aggiornate": {guasto, Blocked, Prep{UpdateError: guasto.Error(), Network: Blocked}},
+		"senza Internet": {guasto, Offline, Prep{UpdateError: guasto.Error(), Network: Offline}},
 	} {
-		got := prepara(t.Context(), func(context.Context) (string, error) { return c.uscita, c.err },
-			func(context.Context) (*bool, *int) { return c.cloud, c.giorni }, func(context.Context) string { return c.rete })
+		aggiornate := false
+		got := prepara(t.Context(), func(context.Context) error { aggiornate = true; return c.err },
+			func(context.Context) string { return c.rete },
+			func(_ context.Context, p *Prep) {
+				if !aggiornate {
+					t.Errorf("%s: l'età delle firme è quella di prima", nome)
+				}
+				p.SignatureAgeDays, p.Cloud = scan.Ptr(venti), scan.Ptr(true)
+			})
+		c.want.SignatureAgeDays, c.want.Cloud = scan.Ptr(venti), scan.Ptr(true)
 		if !reflect.DeepEqual(*got, c.want) {
 			t.Errorf("%s: %+v", nome, *got)
 		}
@@ -168,59 +180,132 @@ func TestPrepara(t *testing.T) {
 }
 
 // Un aggiornamento che non finisce non tiene fermo il controllo: senza Internet si aspetta poco, e «Interrompi» vale subito.
-func TestPreparaNonAspettaSempre(t *testing.T) {
-	infinito := func(ctx context.Context) (string, error) { <-ctx.Done(); return "", ctx.Err() }
-	niente := func(context.Context) (*bool, *int) { return nil, nil }
-	for _, c := range []struct {
+func TestPreparaTempi(t *testing.T) {
+	niente := func(context.Context, *Prep) {}
+	// dura è un aggiornamento che riesce dopo quel tempo.
+	dura := func(d time.Duration) func(context.Context) error {
+		return func(ctx context.Context) error {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(d):
+				return nil
+			}
+		}
+	}
+	for nome, c := range map[string]struct {
+		aggiorna func(context.Context) error
 		rete     string
-		fermato  time.Duration // quando si preme «Interrompi»; 0 = mai
-		min, max time.Duration
-	}{{Online, 0, attesaFirme, attesaFirme}, {Offline, 0, attesaOffline, attesaOffline + time.Second}, {Online, 3 * time.Second, 3 * time.Second, 3 * time.Second}} {
-		synctest.Test(t, func(t *testing.T) {
-			ctx, ferma := context.WithCancel(t.Context())
-			defer ferma()
-			if c.fermato > 0 {
-				time.AfterFunc(c.fermato, ferma)
-			}
-			inizio := time.Now()
-			p := prepara(ctx, infinito, niente, func(context.Context) string { return c.rete })
-			if d := time.Since(inizio); d < c.min || d > c.max {
-				t.Errorf("%s: %v", c.rete, d)
-			}
-			if p.Updated || p.UpdateError != "non è finito in tempo" {
-				t.Errorf("%s: %+v", c.rete, p)
-			}
+		attesa   time.Duration // quanto ci mette la prova di rete
+		ferma    time.Duration // quando si preme «Interrompi»; 0 = mai
+		tempo    time.Duration
+		errore   string
+	}{
+		"non finisce":                {dura(time.Hour), Online, 0, 0, attesaFirme, "non è finito in tempo"},
+		"non finisce senza Internet": {dura(time.Hour), Offline, 2 * time.Second, 0, 2*time.Second + attesaOffline, "non è finito in tempo"},
+		"si interrompe":              {dura(time.Hour), Online, 0, 3 * time.Second, 3 * time.Second, "non è finito in tempo"},
+		"finisce in tempo":           {dura(attesaOffline - time.Second), Offline, 0, 0, attesaOffline - time.Second, ""},
+		// Riuscito, anche se la prova di rete ha poi superato il tempo dato all'aggiornamento.
+		"riuscito prima del resto": {dura(5 * time.Second), Online, attesaFirme + time.Second, 0, attesaFirme + time.Second, ""},
+	} {
+		t.Run(nome, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				ctx, ferma := context.WithCancel(t.Context())
+				defer ferma()
+				if c.ferma > 0 {
+					time.AfterFunc(c.ferma, ferma)
+				}
+				inizio := time.Now()
+				p := prepara(ctx, c.aggiorna, func(context.Context) string { time.Sleep(c.attesa); return c.rete }, niente)
+				if d := time.Since(inizio); d != c.tempo || p.UpdateError != c.errore || p.Updated != (c.errore == "") {
+					t.Errorf("in %v: %+v", d, p)
+				}
+			})
 		})
 	}
 }
 
-// Basta una risposta qualsiasi del servizio cloud. Se non c'è, un altro sito dice se manca Internet o se lo ferma un firewall.
+// Poco dopo l'accensione Windows si aggiorna da solo, e un secondo aggiornamento non può partire: si aspetta il primo.
+func TestPreparaAspettaWindows(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		volte := 0
+		p := prepara(t.Context(), func(context.Context) error {
+			if volte++; volte < 3 {
+				return CheckExit(Update, 2, "ERROR: Signature Update failed with hr=0x80070652\r\nCmdTool: Failed with hr = 0x80070652. Check C:\\x.log for more information")
+			}
+			return nil
+		}, func(context.Context) string { return Online }, func(context.Context, *Prep) {})
+		if !p.Updated || volte != 3 {
+			t.Errorf("dopo %d volte: %+v", volte, p)
+		}
+	})
+}
+
+// Vale una risposta qualsiasi, ma del servizio di Microsoft: un firewall che apre le connessioni cifrate risponde con un
+// certificato suo, che Defender rifiuta. Se il servizio non c'è, un altro sito dice se manca Internet.
 func TestRaggiunge(t *testing.T) {
-	su := httptest.NewServer(http.NotFoundHandler())
-	defer su.Close()
+	servizio := func(chi string) *httptest.Server {
+		chiave, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{Organization: []string{chi}}, NotAfter: time.Now().Add(time.Hour), IPAddresses: []net.IP{net.IPv4(127, 0, 0, 1)}}
+		der, err := x509.CreateCertificate(rand.Reader, c, c, chiave.Public(), chiave)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) }))
+		s.TLS = &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: chiave}}}
+		s.StartTLS()
+		t.Cleanup(s.Close)
+		return s
+	}
+	microsoft, firewall, altro := servizio("Microsoft Corporation"), servizio("Studio Rossi"), httptest.NewServer(http.NotFoundHandler())
+	defer altro.Close()
 	giu := httptest.NewServer(http.NotFoundHandler())
 	giu.Close()
-	for _, c := range []struct {
-		cloud, altri []string
+	for nome, c := range map[string]struct {
+		cloud, altri string
 		want         string
-	}{{[]string{giu.URL, su.URL}, []string{giu.URL}, Online}, {[]string{giu.URL}, []string{su.URL}, Blocked}, {[]string{giu.URL}, []string{giu.URL}, Offline}} {
-		if got := raggiunge(t.Context(), c.cloud, c.altri); got != c.want {
-			t.Errorf("%q invece di %q", got, c.want)
+	}{
+		"risponde":             {microsoft.URL, giu.URL, Online},
+		"risponde il firewall": {firewall.URL, altro.URL, Blocked},
+		"non risponde":         {giu.URL, altro.URL, Blocked},
+		"manca Internet":       {giu.URL, giu.URL, Offline},
+	} {
+		cliente := microsoft.Client()
+		cliente.Transport.(*http.Transport).TLSClientConfig = &tls.Config{InsecureSkipVerify: true} // il PC si fida di tutti e due
+		if got := raggiunge(t.Context(), cliente, c.cloud, []string{c.altri}); got != c.want {
+			t.Errorf("%s: %q", nome, got)
 		}
 	}
 }
 
 // La protezione cloud: 0 è spenta, 1 e 2 accesa. Un valore che manca non è «spenta», e un'età impossibile non è un'età.
 func TestStato(t *testing.T) {
-	si, no, tre := true, false, 3
-	for uscita, want := range map[string]struct {
-		cloud  *bool
-		giorni *int
-	}{
-		`{"maps":2,"giorni":3}`: {&si, &tre}, `{"giorni":3,"maps":1}`: {&si, &tre}, `{"maps":0}`: {&no, nil}, `{"giorni":4294967295}`: {}, `{}`: {}, ``: {}, `Get-MpPreference : errore`: {},
+	si, no, tre := scan.Ptr(true), scan.Ptr(false), scan.Ptr(3)
+	for uscita, want := range map[string]Prep{
+		`{"maps":2,"giorni":3,"modo":"Normal"}`: {Cloud: si, SignatureAgeDays: tre}, `{"giorni":3,"maps":1}`: {Cloud: si, SignatureAgeDays: tre}, `{"maps":0}`: {Cloud: no},
+		`{"maps":2,"modo":"Passive Mode"}`: {Cloud: si, Passive: true}, `{"modo":"SxS Passive Mode"}`: {Passive: true}, `{"modo":"EDR Block Mode"}`: {Passive: true},
+		`{"giorni":4294967295}`: {}, `{}`: {}, ``: {}, `Get-MpPreference : errore`: {},
 	} {
-		if cloud, giorni := stato([]byte(uscita)); !reflect.DeepEqual(cloud, want.cloud) || !reflect.DeepEqual(giorni, want.giorni) {
-			t.Errorf("%s: %v %v", uscita, cloud, giorni)
+		var p Prep
+		if stato([]byte(uscita), &p); !reflect.DeepEqual(p, want) {
+			t.Errorf("%s: %+v", uscita, p)
+		}
+	}
+}
+
+// MpCmdRun scrive gli errori in più modi, anche con le lettere minuscole: la spiegazione è la stessa.
+func TestCause(t *testing.T) {
+	for uscita, want := range map[string]string{
+		"ERROR: Signature Update failed with hr=0x800106ba\r\nCmdTool: Failed with hr = 0x800106ba. Check C:\\Users\\mario\\MpCmdRun.log for more information": "altro antivirus (0x800106BA)",
+		"ERROR: Signature Update failed with hr=80072EE7":                                                                     "non si arriva ai server di Microsoft (0x80072EE7)",
+		"CmdTool: Failed with hr = 0x80070422. Check C:\\x.log":                                                               "Windows Update è disattivato (0x80070422)",
+		"ERROR: Another scan already in progress, cannot start scan\r\nCmdTool: Failed with hr = 0x8050111c. Check C:\\x.log": "un'altra scansione",
+	} {
+		if err := CheckExit(Update, 2, uscita); err == nil || !strings.HasSuffix(err.Error(), want) && !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "mario") {
+			t.Errorf("%q: %v", uscita, err)
 		}
 	}
 }

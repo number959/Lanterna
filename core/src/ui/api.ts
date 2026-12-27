@@ -545,12 +545,14 @@ export interface Preparazione {
   /** Le firme si sono aggiornate adesso, o erano già le ultime. */
   updated: boolean;
   updateError?: string;
-  /** Manca anche se le firme sono appena arrivate. */
+  /** Dopo l'aggiornamento. */
   signatureAgeDays?: number;
   /** La protezione cloud è accesa. */
   cloud?: boolean;
-  /** Se il servizio cloud risponde: «blocked» se Internet c'è e lui no. */
-  network: 'ok' | 'blocked' | 'offline';
+  /** C'è un altro antivirus: Defender non usa il cloud. */
+  passive?: boolean;
+  /** Se da qui il servizio cloud risponde: «blocked» se Internet c'è e lui no. */
+  network?: 'ok' | 'blocked' | 'offline';
 }
 
 export interface DefenderResult {

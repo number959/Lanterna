@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -64,12 +65,13 @@ type Result struct {
 type Prep struct {
 	Updated          bool   `json:"updated"` // le firme si sono aggiornate adesso, o erano già le ultime
 	UpdateError      string `json:"updateError,omitempty"`
-	SignatureAgeDays *int   `json:"signatureAgeDays,omitempty"` // manca se le firme sono appena arrivate
-	Cloud            *bool  `json:"cloud,omitempty"`
-	Network          string `json:"network"`
+	SignatureAgeDays *int   `json:"signatureAgeDays,omitempty"` // dopo l'aggiornamento
+	Cloud            *bool  `json:"cloud,omitempty"`            // la protezione cloud è accesa
+	Passive          bool   `json:"passive,omitempty"`          // c'è un altro antivirus: Defender non usa il cloud
+	Network          string `json:"network,omitempty"`
 }
 
-// Se il servizio cloud di Defender risponde.
+// Se da questo PC si arriva al servizio cloud di Defender.
 const (
 	Online  = "ok"
 	Blocked = "blocked" // Internet c'è, lui non risponde
@@ -105,90 +107,109 @@ const (
 	attesaOffline = 30 * time.Second
 )
 
-// prepara aggiorna le firme prima di un controllo e intanto guarda il resto: leggi dà la protezione cloud e l'età delle firme
-// di prima, rete se il servizio cloud risponde. Un aggiornamento che non riesce non ferma il controllo.
-func prepara(ctx context.Context, aggiorna func(context.Context) (string, error), leggi func(context.Context) (cloud *bool, giorni *int), rete func(context.Context) string) *Prep {
+// inCorso è l'errore di un aggiornamento che non parte perché ce n'è già un altro: Windows ne fa da solo, di solito poco dopo
+// l'accensione.
+const inCorso = "0x80070652"
+
+// prepara aggiorna le firme prima di un controllo e intanto prova la rete; poi leggi aggiunge il resto, com'è dopo
+// l'aggiornamento. Un aggiornamento che non riesce non ferma il controllo.
+func prepara(ctx context.Context, aggiorna func(context.Context) error, rete func(context.Context) string, leggi func(context.Context, *Prep)) *Prep {
 	var p Prep
 	firme, basta := context.WithTimeout(ctx, attesaFirme)
 	defer basta()
 	var insieme sync.WaitGroup
-	insieme.Go(func() { p.Cloud, p.SignatureAgeDays = leggi(ctx) })
 	insieme.Go(func() {
 		if p.Network = rete(ctx); p.Network == Offline {
 			time.AfterFunc(attesaOffline, basta)
 		}
 	})
-	out, err := aggiorna(firme)
-	insieme.Wait()
-	switch {
-	case firme.Err() != nil:
-		p.UpdateError = "non è finito in tempo"
-	case err != nil:
-		p.UpdateError = err.Error()
-	default:
-		p.Updated = true
-		if !strings.Contains(out, "No updates needed") {
-			p.SignatureAgeDays = nil
+	err := aggiorna(firme)
+	for err != nil && strings.Contains(err.Error(), inCorso) && firme.Err() == nil {
+		select {
+		case <-firme.Done():
+		case <-time.After(10 * time.Second):
+			err = aggiorna(firme)
 		}
 	}
+	switch {
+	case err == nil:
+		p.Updated = true
+	case firme.Err() != nil:
+		p.UpdateError = "non è finito in tempo"
+	default:
+		p.UpdateError = err.Error()
+	}
+	insieme.Wait()
+	leggi(ctx, &p)
 	return &p
 }
 
-// serviziCloud sono i nomi del servizio cloud di Defender (documentazione Microsoft).
-var serviziCloud = []string{"https://wdcp.microsoft.com/", "https://wdcpalt.microsoft.com/"}
+// servizioCloud è l'indirizzo del servizio cloud di Defender (documentazione Microsoft).
+const servizioCloud = "https://wdcp.microsoft.com/"
 
-// raggiunge dice se si arriva al servizio cloud, e se no se Internet c'è. Vale una risposta qualsiasi, anche un rifiuto.
-func raggiunge(ctx context.Context, cloud, altri []string) string {
-	risponde := func(urls []string) bool {
-		risposte := make([]int, len(urls))
-		var insieme sync.WaitGroup
-		for i, u := range urls {
-			insieme.Go(func() { risposte[i] = probe.HTTPCheck(ctx, u).Status })
+// raggiunge dice se da questo PC si arriva al servizio cloud, e se no se Internet c'è. Vale una risposta qualsiasi (alla sua
+// pagina iniziale il servizio risponde 503), ma con un certificato di Microsoft: un firewall che apre le connessioni cifrate
+// ci mette il suo, e Defender lo rifiuta.
+func raggiunge(ctx context.Context, cliente *http.Client, cloud string, altri []string) string {
+	req, _ := http.NewRequestWithContext(ctx, "GET", cloud, nil)
+	if r, err := cliente.Do(req); err == nil {
+		r.Body.Close()
+		if r.TLS != nil && slices.Contains(r.TLS.PeerCertificates[0].Issuer.Organization, "Microsoft Corporation") {
+			return Online
 		}
-		insieme.Wait()
-		return slices.Max(risposte) > 0
 	}
-	switch {
-	case risponde(cloud):
-		return Online
-	case risponde(altri):
-		return Blocked
+	for _, u := range altri {
+		if probe.HTTPCheck(ctx, u).Status != 0 {
+			return Blocked
+		}
 	}
 	return Offline
 }
 
-// statoPS legge la protezione cloud e l'età delle firme, senza bisogno di privilegi. Un valore che manca non si scrive: per
-// PowerShell varrebbe 0, cioè «spenta» o «di oggi».
+// statoPS legge la protezione cloud, l'età delle firme e la modalità di Defender, senza bisogno di privilegi. Un valore che
+// manca non si scrive: per PowerShell varrebbe 0, cioè «spenta» o «di oggi».
 const statoPS = `$ErrorActionPreference='Stop';$r=@{};` +
 	`try{$m=(Get-MpPreference).MAPSReporting;if($m -ne $null){$r.maps=[int]$m}}catch{};` +
-	`try{$g=(Get-MpComputerStatus).AntivirusSignatureAge;if($g -ne $null){$r.giorni=[long]$g}}catch{};` +
+	`try{$s=Get-MpComputerStatus;$r.modo="$($s.AMRunningMode)";if($s.AntivirusSignatureAge -ne $null){$r.giorni=[long]$s.AntivirusSignatureAge}}catch{};` +
 	`ConvertTo-Json -Compress -InputObject $r`
 
 // stato legge l'uscita di statoPS. MAPSReporting: 0 è spenta, 1 e 2 accesa. Da 65535 giorni in su l'età non si sa.
-func stato(out []byte) (cloud *bool, giorni *int) {
-	var r struct{ Maps, Giorni *int64 }
+func stato(out []byte, p *Prep) {
+	var r struct {
+		Maps, Giorni *int64
+		Modo         string
+	}
 	_ = json.Unmarshal(out, &r)
 	if r.Maps != nil {
-		cloud = scan.Ptr(*r.Maps != 0)
+		p.Cloud = scan.Ptr(*r.Maps != 0)
 	}
 	if r.Giorni != nil && *r.Giorni >= 0 && *r.Giorni < 65535 {
-		giorni = scan.Ptr(int(*r.Giorni))
+		p.SignatureAgeDays = scan.Ptr(int(*r.Giorni))
 	}
-	return cloud, giorni
+	modo := strings.ToLower(r.Modo)
+	p.Passive = strings.Contains(modo, "passive") || strings.Contains(modo, "edr")
 }
 
 // CancelArgs interrompe la scansione in corso.
 var CancelArgs = []string{"-Scan", "-Cancel"}
 
-// errore è come MpCmdRun dice che un'operazione non è partita o si è fermata.
-var errore = regexp.MustCompile(`hr = (0x[0-9A-Fa-f]{8})`)
+// errore è come MpCmdRun dice che un'operazione non è partita o si è fermata: «hr = 0x800106ba», «hr=800106BA».
+var errore = regexp.MustCompile(`(?i)hr ?= ?(?:0x)?([0-9a-f]{8})\b`)
 
 // cause sono gli errori che si spiegano da soli.
 var cause = map[string]string{
-	"0x800106BA": "Microsoft Defender è spento, di solito perché c'è un altro antivirus (0x800106BA)",
-	"0x80070002": "il percorso non c'è più (0x80070002)",
-	"0x80070003": "il percorso non c'è più (0x80070003)",
-	"0x80070015": "l'unità non è pronta (0x80070015)",
+	"0x800106BA": "Microsoft Defender è spento, di solito perché c'è un altro antivirus",
+	"0x8050111C": "Microsoft Defender sta già facendo un'altra scansione",
+	"0x80070002": "il percorso non c'è più",
+	"0x80070003": "il percorso non c'è più",
+	"0x80070015": "l'unità non è pronta",
+	inCorso:      "Windows sta già aggiornando Defender",
+	"0x80070422": "il servizio Windows Update è disattivato",
+	"0x80072EE2": "non si arriva ai server di Microsoft",
+	"0x80072EE7": "non si arriva ai server di Microsoft",
+	"0x80072EFD": "non si arriva ai server di Microsoft",
+	"0x8024402C": "non si arriva ai server di Microsoft",
+	"0x80240438": "non si arriva ai server di Microsoft",
 }
 
 // CheckExit interpreta il codice di uscita di MpCmdRun: 0 è riuscito; per le
@@ -200,8 +221,10 @@ func CheckExit(action string, code int, output string) error {
 	if code == 0 || (code == 2 && action != Update && hr == nil) {
 		return nil
 	}
-	if hr != nil && cause[hr[1]] != "" {
-		return errors.New(cause[hr[1]])
+	if hr != nil {
+		if codice := "0x" + strings.ToUpper(hr[1]); cause[codice] != "" {
+			return errors.New(cause[codice] + " (" + codice + ")")
+		}
 	}
 	last := ""
 	for _, l := range strings.Split(strings.ReplaceAll(output, "\r", ""), "\n") {

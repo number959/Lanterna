@@ -170,7 +170,7 @@ describe('con che cosa guarda Defender', () => {
     stati = [{ running: true, action: 'custom', path: PENNA, prep }];
     startDefender(true, 'custom', { path: PENNA });
     await vi.advanceTimersByTimeAsync(1100);
-    const avviso = /Manca Internet: .*Defender riconosce meno minacce.*12 giorni fa.*ripeti il controllo/;
+    const avviso = /Manca Internet: così Defender non si aggiorna e riconosce meno minacce.*12 giorni fa.*ripeti il controllo/;
     expect(testo(vede(scheda()))).toMatch(avviso);
     stati = [con(prep)];
     await vi.advanceTimersByTimeAsync(1100);
@@ -185,9 +185,14 @@ describe('con che cosa guarda Defender', () => {
 
   it('dice perché, in parole semplici, e che cosa fare', () => {
     expect(dice({})).toEqual([]);
-    expect(dice({ signatureAgeDays: undefined })).toEqual([]); // firme appena arrivate
+    expect(dice({ network: 'offline' })).toEqual([['warn', expect.stringMatching(/^Manca Internet: così Defender riconosce meno/)]]); // firme da un server della rete locale
     expect(dice({ cloud: false })).toEqual([['warn', expect.stringMatching(/protezione cloud di Defender è spenta.*Sicurezza di Windows > .*Protezione fornita dal cloud/)]]);
-    expect(dice({ network: 'blocked' })).toEqual([['warn', expect.stringMatching(/^Internet c'è, ma il servizio cloud.*firewall/)]]);
+    expect(dice({ network: 'blocked' })).toEqual([['warn', expect.stringMatching(/^Internet c'è, ma da qui il servizio cloud.*firewall.*Se è così/)]]);
+    // Con un altro antivirus Defender passivo non usa il cloud: accenderlo non serve.
+    expect(dice({ passive: true, cloud: false, network: 'offline', updated: false, updateError: 'x', signatureAgeDays: 9 }).map(([, t]) => t)).toEqual([
+      expect.stringMatching(/altro antivirus.*modalità passiva/),
+      'Le firme di Defender non si sono aggiornate: x. Sono di 9 giorni fa.',
+    ]);
     expect(dice({ updated: false, updateError: 'il servizio Windows Update è disattivato', signatureAgeDays: 1 })).toEqual([['warn', expect.stringMatching(/non si sono aggiornate: il servizio Windows Update è disattivato\..* di ieri/)]]);
     expect(dice({ updated: false, updateError: 'x', signatureAgeDays: undefined })).toEqual([['warn', 'Le firme di Defender non si sono aggiornate: x.']]);
     // Aggiornate, ma vecchie: di solito decide un server dell'azienda.
@@ -197,6 +202,7 @@ describe('con che cosa guarda Defender', () => {
     expect(dice({ updated: false, updateError: 'x', signatureAgeDays: 0 })).toEqual([['info', expect.stringMatching(/meno di un giorno/)]]);
     // Quello che non si è letto non è «acceso».
     expect(dice({ cloud: undefined })).toEqual([['unknown', expect.stringMatching(/non misurata/)]]);
+    expect(dice({ network: undefined })).toEqual([['unknown', expect.stringMatching(/proxy automatico/)]]);
     // Due motivi insieme si leggono tutti e due.
     expect(dice({ cloud: false, network: 'offline', updated: false }).map(([s]) => s)).toEqual(['warn', 'warn']);
   });

@@ -15,6 +15,7 @@ import (
 
 	"lanterna/internal/pcinfo"
 	"lanterna/internal/probe"
+	"lanterna/internal/winapi"
 	"lanterna/internal/winps"
 )
 
@@ -101,6 +102,26 @@ func esegui(ctx context.Context, action, path string) (out []byte, code int, err
 	return out, code, CheckExit(action, code, string(out))
 }
 
+func aggiorna(ctx context.Context) error {
+	_, _, err := esegui(ctx, Update, "")
+	return err
+}
+
+func connessione(ctx context.Context) string {
+	r := raggiunge(ctx, probe.HTTPClient(), servizioCloud, probe.HTTPTargets)
+	if r != Online && winapi.ProxyAutomatico() {
+		return "" // Polaris non sa usare quel proxy, Defender sì
+	}
+	return r
+}
+
+func leggi(ctx context.Context, p *Prep) {
+	ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
+	defer cancel()
+	out, _ := winps.Command(ctx, statoPS).Output()
+	stato(out, p)
+}
+
 // Run esegue l'azione e attende la fine. path e pronto servono solo a Custom:
 // pronto riceve la preparazione quando è finita, e poi comincia il controllo.
 func Run(ctx context.Context, action, path string, pronto func(*Prep)) (*Result, error) {
@@ -109,15 +130,7 @@ func Run(ctx context.Context, action, path string, pronto func(*Prep)) (*Result,
 		if err := controllabile(path); err != nil {
 			return nil, err
 		}
-		prep = prepara(ctx, func(ctx context.Context) (string, error) {
-			out, _, err := esegui(ctx, Update, "")
-			return string(out), err
-		}, func(ctx context.Context) (*bool, *int) {
-			ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
-			defer cancel()
-			out, _ := winps.Command(ctx, statoPS).Output()
-			return stato(out)
-		}, func(ctx context.Context) string { return raggiunge(ctx, serviziCloud, probe.HTTPTargets) })
+		prep = prepara(ctx, aggiorna, connessione, leggi)
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}

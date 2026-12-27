@@ -74,16 +74,20 @@ const Icona = ({ sev, size }: { sev: Severity; size: number }) => <SevIcon sev={
 const FIRME_VECCHIE = 7;
 
 /** Perché Defender può riconoscere meno minacce, e che cosa fare. Vuoto se guarda con tutto quello che ha. */
-export function limiti({ updated, updateError, signatureAgeDays: giorni, cloud, network }: Preparazione): [Severity, string][] {
-  const fa = giorni === 1 ? 'di ieri' : `di ${giorni} giorni fa`, meno = 'Defender riconosce meno minacce, soprattutto quelle nate da poco';
+export function limiti({ updated, updateError, signatureAgeDays: giorni, passive, cloud, network }: Preparazione): [Severity, string][] {
+  const fa = giorni === 1 ? 'di ieri' : `di ${giorni} giorni fa`, meno = 'riconosce meno minacce, soprattutto quelle nate da poco';
   const righe: [Severity, string][] = [];
-  if (network === 'offline') righe.push(['warn', `Manca Internet: così ${meno}.${giorni ? ` Le sue firme sono ${fa}.` : ''} Collega il PC a Internet e ripeti il controllo.`]);
-  if (network === 'blocked') righe.push(['warn', `Internet c'è, ma il servizio cloud di Defender non risponde: forse lo ferma un firewall o un proxy. Così ${meno}.`]);
-  if (network !== 'offline' && !updated)
+  if (passive) righe.push(['warn', "C'è un altro antivirus, e Defender è in modalità passiva: così riconosce meno minacce. Fai guardare gli stessi file anche all'altro."]);
+  else {
+    if (network === 'offline') righe.push(['warn', `Manca Internet: così Defender ${updated ? '' : 'non si aggiorna e '}${meno}.${giorni ? ` Le sue firme sono ${fa}.` : ''} Collega il PC a Internet e ripeti il controllo.`]);
+    if (network === 'blocked') righe.push(['warn', `Internet c'è, ma da qui il servizio cloud di Defender non risponde: forse lo ferma un firewall o un proxy. Se è così, Defender ${meno}.`]);
+    if (!network) righe.push(['unknown', 'Non so se Defender arriva al suo servizio cloud: questo PC passa da un proxy automatico, che Polaris non sa usare.']);
+    if (cloud === false) righe.push(['warn', `La protezione cloud di Defender è spenta: così ${meno}. Si accende in Sicurezza di Windows > Protezione da virus e minacce > Gestisci impostazioni > Protezione fornita dal cloud.`]);
+    if (cloud === undefined) righe.push(['unknown', 'Protezione cloud di Defender non misurata: Windows non ha detto se è accesa.']);
+  }
+  if (!updated && (passive || network !== 'offline'))
     righe.push(giorni === 0 ? ['info', `Le firme di Defender non si sono aggiornate (${updateError}), ma hanno meno di un giorno.`] : ['warn', `Le firme di Defender non si sono aggiornate: ${updateError}.${giorni ? ` Sono ${fa}.` : ''}`]);
-  if (updated && giorni! > FIRME_VECCHIE) righe.push(['warn', `Le firme di Defender sono ${fa} e non ce ne sono di più nuove: di solito gli aggiornamenti li decide un server dell'azienda.`]);
-  if (cloud === false) righe.push(['warn', `La protezione cloud di Defender è spenta: così ${meno}. Si accende in Sicurezza di Windows > Protezione da virus e minacce > Gestisci impostazioni > Protezione fornita dal cloud.`]);
-  if (cloud === undefined) righe.push(['unknown', 'Protezione cloud di Defender non misurata: Windows non ha detto se è accesa.']);
+  if (updated && giorni! > FIRME_VECCHIE) righe.push(['warn', `Le firme di Defender sono ${fa}, e Windows non ne trova di più nuove: di solito gli aggiornamenti li decide un server dell'azienda.`]);
   return righe;
 }
 

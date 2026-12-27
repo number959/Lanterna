@@ -82,15 +82,19 @@ func RouterWeb(ctx context.Context, host string, httpsOpen bool) (*scan.RouterWe
 // HTTPTargets sono i siti con cui si prova la navigazione: rispondono 204, senza contenuto.
 var HTTPTargets = []string{"https://www.google.com/generate_204", "https://cp.cloudflare.com/generate_204"}
 
+// HTTPClient è quello delle verifiche: passa dal proxy come farebbe il browser (vedi HTTPProxy).
+func HTTPClient() *http.Client {
+	return &http.Client{Timeout: 6 * time.Second, Transport: &http.Transport{Proxy: HTTPProxy, DialContext: rete.DialContext, ForceAttemptHTTP2: true}}
+}
+
 // HTTPCheck verifica la navigazione con una richiesta HTTPS reale,
 // passando dal proxy come farebbe il browser (vedi HTTPProxy).
 func HTTPCheck(ctx context.Context, url string) scan.HTTPCheck {
 	r := scan.HTTPCheck{URL: url}
-	c := &http.Client{Timeout: 6 * time.Second, Transport: &http.Transport{Proxy: HTTPProxy, DialContext: rete.DialContext, ForceAttemptHTTP2: true}}
 	req, _ := http.NewRequestWithContext(ctx, "GET", url, nil)
 	req.Header.Set("User-Agent", "STARNET Polaris (diagnostica di rete)")
 	passato := cronometro.Parte()
-	resp, err := c.Do(req)
+	resp, err := HTTPClient().Do(req)
 	if err != nil {
 		r.Error = shortErr(err)
 		return r
