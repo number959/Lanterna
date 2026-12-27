@@ -710,9 +710,12 @@ function searchAll(q: string): Hit[] {
 const QUANTE = 40, ESEMPI = ['Perché cade il Wi-Fi?', 'Il PC è lento', 'Mi hanno truffato?', 'Come salvo le foto?'];
 const doveVa = (h: Hit) => (h.kind === 'guide' ? `g:${h.guide.id}` : h.kind === 'term' ? `t:${h.term.term}` : h.kind === 'metric' ? `m:${h.id}` : `a:${h.id}`);
 
+/** Il ritorno al punto di prima che aspetta due fotogrammi: chi preme ancora «indietro» intanto lo annulla. */
+let ritorno = 0;
+
 /** La ricerca con parole tue. Finché c'è scritto qualcosa, i risultati stanno al posto delle quattro strade: il primo è il più vicino. */
 export function Domande({ go }: Pick<ViewProps, 'go'>) {
-  const [q, setQ] = useState(''), hits = useMemo(() => (q.trim() ? searchAll(q) : null), [q]), casa = useRef<HTMLDivElement>(null), campo = useRef<HTMLInputElement>(null), era = useRef(false), cercando = !!hits;
+  const [q, setQ] = useState(''), hits = useMemo(() => (q.trim() ? searchAll(q) : null), [q]), casa = useRef<HTMLDivElement>(null), campo = useRef<HTMLInputElement>(null), era = useRef(false), inCima = useRef(false), cercando = !!hits;
   // L'indice si prepara mentre guardi la pagina: fatto tutto alla prima lettera, fermerebbe per un secondo un telefono lento.
   useEffect(() => {
     const t = setInterval(() => prepara(tutte(), 6) && clearInterval(t), 40);
@@ -725,11 +728,13 @@ export function Domande({ go }: Pick<ViewProps, 'go'>) {
     return () => clearTimeout(t);
   }, [q]);
   // Il tasto indietro del telefono: dall'articolo ai risultati, dai risultati alle strade.
-  useIndietro(() => setQ(''), TELEFONO && !!q);
-  // Nella finestra stretta il cielo copre mezza pagina: con i risultati scorre via, e svuotando il campo torna.
+  useIndietro(() => (cancelAnimationFrame(ritorno), (inCima.current = true), setQ('')), TELEFONO && !!q);
+  // Nella finestra stretta il cielo copre mezza pagina: con i risultati scorre via, e svuotando il campo torna. In quella anche bassa (telefono di
+  // traverso) lo riporta solo il tasto indietro: chi cancella per scrivere un'altra domanda perderebbe di vista il campo.
   useEffect(() => {
-    if (cercando !== era.current && !matchMedia('(min-width: 1000px)').matches) (cercando ? casa.current! : casa.current!.closest('.parole')!).scrollIntoView({ block: 'start' });
+    if (cercando !== era.current && !matchMedia('(min-width: 1000px)').matches) (cercando ? casa.current! : casa.current!.closest(inCima.current ? '.prima' : '.parole')!).scrollIntoView({ block: 'start' });
     era.current = cercando;
+    inCima.current = false;
   }, [cercando]);
   // Un'altra domanda riparte dalla prima risposta.
   useEffect(() => void casa.current!.querySelector('.trovati')?.scrollTo(0, 0), [q]);
@@ -796,17 +801,17 @@ export function GuideView({ analysis, focus, go }: ViewProps) {
   const [letti, setLetti] = useLocalState<string[]>('polaris.guide.read', []), [ultima, setUltima] = useLocalState<string | undefined>('polaris.guide.last', undefined);
   const [tecnico, setTecnico] = useLocalState('polaris.tecnico', true), [aperto, setAperto] = useState('');
   // Da dove si arriva, con il punto della pagina e il comando premuto: «indietro» riporta proprio lì.
-  const [qui, setQui] = useState<{ focus?: string; da: { focus?: string; y: number; el: Element | null }[] }>({ focus, da: [] }), prima = qui.da[qui.da.length - 1], giro = useRef(0);
+  const [qui, setQui] = useState<{ focus?: string; da: { focus?: string; y: number; el: Element | null }[] }>({ focus, da: [] }), prima = qui.da[qui.da.length - 1];
   if (qui.focus !== focus) setQui({ focus, da: prima && prima.focus === focus ? qui.da.slice(0, -1) : [...qui.da, { focus: qui.focus, y: window.scrollY, el: document.activeElement }] });
   const indietro = () => {
     go('guide', prima?.focus ?? '');
     // Dopo che App ha portato la pagina in cima. I capitoli intanto si sono ridisegnati: lì il comando si ritrova dal nome dell'articolo.
-    if (prima) giro.current = requestAnimationFrame(() => (giro.current = requestAnimationFrame(() => {
+    if (prima) ritorno = requestAnimationFrame(() => (ritorno = requestAnimationFrame(() => {
       window.scrollTo(0, prima.y);
       (prima.el?.isConnected ? (prima.el as HTMLElement) : document.querySelector<HTMLElement>(`#fogli [data-guida="${article?.id}"]`))?.focus({ preventScroll: true });
     })));
   };
-  useEffect(() => () => cancelAnimationFrame(giro.current), []);
+  useEffect(() => () => cancelAnimationFrame(ritorno), []);
   useIndietro(indietro, TELEFONO && !!prima, focus);
   useEffect(() => {
     if (article && ultima !== focus!.slice(2)) setUltima(focus!.slice(2));

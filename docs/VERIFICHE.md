@@ -2648,7 +2648,11 @@ italiane di Google ([spazio](https://support.google.com/android/answer/7431795?h
 
 Gemma ha letto le frasi: tre osservazioni, tutte accolte. Qwen l'articolo della guida: tre, una accolta (cavo e caricatore prima della batteria). Gemini e il modello libero non sono stati sentiti.
 
-**Un difetto che c'era già, non corretto.** Con il telefono girato, nella Guida, il tasto indietro svuota la ricerca ma la pagina resta un po' più in basso invece di tornare in cima.
+**Un difetto che c'era già, corretto il 27/12.** Con il telefono di traverso, nella Guida, il tasto indietro svuotava la ricerca ma la pagina restava più in basso. Le cause erano due:
+- di traverso il cielo scorre via con la pagina, e svuotando la ricerca ci si portava all'inizio del testo che gli sta sotto;
+- chiuso un articolo, la pagina torna dov'era due fotogrammi dopo: un secondo colpo più svelto svuotava la ricerca, e quel ritorno in ritardo la riportava giù. Adesso lo annulla.
+
+Chi invece cancella la domanda con la tastiera continua a vedere il campo in cui scrive. Provato con `cielo.cjs telefono`, a 740×360 e 390×844.
 
 **Non provato.**
 - Un telefono vero: i numeri vanno confrontati con quelli delle Impostazioni, e ogni marca può non dare un dato o dare una pagina diversa.

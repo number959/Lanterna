@@ -708,6 +708,9 @@ function agente(stato) {
       await vai(p, 'guide');
       await p.fill('[data-search]', 'canale');
       await quando(p, `${qui} i risultati prendono il posto del cielo e delle strade`, () => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return document.querySelector('#guide-results') && r('.palco').bottom <= 0 && r('.domande').top > -2 && r('.domande').top < 60 && !r('.righe').height && r('.result').bottom < innerHeight; });
+      await p.fill('[data-search]', '');
+      await quando(p, `${qui} cancellando la domanda il campo resta a vista`, () => { const r = document.querySelector('[data-search]').getBoundingClientRect(); return !document.querySelector('#guide-results') && r.top >= 0 && r.bottom < document.querySelector('.barra').getBoundingClientRect().top; });
+      await p.fill('[data-search]', 'canale');
       await p.locator('#guide-results .result').first().click();
       await quando(p, `${qui} dalla ricerca si apre un risultato, dal titolo`, () => { const y = document.querySelector('#article-title')?.getBoundingClientRect().top; return y > 0 && y < 200; });
       // Dentro un articolo si cerca ancora e se ne apre un altro: indietro chiude l'articolo, non la ricerca che gli sta sotto.
@@ -719,7 +722,7 @@ function agente(stato) {
       await p.fill('[data-search]', 'canale');
       const guida = [];
       guida.push(await indietro()); await quando(p, `${qui} indietro torna ai risultati`, () => { const y = document.querySelector('.result')?.getBoundingClientRect().top; return !document.querySelector('#article-title') && y > 0 && y < innerHeight && document.querySelector('[data-search]').value === 'canale'; });
-      guida.push(await indietro()); await quando(p, `${qui} poi la ricerca si svuota, e torna il cielo`, () => !document.querySelector('#guide-results') && document.querySelector('.prima').dataset.pag === 'guide' && document.querySelector('.palco').getBoundingClientRect().top === 0 && document.querySelector('.domande').getBoundingClientRect().bottom < innerHeight);
+      guida.push(await indietro()); await quando(p, `${qui} poi la ricerca si svuota, e torna il cielo`, () => !document.querySelector('#guide-results') && document.querySelector('.prima').dataset.pag === 'guide' && scrollY === 0 && document.querySelector('.palco').getBoundingClientRect().top === 0 && (innerHeight < 640 || document.querySelector('.domande').getBoundingClientRect().bottom < innerHeight));
       guida.push(await indietro()); await quando(p, `${qui} e dalla Guida alla Panoramica`, () => document.querySelector('.prima').dataset.pag === 'overview');
       vero(`${qui} e solo allora lascia uscire dalla Guida`, guida.concat(await indietro()).join() === 'true,true,true,false', guida.join());
       vero(`${qui} il computer non si interroga mai`, !stato.chiamate.some((c) => /api\/(inventario|trasferimento)/.test(c)), stato.chiamate.join(' '));
