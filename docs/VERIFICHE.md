@@ -2598,6 +2598,8 @@ un errore, con il motivo. E la guida diceva che con un altro antivirus Defender 
   rifiutano, con il motivo.
 - Defender vero sul PC di Giovanni (Windows 11, senza essere amministratore), nella finestra vera di Polaris: la cartella scelta con la finestra di Windows, pulita; il controllo di `C:\Windows`, che continua
   mentre si guarda un'altra pagina; il disco intero, che parte e lavora; tutti e due si interrompono in circa un decimo di secondo; una copia di prova controllata prima del ritorno. Nessun ritorno è partito, e nessun percorso è finito nel browser o nel rapporto.
+- Una minaccia finta sul PC di Giovanni (27/12, con il suo sì), nella finestra vera: il file EICAR dentro uno zip si trova in una cartella e dentro una copia di prova, che lo lascia fuori dal
+  ritorno («Restano nella copia»). Defender non ne ha tenuto traccia nel suo storico, e i due zip sono stati tolti.
 - La finestra di Windows per scegliere (`TestScegliCartellaWindows`), con Polaris davanti e con un altro programma davanti: si annulla, si scrive una cartella con caratteri speciali e si preme «Controlla».
 - La pagina in Chromium con un agente finto (`core/prove/cielo.cjs virus`): 34 controlli a 1280×800 e 390×844. Quattordici prove automatiche della scheda, e quelle del server e del piano del ritorno.
 
@@ -2614,6 +2616,6 @@ Gemma ha letto le frasi della pagina: tre osservazioni, due accolte. Qwen la gui
 sono stati sentiti.
 
 **Non provato.**
-- Una minaccia sul PC di Giovanni: anche il file di prova farebbe scattare il suo Defender, e serve il suo sì.
+- Un virus vero: solo il file di prova EICAR, che è innocuo.
 - Una penna vera, una penna tolta a metà controllo, un disco intero fino alla fine.
 - Un PC con un altro antivirus, uno con Windows 10, e Polaris da amministratore.
