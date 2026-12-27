@@ -26,13 +26,14 @@ const RIGHE = 100, FILE = 10;
 const quante = (n: number) => (n === 1 ? 'Trovata 1 minaccia' : `Trovate ${thousands(n)} minacce`);
 
 /** Avvia un controllo e, finito, lo dice anche se intanto si è cambiata pagina. */
-function useAvvia(live: boolean) {
+function useAvvia(live: boolean, patchPc?: ViewProps['patchPc']) {
   const toast = useToast();
   return (path: string, riprende?: { startedAt?: string; prep?: Preparazione }) =>
     startDefender(live, 'custom', {
       path,
       ...(riprende && { resume: true, ...riprende }),
       done: (r) => {
+        if (r.defender) patchPc?.({ defender: r.defender }); // le firme sono cambiate: la scheda Antivirus lo deve sapere
         if (r.found?.length) toast(`Controllo virus: ${quante(r.found.length).toLowerCase()}`, 'error', 'alert');
         else if (riconosceMeno(r)) toast('Controllo virus: nessuna minaccia trovata, ma Defender ne riconosceva meno', 'warn');
         else toast('Controllo virus: nessuna minaccia trovata', 'ok', 'complete');
@@ -73,21 +74,24 @@ const Icona = ({ sev, size }: { sev: Severity; size: number }) => <SevIcon sev={
 /** Oltre questi giorni le firme sono vecchie, come per la scheda Antivirus. */
 const FIRME_VECCHIE = 7;
 
+const fa = (giorni: number) => (giorni === 1 ? 'di ieri' : `di ${giorni} giorni fa`);
+
 /** Perché Defender può riconoscere meno minacce, e che cosa fare. Vuoto se guarda con tutto quello che ha. */
 export function limiti({ updated, updateError, signatureAgeDays: giorni, passive, cloud, network }: Preparazione): [Severity, string][] {
-  const fa = giorni === 1 ? 'di ieri' : `di ${giorni} giorni fa`, meno = 'riconosce meno minacce, soprattutto quelle nate da poco';
+  const meno = 'riconosce meno minacce, soprattutto quelle nate da poco', senzaRete = !passive && network === 'offline';
   const righe: [Severity, string][] = [];
   if (passive) righe.push(['warn', "C'è un altro antivirus, e Defender è in modalità passiva: così riconosce meno minacce. Fai guardare gli stessi file anche all'altro."]);
   else {
-    if (network === 'offline') righe.push(['warn', `Manca Internet: così Defender ${updated ? '' : 'non si aggiorna e '}${meno}.${giorni ? ` Le sue firme sono ${fa}.` : ''} Collega il PC a Internet e ripeti il controllo.`]);
+    if (senzaRete) righe.push(['warn', `Manca Internet: così Defender ${updated ? '' : 'non si aggiorna e '}${meno}.${giorni ? ` Le sue firme sono ${fa(giorni)}.` : ''} Collega il PC a Internet e ripeti il controllo.`]);
     if (network === 'blocked') righe.push(['warn', `Internet c'è, ma da qui il servizio cloud di Defender non risponde: forse lo ferma un firewall o un proxy. Se è così, Defender ${meno}.`]);
-    if (!network) righe.push(['unknown', 'Non so se Defender arriva al suo servizio cloud: questo PC passa da un proxy automatico, che Polaris non sa usare.']);
-    if (cloud === false) righe.push(['warn', `La protezione cloud di Defender è spenta: così ${meno}. Si accende in Sicurezza di Windows > Protezione da virus e minacce > Gestisci impostazioni > Protezione fornita dal cloud.`]);
+    if (!network) righe.push(['unknown', 'Non so se Defender arriva al suo servizio cloud: da questo PC Polaris non riesce a provarlo, forse per un proxy o per la data del PC sbagliata.']);
+    if (cloud === false) righe.push(['warn', `La protezione cloud di Defender è spenta: così ${meno}. Si accende in Sicurezza di Windows > Protezione da virus e minacce > Gestisci impostazioni > Protezione fornita dal cloud. Se lì non si può cambiare, la decide chi gestisce il PC.`]);
     if (cloud === undefined) righe.push(['unknown', 'Protezione cloud di Defender non misurata: Windows non ha detto se è accesa.']);
   }
-  if (!updated && (passive || network !== 'offline'))
-    righe.push(giorni === 0 ? ['info', `Le firme di Defender non si sono aggiornate (${updateError}), ma hanno meno di un giorno.`] : ['warn', `Le firme di Defender non si sono aggiornate: ${updateError}.${giorni ? ` Sono ${fa}.` : ''}`]);
-  if (updated && giorni! > FIRME_VECCHIE) righe.push(['warn', `Le firme di Defender sono ${fa}, e Windows non ne trova di più nuove: di solito gli aggiornamenti li decide un server dell'azienda.`]);
+  if (!updated && !senzaRete)
+    righe.push(giorni === 0 ? ['info', `Le firme di Defender non si sono aggiornate (${updateError}), ma hanno meno di un giorno.`] : ['warn', `Le firme di Defender non si sono aggiornate: ${updateError}.${giorni ? ` Sono ${fa(giorni)}.` : ''}`]);
+  if (updated && giorni === undefined) righe.push(['unknown', 'Non so quanto sono vecchie le firme di Defender: Windows non lo dice.']);
+  if (updated && !senzaRete && giorni! > FIRME_VECCHIE) righe.push(['warn', `Le firme di Defender sono ${fa(giorni!)}, e Windows non ne trova di più nuove: di solito gli aggiornamenti li decide un server dell'azienda.`]);
   return righe;
 }
 
@@ -104,7 +108,7 @@ const Limiti = ({ prep }: { prep: Preparazione }) => {
       ))}
     </ul>
   ) : (
-    <p className="faint defender-note">Firme aggiornate, protezione cloud accesa.</p>
+    <p className="faint defender-note">{prep.signatureAgeDays ? `Firme ${fa(prep.signatureAgeDays)}` : 'Firme aggiornate'}, protezione cloud accesa.</p>
   );
 };
 
@@ -189,8 +193,8 @@ function Esito({ c, r, found, dove, children }: { c: Controllo; r?: DefenderResu
 // ---------------------------------------------------------------- Le due schede
 
 /** «Controllo virus» nella stella «Difese»: una penna, un disco o una cartella. */
-export function VirusCard({ live }: ViewProps) {
-  const guida = useOpenGuide(), avvia = useAvvia(live);
+export function VirusCard({ live, patchPc }: ViewProps) {
+  const guida = useOpenGuide(), avvia = useAvvia(live, patchPc);
   const { run, controllo } = useDefender();
   const { unita, errore } = useUnita(live);
   const [sceglie, setSceglie] = useState(false), [rifiuto, setRifiuto] = useState('');

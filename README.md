@@ -137,8 +137,9 @@ script PowerShell nascosto: nessuna impostazione viene modificata.
   gravità e stato, senza percorsi dei file né nomi utente). Su richiesta, scansione rapida o completa e aggiornamento delle firme
   con lo strumento ufficiale `MpCmdRun`; una scansione si può interrompere.
 - **Controllo virus**: Microsoft Defender guarda una penna, un disco o una cartella a scelta, anche dentro gli archivi senza password, e Polaris
-  dice che cosa ha trovato, in quale file e che cosa vuol dire quel nome. Non cancella e non sposta niente. La copia di un PC
-  vecchio si controlla prima del ritorno: i file con una minaccia restano nella copia.
+  dice che cosa ha trovato, in quale file e che cosa vuol dire quel nome. Non cancella e non sposta niente. Prima fa aggiornare le
+  firme, e avvisa quando Defender riconosce meno minacce: manca Internet, la protezione cloud è spenta o irraggiungibile, le firme
+  sono vecchie, c'è un altro antivirus. La copia di un PC vecchio si controlla prima del ritorno: i file con una minaccia restano nella copia.
 - **Scheda tecnica**, come in CPU-Z: processore (famiglia, modello e stepping, core P ed E, cache per livello, istruzioni,
   virtualizzazione), scheda madre e BIOS, moduli di memoria con slot, tipo e velocità, firmware UEFI, Secure Boot, TPM, scheda
   video e schermo. Giudizi su canali e velocità della memoria, Secure Boot, TPM e requisiti verificabili di Windows 11.
@@ -254,7 +255,7 @@ serie.
 | --- | --- |
 | Computer | versione e supporto di Windows, RAM installata e in uso, carico del processore e processi, velocità dei core in tempo reale, salute dei dischi (stato, attributi SMART, registro NVMe, usura, temperatura, errori), tipo del disco di sistema, spazio per volume, cosa occupa spazio (cartelle, file più grandi, tipi di file, cartelle note di Windows, spazio recuperabile), programmi all'avvio, riavvio e riavvii in sospeso, spegnimenti imprevisti, schermate blu e loro file (codice, parametri, driver indicato, impostazioni dei dump), errori hardware e di disco nel registro, antivirus e Microsoft Defender (protezione, firme, scansioni, minacce), ultimo aggiornamento, batteria, piano di alimentazione, driver video, scheda tecnica (processore, memoria e canali, scheda madre, firmware, Secure Boot, TPM, video) |
 | Test di velocità (su richiesta) | processore con un thread e con tutti, punta e velocità mantenuta; disco con il profilo di CrystalDiskMark (SEQ1M Q8T1, SEQ1M Q1T1, RND4K Q32T1, RND4K Q1T1), in MB/s e IOPS |
-| Antivirus (su richiesta) | scansione rapida o completa e aggiornamento delle firme di Microsoft Defender; controllo di una penna, un disco o una cartella, senza toccare i file |
+| Antivirus (su richiesta) | scansione rapida o completa e aggiornamento delle firme di Microsoft Defender; controllo di una penna, un disco o una cartella, senza toccare i file, con firme, protezione cloud e rete di Defender verificate prima |
 | Wi-Fi | potenza in dBm, qualità, velocità radio, banda, standard (Wi-Fi 4…7), larghezza di canale, reti sullo stesso canale, canali 2,4 GHz sovrapposti, carico dichiarato dall'access point (BSS Load), sicurezza (WPA2/WPA3 Personal ed Enterprise, TKIP, PMF, WPS), canale consigliato per 2,4 e 5 GHz |
 | Wi-Fi in diretta (con la pagina aperta) | una volta al secondo: segnale, access point e cambi, canale, velocità in ricezione e in invio, risposta, regolarità e perdite verso il router, invii ripetuti; ogni cinque secondi le reti sul canale, l'occupazione e i dispositivi dichiarati dall'access point, la protezione |
 | Mappa del Wi-Fi (su richiesta) | per ogni stanza: segnale una volta al secondo per 15 secondi (mediana, peggiore 10 %, oscillazione), cambi di access point, perdite, tempi e jitter verso il router, reti vicine sullo stesso canale; giudizio per stanza e azioni |
@@ -520,8 +521,10 @@ PC con scheda Wi-Fi: [docs/VERIFICHE.md](docs/VERIFICHE.md).
 
 ## Privacy e sicurezza
 
-- Tutto resta sul PC: nessun dato viene inviato a servizi esterni, con due eccezioni che decidi tu, il test di velocità di
-  Internet e il caricamento di una copia su MEGA (vedi sotto).
+- Tutto resta sul PC: Polaris non invia dati a servizi esterni, con due eccezioni che decidi tu, il test di velocità di
+  Internet e il caricamento di una copia su MEGA (vedi sotto). Microsoft Defender segue le impostazioni di Windows: con la
+  protezione cloud accesa può mandare a Microsoft informazioni sui file sospetti e, se in Windows è acceso anche «Invio automatico
+  di file di esempio», alcuni di quei file.
 - **Test di velocità di Internet**: parte solo dopo il consenso, chiesto a ogni test. Measurement Lab riceve e pubblica per
   sempre, in un archivio aperto, il risultato con l'indirizzo IP pubblico della connessione, data, ora e nome del programma;
   Polaris non salva né stampa l'IP e non invia altri dati del PC. Con un IP fisso (studi, aziende, strutture sanitarie) il
@@ -536,8 +539,9 @@ PC con scheda Wi-Fi: [docs/VERIFICHE.md](docs/VERIFICHE.md).
   con `polaris-cli serve` è l'indirizzo completo scritto nel terminale. La pagina funziona anche nel browser (con `serve`, o sui PC
   senza WebView2), e lì c'è un limite: se Polaris è aperto come amministratore, un programma già in esecuzione sul PC, anche senza
   privilegi, può farsi dare dal browser il cookie della pagina e far copiare a Polaris le cartelle di altri utenti. Le impostazioni
-  della pagina stanno in `%LOCALAPPDATA%\STARNET Polaris`. La copia e il ritorno non usano Internet: se scegli di copiare anche i file
-  solo online, li scarica OneDrive.
+  della pagina stanno in `%LOCALAPPDATA%\STARNET Polaris`. La copia e il ritorno non usano Internet, con due eccezioni: i file
+  solo online, se scegli di copiarli, li scarica OneDrive; e se controlli la copia prima del ritorno, Defender scarica le firme
+  nuove e usa il suo servizio cloud.
 - **MEGA**: dalla scheda MEGA, e solo da lì, Polaris contatta `g.api.mega.co.nz` e i server che MEGA indica per i file e per gli
   avvisi, con il proxy impostato in Windows. I file partono già cifrati con la chiave dell'account, e con loro i nomi dei file e delle cartelle. La password
   sta solo in memoria, il tempo dell'accesso; l'email dell'account si scrive nella cartella della copia, in `Caricamento_MEGA.txt` e
@@ -565,13 +569,15 @@ PC con scheda Wi-Fi: [docs/VERIFICHE.md](docs/VERIFICHE.md).
 - Per le misure vengono contattati: il router, i resolver pubblici 1.1.1.1, 8.8.8.8 e 9.9.9.9, `www.google.com/generate_204` e
   `cp.cloudflare.com/generate_204`; finché il Monitor è attivo, una volta al secondo, il router, il primo nodo dell'operatore,
   il DNS in uso (gli si chiede `www.google.com`) e 1.1.1.1; solo per il test di velocità, `locate.measurementlab.net` e il server di M-Lab che indica; solo
-  dalla scheda MEGA, gli indirizzi detti sopra.
+  prima di un controllo virus, `wdcp.microsoft.com`, per sapere se il servizio cloud di Defender risponde (non gli si manda niente);
+  solo dalla scheda MEGA, gli indirizzi detti sopra.
 - I dati del computer si leggono senza modificare nulla; i test di velocità partono solo su richiesta, quello del disco con una
   conferma esplicita, lasciando almeno 2 GB liberi e cancellando il file di prova. Nei rapporti la cartella dell'utente è
   sostituita da `%USERPROFILE%`, i numeri di serie dei dischi non vengono letti e degli eventi si conservano solo origine,
   codice, numero e data (il dettaglio solo per schermate blu, dischi e file system).
 - Di Microsoft Defender si leggono stato e cronologia delle minacce con nome, gravità e stato, senza percorsi dei file né nomi
-  utente; scansioni e aggiornamento delle firme partono solo su richiesta (la scansione completa con una conferma). I percorsi
+  utente; scansioni e aggiornamento delle firme partono solo su richiesta (la scansione completa con una conferma, e prima di un
+  controllo virus le firme si aggiornano sempre: le scarica Defender da dove è impostato). I percorsi
   trovati dal controllo virus li vede solo la pagina aperta da Polaris: mai nei rapporti, nel documento stampabile o nel browser.
 - La cassetta degli attrezzi apre solo voci della sua lista bianca. I programmi inclusi si avviano solo se l'eseguibile è
   quello originale: una copia modificata o sostituita viene segnalata e non parte.

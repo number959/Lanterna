@@ -54,7 +54,7 @@ export const staIn = (dir: string, path: string) => {
 
 /** Esito simulato per le demo: nessuna nuova minaccia, firme di una versione più avanti; un file infetto nella copia sulla penna. */
 function simula(action: DefenderAction, path: string, pronto: (prep: Preparazione) => void, scan?: Scan): Promise<DefenderResult> {
-  const d = scan?.pc?.defender, prep: Preparazione = { updated: true, cloud: true, network: 'ok' };
+  const d = scan?.pc?.defender, prep: Preparazione = { updated: true, signatureAgeDays: 0, cloud: true, network: 'ok', passive: d?.mode === 'passive' };
   const ms = { full: 9000, quick: 5000, update: 2500, custom: 4000 }[action];
   return new Promise((resolve, reject) => {
     const prima = action === 'custom' ? setTimeout(() => pronto(prep), 1500) : undefined;

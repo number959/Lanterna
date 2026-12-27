@@ -36,7 +36,9 @@ COSA FA
   solo la memoria libera, 3, 10 o 30 minuti, dopo la tua conferma) e
   scansioni di Microsoft Defender. "Controllo virus" fa guardare a Defender
   una penna, un disco o una cartella a scelta, o la copia di un PC vecchio
-  prima del ritorno: dice che cosa ha trovato e non tocca i file.
+  prima del ritorno: dice che cosa ha trovato e non tocca i file. Prima fa
+  aggiornare Defender, e avvisa se manca Internet o se la sua protezione
+  cloud e' spenta: cosi' riconosce meno minacce.
   Dalla versione 0.12.0 controlla anche i dispositivi con problemi e i
   driver vecchi o non firmati (come Gestione dispositivi), la durata
   dell'avvio, i programmi che si chiudono da soli e l'indice di stabilita',
@@ -347,9 +349,13 @@ PRIVACY
   E il caricamento di una copia su MEGA: solo dalla sua scheda Polaris
   contatta g.api.mega.co.nz e i server che MEGA indica, e i file partono
   gia' cifrati con la chiave dell'account.
+  Microsoft Defender segue le impostazioni di Windows: con la protezione cloud
+  accesa puo' mandare a Microsoft informazioni sui file sospetti.
   Per misurare la rete contatta il tuo router, i resolver DNS pubblici
   1.1.1.1, 8.8.8.8 e 9.9.9.9 (ping e richieste DNS) e due indirizzi di prova
   (www.google.com/generate_204 e cp.cloudflare.com/generate_204).
+  Prima di un controllo virus chiede a wdcp.microsoft.com solo se il servizio
+  cloud di Defender risponde; le firme le scarica Defender.
   Finche' il Monitor e' attivo misura una volta al secondo il router, il primo
   nodo dell'operatore, il DNS in uso (gli chiede www.google.com) e 1.1.1.1.
   Il controllo dei servizi riguarda esclusivamente il router della rete a cui
@@ -384,8 +390,9 @@ PRIVACY
   2 GB liberi e cancella il file di prova anche se viene interrotto.
   Di Microsoft Defender si leggono stato e minacce (nome, gravita' e stato,
   senza percorsi dei file ne' nomi utente); scansioni e aggiornamento delle
-  firme partono solo su tua richiesta. I percorsi trovati da "Controllo
-  virus" si vedono solo nella finestra: non vanno in nessun rapporto.
+  firme partono solo su tua richiesta ("Controllo virus" le aggiorna sempre,
+  prima di guardare). I percorsi che trova si vedono solo nella finestra: non
+  vanno in nessun rapporto.
   I programmi della cassetta si scaricano solo quando li chiedi, dai siti
   dei produttori: la richiesta non porta dati del PC. Il documento
   stampabile non contiene numeri di serie, indirizzi MAC ne' IP pubblico.

@@ -1070,7 +1070,7 @@ function agente(stato) {
       vero(`${w} con la stella buona`, /c-ok/.test(await stella()));
       await inCima();
       await foto(p, `${w}-pulita`);
-      Object.assign(stato, { dura: 4000, prep: { updated: false, updateError: 'non è finito in tempo', signatureAgeDays: 12, cloud: false, network: 'offline' } });
+      Object.assign(stato, { dura: 4000, prep: { updated: false, updateError: "l'aggiornamento non è finito in tempo", signatureAgeDays: 12, cloud: false, network: 'offline' } });
       await premi(p, 'Disco esterno', scheda);
       const avvisi = /Manca Internet: [^]*sono di 12 giorni fa[^]*La protezione cloud di Defender è spenta[^]*Protezione fornita dal cloud\./.source;
       await quando(p, `${w} senza Internet e senza cloud lo dice mentre guarda`, ([q, a]) => new RegExp(a).test(document.querySelector(q).innerText) && [...document.querySelectorAll(`${q} button`)].some((b) => b.textContent === 'Interrompi'), [scheda, avvisi]);

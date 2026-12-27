@@ -551,7 +551,7 @@ export interface Preparazione {
   cloud?: boolean;
   /** C'è un altro antivirus: Defender non usa il cloud. */
   passive?: boolean;
-  /** Se da qui il servizio cloud risponde: «blocked» se Internet c'è e lui no. */
+  /** Se da qui il servizio cloud risponde: «blocked» se Internet c'è e lui no. Manca se non si capisce. */
   network?: 'ok' | 'blocked' | 'offline';
 }
 

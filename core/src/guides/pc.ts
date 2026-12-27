@@ -589,7 +589,7 @@ export const pc: Guide[] = [
       { t: 'p', text: 'Windows include un antivirus completo, **Microsoft Defender** (in Windows: Antivirus Microsoft Defender, nella app Sicurezza di Windows). Se non è installato un altro antivirus è lui a proteggere il PC; se ne installi un altro, di solito Defender si spegne da solo e lascia il posto al nuovo prodotto (sui PC gestiti da un\'azienda può restare in **modalità passiva**).' },
       { t: 'table', head: ['Componente', 'Che cosa fa'], rows: [
         ['Protezione in tempo reale', 'controlla ogni file mentre viene aperto, scaricato o copiato: è la difesa principale'],
-        ['Protezione basata sul cloud', 'per i file sconosciuti chiede un giudizio ai server Microsoft, così le minacce nuove si riconoscono in pochi minuti'],
+        ['Protezione fornita dal cloud', 'per i file sconosciuti chiede un giudizio ai server Microsoft, così le minacce nuove si riconoscono in pochi minuti'],
         ['Protezione da manomissioni', 'impedisce a programmi e malware di spegnere Defender o cambiarne le impostazioni'],
         ['Firme (definizioni)', 'l\'elenco delle minacce note, aggiornato più volte al giorno da Windows Update; Polaris le considera vecchie oltre i 7 giorni'],
         ['Motore e piattaforma', 'il programma che esegue le analisi, aggiornato ogni mese'],
@@ -609,6 +609,14 @@ export const pc: Guide[] = [
         'Dentro un archivio chiuso con una password non può guardare nessuno senza la password.',
         'Una cartella di rete si controlla dal PC che la contiene: da qui Defender di solito non ha il permesso di leggerla.',
         'Nessun antivirus è perfetto: una minaccia appena nata può sfuggire.',
+      ] },
+      { t: 'p', text: 'Prima di guardare, Polaris fa aggiornare le firme a Defender: di solito bastano pochi secondi, e fino a qualche minuto se il PC è rimasto indietro. Se c\'è un motivo per cui Defender riconosce meno minacce lo dice già mentre controlla, e poi accanto al risultato: «nessuna minaccia trovata» vale di più quando questi avvisi non ci sono.' },
+      { t: 'table', caption: 'Quando Defender riconosce meno minacce', head: ['Che cosa dice Polaris', 'Perché conta', 'Che cosa fare'], rows: [
+        ['Manca Internet', 'di solito le firme restano quelle che ci sono, e Defender non può chiedere un giudizio ai server di Microsoft', 'collega il PC a Internet e ripeti il controllo'],
+        ['Il servizio cloud non risponde', 'Internet c\'è, ma da questo PC al servizio non si arriva: forse lo ferma un firewall o un proxy', 'riprova da un\'altra rete; in azienda chiedi a chi gestisce il firewall'],
+        ['La protezione cloud è spenta', 'Defender decide da solo anche sui file che non conosce', 'accendila in **Sicurezza di Windows > Protezione da virus e minacce > Gestisci impostazioni**; se l\'interruttore è grigio lo decide chi gestisce il PC'],
+        ['Le firme sono vecchie o non si aggiornano', 'mancano le minacce scoperte dopo', 'guarda se Windows Update funziona; in azienda gli aggiornamenti li può decidere un server'],
+        ['C\'è un altro antivirus', 'Defender è in modalità passiva: guarda i file, ma senza la protezione cloud', 'fai guardare gli stessi file anche all\'altro antivirus'],
       ] },
       { t: 'p', text: 'La copia di un PC vecchio si controlla anche in **Trasferimento dati > Ritorno sul PC nuovo**, al passo **Controlla**: i file con una minaccia restano nella copia e sul PC nuovo non arrivano (vedi [[trasferimento-ritorno]]).' },
       { t: 'list', ordered: true, items: [

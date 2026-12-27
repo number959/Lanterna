@@ -165,6 +165,13 @@ describe('con che cosa guarda Defender', () => {
     expect(h).toContain('c-ok');
   });
 
+  it('firme di una settimana non sono «aggiornate»: si dice quanti giorni hanno', async () => {
+    stati = [con({ ...tutto, signatureAgeDays: 5 })];
+    startDefender(true, 'custom', { path: PENNA });
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(testo(vede(scheda()))).toContain('Firme di 5 giorni fa, protezione cloud accesa.');
+  });
+
   it('se riconosce meno lo dice già mentre guarda, e poi nell\'esito, dove la stella non è più quella buona', async () => {
     const prep: Preparazione = { updated: false, updateError: 'non è finito in tempo', signatureAgeDays: 12, cloud: true, network: 'offline' };
     stati = [{ running: true, action: 'custom', path: PENNA, prep }];
@@ -186,7 +193,7 @@ describe('con che cosa guarda Defender', () => {
   it('dice perché, in parole semplici, e che cosa fare', () => {
     expect(dice({})).toEqual([]);
     expect(dice({ network: 'offline' })).toEqual([['warn', expect.stringMatching(/^Manca Internet: così Defender riconosce meno/)]]); // firme da un server della rete locale
-    expect(dice({ cloud: false })).toEqual([['warn', expect.stringMatching(/protezione cloud di Defender è spenta.*Sicurezza di Windows > .*Protezione fornita dal cloud/)]]);
+    expect(dice({ cloud: false })).toEqual([['warn', expect.stringMatching(/protezione cloud di Defender è spenta.*Sicurezza di Windows > .*Protezione fornita dal cloud\. Se lì non si può cambiare, la decide chi gestisce il PC/)]]);
     expect(dice({ network: 'blocked' })).toEqual([['warn', expect.stringMatching(/^Internet c'è, ma da qui il servizio cloud.*firewall.*Se è così/)]]);
     // Con un altro antivirus Defender passivo non usa il cloud: accenderlo non serve.
     expect(dice({ passive: true, cloud: false, network: 'offline', updated: false, updateError: 'x', signatureAgeDays: 9 }).map(([, t]) => t)).toEqual([
@@ -198,11 +205,15 @@ describe('con che cosa guarda Defender', () => {
     // Aggiornate, ma vecchie: di solito decide un server dell'azienda.
     expect(dice({ signatureAgeDays: 8 })).toEqual([['warn', expect.stringMatching(/8 giorni fa.*server dell'azienda/)]]);
     expect(dice({ signatureAgeDays: 7 })).toEqual([]);
+    // Senza Internet e con un server dell'azienda fermo l'età si dice una volta sola.
+    expect(dice({ network: 'offline', signatureAgeDays: 12 }).map(([, t]) => t)).toEqual([expect.stringMatching(/^Manca Internet: .*Le sue firme sono di 12 giorni fa\./)]);
+    // Un'età che non si legge non è «di oggi».
+    expect(dice({ signatureAgeDays: undefined })).toEqual([['unknown', expect.stringMatching(/quanto sono vecchie/)]]);
     // Firme di oggi: non è un allarme.
     expect(dice({ updated: false, updateError: 'x', signatureAgeDays: 0 })).toEqual([['info', expect.stringMatching(/meno di un giorno/)]]);
     // Quello che non si è letto non è «acceso».
     expect(dice({ cloud: undefined })).toEqual([['unknown', expect.stringMatching(/non misurata/)]]);
-    expect(dice({ network: undefined })).toEqual([['unknown', expect.stringMatching(/proxy automatico/)]]);
+    expect(dice({ network: undefined })).toEqual([['unknown', expect.stringMatching(/non riesce a provarlo.*proxy.*data del PC/)]]);
     // Due motivi insieme si leggono tutti e due.
     expect(dice({ cloud: false, network: 'offline', updated: false }).map(([s]) => s)).toEqual(['warn', 'warn']);
   });

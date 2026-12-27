@@ -2584,6 +2584,8 @@ i 2,4 GHz, i puntini corallo contano anche gli ordini delle reti vicine. Nel pro
 
 ## 32. Controllo virus (26/12/2026)
 
+Dal 27/12 prima aggiorna Defender, e dice quando riconosce meno minacce: §34.
+
 **Che cosa c'è.** Giovanni aveva chiesto se nell'app per il PC si poteva mettere un antivirus (25/12). Polaris non ne ha uno suo: fa guardare a Microsoft Defender una penna, un disco o una cartella
 (Router e sicurezza > Difese), e la copia di un PC vecchio prima del ritorno (Trasferimento dati > Ritorno sul PC nuovo, passo «Controlla»). Dice che cosa ha trovato, in quale file e che cosa vuol dire.
 - Non tocca i file: usa sempre `-DisableRemediation`. Un file con una minaccia resta nella copia: l'anteprima e il ritorno lo lasciano fuori, e il rapporto del ritorno lo elenca.
@@ -2658,3 +2660,40 @@ Chi invece cancella la domanda con la tastiera continua a vedere il campo in cui
 - Un telefono vero: i numeri vanno confrontati con quelli delle Impostazioni, e ogni marca può non dare un dato o dare una pagina diversa.
 - La stima della carica piena su una batteria consumata davvero.
 - Un telefono che scotta, uno quasi pieno, uno con la memoria bassa: solo dati inventati.
+
+## 34. Defender al massimo (27/12/2026)
+
+**Che cosa c'è.** Prima di ogni «Controllo virus» Polaris fa aggiornare Microsoft Defender, poi dice se riconosce meno minacce: manca Internet, il servizio cloud non risponde, la protezione cloud è spenta, le firme
+sono vecchie o non si aggiornano, c'è un altro antivirus. Lo dice già mentre controlla e poi accanto al risultato, che con un avviso non ha più la stella buona. Il controllo si fa sempre: gli avvisi non lo fermano.
+- L'aggiornamento ha 5 minuti; senza Internet 30 secondi, perché le firme possono arrivare solo da un server della rete. Se Windows sta già aggiornando Defender, Polaris aspetta.
+- Il servizio cloud «risponde» solo con un certificato di Microsoft. «Manca Internet» solo se non si apre nemmeno una connessione: negli altri casi dubbi (proxy automatico, proxy con la password, data del PC sbagliata) dice «non so».
+- L'età delle firme si legge dopo l'aggiornamento. Se non sono di oggi si dice di quanti giorni sono, e se Windows non lo dice, che non si sa.
+- Polaris non accende la protezione cloud e non cambia impostazioni: dice dove si accende.
+
+**Provato.**
+- Defender vero su GitHub (Windows Server 2025), a ogni invio: preparazione in 1,5 secondi con le firme già a posto, in 36 quando ce n'erano di nuove da scaricare. Lì la protezione cloud è spenta, e Polaris lo legge.
+- Tre prove dure, sulla stessa macchina usa e getta: con le firme di Defender **tolte** l'aggiornamento dura 26 secondi e il file di prova EICAR si trova; con Defender **già occupato** in una scansione rapida il controllo si fa
+  lo stesso, in 2 secondi; con la rete **chiusa dal firewall** Polaris dice che manca Internet, controlla con le firme che ci sono e trova il file di prova, in 5 secondi.
+- Defender vero su un PC con Windows 11, senza essere amministratore, anche nella finestra vera di Polaris: preparazione in 3-5 secondi, protezione cloud accesa letta giusta, una cartella, `C:\Windows`, il disco intero e una copia;
+  «Interrompi» risponde in un decimo di secondo, e ferma anche l'aggiornamento.
+- La pagina in Chromium con un agente finto (`core/prove/cielo.cjs virus`): 50 controlli a 1280×800 e 390×844. Le prove automatiche dell'agente coprono i tempi, un aggiornamento già in corso, il firewall che risponde con
+  un certificato suo, il proxy che non fa passare, gli errori di Defender scritti in minuscolo.
+
+**Tre revisori indipendenti e la squadra di IA.** I revisori (agente, pagina, verità delle frasi) hanno riletto il primo e il secondo invio, ChatGPT il primo. Quello che hanno trovato è corretto:
+- «Manca Internet» compariva anche dietro un proxy con la password o con la data del PC sbagliata, e fermava l'aggiornamento dopo 30 secondi;
+- con un altro antivirus la pagina diceva «protezione cloud accesa», anche se in modalità passiva Defender non la usa;
+- un firewall che risponde al posto di Microsoft contava come servizio raggiunto;
+- firme vecchie prese da un server dell'azienda risultavano «aggiornate»;
+- un aggiornamento fallito per un file suo diceva «il percorso non c'è più», come se mancasse la penna;
+- finito il controllo, la scheda Antivirus mostrava ancora le firme di prima;
+- questi documenti dicevano che niente esce dal PC: con la protezione cloud accesa Defender può mandare a Microsoft informazioni sui file sospetti.
+
+Gemma non ha risposto in dieci minuti. Gemini, qwen e il modello libero non sono stati sentiti.
+
+**Un difetto che c'era già** (§32). Su Windows 11 Defender scrive i suoi errori in minuscolo, e Polaris li spiegava solo in maiuscolo: con un altro antivirus usciva una riga tecnica in inglese. Adesso li spiega.
+
+**Non provato.**
+- Un altro antivirus vero e Defender in modalità passiva, un proxy o un firewall aziendale veri, un server degli aggiornamenti dell'azienda, la data del PC sbagliata: solo prove simulate.
+- Un proxy scritto solo nelle impostazioni dell'utente, o trovato da solo in rete: Polaris può vedere una cosa e Defender un'altra.
+- Windows 10, e una linea lenta con molti aggiornamenti da scaricare.
+- Quante minacce in più si riconoscono: i laboratori indipendenti misurano una differenza fra Defender con e senza Internet, Polaris no.

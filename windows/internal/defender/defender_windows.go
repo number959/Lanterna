@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 
@@ -110,7 +111,7 @@ func aggiorna(ctx context.Context) error {
 func connessione(ctx context.Context) string {
 	r := raggiunge(ctx, probe.HTTPClient(), servizioCloud, probe.HTTPTargets)
 	if r != Online && winapi.ProxyAutomatico() {
-		return "" // Polaris non sa usare quel proxy, Defender sì
+		return "" // Polaris non sa usare quel proxy, Defender forse sì
 	}
 	return r
 }
@@ -118,8 +119,15 @@ func connessione(ctx context.Context) string {
 func leggi(ctx context.Context, p *Prep) {
 	ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
 	defer cancel()
-	out, _ := winps.Command(ctx, statoPS).Output()
-	stato(out, p)
+	var insieme sync.WaitGroup
+	insieme.Go(func() {
+		out, _ := winps.Command(ctx, cloudPS).Output()
+		p.Cloud = cloud(out)
+	})
+	if d, _, err := pcinfo.DefenderStatus(ctx); err == nil && d != nil {
+		p.defender, p.SignatureAgeDays, p.Passive = d, d.SignatureAgeDays, d.Mode == "passive" || d.Mode == "edr"
+	}
+	insieme.Wait()
 }
 
 // Run esegue l'azione e attende la fine. path e pronto servono solo a Custom:
@@ -156,7 +164,7 @@ func Run(ctx context.Context, action, path string, pronto func(*Prep)) (*Result,
 			}
 			res.Found[i].Files = files
 		}
-		res.NewThreats = len(res.Found)
+		res.NewThreats, res.Defender = len(res.Found), prep.defender
 		res.Message = Message(action, res.NewThreats, nil)
 		return res, nil
 	}

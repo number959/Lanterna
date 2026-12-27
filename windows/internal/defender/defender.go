@@ -14,16 +14,18 @@ package defender
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptrace"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf16"
 
@@ -63,12 +65,14 @@ type Result struct {
 // Prep dice con che cosa ha guardato un controllo: con le firme vecchie, senza Internet o con la protezione cloud spenta
 // Defender riconosce meno minacce. Quello che non si è potuto leggere manca.
 type Prep struct {
-	Updated          bool   `json:"updated"` // le firme si sono aggiornate adesso, o erano già le ultime
+	Updated          bool   `json:"updated"` // aggiornate adesso, o non ce n'erano di più nuove da dove Defender le prende
 	UpdateError      string `json:"updateError,omitempty"`
 	SignatureAgeDays *int   `json:"signatureAgeDays,omitempty"` // dopo l'aggiornamento
 	Cloud            *bool  `json:"cloud,omitempty"`            // la protezione cloud è accesa
 	Passive          bool   `json:"passive,omitempty"`          // c'è un altro antivirus: Defender non usa il cloud
-	Network          string `json:"network,omitempty"`
+	Network          string `json:"network,omitempty"`          // manca se non si capisce
+
+	defender *scan.DefenderInfo
 }
 
 // Se da questo PC si arriva al servizio cloud di Defender.
@@ -135,7 +139,7 @@ func prepara(ctx context.Context, aggiorna func(context.Context) error, rete fun
 	case err == nil:
 		p.Updated = true
 	case firme.Err() != nil:
-		p.UpdateError = "non è finito in tempo"
+		p.UpdateError = "l'aggiornamento non è finito in tempo"
 	default:
 		p.UpdateError = err.Error()
 	}
@@ -149,8 +153,15 @@ const servizioCloud = "https://wdcp.microsoft.com/"
 
 // raggiunge dice se da questo PC si arriva al servizio cloud, e se no se Internet c'è. Vale una risposta qualsiasi (alla sua
 // pagina iniziale il servizio risponde 503), ma con un certificato di Microsoft: un firewall che apre le connessioni cifrate
-// ci mette il suo, e Defender lo rifiuta.
+// ci mette il suo, e Defender lo rifiuta. Internet manca solo se non si apre nemmeno una connessione: un proxy che vuole la
+// password o la data del PC sbagliata fanno fallire tutte le risposte, e allora non si sa.
 func raggiunge(ctx context.Context, cliente *http.Client, cloud string, altri []string) string {
+	var aperta atomic.Bool
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{ConnectDone: func(_, _ string, err error) {
+		if err == nil {
+			aperta.Store(true)
+		}
+	}})
 	req, _ := http.NewRequestWithContext(ctx, "GET", cloud, nil)
 	if r, err := cliente.Do(req); err == nil {
 		r.Body.Close()
@@ -163,53 +174,49 @@ func raggiunge(ctx context.Context, cliente *http.Client, cloud string, altri []
 			return Blocked
 		}
 	}
+	if aperta.Load() {
+		return ""
+	}
 	return Offline
 }
 
-// statoPS legge la protezione cloud, l'età delle firme e la modalità di Defender, senza bisogno di privilegi. Un valore che
-// manca non si scrive: per PowerShell varrebbe 0, cioè «spenta» o «di oggi».
-const statoPS = `$ErrorActionPreference='Stop';$r=@{};` +
-	`try{$m=(Get-MpPreference).MAPSReporting;if($m -ne $null){$r.maps=[int]$m}}catch{};` +
-	`try{$s=Get-MpComputerStatus;$r.modo="$($s.AMRunningMode)";if($s.AntivirusSignatureAge -ne $null){$r.giorni=[long]$s.AntivirusSignatureAge}}catch{};` +
-	`ConvertTo-Json -Compress -InputObject $r`
+// cloudPS legge la protezione cloud, senza bisogno di privilegi. Se il valore manca non scrive niente: per PowerShell varrebbe 0,
+// cioè «spenta».
+const cloudPS = `(Get-MpPreference -ErrorAction Stop).MAPSReporting`
 
-// stato legge l'uscita di statoPS. MAPSReporting: 0 è spenta, 1 e 2 accesa. Da 65535 giorni in su l'età non si sa.
-func stato(out []byte, p *Prep) {
-	var r struct {
-		Maps, Giorni *int64
-		Modo         string
+// cloud legge l'uscita di cloudPS: 0 è spenta, 1 e 2 accesa.
+func cloud(out []byte) *bool {
+	n, err := strconv.Atoi(strings.TrimSpace(string(out)))
+	if err != nil {
+		return nil
 	}
-	_ = json.Unmarshal(out, &r)
-	if r.Maps != nil {
-		p.Cloud = scan.Ptr(*r.Maps != 0)
-	}
-	if r.Giorni != nil && *r.Giorni >= 0 && *r.Giorni < 65535 {
-		p.SignatureAgeDays = scan.Ptr(int(*r.Giorni))
-	}
-	modo := strings.ToLower(r.Modo)
-	p.Passive = strings.Contains(modo, "passive") || strings.Contains(modo, "edr")
+	return scan.Ptr(n != 0)
 }
 
 // CancelArgs interrompe la scansione in corso.
 var CancelArgs = []string{"-Scan", "-Cancel"}
 
-// errore è come MpCmdRun dice che un'operazione non è partita o si è fermata: «hr = 0x800106ba», «hr=800106BA».
-var errore = regexp.MustCompile(`(?i)hr ?= ?(?:0x)?([0-9a-f]{8})\b`)
+// errore è come MpCmdRun dice che un'operazione non è partita o si è fermata: «with hr = 0x800106ba», «with hr=800106BA».
+var errore = regexp.MustCompile(`(?i)with hr ?= ?(?:0x)?([0-9a-f]{8})\b`)
+
+// causePercorso valgono per le scansioni: in un aggiornamento gli stessi codici parlano dei suoi file.
+var causePercorso = map[string]string{
+	"0x80070002": "il percorso non c'è più",
+	"0x80070003": "il percorso non c'è più",
+	"0x80070015": "l'unità non è pronta",
+}
 
 // cause sono gli errori che si spiegano da soli.
 var cause = map[string]string{
 	"0x800106BA": "Microsoft Defender è spento, di solito perché c'è un altro antivirus",
 	"0x8050111C": "Microsoft Defender sta già facendo un'altra scansione",
-	"0x80070002": "il percorso non c'è più",
-	"0x80070003": "il percorso non c'è più",
-	"0x80070015": "l'unità non è pronta",
 	inCorso:      "Windows sta già aggiornando Defender",
 	"0x80070422": "il servizio Windows Update è disattivato",
-	"0x80072EE2": "non si arriva ai server di Microsoft",
-	"0x80072EE7": "non si arriva ai server di Microsoft",
-	"0x80072EFD": "non si arriva ai server di Microsoft",
-	"0x8024402C": "non si arriva ai server di Microsoft",
-	"0x80240438": "non si arriva ai server di Microsoft",
+	"0x80072EE2": "non si arriva al server degli aggiornamenti",
+	"0x80072EE7": "non si arriva al server degli aggiornamenti",
+	"0x80072EFD": "non si arriva al server degli aggiornamenti",
+	"0x8024402C": "non si arriva al server degli aggiornamenti",
+	"0x80240438": "non si arriva al server degli aggiornamenti",
 }
 
 // CheckExit interpreta il codice di uscita di MpCmdRun: 0 è riuscito; per le
@@ -222,8 +229,16 @@ func CheckExit(action string, code int, output string) error {
 		return nil
 	}
 	if hr != nil {
-		if codice := "0x" + strings.ToUpper(hr[1]); cause[codice] != "" {
-			return errors.New(cause[codice] + " (" + codice + ")")
+		codice := "0x" + strings.ToUpper(hr[1])
+		perche := cause[codice]
+		if perche == "" && action == Update {
+			return errors.New("errore " + codice)
+		}
+		if perche == "" {
+			perche = causePercorso[codice]
+		}
+		if perche != "" {
+			return errors.New(perche + " (" + codice + ")")
 		}
 	}
 	last := ""

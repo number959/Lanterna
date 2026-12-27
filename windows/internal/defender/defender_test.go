@@ -201,9 +201,9 @@ func TestPreparaTempi(t *testing.T) {
 		tempo    time.Duration
 		errore   string
 	}{
-		"non finisce":                {dura(time.Hour), Online, 0, 0, attesaFirme, "non è finito in tempo"},
-		"non finisce senza Internet": {dura(time.Hour), Offline, 2 * time.Second, 0, 2*time.Second + attesaOffline, "non è finito in tempo"},
-		"si interrompe":              {dura(time.Hour), Online, 0, 3 * time.Second, 3 * time.Second, "non è finito in tempo"},
+		"non finisce":                {dura(time.Hour), Online, 0, 0, attesaFirme, "l'aggiornamento non è finito in tempo"},
+		"non finisce senza Internet": {dura(time.Hour), Offline, 2 * time.Second, 0, 2*time.Second + attesaOffline, "l'aggiornamento non è finito in tempo"},
+		"si interrompe":              {dura(time.Hour), Online, 0, 3 * time.Second, 3 * time.Second, "l'aggiornamento non è finito in tempo"},
 		"finisce in tempo":           {dura(attesaOffline - time.Second), Offline, 0, 0, attesaOffline - time.Second, ""},
 		// Riuscito, anche se la prova di rete ha poi superato il tempo dato all'aggiornamento.
 		"riuscito prima del resto": {dura(5 * time.Second), Online, attesaFirme + time.Second, 0, attesaFirme + time.Second, ""},
@@ -242,7 +242,8 @@ func TestPreparaAspettaWindows(t *testing.T) {
 }
 
 // Vale una risposta qualsiasi, ma del servizio di Microsoft: un firewall che apre le connessioni cifrate risponde con un
-// certificato suo, che Defender rifiuta. Se il servizio non c'è, un altro sito dice se manca Internet.
+// certificato suo, che Defender rifiuta. Se il servizio non c'è, un altro sito dice se manca Internet. Se qualcuno risponde ma
+// non si capisce (un proxy che vuole la password, la data del PC sbagliata), non si sa.
 func TestRaggiunge(t *testing.T) {
 	servizio := func(chi string) *httptest.Server {
 		chiave, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -264,6 +265,8 @@ func TestRaggiunge(t *testing.T) {
 	defer altro.Close()
 	giu := httptest.NewServer(http.NotFoundHandler())
 	giu.Close()
+	muto := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }))
+	defer muto.Close()
 	for nome, c := range map[string]struct {
 		cloud, altri string
 		want         string
@@ -272,6 +275,7 @@ func TestRaggiunge(t *testing.T) {
 		"risponde il firewall": {firewall.URL, altro.URL, Blocked},
 		"non risponde":         {giu.URL, altro.URL, Blocked},
 		"manca Internet":       {giu.URL, giu.URL, Offline},
+		"non si capisce":       {giu.URL, muto.URL, ""},
 	} {
 		cliente := microsoft.Client()
 		cliente.Transport.(*http.Transport).TLSClientConfig = &tls.Config{InsecureSkipVerify: true} // il PC si fida di tutti e due
@@ -281,17 +285,12 @@ func TestRaggiunge(t *testing.T) {
 	}
 }
 
-// La protezione cloud: 0 è spenta, 1 e 2 accesa. Un valore che manca non è «spenta», e un'età impossibile non è un'età.
-func TestStato(t *testing.T) {
-	si, no, tre := scan.Ptr(true), scan.Ptr(false), scan.Ptr(3)
-	for uscita, want := range map[string]Prep{
-		`{"maps":2,"giorni":3,"modo":"Normal"}`: {Cloud: si, SignatureAgeDays: tre}, `{"giorni":3,"maps":1}`: {Cloud: si, SignatureAgeDays: tre}, `{"maps":0}`: {Cloud: no},
-		`{"maps":2,"modo":"Passive Mode"}`: {Cloud: si, Passive: true}, `{"modo":"SxS Passive Mode"}`: {Passive: true}, `{"modo":"EDR Block Mode"}`: {Passive: true},
-		`{"giorni":4294967295}`: {}, `{}`: {}, ``: {}, `Get-MpPreference : errore`: {},
-	} {
-		var p Prep
-		if stato([]byte(uscita), &p); !reflect.DeepEqual(p, want) {
-			t.Errorf("%s: %+v", uscita, p)
+// La protezione cloud: 0 è spenta, 1 e 2 accesa. Un valore che manca non è «spenta».
+func TestCloud(t *testing.T) {
+	si, no := scan.Ptr(true), scan.Ptr(false)
+	for uscita, want := range map[string]*bool{"2\r\n": si, "1\r\n": si, "0\r\n": no, "\r\n": nil, "": nil, "Get-MpPreference : errore 0": nil} {
+		if got := cloud([]byte(uscita)); !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: %v", uscita, got)
 		}
 	}
 }
@@ -300,12 +299,21 @@ func TestStato(t *testing.T) {
 func TestCause(t *testing.T) {
 	for uscita, want := range map[string]string{
 		"ERROR: Signature Update failed with hr=0x800106ba\r\nCmdTool: Failed with hr = 0x800106ba. Check C:\\Users\\mario\\MpCmdRun.log for more information": "altro antivirus (0x800106BA)",
-		"ERROR: Signature Update failed with hr=80072EE7":                                                                     "non si arriva ai server di Microsoft (0x80072EE7)",
+		"ERROR: Signature Update failed with hr=80072EE7":                                                                     "non si arriva al server degli aggiornamenti (0x80072EE7)",
 		"CmdTool: Failed with hr = 0x80070422. Check C:\\x.log":                                                               "Windows Update è disattivato (0x80070422)",
 		"ERROR: Another scan already in progress, cannot start scan\r\nCmdTool: Failed with hr = 0x8050111c. Check C:\\x.log": "un'altra scansione",
 	} {
-		if err := CheckExit(Update, 2, uscita); err == nil || !strings.HasSuffix(err.Error(), want) && !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "mario") {
+		if err := CheckExit(Update, 2, uscita); err == nil || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "mario") {
 			t.Errorf("%q: %v", uscita, err)
 		}
+	}
+	// In un aggiornamento un file che manca è suo, non quello da controllare.
+	const manca = "CmdTool: Failed with hr = 0x80070002. Check C:\\x.log"
+	if a, c := CheckExit(Update, 2, manca), CheckExit(Custom, 2, manca); a.Error() != "errore 0x80070002" || c.Error() != "il percorso non c'è più (0x80070002)" {
+		t.Errorf("aggiornamento: %v; controllo: %v", a, c)
+	}
+	// Un file infetto può avere un nome che somiglia a un errore.
+	if err := CheckExit(Custom, 2, "Threat                  : Virus:DOS/EICAR_Test_File\r\n    file                : E:\\pagina&hr=20261227.htm\r\n"); err != nil {
+		t.Errorf("minaccia persa: %v", err)
 	}
 }
