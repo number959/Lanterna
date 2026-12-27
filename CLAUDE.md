@@ -105,7 +105,7 @@ Provati il 23/12/2026 su Linux, tutti riusciti:
 |---|---|
 | `cd core && npm ci` | 113 pacchetti |
 | `npm run typecheck` | ok |
-| `npm test` | 79 file, 1660 test (27/12) |
+| `npm test` | 79 file, 1661 test (27/12) |
 | `npm run build` | `dist/` e `dist-engine/engine.js` (Vite avvisa per il blocco da 2,5 MB) |
 | `cd windows && go mod verify` | all modules verified |
 | `go vet ./...`, poi con `GOOS=windows` e `GOARCH` amd64, arm64 e 386 | ok (le 4 varianti della CI, più `GOOS=android GOARCH=arm64`) |

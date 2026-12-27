@@ -177,4 +177,12 @@ describe('catalogo, guida, documento e scheda', () => {
     expect(live).toContain('serve una correzione rapida');
     expect(live).toContain('Apri la cronologia degli aggiornamenti');
   });
+  it('il riavvio in sospeso ha nella scheda la gravità che gli dà il motore', () => {
+    for (const [motivo, sev] of [['Windows Update', 'warn'], ['file da sostituire al riavvio', 'info']] as const) {
+      const s = clone(demoScan);
+      Object.assign(s.pc!.updates!, { pendingReboot: true, rebootReasons: [motivo] });
+      expect(analyze(s).findings.find((f) => f.id === 'pc.reboot')!.severity).toBe(sev);
+      expect(schede({ pc: s.pc!, live: false, now: NOW })).toMatch(new RegExp(`Riavvio in sospeso</dt><dd class="c-${sev}">.*?${motivo}</dd>`));
+    }
+  });
 });

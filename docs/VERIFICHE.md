@@ -2708,12 +2708,13 @@ un lettore di schermo sente le stesse cose a parole.
   cui Windows non tiene memoria sono sbiaditi.
 - Il codice è in `core/src/ui/disegni/`: `tela.ts` gli attrezzi, `disegno.tsx` il componente, `router.tsx` i nove disegni di questa pagina.
 
-**Quattro dati sbagliati, visti grazie ai disegni e corretti.**
+**Dati sbagliati, visti grazie ai disegni e corretti.**
 - La cronologia di Windows Update si riempiva delle firme di Defender, che arrivano più volte al giorno: sul PC di prova cento voci coprivano tre settimane. Ora si leggono cento voci senza contarle.
 - Un tentativo fallito che Windows dà per installato risultava «ancora da installare».
 - L'aggiornamento mensile dell'app Sicurezza di Windows (KB5007651) contava come un aggiornamento di Windows.
 - Il router prendeva marca e modello dal primo apparecchio che si annunciava con UPnP, anche se era una TV: nella sua scheda quando lui non si annunciava, e nel giudizio sulle porte aperte da soli. Adesso conta solo chi apre le
   porte o risponde dal suo indirizzo.
+- Il riavvio in sospeso per Windows Update nella scheda era sempre «da sapere»: il motore lo giudica «da sistemare», e adesso la scheda lo segue.
 
 **Un revisore indipendente** ha confrontato i disegni con il motore. Quello che ha trovato è stato corretto, ognuno con la sua prova in `core/test/disegni.test.ts`:
 - Windows Update diceva «Aggiornato» anche senza nessun aggiornamento riuscito, e non diceva se il servizio era spento;
@@ -2721,3 +2722,16 @@ un lettore di schermo sente le stesse cose a parole.
 - nei requisiti di Windows 11 il verdetto di Windows Update usciva come «manca: verdetto», e un elenco lungo era tagliato;
 - con il firewall letto dal registro la riga diceva «nessuna rete è in uso», che non si sapeva;
 - «BitLocker non presente» usciva come «non letta»; con due indirizzi sulla stessa scheda di rete «la tua rete» poteva essere quella sbagliata; la sola porta 8080 bastava per dire che il pannello del router non è cifrato.
+
+**Provato.**
+- Sedici prove dei disegni (`core/test/disegni.test.ts`) con i dati dimostrativi di casa e clinica, il PC di un tecnico, uno dove tutto è strano, uno dove non si è letto quasi niente e un telefono: che cosa dicono, che le parole
+  stiano dentro il disegno senza toccarsi, che non compaiano nomi di file, percorsi o minacce, che i giudizi siano quelli del motore.
+- La pagina vera in Chromium: le prove di `core/prove/cielo.cjs` su misure, fogli, casi, gesti, controllo virus e telefono simulato, tutte a posto.
+- Nella finestra vera, su un PC con Windows 11: i nove disegni con i dati di quel PC, 60 immagini al secondo e meno di un millesimo di secondo di processore per immagine. L'analisi non è più lenta di prima.
+- Un disegno che non si vede non lavora e non tiene memoria; con il movimento ridotto o con la grafica leggera resta fermo.
+
+**Non provato.**
+- Un telefono vero: lì compaiono solo i primi tre disegni, gli altri leggono Windows.
+- Un PC con anni di aggiornamenti: per trovare cento voci senza le firme se ne chiedono a Windows fino a mille, e l'attesa massima resta 40 secondi per tutta la lettura.
+- Un altro antivirus vero, Defender in modalità passiva, il firewall letto dal registro e Windows 10: solo dati simulati.
+- Un lettore di schermo: le parole sono controllate, non ascoltate. La squadra di IA non è stata sentita.

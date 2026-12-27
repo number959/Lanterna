@@ -1,4 +1,4 @@
-import { dateIt, failedUpdates, lastQualityUpdate, memDiagPending, wuErrorText } from '../engine';
+import { dateIt, failedUpdates, lastQualityUpdate, memDiagPending, riavvioPerAggiornamenti, wuErrorText } from '../engine';
 import type { PcData, ServiceState, Severity, UpdateEntry, Volume } from '../engine';
 import { openTool } from './api';
 import { SevIcon, TableWrap, useToast } from './components';
@@ -45,6 +45,7 @@ function UpdatesPart({ pc, now, live }: { pc: PcData; now: number; live: boolean
   const failed = failedUpdates(u.history, now, 30, u.lastKB);
   const open = failed.filter((f) => !f.resolved);
   const wu = u.service?.wu;
+  const riavvio: Severity = riavvioPerAggiornamenti(u) ? 'warn' : 'info';
   const rows = (u.history ?? []).filter((e) => e.kind !== 'definition').slice(0, 8);
   return (
     <>
@@ -63,7 +64,9 @@ function UpdatesPart({ pc, now, live }: { pc: PcData; now: number; live: boolean
         {u.pendingReboot && (
           <>
             <dt>Riavvio in sospeso</dt>
-            <dd className="c-info">{(u.rebootReasons ?? []).join(', ') || 'sì'}</dd>
+            <dd className={`c-${riavvio}`}>
+              <SevIcon sev={riavvio} size={14} /> {(u.rebootReasons ?? []).join(', ') || 'sì'}
+            </dd>
           </>
         )}
       </dl>

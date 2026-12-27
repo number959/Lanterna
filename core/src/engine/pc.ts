@@ -26,6 +26,9 @@ export function dateIt(iso: string): string {
   return `${pad2(d.getUTCDate())}/${pad2(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
 }
 
+/** Il riavvio in sospeso serve a finire degli aggiornamenti di Windows, non solo a sostituire qualche file. */
+export const riavvioPerAggiornamenti = (u: NonNullable<PcData['updates']>) => (u.rebootReasons ?? []).some((r) => /Windows Update|componenti/i.test(r));
+
 const MONTHS = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 /**
  * Data in parole con la preposizione giusta: on('2026-10-08', 'il') dà
@@ -162,7 +165,7 @@ function analyzeUptime(pc: PcData, add: Add) {
   const u = pc.updates;
   if (u) {
     const reasons = u.rebootReasons ?? [];
-    const updates = reasons.some((r) => /Windows Update|componenti/i.test(r));
+    const updates = riavvioPerAggiornamenti(u);
     add({
       id: 'pc.reboot',
       metric: 'pc.reboot',
