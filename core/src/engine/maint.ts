@@ -91,8 +91,10 @@ const series = (title: string) =>
  * dopo (un cumulativo fallito non serve più quando è installato quello del
  * mese successivo). I driver rifiutati con 0x80070103 non contano: di solito
  * Windows Update propone un driver già presente o più vecchio di quello in uso.
+ * `installed` è l'ultimo che Windows dà per installato: a volte la cronologia
+ * tiene solo il tentativo fallito.
  */
-export function failedUpdates(history: UpdateEntry[] | null | undefined, now: number, days = 30): { entry: UpdateEntry; resolved: boolean }[] {
+export function failedUpdates(history: UpdateEntry[] | null | undefined, now: number, days = 30, installed?: string): { entry: UpdateEntry; resolved: boolean }[] {
   const h = history ?? [];
   const at = (e: UpdateEntry) => Date.parse(e.date);
   const out: { entry: UpdateEntry; resolved: boolean }[] = [];
@@ -106,7 +108,7 @@ export function failedUpdates(history: UpdateEntry[] | null | undefined, now: nu
     if (seen.indexOf(key) >= 0) continue;
     seen.push(key);
     const fam = series(e.title ?? '');
-    const resolved = h.some(
+    const resolved = (!!e.kb && e.kb === installed) || h.some(
       (x) =>
         x !== e &&
         (x.result === 'succeeded' || x.result === 'succeededWithErrors') &&
@@ -201,7 +203,7 @@ function analyzeUpdatesHealth(pc: PcData, now: number, add: Add) {
       actions: disabled || !managed ? ['enable-windows-update'] : [],
     });
   }
-  const failed = failedUpdates(u.history, now);
+  const failed = failedUpdates(u.history, now, 30, u.lastKB);
   if (!failed.length) return;
   const open = failed.filter((f) => !f.resolved);
   const sev: Severity = open.length ? 'warn' : 'info';

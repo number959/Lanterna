@@ -405,7 +405,7 @@ export function documentParts(scan: Scan, a: Analysis, opts: DocOptions = {}): {
 
   if (pc && (pc.updates?.history || pc.memDiag || (pc.volumes ?? []).some((v) => v.dirty || (v.health && v.health !== 'healthy')))) {
     const parts: string[] = [];
-    const failed = failedUpdates(pc.updates?.history, Date.parse(scan.agent.startedAt) || Date.now()).filter((x) => !x.resolved);
+    const failed = failedUpdates(pc.updates?.history, Date.parse(scan.agent.startedAt) || Date.now(), 30, pc.updates?.lastKB).filter((x) => !x.resolved);
     if (pc.updates?.history)
       parts.push(
         failed.length

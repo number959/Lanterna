@@ -9,6 +9,7 @@ import { CertsCard } from '../certs';
 import { FindingList } from '../components';
 import { CrashesCard } from '../crashes';
 import { DevicesCard } from '../devices';
+import { DisegnoAggiornamenti, DisegnoAntivirus, DisegnoFirewall, DisegnoProtezione, DisegnoRouter, DisegnoServizi, DisegnoUpnp, DisegnoVirus, DisegnoWindows11 } from '../disegni/router';
 import { DiscoveryCard } from '../discovery';
 import { GuideView } from '../guides';
 import { AssessmentCard, InventoryCard, ReachCard, RegoleReti } from '../infra';
@@ -45,6 +46,8 @@ export interface Foglio {
   stelle?: StellaId[];
   /** Quando c'è; senza, sempre. */
   se?: (p: ViewProps) => unknown;
+  /** Il disegno in cima, sopra la scheda: quello che dice, la scheda lo ripete a parole. */
+  D?: (p: ViewProps) => ReactNode;
   C: (p: ViewProps) => ReactNode;
   /** Il programma della cassetta che va più a fondo: sigla e che cosa aggiunge. */
   strumenti?: [id: string, testo: string][];
@@ -125,15 +128,15 @@ export const FOGLI: Record<PaginaFogli, Foglio[]> = {
   ],
   router: [
     CAMBIATO,
-    { id: 'router', stelle: ['porte'], titolo: 'Il tuo router', C: IlRouter },
-    { id: 'servizi', stelle: ['porte'], titolo: 'Servizi del router', C: ServiziRouter },
-    { id: 'upnp', stelle: ['upnp'], titolo: 'Dispositivi UPnP in rete', se: ({ scan }) => scan.gateway?.upnp?.devices.length, C: DispositiviUpnp },
-    { id: 'firewall', stelle: ['difese'], titolo: 'Firewall di questo PC', se: ({ scan }) => scan.firewall, C: FirewallPc },
-    { id: 'antivirus', stelle: ['difese'], titolo: 'Antivirus', se: pc((d) => d.defender || d.threats || d.antivirus), C: DefenderCard },
-    { id: 'controllo-virus', stelle: ['difese'], titolo: 'Controllo virus', se: pc((d, p) => d.defender && p.source !== 'file'), C: VirusCard },
-    { id: 'aggiornamenti', stelle: ['difese'], titolo: 'Windows Update', se: pc((d) => d.updates), C: (p) => <AggiornamentiCard pc={p.scan.pc!} live={p.live} now={ora(p)} /> },
-    { id: 'windows-11', stelle: ['difese'], titolo: 'Requisiti di Windows 11', se: pc((_, p) => win11Requirements(p.scan).length), C: Win11Card, strumenti: [['pc-health-check', 'per la verifica ufficiale di Microsoft, compreso il modello del processore']] },
-    { id: 'protezione', stelle: ['accessi'], titolo: 'Protezione dei dati e degli accessi', se: pc((d) => d.encryption || d.backup || d.accounts || d.access), C: ({ scan, analysis, live }) => <ProtectionCard pc={scan.pc!} findings={analysis.findings} live={live} /> },
+    { id: 'router', stelle: ['porte'], titolo: 'Il tuo router', D: DisegnoRouter, C: IlRouter },
+    { id: 'servizi', stelle: ['porte'], titolo: 'Servizi del router', D: DisegnoServizi, C: ServiziRouter },
+    { id: 'upnp', stelle: ['upnp'], titolo: 'Dispositivi UPnP in rete', se: ({ scan }) => scan.gateway?.upnp?.devices.length, D: DisegnoUpnp, C: DispositiviUpnp },
+    { id: 'firewall', stelle: ['difese'], titolo: 'Firewall di questo PC', se: ({ scan }) => scan.firewall, D: DisegnoFirewall, C: FirewallPc },
+    { id: 'antivirus', stelle: ['difese'], titolo: 'Antivirus', se: pc((d) => d.defender || d.threats || d.antivirus), D: DisegnoAntivirus, C: DefenderCard },
+    { id: 'controllo-virus', stelle: ['difese'], titolo: 'Controllo virus', se: pc((d, p) => d.defender && p.source !== 'file'), D: DisegnoVirus, C: VirusCard },
+    { id: 'aggiornamenti', stelle: ['difese'], titolo: 'Windows Update', se: pc((d) => d.updates), D: DisegnoAggiornamenti, C: (p) => <AggiornamentiCard pc={p.scan.pc!} live={p.live} now={ora(p)} /> },
+    { id: 'windows-11', stelle: ['difese'], titolo: 'Requisiti di Windows 11', se: pc((_, p) => win11Requirements(p.scan).length), D: DisegnoWindows11, C: Win11Card, strumenti: [['pc-health-check', 'per la verifica ufficiale di Microsoft, compreso il modello del processore']] },
+    { id: 'protezione', stelle: ['accessi'], titolo: 'Protezione dei dati e degli accessi', se: pc((d) => d.encryption || d.backup || d.accounts || d.access), D: DisegnoProtezione, C: ({ scan, analysis, live }) => <ProtectionCard pc={scan.pc!} findings={analysis.findings} live={live} /> },
   ],
   infra: [
     { id: 'regole', titolo: 'Strumenti per reti complesse', C: RegoleReti },
@@ -198,6 +201,7 @@ export function Fogli({ p, pagina, stella }: { p: ViewProps; pagina: PaginaFogli
       )}
       {fogliDi(p, pagina, stella).map((f) => (
         <Section key={f.id} id={`foglio-${f.id}`} title={titoloDi(f, p)}>
+          {f.D && <f.D {...p} />}
           <f.C {...p} />
           {f.strumenti?.map(([id, testo]) => <ToolShortcut key={id} id={id} live={p.live} text={testo} />)}
         </Section>

@@ -178,6 +178,10 @@ button.barra { position: fixed; z-index: 31; left: 0; right: 0; bottom: 0; displ
 .menu .tendina > div { position: static; padding: 0 0 12px 2px; width: auto; max-width: 100%; }
 
 /* ---- I fogli ---- */
+/* Il disegno in cima a una sezione, e sotto come si legge. */
+.disegno { max-width: 604px; margin: 0 auto 26px; }
+.disegno canvas { display: block; width: 100%; }
+.disegno figcaption { margin: 2px auto 0; max-width: 58ch; padding: 0 14px; font-size: 14.5px; color: var(--text-2); text-align: center; text-wrap: balance; }
 .fogli { padding: 34px var(--bordo) 40px; }
 .nota { max-width: 78ch; margin: 0 0 26px; color: var(--text-2); }
 .nota b { color: var(--text); }

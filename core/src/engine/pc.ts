@@ -758,8 +758,8 @@ function analyzeEvents(pc: PcData, now: number, add: Add) {
 /**
  * Aggiornamenti che passano da Windows Update ma non sono di Windows: lo
  * strumento di rimozione del software dannoso (KB890830, che si installa ogni
- * mese anche quando gli aggiornamenti cumulativi falliscono), .NET, Office e
- * simili. L'agente dalla 0.12.0 li classifica già come "other"; il filtro
+ * mese anche quando gli aggiornamenti cumulativi falliscono), l'app Sicurezza
+ * di Windows (KB5007651, lo stesso), .NET, Office e simili. L'agente dalla 0.12.0 li classifica già come "other"; il filtro
  * serve per i rapporti delle versioni precedenti.
  */
 const NOT_WINDOWS = /\.net|\boffice\b|microsoft 365|visual c\+\+|silverlight|sql server|malicious software removal|rimozione (di )?(malware|software dannoso)/i;
@@ -778,7 +778,7 @@ export function lastQualityUpdate(u?: PcData['updates'], now = Date.now()): { da
   for (const e of u?.history ?? []) {
     if (e.operation !== 'install' || (e.result !== 'succeeded' && e.result !== 'succeededWithErrors')) continue;
     if (e.kind !== 'quality' && e.kind !== 'feature') continue;
-    if ((e.kb ?? '').toUpperCase() === 'KB890830' || NOT_WINDOWS.test(e.title ?? '')) continue;
+    if (/^KB(890830|5007651)$/i.test(e.kb ?? '') || NOT_WINDOWS.test(e.title ?? '')) continue;
     if (!valid(e.date)) continue;
     if (!best || at(e.date) > at(best.date)) best = { date: e.date, kb: e.kb };
     break; // la cronologia è dalla più recente

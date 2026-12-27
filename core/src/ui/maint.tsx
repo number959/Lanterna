@@ -42,7 +42,7 @@ function UpdatesPart({ pc, now, live }: { pc: PcData; now: number; live: boolean
   const u = pc.updates;
   if (!u) return <p className="muted">Lo stato degli aggiornamenti non è stato letto.</p>;
   const last = lastQualityUpdate(u, now);
-  const failed = failedUpdates(u.history, now);
+  const failed = failedUpdates(u.history, now, 30, u.lastKB);
   const open = failed.filter((f) => !f.resolved);
   const wu = u.service?.wu;
   const rows = (u.history ?? []).filter((e) => e.kind !== 'definition').slice(0, 8);

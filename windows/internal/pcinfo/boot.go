@@ -325,7 +325,8 @@ func AppsFrom(events []winevt.Event, days int, usersRoot, winDir string) *scan.A
 // HealthScript legge con WMI e COM ciò che non ha un'API nativa semplice: la
 // cronologia di Windows Update (API di Windows Update Agent, accessibile agli
 // utenti standard; date in UTC, come le date di IAutomaticUpdatesResults: da
-// verificare per la cronologia), lo stato del file system dei volumi
+// verificare per la cronologia; senza le firme di Defender, KB2267602: arrivano
+// più volte al giorno e da sole riempirebbero le cento voci), lo stato del file system dei volumi
 // (MSFT_Volume.HealthStatus), BitLocker, punti di ripristino e backup. Ogni
 // interrogazione CIM ha un tempo massimo di 10 secondi. Gira in parallelo con
 // PSScript e con ReliabilityScript, così l'analisi non si allunga. L'oggetto
@@ -334,7 +335,7 @@ func AppsFrom(events []winevt.Event, days int, usersRoot, winDir string) *scan.A
 // cambia.
 const HealthScript = `$ErrorActionPreference='Stop';try{[Console]::OutputEncoding=[Text.Encoding]::UTF8}catch{};$r=[ordered]@{};$e=[ordered]@{};` +
 	`$fu={param($d) if($d -and $d.Year -gt 2000){$d.ToString('yyyy-MM-ddTHH:mm:ss',[Globalization.CultureInfo]::InvariantCulture)+'Z'}else{''}};` +
-	`try{$q=(New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher();$n=$q.GetTotalHistoryCount();$h=@();if($n -gt 0){$h=@($q.QueryHistory(0,[Math]::Min($n,100))|ForEach-Object{@{title="$($_.Title)";date=(&$fu $_.Date);op=[int]$_.Operation;rc=[int]$_.ResultCode;hr=('0x{0:X8}' -f $_.HResult);id="$($_.UpdateIdentity.UpdateID)"}})};$r.wu=$h}catch{$e.wu=('0x{0:X8}' -f $_.Exception.HResult)};` +
+	`try{$q=(New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher();$n=$q.GetTotalHistoryCount();$h=@();if($n -gt 0){$h=@($q.QueryHistory(0,[Math]::Min($n,1000))|Where-Object{$_.Title -notmatch '2267602'}|Select-Object -First 100|ForEach-Object{@{title="$($_.Title)";date=(&$fu $_.Date);op=[int]$_.Operation;rc=[int]$_.ResultCode;hr=('0x{0:X8}' -f $_.HResult);id="$($_.UpdateIdentity.UpdateID)"}})};$r.wu=$h}catch{$e.wu=('0x{0:X8}' -f $_.Exception.HResult)};` +
 	`try{$a=(New-Object -ComObject Microsoft.Update.AutoUpdate).Results;$r.wures=@{install=(&$fu $a.LastInstallationSuccessDate);search=(&$fu $a.LastSearchSuccessDate)}}catch{$e.wures="$_"};` +
 	`try{$r.wureboot=[bool](New-Object -ComObject Microsoft.Update.SystemInfo).RebootRequired}catch{$e.wureboot="$_"};` +
 	`try{$r.vols=@(Get-CimInstance -Namespace root/Microsoft/Windows/Storage -ClassName MSFT_Volume -OperationTimeoutSec 10|Where-Object{$_.DriveLetter}|ForEach-Object{@{letter="$($_.DriveLetter)";health=[int]$_.HealthStatus}})}catch{$e.vols="$_"};` +
