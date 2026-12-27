@@ -258,7 +258,7 @@ const BREVI: Record<string, (f: Finding) => string> = {
   'pc.ramuse': cento,
   'pc.battery': cento,
   'phone.space': cento,
-  'phone.memory': (f) => f.value.split(' liberi')[0],
+  'phone.memory': (f) => f.value.split(' disponibili')[0],
   // «Prestazioni: forte» direbbe il contrario.
   'phone.thermal': (f) => (f.severity === 'ok' ? '' : `freno ${f.value}`),
   'phone.patch': (f) => (f.numeric ? num(f.numeric, 'giorno fa', 'giorni fa') : 'oggi'),

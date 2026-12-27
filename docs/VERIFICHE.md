@@ -2619,3 +2619,36 @@ sono stati sentiti.
 - Un virus vero: solo il file di prova EICAR, che è innocuo.
 - Una penna vera, una penna tolta a metà controllo, un disco intero fino alla fine.
 - Un PC con un altro antivirus, uno con Windows 10, e Polaris da amministratore.
+
+## 33. App Android: la pagina «Telefono» (27/12/2026)
+
+**Che cosa c'è.** Giovanni aveva chiesto di analizzare anche il telefono: spazio, batteria, prestazioni (25/12). La pagina nuova ha quattro stelle, i valori letti e i pulsanti che aprono le Impostazioni
+giuste. Che cosa legge e con che soglie: `docs/ANDROID.md`.
+- Nessun permesso nuovo. I dati stanno nell'analisi (`scan.phone`), senza numeri di serie e senza l'elenco delle app.
+- Quello che Android non dice a una app normale non diventa «bene»: quanto è consumata la batteria e quanto occupa ogni app sono scritti come non detti. Per la batteria c'è una stima della carica piena.
+- Nella Panoramica del telefono le punte sono Internet, Wi-Fi, Rete e Telefono: il router sta con la rete. Sul PC non cambia niente, ma il rapporto di un telefono aperto lì ha «Telefono» al posto di «Computer».
+
+**Provato, tutto senza un telefono vero.**
+- Il guscio in Robolectric su tre versioni di Android (10, 13 e la più recente): 125 prove, con i dati della salute interi e a metà, e i pulsanti che aprono sette pagine diverse delle Impostazioni.
+- L'agente: risposta intera, risposta a metà, guscio che non risponde entro 10 secondi, telefono senza rete.
+- I giudizi: sano, malato in tutto, così così, al freddo, con il caricatore sbagliato, con la batteria guasta, che non dice niente. Le scale disegnate nella pagina coincidono con le soglie del motore.
+- La pagina in Chromium con un guscio finto, a 360×740, 390×844, 412×915 e 740×360, nei due temi (`core/prove/cielo.cjs telefono`): niente esce dallo schermo, contrasti WCAG 2.1 AA, bersagli da 44 pixel, i
+  quattro pulsanti chiamano la pagina giusta. E il rapporto di un telefono aperto sul PC, con le dita e con i tasti (`cielo.cjs gesti`).
+
+**Fonti.** Le costanti e i limiti vengono dalla documentazione di Android; i 45 e i 60 °C della batteria da [Xiaomi](https://www.mi.com/ph/support/faq/details/KA-07107/); i nomi dei menu dalle pagine di aiuto
+italiane di Google ([spazio](https://support.google.com/android/answer/7431795?hl=it), [aggiornamenti](https://support.google.com/android/answer/7680439?hl=it),
+[blocco](https://support.google.com/android/answer/9079129?hl=it)) e di Samsung.
+
+**Squadra di IA.** ChatGPT ha letto il codice inviato: cinque osservazioni.
+- Accolte quattro: una parte delle correzioni di sicurezza arriva da Google Play, e la frase era troppo netta; la memoria che dà Android è «disponibile», non «libera»; «cicli di carica» al posto di «ricariche
+  complete»; un arrotondamento che vicino alla soglia cambiava il giudizio sullo spazio.
+- Scartata una: chi installa Polaris nel profilo di lavoro vede il blocco di quel profilo, non del telefono.
+
+Gemma ha letto le frasi: tre osservazioni, tutte accolte. Qwen l'articolo della guida: tre, una accolta (cavo e caricatore prima della batteria). Gemini e il modello libero non sono stati sentiti.
+
+**Un difetto che c'era già, non corretto.** Con il telefono girato, nella Guida, il tasto indietro svuota la ricerca ma la pagina resta un po' più in basso invece di tornare in cima.
+
+**Non provato.**
+- Un telefono vero: i numeri vanno confrontati con quelli delle Impostazioni, e ogni marca può non dare un dato o dare una pagina diversa.
+- La stima della carica piena su una batteria consumata davvero.
+- Un telefono che scotta, uno quasi pieno, uno con la memoria bassa: solo dati inventati.

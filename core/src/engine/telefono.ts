@@ -58,7 +58,7 @@ export function analyzePhone(scan: Scan, add: (f: Finding) => void) {
 
   if (m) {
     dai({
-      id: 'phone.memory', title: 'Memoria', value: `${gb(m.availableMB / 1024)} liberi su ${gb(m.totalMB / 1024)}`, severity: m.low ? 'warn' : 'ok',
+      id: 'phone.memory', title: 'Memoria', value: `${gb(m.availableMB / 1024)} disponibili su ${gb(m.totalMB / 1024)}`, severity: m.low ? 'warn' : 'ok',
       verdict: m.low
         ? 'La memoria sta finendo: Android chiude le app in sottofondo, e quando ci torni ricominciano da capo.'
         : 'Android non segnala memoria bassa. Molta è occupata apposta, per riaprire le app in fretta: non è un problema.',
@@ -88,7 +88,7 @@ export function analyzePhone(scan: Scan, add: (f: Finding) => void) {
         verdict:
           v === 'ok' ? 'Le ultime correzioni di Android sono recenti.'
           : v === 'info' ? `Le ultime correzioni hanno ${mesi}: guarda se c'è un aggiornamento.`
-          : `Le ultime correzioni hanno ${mesi}: i difetti scoperti dopo non sono ancora corretti.`,
+          : `Le ultime correzioni hanno ${mesi}: molti difetti scoperti dopo non sono ancora corretti.`,
         actions: v === 'ok' ? [] : ['phone-update'],
       });
     }
@@ -125,15 +125,15 @@ export function cartaTelefono(scan: Pick<Scan, 'agent' | 'phone'>): Record<Parte
     batteria: righe(
       ['Carica', b && `${b.levelPct} %`],
       ['Stato', b?.status && [STATO[b.status] + (b.status === 'charging' && b.plugged ? ` ${PRESA[b.plugged]}` : ''), b.fullInMin && `piena tra ${tempo(b.fullInMin)}`].filter(Boolean).join(', ')],
-      ['Salute, secondo Android', b && (SALUTE[b.health ?? ''] ?? NON_DETTA)[0]],
+      ['Salute dichiarata', b && (SALUTE[b.health ?? ''] ?? NON_DETTA)[0]],
       ['Temperatura', b?.tempC !== undefined && gradi(b.tempC)],
       ['Tensione', b?.voltageV && `${fmt(b.voltageV, 2)} V`],
-      ['Ricariche complete', b?.cycles],
+      ['Cicli di carica', b?.cycles],
       ['Carica piena stimata', piena >= 500 && piena <= 30000 && `circa ${thousands(piena)} mAh`],
     ),
     prestazioni: righe(
       ['Memoria', m && gb(m.totalMB / 1024)],
-      ['Libera', m && gb(m.availableMB / 1024)],
+      ['Disponibile', m && gb(m.availableMB / 1024)],
       ['Freno per il calore', y && (CALORE[y.thermal] ?? CALORE[6])],
       ['Risparmio energetico', y && (y.powerSave ? 'acceso' : 'spento')],
       ['Processore', [y?.chip, y?.cores && `${y.cores} core`].filter(Boolean).join(', ')],

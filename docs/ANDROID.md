@@ -34,7 +34,7 @@ rapporto di un telefono aperto sul PC ha «Telefono» al posto di «Computer».
 | Stella | Che cosa legge | Quando avvisa |
 |---|---|---|
 | Spazio | memoria interna totale e libera (`StorageStatsManager`) | meno del 10 % e meno di 10 GB; grave sotto il 5 % e 2 GB |
-| Batteria | carica, stato, salute dichiarata, temperatura, tensione, ricariche (da Android 14), carica in mAh | guasto dichiarato; oltre 45 °C, grave da 60 °C |
+| Batteria | carica, stato, salute dichiarata, temperatura, tensione, cicli di carica (da Android 14), carica in mAh | guasto dichiarato; oltre 45 °C, grave da 60 °C |
 | Prestazioni | memoria e segnale di memoria bassa, freno per il calore (`getCurrentThermalStatus`), risparmio energetico, processore | memoria bassa; freno forte, grave da critico in su |
 | Sistema | data delle correzioni di sicurezza, blocco dello schermo, da quanto è acceso | correzioni di più di 183 giorni; nessun blocco |
 

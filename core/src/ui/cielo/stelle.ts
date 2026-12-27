@@ -177,7 +177,7 @@ const BENE: Record<StellaId, [id: string, ok: Detto, info?: Detto][]> = {
   stabilita: [['pc.reliability', 'Regge bene', 'Qualche errore, niente di serio'], ['pc.events.bsod', 'Nessuna schermata blu'], ['pc.events.shutdown', 'Nessuno spegnimento improvviso', 'Qualche spegnimento improvviso'], ['pc.apps', 'I programmi non si bloccano', 'Qualche programma si è chiuso da solo'], ['pc.devices', 'I dispositivi funzionano', 'I dispositivi funzionano']],
   spazio: [['phone.space', 'Ha spazio']],
   batteria: [['phone.battery', 'Sta bene', 'È troppo fredda'], ['phone.batterytemp', 'Non è calda', 'È troppo fredda']],
-  prestazioni: [['phone.memory', 'Ha memoria libera'], ['phone.thermal', 'Non è rallentato', 'È caldo, ma va bene']],
+  prestazioni: [['phone.memory', 'Ha memoria disponibile'], ['phone.thermal', 'Non è rallentato', 'È caldo, ma va bene']],
   sistema: [['phone.patch', 'Le correzioni sono recenti', 'Le correzioni hanno qualche mese'], ['phone.lock', 'Si apre solo col PIN']],
   segnale: [['wifi.rssi', 'Arriva bene'], ['wifi.room.*', 'Arriva bene nelle stanze', 'Nelle stanze arriva abbastanza bene']],
   canale: [['wifi.cochannel', 'È libero'], ['wifi.bssload', 'È poco occupato'], ['wifi.width', 'È della larghezza giusta', 'Va bene così']],

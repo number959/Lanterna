@@ -1725,7 +1725,7 @@ const list: Metric[] = [
       { range: 'Android segnala memoria bassa', severity: 'warn', meaning: 'Chiude le app in sottofondo: quando ci torni ricominciano da capo.' },
     ],
     why: 'Con poca memoria le app si ricaricano a ogni cambio, e il telefono sembra lento.',
-    limits: 'Android tiene la memoria piena apposta, per riaprire le app in fretta: poca memoria libera, da sola, non è un problema. Il totale è un po\' più basso di quello scritto sulla scatola, perché una parte la tiene il sistema.',
+    limits: 'Android tiene la memoria piena apposta, per riaprire le app in fretta: poca memoria disponibile, da sola, non è un problema. E una parte di quella disponibile può essere già in uso: è lui che la sa liberare. Il totale è un po\' più basso di quello scritto sulla scatola, perché una parte la tiene il sistema.',
   },
   {
     id: 'phone.thermal',
@@ -1761,10 +1761,10 @@ const list: Metric[] = [
     scale: [
       { range: 'fino a 3 mesi fa', severity: 'ok', meaning: 'Aggiornato.' },
       { range: 'da 3 a 6 mesi fa', severity: 'info', meaning: 'Un po\' indietro: può esserci un aggiornamento.' },
-      { range: 'più di 6 mesi fa', severity: 'warn', meaning: 'I difetti scoperti dopo non sono ancora corretti.' },
+      { range: 'più di 6 mesi fa', severity: 'warn', meaning: 'Molti difetti scoperti dopo non sono ancora corretti.' },
     ],
     why: 'Un difetto già corretto è pubblico: chi vuole entrare nei telefoni non aggiornati sa dove guardare.',
-    limits: 'Le soglie sono una scelta di Polaris: per alcuni modelli i produttori fanno uscire le correzioni ogni tre mesi. Quando un modello non è più seguito le correzioni si fermano, e Android non lo dice.',
+    limits: 'Alcune correzioni arrivano anche da Google Play, e questa data non le conta. Le soglie sono una scelta di Polaris: per alcuni modelli i produttori fanno uscire le correzioni ogni tre mesi. Quando un modello non è più seguito le correzioni si fermano, e Android non lo dice.',
   },
   {
     id: 'phone.lock',

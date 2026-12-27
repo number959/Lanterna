@@ -15,7 +15,7 @@ describe('la salute del telefono', () => {
   it('un telefono sano: un giudizio per cosa, tutti buoni e tutti spiegati', () => {
     const v = di();
     expect(Object.fromEntries(Object.entries(v).map(([k, f]) => [k, [f.severity, f.value]]))).toEqual({
-      space: ['ok', '41 GB su 128 GB (32 %)'], battery: ['ok', 'buona, carica 87 %'], batterytemp: ['ok', '31,4 °C'], memory: ['ok', '3,0 GB liberi su 7,4 GB'], thermal: ['ok', 'nessuno'],
+      space: ['ok', '41 GB su 128 GB (32 %)'], battery: ['ok', 'buona, carica 87 %'], batterytemp: ['ok', '31,4 °C'], memory: ['ok', '3,0 GB disponibili su 7,4 GB'], thermal: ['ok', 'nessuno'],
       patch: ['ok', '05/11/2026'], lock: ['ok', 'attivo'],
     });
     for (const f of Object.values(v)) expect(METRICS[f.metric]?.category, f.metric).toBe('phone');
@@ -72,8 +72,8 @@ describe('la salute del telefono', () => {
     const s = con(), c = cartaTelefono(s);
     expect(c).toEqual({
       spazio: [['Memoria interna', '128 GB'], ['Libera', '41 GB'], ['Occupata', '87 GB']],
-      batteria: [['Carica', '87 %'], ['Stato', 'in carica da una porta USB, piena tra 30 minuti'], ['Salute, secondo Android', 'buona'], ['Temperatura', '31,4 °C'], ['Tensione', '4,12 V'], ['Ricariche complete', '212'], ['Carica piena stimata', 'circa 4.480 mAh']],
-      prestazioni: [['Memoria', '7,4 GB'], ['Libera', '3,0 GB'], ['Freno per il calore', 'nessuno'], ['Risparmio energetico', 'spento'], ['Processore', 'Google Tensor G4, 8 core']],
+      batteria: [['Carica', '87 %'], ['Stato', 'in carica da una porta USB, piena tra 30 minuti'], ['Salute dichiarata', 'buona'], ['Temperatura', '31,4 °C'], ['Tensione', '4,12 V'], ['Cicli di carica', '212'], ['Carica piena stimata', 'circa 4.480 mAh']],
+      prestazioni: [['Memoria', '7,4 GB'], ['Disponibile', '3,0 GB'], ['Freno per il calore', 'nessuno'], ['Risparmio energetico', 'spento'], ['Processore', 'Google Tensor G4, 8 core']],
       sistema: [['Modello', 'Pixel 9'], ['Sistema', 'Android 16 (API 36)'], ['Correzioni di sicurezza', '05/11/2026'], ['Blocco dello schermo', 'attivo'], ['Acceso da', '1 giorno e 2 ore']],
     });
     const testo = renderText(s, analyze(s), { verbose: true }).replace(/\s+/g, ' '), doc = senzaHtml(renderDocument(s, analyze(s))).join(' ');

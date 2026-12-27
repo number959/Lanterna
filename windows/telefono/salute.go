@@ -78,7 +78,7 @@ func (g *guscio) Telefono(ctx context.Context) (*scan.PhoneData, error) {
 func saluteDa(m *msgSalute) *scan.PhoneData {
 	d := &scan.PhoneData{}
 	if x := m.Spazio; x != nil && x.Totale > 0 {
-		d.Storage = &scan.PhoneStorage{TotalGB: arrotonda(x.Totale/1e9, 1), FreeGB: arrotonda(x.Libero/1e9, 1)}
+		d.Storage = &scan.PhoneStorage{TotalGB: arrotonda(x.Totale/1e9, 1), FreeGB: arrotonda(x.Libero/1e9, 2)}
 	}
 	if x := m.Batteria; x != nil {
 		d.Battery = &scan.PhoneBattery{LevelPct: x.Percento, Status: statiBatteria[x.Stato], Plugged: prese[x.Presa], Health: saluteBatteria[x.Salute], TempC: float64(x.Decimi) / 10,

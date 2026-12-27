@@ -1636,7 +1636,7 @@ export interface PhoneData {
     health?: 'good' | 'overheat' | 'dead' | 'overvoltage' | 'failure' | 'cold';
     tempC?: number;
     voltageV?: number;
-    /** Ricariche complete, da Android 14. */
+    /** Cicli di carica, da Android 14. */
     cycles?: number;
     /** Quanta carica c'è adesso, secondo il telefono. */
     chargeMAh?: number;

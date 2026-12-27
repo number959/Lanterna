@@ -51,7 +51,7 @@ type PhoneBattery struct {
 	// 0 = il telefono non lo dice.
 	TempC     float64 `json:"tempC,omitempty"`
 	VoltageV  float64 `json:"voltageV,omitempty"`
-	Cycles    int     `json:"cycles,omitempty"`    // ricariche complete, da Android 14
+	Cycles    int     `json:"cycles,omitempty"`    // cicli di carica, da Android 14
 	ChargeMAh int     `json:"chargeMAh,omitempty"` // quanta carica c'è adesso, secondo il telefono
 	FullInMin int     `json:"fullInMin,omitempty"`
 }

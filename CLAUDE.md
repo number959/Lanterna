@@ -104,7 +104,7 @@ Provati il 23/12/2026 su Linux, tutti riusciti:
 |---|---|
 | `cd core && npm ci` | 113 pacchetti |
 | `npm run typecheck` | ok |
-| `npm test` | 77 file, 1630 test (26/12) |
+| `npm test` | 78 file, 1639 test (27/12) |
 | `npm run build` | `dist/` e `dist-engine/engine.js` (Vite avvisa per il blocco da 2,5 MB) |
 | `cd windows && go mod verify` | all modules verified |
 | `go vet ./...`, poi con `GOOS=windows` e `GOARCH` amd64, arm64 e 386 | ok (le 4 varianti della CI, più `GOOS=android GOARCH=arm64`) |
@@ -112,7 +112,7 @@ Provati il 23/12/2026 su Linux, tutti riusciti:
 | `VERSION=0.14.0 STRUMENTI=no scripts/build-windows.sh` | `build/STARNET-Polaris/` e lo zip, senza `strumenti/` |
 | `scripts/notices.sh` | 31 componenti, file identico |
 | `scripts/build-android.sh` (Linux, JDK 17+) | `build/STARNET-Polaris-<versione>-android-prova.apk` e `.sha256` |
-| `scripts/android/prove.sh` (JDK 21) | 119 prove del guscio in Robolectric |
+| `scripts/android/prove.sh` (JDK 21) | 125 prove del guscio in Robolectric (27/12) |
 | `waveshare/prove/prova.sh` (gcc) | otto gruppi di prove del nucleo, con i controlli sulla memoria (26/12) |
 | `waveshare/pagina/monta.sh` (clang) | `build/waveshare-pagina/prova-waveshare.html`, un file solo |
 | `scripts/build-waveshare.sh` (ESP-IDF 5.5.4) | `build/STARNET-Polaris-Waveshare-<versione>.bin`, `.sha256` e licenze |
@@ -281,7 +281,7 @@ le cartelle degli utenti di Windows, anche con BitLocker.
 - **Chiesti da Giovanni il 25/12/2026, in quest'ordine:** inventario più comodo (PC salvati oggi, postazioni con lo stesso nome, avviso prima di chiudere con nomi non salvati), fatto il 25/12
   (`docs/VERIFICHE.md` §27); app Android con scansione degli IP, diagramma di rete, guida, segnale, copertura e velocità del Wi-Fi, consegnata il
   25/12 come versione di prova e mai provata su un telefono (`docs/ANDROID.md`, `docs/VERIFICHE.md` §28; contratti in `docs/superpowers/specs/2026-12-25-app-android-design.md`); guida completa su reti, PC e informatica, sul PC e sul telefono: pagina nuova e capitolo sulle basi fatti il 26/12
-  (`docs/VERIFICHE.md` §29), gli altri capitoli del piano si propongono uno alla volta; programma per la scheda Waveshare ESP32-C5-Touch-LCD-3.5, che ha ordinato: costruito il 26/12 e provato solo con un'aria inventata (`docs/WAVESHARE.md`, `docs/VERIFICHE.md` §30; il disegno è quello delle proposte 1-5, scelte da lui), con le spiegazioni e la musica all'accensione chieste lo stesso giorno (§31); tester dei cavi: progetto fatto il 26/12 (`docs/superpowers/specs/2026-12-26-tester-cavi-design.md`), niente costruito, che cosa comprare lo decide lui; «Controllo virus» sul PC con Microsoft Defender, fatto il 26/12 (`docs/VERIFICHE.md` §32); pagina «Telefono» su Android, approvata il 26/12; prova vera del trasferimento con una penna.
+  (`docs/VERIFICHE.md` §29), gli altri capitoli del piano si propongono uno alla volta; programma per la scheda Waveshare ESP32-C5-Touch-LCD-3.5, che ha ordinato: costruito il 26/12 e provato solo con un'aria inventata (`docs/WAVESHARE.md`, `docs/VERIFICHE.md` §30; il disegno è quello delle proposte 1-5, scelte da lui), con le spiegazioni e la musica all'accensione chieste lo stesso giorno (§31); tester dei cavi: progetto fatto il 26/12 (`docs/superpowers/specs/2026-12-26-tester-cavi-design.md`), niente costruito, che cosa comprare lo decide lui; «Controllo virus» sul PC con Microsoft Defender, fatto il 26/12 (`docs/VERIFICHE.md` §32); pagina «Telefono» su Android, fatta il 27/12 e mai provata su un telefono (`docs/VERIFICHE.md` §33); prova vera del trasferimento con una penna.
   Le ricerche di fattibilità sono in `docs/superpowers/specs/2026-12-25-ricerche/`: si parte da lì.
 - **Aggiornamenti automatici di Polaris da GitHub:** chiesti da Giovanni in chat e messi in pausa; la
   funzione non c'è. In che versione: da decidere con lui (`docs/PIANO.md:18` dà alla 0.14.0 altro).
