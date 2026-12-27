@@ -340,8 +340,8 @@ PROGRAMMI SCARICATI E KIT
   apre il sito ufficiale.
 
 PRIVACY
-  Tutto resta su questo PC: Polaris non invia dati a nessun servizio esterno,
-  tranne in due casi che decidi tu. Il test di velocita' di Internet, che
+  Polaris non invia dati a nessun servizio esterno, tranne in due casi che
+  decidi tu. Il test di velocita' di Internet, che
   parte solo con il tuo consenso: Measurement Lab (M-Lab) riceve e pubblica
   per sempre il risultato con l'indirizzo IP pubblico della connessione,
   data, ora e nome del programma. Polaris non salva ne' stampa l'IP.

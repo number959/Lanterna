@@ -521,7 +521,7 @@ PC con scheda Wi-Fi: [docs/VERIFICHE.md](docs/VERIFICHE.md).
 
 ## Privacy e sicurezza
 
-- Tutto resta sul PC: Polaris non invia dati a servizi esterni, con due eccezioni che decidi tu, il test di velocità di
+- Polaris non invia dati a servizi esterni, con due eccezioni che decidi tu, il test di velocità di
   Internet e il caricamento di una copia su MEGA (vedi sotto). Microsoft Defender segue le impostazioni di Windows: con la
   protezione cloud accesa può mandare a Microsoft informazioni sui file sospetti e, se in Windows è acceso anche «Invio automatico
   di file di esempio», alcuni di quei file.
